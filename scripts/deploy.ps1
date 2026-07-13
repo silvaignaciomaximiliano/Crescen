@@ -1,0 +1,115 @@
+# ============================================================
+# Crescen - Script de deploy a Cloudflare Pages
+# Uso: powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
+# ============================================================
+
+$ErrorActionPreference = "Stop"
+
+$ROOT = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+$DEPLOY_DIR = Join-Path $ROOT "deploy_output"
+
+Write-Host ""
+Write-Host "Crescen Deploy Pipeline" -ForegroundColor Cyan
+Write-Host "=================================================="
+
+# 1. Build Expo web
+Write-Host ""
+Write-Host "[1/5] Building Expo web..." -ForegroundColor Yellow
+Push-Location $ROOT
+try {
+    npx expo export --platform web
+    if ($LASTEXITCODE -ne 0) { throw "Expo export failed" }
+} finally {
+    Pop-Location
+}
+Write-Host "  OK - Expo web build complete (dist/)" -ForegroundColor Green
+
+# 2. Crear directorio de output limpio
+Write-Host ""
+Write-Host "[2/5] Preparing deploy output..." -ForegroundColor Yellow
+if (Test-Path $DEPLOY_DIR) { Remove-Item -Recurse -Force $DEPLOY_DIR }
+New-Item -ItemType Directory -Path $DEPLOY_DIR | Out-Null
+
+# 3. Copiar landing page al root
+Write-Host ""
+Write-Host "[3/5] Assembling site structure..." -ForegroundColor Yellow
+
+$webDir = Join-Path $ROOT "web"
+$distDir = Join-Path $ROOT "dist"
+
+# Landing page (/) - el HTML estatico de marketing
+Copy-Item (Join-Path $webDir "index.html") (Join-Path $DEPLOY_DIR "index.html")
+# Legal pages
+$privacyPath = Join-Path $webDir "privacidad.html"
+if (Test-Path $privacyPath) { Copy-Item $privacyPath (Join-Path $DEPLOY_DIR "privacidad.html") }
+$termsPath = Join-Path $webDir "terminos.html"
+if (Test-Path $termsPath) { Copy-Item $termsPath (Join-Path $DEPLOY_DIR "terminos.html") }
+$logoPath = Join-Path $webDir "logo.png"
+if (Test-Path $logoPath) {
+    Copy-Item $logoPath (Join-Path $DEPLOY_DIR "logo.png")
+}
+$iconPath = Join-Path $webDir "icon.png"
+if (Test-Path $iconPath) {
+    Copy-Item $iconPath (Join-Path $DEPLOY_DIR "icon.png")
+}
+
+# App SPA (/app) - Expo web build
+$APP_DIR = Join-Path $DEPLOY_DIR "app"
+New-Item -ItemType Directory -Path $APP_DIR | Out-Null
+
+# Copiar el build de Expo
+Copy-Item (Join-Path $distDir "index.html") (Join-Path $APP_DIR "index.html")
+$faviconPath = Join-Path $distDir "favicon.ico"
+if (Test-Path $faviconPath) {
+    Copy-Item $faviconPath (Join-Path $APP_DIR "favicon.ico")
+    Copy-Item $faviconPath (Join-Path $DEPLOY_DIR "favicon.ico")
+}
+
+# Copiar _expo (JS bundles)
+$expoDir = Join-Path $distDir "_expo"
+if (Test-Path $expoDir) {
+    Copy-Item -Recurse $expoDir (Join-Path $DEPLOY_DIR "_expo")
+}
+
+# Copiar assets
+$assetsDir = Join-Path $distDir "assets"
+if (Test-Path $assetsDir) {
+    Copy-Item -Recurse $assetsDir (Join-Path $DEPLOY_DIR "assets")
+}
+
+Write-Host "  OK - Landing -> /" -ForegroundColor Green
+Write-Host "  OK - App SPA -> /app" -ForegroundColor Green
+
+# 4. Crear _redirects para SPA routing
+Write-Host ""
+Write-Host "[4/5] Creating routing rules..." -ForegroundColor Yellow
+
+$redirectsFile = Join-Path $DEPLOY_DIR "_redirects"
+$lines = @(
+    "/app/*  /app/index.html  200",
+    "/app/   /app/index.html  200",
+    "/app    /app/  301"
+)
+$lines -join "`n" | Set-Content -Path $redirectsFile -NoNewline
+
+Write-Host "  OK - _redirects created" -ForegroundColor Green
+
+# 5. Deploy a Cloudflare Pages
+Write-Host ""
+Write-Host "[5/5] Deploying to Cloudflare Pages..." -ForegroundColor Yellow
+
+$env:CLOUDFLARE_API_TOKEN = "cfut_k6jmxE9Df1J0VTctgJQR0G7QETr9sMxRzTnC2her73bc6101"
+
+Push-Location $ROOT
+try {
+    npx wrangler pages deploy $DEPLOY_DIR --project-name crescen --commit-dirty=true --branch main
+    if ($LASTEXITCODE -ne 0) { throw "Wrangler deploy failed" }
+} finally {
+    Pop-Location
+}
+
+Write-Host ""
+Write-Host "Deploy complete!" -ForegroundColor Green
+Write-Host "   https://crescen.app" -ForegroundColor Cyan
+Write-Host "   https://crescen.app/app (SPA)" -ForegroundColor Cyan
+Write-Host ""

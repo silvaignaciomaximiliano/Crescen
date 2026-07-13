@@ -1,0 +1,35 @@
+/**
+ * Web stub for useIAP — IAP is only available on iOS.
+ * This file is resolved by Metro/webpack for web platform.
+ */
+
+export interface IAPProduct {
+  productId: string;
+  title: string;
+  description: string;
+  localizedPrice: string;
+  price: string;
+  currency: string;
+}
+
+interface UseIAPReturn {
+  available: boolean;
+  products: IAPProduct[];
+  loading: boolean;
+  purchasing: boolean;
+  error: string | null;
+  purchase: (productId: string) => Promise<boolean>;
+  restore: () => Promise<void>;
+}
+
+export function useIAP(_role: 'user' | 'nutritionist'): UseIAPReturn {
+  return {
+    available: false,
+    products: [],
+    loading: false,
+    purchasing: false,
+    error: null,
+    purchase: async () => false,
+    restore: async () => {},
+  };
+}

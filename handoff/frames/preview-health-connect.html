@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Preview — Health Connect Pre-Permission (Huawei)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0A0C10; font-family: 'Inter', -apple-system, sans-serif; display: flex; justify-content: center; padding: 20px; }
+  .phone { width: 390px; min-height: 844px; background: #0A0C10; border-radius: 44px; border: 2px solid #1E242C; padding: 60px 22px 40px; overflow-y: auto; }
+  .tile { width: 62px; height: 62px; border-radius: 18px; background: rgba(226,35,26,0.1); display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+  .title { font-size: 22px; font-weight: 800; color: #EEF1F5; margin-bottom: 10px; font-family: 'Inter'; }
+  .body { font-size: 15px; color: #A8B0BD; line-height: 1.5; margin-bottom: 20px; font-family: 'Inter'; }
+  .body b { font-weight: 700; }
+  .req-banner { background: rgba(46,123,232,0.08); border: 1px solid rgba(46,123,232,0.2); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .req-title { font-size: 12px; font-weight: 700; color: #2E7BE8; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px; font-family: 'JetBrains Mono'; }
+  .req-text { font-size: 13px; color: #A8B0BD; line-height: 1.5; margin-bottom: 4px; font-family: 'Inter'; }
+  .help-link { font-size: 13px; color: #2E7BE8; font-weight: 600; cursor: pointer; margin-bottom: 20px; display: block; font-family: 'Inter'; }
+  .help-box { background: #14181F; border: 1px solid rgba(255,255,255,0.07); border-radius: 14px; padding: 16px; margin-bottom: 20px; display: none; }
+  .help-box.open { display: block; }
+  .help-step { font-size: 12px; font-weight: 700; color: #EEF1F5; font-family: 'JetBrains Mono'; letter-spacing: 0.3px; margin-bottom: 4px; }
+  .help-detail { font-size: 13px; color: #8A93A2; line-height: 1.5; margin-bottom: 12px; font-family: 'Inter'; }
+  .section-label { font-size: 10px; font-weight: 700; color: #565E6E; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 12px; font-family: 'JetBrains Mono'; }
+  .metrics { background: #14181F; border: 1px solid rgba(255,255,255,0.07); border-radius: 18px; margin-bottom: 20px; }
+  .metric-row { display: flex; align-items: center; gap: 14px; padding: 14px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  .metric-row:last-child { border-bottom: none; }
+  .metric-icon { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .metric-icon svg { width: 20px; height: 20px; }
+  .metric-label { font-size: 15px; font-weight: 600; color: #EEF1F5; font-family: 'Inter'; }
+  .metric-desc { font-size: 12px; color: #8A93A2; margin-top: 2px; font-family: 'Inter'; }
+  .privacy { display: flex; align-items: center; gap: 10px; background: rgba(47,191,113,0.07); border-radius: 12px; padding: 14px; margin-bottom: 30px; }
+  .privacy-text { font-size: 13px; color: #2FBF71; font-family: 'Inter'; }
+  .btn { width: 100%; height: 54px; background: #E2231A; border-radius: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 20px rgba(226,35,26,0.3); }
+  .btn-text { font-size: 16px; font-weight: 700; color: #fff; font-family: 'Inter'; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="tile">
+    <svg width="30" height="30" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke="#E2231A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+
+  <div class="title">Conecta Huawei Watch</div>
+  <div class="body">
+    Crescen lee tu actividad vía Health Connect para cruzar tu gasto con lo que comes. <b>Solo lectura.</b>
+  </div>
+
+  <!-- Requisitos -->
+  <div class="req-banner">
+    <div class="req-title">Antes de continuar</div>
+    <div class="req-text">1. Instala Health Connect desde Google Play (Android 14+ lo trae por defecto)</div>
+    <div class="req-text">2. Instala la app de tu wearable (Huawei Health)</div>
+    <div class="req-text">3. Activa la sincronización con Health Connect desde esa app</div>
+  </div>
+
+  <!-- Help link -->
+  <a class="help-link" onclick="document.getElementById('helpBox').classList.toggle('open'); this.textContent = this.textContent.includes('Cerrar') ? '¿Necesitas ayuda con estos pasos?' : '▾ Cerrar ayuda'">¿Necesitas ayuda con estos pasos?</a>
+
+  <!-- Help expanded -->
+  <div class="help-box" id="helpBox">
+    <div class="help-step">Paso 1 · Health Connect</div>
+    <div class="help-detail">Abre Google Play Store → busca "Health Connect" → Instalar. Si tienes Android 14 o superior, ya lo tienes instalado.</div>
+    <div class="help-step">Paso 2 · App del wearable</div>
+    <div class="help-detail">Abre Google Play Store → busca "Huawei Health" → Instalar (si no la tienes). Conecta tu reloj/banda desde esa app.</div>
+    <div class="help-step">Paso 3 · Activar sincronización</div>
+    <div class="help-detail">Abre Huawei Health → Configuración (o Perfil) → busca "Health Connect" → Activa los permisos de lectura (calorías, sueño, frecuencia cardíaca).</div>
+    <div class="help-step">Paso 4 · Vuelve aquí</div>
+    <div class="help-detail">Toca "Permitir acceso" abajo y acepta los permisos que te muestre Android.</div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="section-label">QUÉ LEEMOS</div>
+  <div class="metrics">
+    <div class="metric-row">
+      <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div><div class="metric-label">Frecuencia cardíaca</div><div class="metric-desc">Ritmo del día</div></div>
+    </div>
+    <div class="metric-row">
+      <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div><div class="metric-label">Variabilidad (HRV)</div><div class="metric-desc">Señal de recuperación</div></div>
+    </div>
+    <div class="metric-row">
+      <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div><div class="metric-label">Sueño</div><div class="metric-desc">Horas y calidad</div></div>
+    </div>
+    <div class="metric-row">
+      <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div><div class="metric-label">Calorías activas</div><div class="metric-desc">Gasto por movimiento</div></div>
+    </div>
+    <div class="metric-row">
+      <div class="metric-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#A8B0BD" stroke-width="2"/><path d="M12 6v6l4 2" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div><div class="metric-label">Calorías basales</div><div class="metric-desc">Gasto en reposo</div></div>
+    </div>
+    <div class="metric-row">
+      <div class="metric-icon"><svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0L12 2.69z" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div><div class="metric-label">Oxígeno en sangre</div><div class="metric-desc">SpO₂</div></div>
+    </div>
+  </div>
+
+  <!-- Privacy -->
+  <div class="privacy">
+    <svg width="16" height="16" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" fill="none" stroke="#2FBF71" stroke-width="2"/><path d="M7 11V7a5 5 0 0110 0v4" fill="none" stroke="#2FBF71" stroke-width="2"/></svg>
+    <span class="privacy-text">Solo lectura · tus datos no salen de tu dispositivo.</span>
+  </div>
+
+  <!-- CTA -->
+  <div class="btn"><span class="btn-text">Permitir acceso</span></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Crescen — Cloudflare Pages routing
+# OAuth callback con query params debe servir la SPA
+/app?code=*  /app/index.html  200
+/app?*       /app/index.html  200
+/app/*       /app/index.html  200
+/app         /app/index.html  200

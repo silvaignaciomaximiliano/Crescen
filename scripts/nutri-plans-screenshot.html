@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0A0C10; font-family: -apple-system, sans-serif; display: flex; justify-content: center; padding: 20px; }
+.phone { width: 390px; min-height: 844px; background: #0A0C10; padding: 60px 20px 40px; }
+.title { font-size: 24px; font-weight: 800; color: #EEF1F5; margin-bottom: 6px; }
+.subtitle { font-size: 14px; color: #A8B0BD; margin-bottom: 24px; }
+.trial-btn { background: #E2231A; border-radius: 15px; padding: 16px; text-align: center; margin-bottom: 24px; cursor: pointer; }
+.trial-btn span { font-size: 16px; font-weight: 700; color: #fff; }
+.plan-card { background: #14181F; border: 1px solid rgba(255,255,255,0.07); border-radius: 18px; padding: 20px; margin-bottom: 14px; }
+.plan-card.popular { border-color: #E2231A; }
+.badge { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; color: #E2231A; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+.plan-name { font-size: 18px; font-weight: 700; color: #EEF1F5; margin-bottom: 4px; }
+.plan-price { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; color: #EEF1F5; margin-bottom: 8px; }
+.plan-price span { font-family: -apple-system, sans-serif; font-size: 13px; font-weight: 400; color: #8A93A2; }
+.plan-detail { font-size: 14px; font-weight: 500; color: #A8B0BD; margin-bottom: 4px; }
+.plan-extra { font-size: 12px; color: #565E6E; }
+.disclaimer { font-size: 12px; color: #565E6E; text-align: center; margin-top: 20px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="title">Planes Nutricionista</div>
+  <div class="subtitle">Gestiona a tus pacientes con Crescen</div>
+
+  <div class="trial-btn"><span>Empezar 14 días gratis</span></div>
+
+  <div class="plan-card">
+    <div class="plan-name">Starter</div>
+    <div class="plan-price">$14.990 <span>/mes</span></div>
+    <div class="plan-detail">Hasta 5 pacientes</div>
+    <div class="plan-extra">+$1.990 por paciente adicional</div>
+  </div>
+
+  <div class="plan-card popular">
+    <div class="badge">Más popular</div>
+    <div class="plan-name">Growth</div>
+    <div class="plan-price">$29.990 <span>/mes</span></div>
+    <div class="plan-detail">Hasta 15 pacientes</div>
+    <div class="plan-extra">+$1.590 por paciente adicional</div>
+  </div>
+
+  <div class="plan-card">
+    <div class="plan-name">Pro</div>
+    <div class="plan-price">$49.990 <span>/mes</span></div>
+    <div class="plan-detail">Hasta 40 pacientes</div>
+    <div class="plan-extra">+$1.190 por paciente adicional</div>
+  </div>
+
+  <div class="disclaimer">Todos los planes incluyen acceso completo al panel de pacientes, métricas de wearable y registro nutricional.</div>
+</div>
+</body>
+</html>

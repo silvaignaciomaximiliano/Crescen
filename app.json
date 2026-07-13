@@ -1,15 +1,28 @@
 {
   "expo": {
-    "name": "Dev",
-    "slug": "Dev",
-    "version": "1.0.0",
+    "name": "Crescen",
+    "slug": "crescen",
+    "scheme": "crescen",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "app.crescen.ios",
+      "buildNumber": "13",
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "Crescen lee tu actividad desde Apple Watch para calcular tu balance energético diario (gasto vs comidas). Solo lectura.",
+        "NSHealthUpdateUsageDescription": "Crescen no escribe datos en Apple Salud. Este permiso es requerido por el sistema pero no se utiliza.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
+      }
     },
     "android": {
+      "package": "app.crescen.android",
+      "versionCode": 22,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -20,6 +33,19 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-localization",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
+      "./plugins/withHealthConnect"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "05f1049a-6459-4b66-a030-45203fda2673"
+      }
+    },
+    "owner": "ignaciomaximilianosilva"
   }
 }

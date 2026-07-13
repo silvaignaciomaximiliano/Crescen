@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Preview — Source Picker (Android)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0A0C10; font-family: 'Inter', -apple-system, sans-serif; display: flex; justify-content: center; padding: 20px; gap: 20px; }
+  .phone { width: 390px; min-height: 844px; background: #0A0C10; border-radius: 44px; border: 2px solid #1E242C; padding: 60px 22px 40px; display: flex; flex-direction: column; justify-content: center; }
+  .phone-label { text-align: center; color: #565E6E; font-size: 11px; font-family: 'JetBrains Mono'; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+  .title { font-size: 25px; font-weight: 800; color: #EEF1F5; margin-bottom: 10px; font-family: 'Inter'; }
+  .subtitle { font-size: 15px; color: #8A93A2; margin-bottom: 32px; line-height: 1.5; font-family: 'Inter'; }
+  .list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 16px; background: #14181F; border: 1px solid rgba(255,255,255,0.10); border-radius: 18px; cursor: pointer; transition: border-color 0.2s; }
+  .row:hover { border-color: rgba(255,255,255,0.2); }
+  .row.connected { border-color: #2FBF71; }
+  .row.disabled { opacity: 0.5; cursor: default; }
+  .icon-wrap { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .opt-label { font-size: 15px; font-weight: 600; color: #EEF1F5; font-family: 'Inter'; }
+  .opt-sub { font-size: 12px; color: #8A93A2; margin-top: 2px; font-family: 'Inter'; }
+  .opt-sub.green { color: #2FBF71; }
+  .chevron { font-size: 16px; color: #565E6E; margin-left: auto; }
+</style>
+</head>
+<body>
+
+<!-- Android version -->
+<div>
+<div class="phone-label">ANDROID</div>
+<div class="phone">
+  <div class="title">¿Qué usas para medir tu recuperación?</div>
+  <div class="subtitle">Sincronizamos tu gasto calórico, sueño y métricas de recuperación.</div>
+  <div class="list">
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Whoop</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7" fill="none" stroke="#A8B0BD" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Samsung Galaxy Watch</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Garmin</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#A8B0BD" stroke-width="2"/><path d="M12 6v6l4 2" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Huawei Watch</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Fitbit</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="#A8B0BD" stroke-width="2"/><path d="M8 12h8M12 8v8" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Xiaomi / Amazfit</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#A8B0BD" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Oura</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- iOS version -->
+<div>
+<div class="phone-label">iOS</div>
+<div class="phone">
+  <div class="title">¿Qué usas para medir tu recuperación?</div>
+  <div class="subtitle">Sincronizamos tu gasto calórico, sueño y métricas de recuperación.</div>
+  <div class="list">
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Whoop</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7" fill="none" stroke="#A8B0BD" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Apple Watch</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Garmin</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7" fill="none" stroke="#A8B0BD" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Samsung Galaxy Watch</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Fitbit</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#A8B0BD" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="#A8B0BD" stroke-width="2"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Oura</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+    <div class="row">
+      <div class="icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="#A8B0BD" stroke-width="2"/><path d="M8 12h8M12 8v8" fill="none" stroke="#A8B0BD" stroke-width="2" stroke-linecap="round"/></svg></div>
+      <div style="flex:1"><div class="opt-label">Xiaomi / Amazfit</div><div class="opt-sub">Disponible</div></div>
+      <span class="chevron">›</span>
+    </div>
+  </div>
+</div>
+</div>
+
+</body>
+</html>

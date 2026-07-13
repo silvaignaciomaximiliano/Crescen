@@ -1,0 +1,454 @@
+id;tipo;subtipo;preparacion;unidad;porcion_default_g;kcal100;prot100;carb100;fat100;ingredientes;aliases;alcohol100
+vacuno-lomo-liso-crudo;Carbohidrato;Lomo Liso;Crudo;g;150;175.0;22.0;0.0;9.0;;vacuno|lomo|liso|carne|res;0.0
+vacuno-lomo-liso-plancha;Carbohidrato;Lomo Liso;Plancha;g;150;185.0;24.0;0.0;9.0;;vacuno|lomo|liso|carne|res;0.0
+vacuno-lomo-liso-horno;Carbohidrato;Lomo Liso;Horno;g;150;180.0;23.0;0.0;9.0;;vacuno|lomo|liso|carne|res;0.0
+vacuno-lomo-liso-parrilla;Carbohidrato;Lomo Liso;Parrilla;g;150;188.0;24.0;0.0;9.0;;vacuno|lomo|liso|carne|res;0.0
+vacuno-lomo-vetado-crudo;Carbohidrato;Lomo Vetado;Crudo;g;150;250.0;26.0;0.0;15.0;;vacuno|lomo|vetado|carne;0.0
+vacuno-lomo-vetado-plancha;Carbohidrato;Lomo Vetado;Plancha;g;150;265.0;28.0;0.0;16.0;;vacuno|lomo|vetado|carne;0.0
+vacuno-lomo-vetado-parrilla;Carbohidrato;Lomo Vetado;Parrilla;g;150;270.0;28.0;0.0;17.0;;vacuno|lomo|vetado|carne;0.0
+vacuno-filete-crudo;Carbohidrato;Filete;Crudo;g;150;196.0;26.0;0.0;10.0;;vacuno|filete|carne|res;0.0
+vacuno-filete-plancha;Carbohidrato;Filete;Plancha;g;150;210.0;28.0;0.0;10.0;;vacuno|filete|carne|res;0.0
+vacuno-filete-horno;Carbohidrato;Filete;Horno;g;150;205.0;27.0;0.0;10.0;;vacuno|filete|carne|res;0.0
+vacuno-plateada-crudo;Carbohidrato;Plateada;Crudo;g;150;230.0;19.0;0.0;17.0;;vacuno|plateada|carne;0.0
+vacuno-plateada-horno;Carbohidrato;Plateada;Horno;g;150;245.0;20.0;0.0;18.0;;vacuno|plateada|carne;0.0
+vacuno-plateada-olla;Carbohidrato;Plateada;Olla;g;150;225.0;19.0;0.0;16.0;;vacuno|plateada|carne;0.0
+vacuno-posta-rosada-crudo;Carbohidrato;Posta Rosada;Crudo;g;150;131.0;22.0;0.0;4.0;;vacuno|posta|rosada|carne;0.0
+vacuno-posta-rosada-plancha;Carbohidrato;Posta Rosada;Plancha;g;150;140.0;23.0;0.0;4.0;;vacuno|posta|rosada|carne;0.0
+vacuno-posta-rosada-horno;Carbohidrato;Posta Rosada;Horno;g;150;136.0;22.0;0.0;4.0;;vacuno|posta|rosada|carne;0.0
+vacuno-asado-tira-crudo;Carbohidrato;Asado de Tira;Crudo;g;150;250.0;19.0;0.0;19.0;;vacuno|asado|tira|costilla|carne;0.0
+vacuno-asado-tira-parrilla;Carbohidrato;Asado de Tira;Parrilla;g;150;265.0;21.0;0.0;20.0;;vacuno|asado|tira|costilla|carne;0.0
+vacuno-asado-tira-horno;Carbohidrato;Asado de Tira;Horno;g;150;258.0;20.0;0.0;19.0;;vacuno|asado|tira|costilla|carne;0.0
+vacuno-tapapecho-crudo;Carbohidrato;Tapapecho;Crudo;g;150;210.0;19.0;0.0;14.0;;vacuno|tapapecho|carne;0.0
+vacuno-tapapecho-olla;Carbohidrato;Tapapecho;Olla;g;150;200.0;18.0;0.0;13.0;;vacuno|tapapecho|carne;0.0
+vacuno-tapapecho-horno;Carbohidrato;Tapapecho;Horno;g;150;215.0;19.0;0.0;14.0;;vacuno|tapapecho|carne;0.0
+vacuno-sobrecostilla-crudo;Carbohidrato;Sobrecostilla;Crudo;g;150;220.0;20.0;0.0;15.0;;vacuno|sobrecostilla|carne;0.0
+vacuno-sobrecostilla-parrilla;Carbohidrato;Sobrecostilla;Parrilla;g;150;235.0;21.0;0.0;16.0;;vacuno|sobrecostilla|carne;0.0
+vacuno-sobrecostilla-horno;Carbohidrato;Sobrecostilla;Horno;g;150;228.0;21.0;0.0;15.0;;vacuno|sobrecostilla|carne;0.0
+vacuno-huachalomo-crudo;Carbohidrato;Huachalomo;Crudo;g;150;200.0;21.0;0.0;12.0;;vacuno|huachalomo|carne;0.0
+vacuno-huachalomo-plancha;Carbohidrato;Huachalomo;Plancha;g;150;212.0;22.0;0.0;13.0;;vacuno|huachalomo|carne;0.0
+vacuno-huachalomo-parrilla;Carbohidrato;Huachalomo;Parrilla;g;150;218.0;23.0;0.0;13.0;;vacuno|huachalomo|carne;0.0
+vacuno-osobuco-crudo;Carbohidrato;Osobuco;Crudo;g;200;180.0;18.0;0.0;11.0;;vacuno|osobuco|carne;0.0
+vacuno-osobuco-olla;Carbohidrato;Osobuco;Olla;g;200;170.0;17.0;0.0;10.0;;vacuno|osobuco|carne;0.0
+vacuno-punta-ganso-crudo;Carbohidrato;Punta de Ganso;Crudo;g;150;190.0;20.0;0.0;12.0;;vacuno|punta|ganso|carne;0.0
+vacuno-punta-ganso-horno;Carbohidrato;Punta de Ganso;Horno;g;150;198.0;21.0;0.0;12.0;;vacuno|punta|ganso|carne;0.0
+vacuno-punta-ganso-olla;Carbohidrato;Punta de Ganso;Olla;g;150;185.0;20.0;0.0;11.0;;vacuno|punta|ganso|carne;0.0
+vacuno-molida-crudo;Carbohidrato;Carne Molida;Crudo;g;100;176.0;20.0;0.0;10.0;;vacuno|carne|molida;0.0
+vacuno-molida-sarten;Carbohidrato;Carne Molida;Sartén;g;100;188.0;21.0;0.0;11.0;;vacuno|carne|molida;0.0
+vacuno-molida-horno;Carbohidrato;Carne Molida;Horno;g;100;182.0;21.0;0.0;10.0;;vacuno|carne|molida;0.0
+vacuno-escalopa-crudo;Carbohidrato;Escalopa;Crudo;g;150;150.0;20.0;8.0;6.0;;vacuno|escalopa|milanesa|apanado;0.0
+vacuno-escalopa-frito;Carbohidrato;Escalopa;Frito;g;150;240.0;20.0;12.0;12.0;;vacuno|escalopa|milanesa|apanado;0.0
+vacuno-carne-mechada;Carbohidrato;Carne Mechada;Olla;porcion;150;215.0;24.0;2.0;12.0;vacuno,cebolla,ajo;vacuno|carne|mechada;0.0
+vacuno-charqui;Carbohidrato;Charqui;Seco;porcion;40;229.0;33.2;11.1;7.3;;charqui|carne|seca|vacuno;0.0
+vacuno-arrollado-huaso;Carbohidrato;Arrollado Huaso;Estándar;porcion;80;280.0;18.0;2.0;22.0;vacuno,ajo,especias;arrollado|huaso|vacuno|fiambre;0.0
+cerdo-lomo-crudo;Prote�na;Lomo;Crudo;g;150;143.0;26.0;0.0;4.0;;cerdo|lomo|chancho;0.0
+cerdo-lomo-plancha;Prote�na;Lomo;Plancha;g;150;152.0;27.0;0.0;4.0;;cerdo|lomo|chancho;0.0
+cerdo-lomo-horno;Prote�na;Lomo;Horno;g;150;148.0;27.0;0.0;4.0;;cerdo|lomo|chancho;0.0
+cerdo-chuleta-crudo;Prote�na;Chuleta;Crudo;g;150;231.0;25.0;0.0;14.0;;cerdo|chuleta|chancho;0.0
+cerdo-chuleta-plancha;Prote�na;Chuleta;Plancha;g;150;245.0;26.0;0.0;15.0;;cerdo|chuleta|chancho;0.0
+cerdo-chuleta-horno;Prote�na;Chuleta;Horno;g;150;240.0;26.0;0.0;14.0;;cerdo|chuleta|chancho;0.0
+cerdo-chuleta-parrilla;Prote�na;Chuleta;Parrilla;g;150;250.0;27.0;0.0;15.0;;cerdo|chuleta|chancho;0.0
+cerdo-costillar-crudo;Prote�na;Costillar;Crudo;g;200;290.0;18.0;0.0;24.0;;cerdo|costillar|chancho;0.0
+cerdo-costillar-horno;Prote�na;Costillar;Horno;g;200;305.0;20.0;0.0;25.0;;cerdo|costillar|chancho;0.0
+cerdo-costillar-parrilla;Prote�na;Costillar;Parrilla;g;200;315.0;21.0;0.0;25.0;;cerdo|costillar|chancho;0.0
+cerdo-costillas-bbq;Prote�na;Costillas BBQ;Horno;porcion;200;290.0;22.0;8.0;19.0;cerdo,salsa bbq,ajo;costillas|bbq|cerdo;0.0
+cerdo-pernil-crudo;Prote�na;Pernil;Crudo;g;150;240.0;22.0;0.0;17.0;;cerdo|pernil|chancho;0.0
+cerdo-pernil-horno;Prote�na;Pernil;Horno;g;150;255.0;23.0;0.0;18.0;;cerdo|pernil|chancho;0.0
+cerdo-tocino-frito;Prote�na;Tocino;Frito;porcion;35;540.0;12.0;1.0;52.0;;tocino|panceta|bacon|cerdo;0.0
+pollo-pechuga-crudo;Carbohidrato;Pechuga;Crudo;g;120;120.0;22.0;0.0;2.0;;pollo|pechuga;0.0
+pollo-pechuga-plancha;Carbohidrato;Pechuga;Plancha;g;120;165.0;31.0;0.0;4.0;;pollo|pechuga;0.0
+pollo-pechuga-horno;Carbohidrato;Pechuga;Horno;g;120;155.0;30.0;0.0;3.0;;pollo|pechuga;0.0
+pollo-pechuga-vapor;Carbohidrato;Pechuga;Vapor;g;120;145.0;28.0;0.0;3.0;;pollo|pechuga;0.0
+pollo-pechuga-frito;Carbohidrato;Pechuga;Frito;g;120;220.0;25.0;8.0;10.0;;pollo|pechuga|frito;0.0
+pollo-muslo-crudo;Carbohidrato;Muslo;Crudo;g;120;170.0;22.0;0.0;9.0;;pollo|muslo|piel;0.0
+pollo-muslo-plancha;Carbohidrato;Muslo;Plancha;g;120;209.0;26.0;0.0;11.0;;pollo|muslo;0.0
+pollo-muslo-horno;Carbohidrato;Muslo;Horno;g;120;200.0;25.0;0.0;11.0;;pollo|muslo;0.0
+pollo-muslo-frito;Carbohidrato;Muslo;Frito;g;120;240.0;23.0;0.0;15.0;;pollo|muslo|frito;0.0
+pollo-entero-horno;Carbohidrato;Entero con Piel;Horno;g;200;239.0;27.0;0.0;14.0;;pollo|entero|piel;0.0
+pollo-entero-parrilla;Carbohidrato;Entero con Piel;Parrilla;g;200;250.0;28.0;0.0;15.0;;pollo|entero|piel;0.0
+pollo-apanado-frito;Carbohidrato;Apanado;Frito;porcion;150;250.0;18.0;12.0;14.0;pollo,pan rallado,huevo;pollo|apanado|escalopa|milanesa;0.0
+pollo-nuggets;Carbohidrato;Nuggets;Frito;porcion;100;270.0;14.0;16.0;16.0;pollo,almidón,pan rallado;nuggets|pollo;0.0
+pollo-broaster;Carbohidrato;Broaster;Frito;porcion;150;290.0;20.0;14.0;17.0;pollo,harina,especias;pollo|broaster|frito;0.0
+pavo-pechuga-crudo;Carbohidrato;Pechuga;Crudo;g;120;115.0;25.0;0.0;1.0;;pavo|pechuga;0.0
+pavo-pechuga-plancha;Carbohidrato;Pechuga;Plancha;g;120;135.0;29.0;0.0;1.0;;pavo|pechuga;0.0
+pavo-pechuga-horno;Carbohidrato;Pechuga;Horno;g;120;128.0;28.0;0.0;1.0;;pavo|pechuga;0.0
+pavo-pechuga-vapor;Carbohidrato;Pechuga;Vapor;g;120;120.0;27.0;0.0;1.0;;pavo|pechuga;0.0
+pavo-molido-crudo;Carbohidrato;Molido;Crudo;g;100;130.0;17.0;0.0;7.0;;pavo|molido;0.0
+pavo-molido-sarten;Carbohidrato;Molido;Sartén;g;100;150.0;19.0;0.0;8.0;;pavo|molido;0.0
+pavo-molido-horno;Carbohidrato;Molido;Horno;g;100;145.0;18.0;0.0;7.0;;pavo|molido;0.0
+pavo-jamon;Carbohidrato;Jamón;Estándar;porcion;40;110.0;17.0;2.0;4.0;;pavo|jamon|fiambre;0.0
+pavo-salchicha-plancha;Carbohidrato;Salchicha;Plancha;porcion;45;150.0;15.0;2.0;9.0;;pavo|salchicha;0.0
+pavo-navidad-horno;Carbohidrato;Entero;Horno;porcion;120;170.0;28.0;0.0;6.0;;pavo|navidad|entero;0.0
+pescado-salmon-crudo;Carbohidrato;Salmón;Crudo;g;150;180.0;18.0;0.0;11.0;;salmon|pescado;0.0
+pescado-salmon-plancha;Carbohidrato;Salmón;Plancha;g;150;208.0;20.0;0.0;13.0;;salmon|pescado;0.0
+pescado-salmon-horno;Carbohidrato;Salmón;Horno;g;150;200.0;19.0;0.0;12.0;;salmon|pescado;0.0
+pescado-salmon-vapor;Carbohidrato;Salmón;Vapor;g;150;190.0;19.0;0.0;11.0;;salmon|pescado;0.0
+pescado-salmon-ahumado;Carbohidrato;Salmón Ahumado;Estándar;porcion;50;117.0;18.0;0.0;4.0;;salmon|ahumado|pescado;0.0
+pescado-merluza-crudo;Carbohidrato;Merluza;Crudo;g;150;78.0;16.0;0.0;1.0;;merluza|pescado;0.0
+pescado-merluza-plancha;Carbohidrato;Merluza;Plancha;g;150;90.0;18.0;0.0;2.0;;merluza|pescado;0.0
+pescado-merluza-horno;Carbohidrato;Merluza;Horno;g;150;85.0;17.0;0.0;1.0;;merluza|pescado;0.0
+pescado-merluza-frito;Carbohidrato;Merluza;Frito;g;150;230.0;19.0;10.0;13.0;;merluza|frita|pescado;0.0
+pescado-reineta-crudo;Carbohidrato;Reineta;Crudo;g;150;90.0;19.0;0.0;2.0;;reineta|pescado;0.0
+pescado-reineta-plancha;Carbohidrato;Reineta;Plancha;g;150;105.0;22.0;0.0;2.0;;reineta|pescado;0.0
+pescado-reineta-horno;Carbohidrato;Reineta;Horno;g;150;100.0;21.0;0.0;2.0;;reineta|pescado;0.0
+pescado-congrio-crudo;Carbohidrato;Congrio;Crudo;g;150;78.0;16.0;0.0;1.0;;congrio|pescado;0.0
+pescado-congrio-plancha;Carbohidrato;Congrio;Plancha;g;150;90.0;18.0;0.0;2.0;;congrio|pescado;0.0
+pescado-congrio-horno;Carbohidrato;Congrio;Horno;g;150;85.0;17.0;0.0;2.0;;congrio|pescado;0.0
+pescado-corvina-crudo;Carbohidrato;Corvina;Crudo;g;150;90.0;18.0;0.0;2.0;;corvina|pescado;0.0
+pescado-corvina-plancha;Carbohidrato;Corvina;Plancha;g;150;105.0;21.0;0.0;2.0;;corvina|pescado;0.0
+pescado-trucha-crudo;Carbohidrato;Trucha;Crudo;g;150;130.0;19.0;0.0;6.0;;trucha|pescado;0.0
+pescado-trucha-plancha;Carbohidrato;Trucha;Plancha;g;150;148.0;21.0;0.0;7.0;;trucha|pescado;0.0
+pescado-trucha-horno;Carbohidrato;Trucha;Horno;g;150;142.0;20.0;0.0;7.0;;trucha|pescado;0.0
+pescado-albacora-crudo;Carbohidrato;Albacora;Crudo;g;150;120.0;21.0;0.0;4.0;;albacora|pez|espada|pescado;0.0
+pescado-albacora-plancha;Carbohidrato;Albacora;Plancha;g;150;140.0;24.0;0.0;5.0;;albacora|pez|espada|pescado;0.0
+pescado-atun-fresco-crudo;Carbohidrato;Atún Fresco;Crudo;g;150;160.0;26.0;0.0;6.0;;atun|fresco|pescado;0.0
+pescado-atun-fresco-plancha;Carbohidrato;Atún Fresco;Plancha;g;150;184.0;30.0;0.0;6.0;;atun|fresco|pescado;0.0
+pescado-atun-agua;Carbohidrato;Atún en Agua;Estándar;porcion;100;116.0;26.0;0.0;1.0;;atun|agua|lata|conserva;0.0
+pescado-atun-aceite;Carbohidrato;Atún en Aceite;Estándar;porcion;120;190.0;25.0;0.0;10.0;;atun|aceite|lata|conserva;0.0
+pescado-jurel-lata;Carbohidrato;Jurel en Lata;Estándar;porcion;120;120.0;22.0;0.0;4.0;;jurel|lata|conserva|pescado;0.0
+pescado-sardinas-lata;Carbohidrato;Sardinas en Lata;Estándar;porcion;120;200.0;24.0;0.0;12.0;;sardinas|lata|conserva|pescado;0.0
+pescado-surimi;Carbohidrato;Surimi;Estándar;porcion;100;95.0;8.0;15.0;1.0;;surimi|kanikama|kani;0.0
+mariscos-camaron-cocido;Carbohidrato;Camarón;Cocido;g;100;99.0;24.0;0.0;1.0;;camaron|mariscos;0.0
+mariscos-camaron-plancha;Carbohidrato;Camarón;Plancha;g;100;105.0;25.0;0.0;1.0;;camaron|mariscos;0.0
+mariscos-choritos-cocido;Carbohidrato;Choritos;Cocido;porcion;150;86.0;12.0;4.0;2.0;;choritos|mejillon|mariscos;0.0
+mariscos-machas-parmesana;Carbohidrato;Machas;A la Parmesana;porcion;200;170.0;11.0;5.0;11.0;machas,mantequilla,parmesano,limón;machas|parmesana|mariscos;0.0
+mariscos-locos-cocido;Carbohidrato;Locos;Cocido;g;100;100.0;20.0;2.0;1.0;;locos|mariscos;0.0
+mariscos-ostiones-crudo;Carbohidrato;Ostiones;Crudo;g;100;80.0;15.0;3.0;1.0;;ostiones|vieiras|mariscos;0.0
+mariscos-ostiones-plancha;Carbohidrato;Ostiones;Plancha;g;100;90.0;16.0;3.0;1.0;;ostiones|mariscos;0.0
+mariscos-ostiones-gratinado;Carbohidrato;Ostiones;Gratinado;g;100;140.0;14.0;5.0;7.0;;ostiones|gratinado|mariscos;0.0
+mariscos-pulpo-cocido;Carbohidrato;Pulpo;Cocido;g;100;82.0;15.0;2.0;1.0;;pulpo|mariscos;0.0
+mariscos-pulpo-plancha;Carbohidrato;Pulpo;Plancha;g;100;90.0;16.0;2.0;2.0;;pulpo|mariscos;0.0
+mariscos-piure;Carbohidrato;Piure;Estándar;porcion;50;80.0;12.0;4.0;2.0;;piure|mariscos|erizo;0.0
+huevo-entero-duro;Grasa/Prote�na;Entero;Duro;porcion;50;156.0;12.0;2.0;10.0;;huevo|duro|entero;0.0
+huevo-entero-frito;Grasa/Prote�na;Entero;Frito;porcion;60;196.0;14.0;1.0;15.0;;huevo|frito;0.0
+huevo-entero-revuelto;Grasa/Prote�na;Entero;Revuelto;porcion;60;155.0;11.0;2.0;12.0;;huevo|revuelto;0.0
+huevo-entero-pochado;Grasa/Prote�na;Entero;Pochado;porcion;50;148.0;12.0;1.0;10.0;;huevo|pochado|escalfado;0.0
+huevo-clara-crudo;Grasa/Prote�na;Clara;Crudo;porcion;33;52.0;12.0;0.0;0.0;;huevo|clara;0.0
+huevo-omelette;Grasa/Prote�na;Omelette;Plancha;porcion;120;155.0;11.0;1.0;12.0;huevo,aceite;omelette|tortilla|huevo;0.0
+embutido-chorizo-plancha;Grasa/Prote�na;Chorizo;Plancha;porcion;60;300.0;16.0;2.0;26.0;;chorizo|choripan|embutido;0.0
+embutido-longaniza-plancha;Grasa/Prote�na;Longaniza;Plancha;porcion;80;350.0;15.0;2.0;31.0;;longaniza|embutido;0.0
+embutido-vienesa-plancha;Grasa/Prote�na;Vienesa;Plancha;porcion;50;290.0;11.0;3.0;26.0;;vienesa|salchicha|completo|embutido;0.0
+embutido-jamon-pierna;Grasa/Prote�na;Jamón de Pierna;Estándar;porcion;40;145.0;19.0;1.0;7.0;;jamon|pierna|cerdo|embutido;0.0
+embutido-mortadela;Grasa/Prote�na;Mortadela;Estándar;porcion;40;310.0;12.0;3.0;28.0;;mortadela|fiambre|embutido;0.0
+embutido-prieta-plancha;Grasa/Prote�na;Prieta;Plancha;porcion;120;380.0;15.0;2.0;35.0;;prieta|morcilla|embutido;0.0
+embutido-salchicha-pavo;Grasa/Prote�na;Salchicha de Pavo;Plancha;porcion;45;150.0;15.0;2.0;9.0;;salchicha|pavo|embutido;0.0
+vegetal-tofu-crudo;Carbohidrato;Tofu Firme;Crudo;g;100;144.0;17.0;3.0;8.0;;tofu|firme|vegetal|soya;0.0
+vegetal-tofu-plancha;Carbohidrato;Tofu Firme;Plancha;g;100;155.0;18.0;3.0;9.0;;tofu|plancha|vegetal;0.0
+vegetal-tofu-horno;Carbohidrato;Tofu Firme;Horno;g;100;150.0;18.0;3.0;8.0;;tofu|horno|vegetal;0.0
+vegetal-soya-texturizada;Carbohidrato;Soya Texturizada;Hidratada;g;100;100.0;15.0;6.0;1.0;;soya|texturizada|carne|vegetal;0.0
+vegetal-soya-sarten;Carbohidrato;Soya Texturizada;Sartén;g;100;110.0;16.0;6.0;2.0;;soya|texturizada|vegetal|sarten;0.0
+vegetal-edamame;Carbohidrato;Edamame;Cocido;porcion;100;121.0;12.0;9.0;5.0;;edamame|soja|soya;0.0
+vegetal-whey;Carbohidrato;Whey Protein;Estándar;porcion;30;400.0;80.0;10.0;6.7;;whey|protein|proteina|suplemento;0.0
+vegetal-proteina-vegana;Carbohidrato;Proteína Vegana;Estándar;porcion;30;367.0;66.7;16.7;6.7;;proteina|vegana|suplemento|vegetal;0.0
+lacteo-leche-entera;Grasa/Prote�na;Leche Entera;Estándar;g;200;61.0;3.0;5.0;3.0;;leche|entera;0.0
+lacteo-leche-descremada;Grasa/Prote�na;Leche Descremada;Estándar;g;200;34.0;3.0;5.0;0.0;;leche|descremada;0.0
+lacteo-leche-semidescremada;Grasa/Prote�na;Leche Semidescremada;Estándar;g;200;47.0;3.0;5.0;2.0;;leche|semidescremada|semi;0.0
+lacteo-leche-sin-lactosa;Grasa/Prote�na;Leche Sin Lactosa;Estándar;g;200;42.0;3.0;5.0;1.5;;leche|lactosa|deslactosada;0.0
+lacteo-leche-almendras;Grasa/Prote�na;Leche de Almendras;Estándar;g;200;17.0;0.6;1.0;1.2;;leche|almendras|vegetal;0.0
+lacteo-leche-soya;Grasa/Prote�na;Leche de Soya;Estándar;g;200;43.0;3.3;5.0;1.8;;leche|soya|vegetal;0.0
+lacteo-leche-cultivada;Grasa/Prote�na;Leche Cultivada;Estándar;porcion;200;70.0;3.0;8.0;3.0;;leche|cultivada;0.0
+lacteo-kefir;Grasa/Prote�na;Kéfir;Estándar;porcion;200;55.0;3.3;4.5;2.5;;kefir|leche;0.0
+lacteo-leche-condensada;Grasa/Prote�na;Leche Condensada;Estándar;porcion;20;320.0;8.0;55.0;8.0;;leche|condensada;0.0
+lacteo-manjar;Grasa/Prote�na;Manjar;Estándar;porcion;20;315.0;6.0;55.0;7.0;;manjar|dulce|leche;0.0
+lacteo-yogur-natural;Grasa/Prote�na;Yogur Natural;Estándar;porcion;125;61.0;3.5;7.0;3.0;;yogur|natural;0.0
+lacteo-yogur-griego-natural;Grasa/Prote�na;Yogur Griego Natural;Estándar;porcion;100;97.0;9.0;4.0;5.0;;yogur|griego|natural;0.0
+lacteo-yogur-griego-light;Grasa/Prote�na;Yogur Griego Light;Estándar;porcion;100;59.0;10.0;4.0;0.0;;yogur|griego|light;0.0
+lacteo-yogur-proteico;Grasa/Prote�na;Yogur Proteico;Estándar;porcion;150;60.0;10.0;6.0;0.0;;yogur|proteico|protein;0.0
+lacteo-yogur-descremado;Grasa/Prote�na;Yogur Descremado;Estándar;porcion;125;42.0;4.0;6.0;0.0;;yogur|descremado|light;0.0
+lacteo-yogur-batido;Grasa/Prote�na;Yogur Batido con Sabor;Estándar;porcion;125;85.0;3.0;14.0;2.0;;yogur|batido|sabor;0.0
+lacteo-yogur-granola;Grasa/Prote�na;Yogur con Granola;Estándar;porcion;180;130.0;5.0;20.0;3.0;;yogur|granola|parfait;0.0
+lacteo-yogur-griego-frutas;Grasa/Prote�na;Yogur Griego con Frutas;Estándar;porcion;150;110.0;8.0;12.0;3.0;;yogur|griego|frutas;0.0
+lacteo-queso-fresco;Grasa/Prote�na;Queso Fresco;Estándar;g;100;174.0;12.0;3.0;13.0;;queso|fresco;0.0
+lacteo-quesillo;Grasa/Prote�na;Quesillo;Estándar;porcion;80;110.0;14.0;3.0;4.0;;quesillo|queso;0.0
+lacteo-queso-chanco;Grasa/Prote�na;Queso Chanco;Estándar;porcion;25;360.0;24.0;1.0;29.0;;queso|chanco;0.0
+lacteo-queso-mantecoso;Grasa/Prote�na;Queso Mantecoso;Estándar;porcion;25;350.0;24.0;2.0;28.0;;queso|mantecoso;0.0
+lacteo-queso-gouda;Grasa/Prote�na;Queso Gouda;Estándar;porcion;20;375.0;25.0;0.0;30.0;;queso|gouda;0.0
+lacteo-queso-cheddar;Grasa/Prote�na;Queso Cheddar;Estándar;porcion;20;403.0;25.0;1.3;35.0;;queso|cheddar;0.0
+lacteo-queso-mozzarella;Grasa/Prote�na;Queso Mozzarella;Estándar;porcion;50;280.0;28.0;3.0;17.0;;queso|mozzarella;0.0
+lacteo-queso-parmesano;Grasa/Prote�na;Queso Parmesano;Estándar;porcion;10;431.0;38.0;4.0;29.0;;queso|parmesano|rallado;0.0
+lacteo-queso-cottage;Grasa/Prote�na;Queso Cottage;Estándar;g;100;98.0;11.0;3.0;4.0;;queso|cottage;0.0
+lacteo-queso-crema;Grasa/Prote�na;Queso Crema;Estándar;porcion;30;250.0;6.0;4.0;24.0;;queso|crema|philadelphia;0.0
+lacteo-queso-cabra;Grasa/Prote�na;Queso de Cabra;Estándar;porcion;40;364.0;22.0;2.5;30.0;;queso|cabra;0.0
+lacteo-ricotta;Grasa/Prote�na;Ricotta;Estándar;g;100;174.0;11.0;3.0;13.0;;ricotta|requesón;0.0
+lacteo-requeson;Grasa/Prote�na;Requesón;Estándar;g;100;110.0;11.0;4.0;5.0;;requeson|ricotta;0.0
+lacteo-crema;Grasa/Prote�na;Crema;Estándar;porcion;15;290.0;2.0;3.0;30.0;;crema|nata;0.0
+carbo-arroz-blanco;Carbohidrato;Arroz Blanco;Cocido;g;150;130.0;3.0;28.0;0.0;;arroz|blanco|cocido;0.0
+carbo-arroz-integral;Carbohidrato;Arroz Integral;Cocido;g;150;112.0;3.0;24.0;1.0;;arroz|integral|cocido;0.0
+carbo-pasta-blanca;Carbohidrato;Pasta Blanca;Cocida;g;150;131.0;5.0;25.0;1.0;;pasta|cocida|fideos|tallarines;0.0
+carbo-pasta-integral;Carbohidrato;Pasta Integral;Cocida;g;150;124.0;5.0;25.0;1.0;;pasta|integral|cocida;0.0
+carbo-avena-seca;Carbohidrato;Avena;Hojuelas Seca;g;40;379.0;13.0;67.0;7.0;;avena|hojuelas|seca;0.0
+carbo-avena-cocida;Carbohidrato;Avena;Cocida;g;150;68.0;2.0;12.0;1.0;;avena|cocida|porridge;0.0
+carbo-quinoa;Carbohidrato;Quinoa;Cocida;g;150;120.0;4.0;21.0;2.0;;quinoa|cocida;0.0
+carbo-cuscus;Carbohidrato;Cuscús;Cocido;g;150;112.0;4.0;23.0;0.0;;cuscus|couscous|cocido;0.0
+carbo-lentejas;Carbohidrato;Lentejas;Cocidas;g;150;116.0;9.0;20.0;0.0;;lentejas|cocidas|legumbre;0.0
+carbo-porotos-negros;Carbohidrato;Porotos Negros;Cocidos;g;150;132.0;9.0;24.0;0.5;;porotos|negros|frijoles|legumbre;0.0
+carbo-porotos-blancos;Carbohidrato;Porotos Blancos;Cocidos;g;150;127.0;9.0;22.0;1.0;;porotos|blancos|frijoles|legumbre;0.0
+carbo-garbanzos;Carbohidrato;Garbanzos;Cocidos;g;150;164.0;9.0;27.0;3.0;;garbanzos|cocidos|legumbre;0.0
+carbo-arvejas;Carbohidrato;Arvejas;Cocidas;g;150;84.0;5.0;15.0;0.0;;arvejas|cocidas|legumbre;0.0
+carbo-habas;Carbohidrato;Habas;Cocidas;g;150;110.0;8.0;18.0;1.0;;habas|cocidas|legumbre;0.0
+carbo-mote;Carbohidrato;Mote;Cocido;g;150;120.0;2.0;26.0;0.0;;mote|cocido|trigo;0.0
+carbo-polenta;Carbohidrato;Polenta;Cocida;g;200;85.0;2.0;18.0;0.4;;polenta|cocida|maiz;0.0
+carbo-semola;Carbohidrato;Sémola;Cocida;g;200;100.0;3.0;21.0;0.0;;semola|cocida;0.0
+carbo-papa-cocida;Carbohidrato;Papa;Cocida;g;150;87.0;2.0;20.0;0.0;;papa|cocida;0.0
+carbo-papa-asada;Carbohidrato;Papa;Asada al Horno;g;150;93.0;2.5;21.0;0.1;;papa|asada|horno;0.0
+carbo-papas-fritas;Carbohidrato;Papa;Frita;g;150;312.0;3.0;41.0;15.0;;papas|fritas|frita;0.0
+carbo-camote;Carbohidrato;Camote;Cocido;g;150;86.0;2.0;20.0;0.0;;camote|batata|cocido;0.0
+carbo-choclo-cocido;Carbohidrato;Choclo;Cocido;porcion;100;96.0;3.0;21.0;1.0;;choclo|cocido|maiz;0.0
+carbo-pure-papas;Carbohidrato;Puré de Papas;Estándar;porcion;200;90.0;2.0;14.0;3.0;papa,mantequilla,leche;pure|papas;0.0
+carbo-pan-marraqueta;Carbohidrato;Pan Marraqueta;Estándar;porcion;100;280.0;9.0;56.0;1.0;;marraqueta|pan;0.0
+carbo-pan-hallulla;Carbohidrato;Pan Hallulla;Estándar;porcion;100;320.0;8.0;52.0;9.0;;hallulla|pan;0.0
+carbo-pan-amasado;Carbohidrato;Pan Amasado;Estándar;porcion;90;290.0;8.0;55.0;4.0;;pan|amasado;0.0
+carbo-pan-blanco-rebanada;Carbohidrato;Pan Blanco;Rebanada;porcion;30;263.0;10.0;50.0;3.3;;pan|blanco|rebanada|molde;0.0
+carbo-pan-integral-rebanada;Carbohidrato;Pan Integral;Rebanada;porcion;35;229.0;11.4;42.9;2.9;;pan|integral|rebanada;0.0
+carbo-pan-molde-integral;Carbohidrato;Pan Molde Integral;Rebanada;porcion;28;250.0;10.7;42.9;3.6;;pan|molde|integral|rebanada;0.0
+carbo-pan-pita;Carbohidrato;Pan Pita;Estándar;porcion;60;275.0;9.0;55.0;1.0;;pan|pita|arabe;0.0
+carbo-pan-completo;Carbohidrato;Pan de Completo;Estándar;porcion;70;280.0;8.0;50.0;5.0;;pan|completo|hotdog;0.0
+carbo-pan-hamburguesa;Carbohidrato;Pan de Hamburguesa;Estándar;porcion;70;270.0;9.0;48.0;4.0;;pan|hamburguesa;0.0
+carbo-bagel;Carbohidrato;Bagel;Estándar;porcion;95;250.0;10.0;49.0;1.5;;bagel|pan;0.0
+carbo-croissant;Carbohidrato;Croissant;Estándar;porcion;60;406.0;8.0;45.0;21.0;;croissant|medialuna;0.0
+carbo-sopaipilla;Carbohidrato;Sopaipilla;Frita;porcion;45;290.0;5.0;40.0;12.0;harina,zapallo,aceite;sopaipilla|frita;0.0
+carbo-pancake;Carbohidrato;Pancake;Estándar;porcion;40;215.0;5.0;27.5;10.0;harina,leche,huevo;pancake;0.0
+carbo-waffle;Carbohidrato;Waffle;Estándar;porcion;75;290.0;7.0;33.0;14.0;harina,huevo,leche;waffle;0.0
+carbo-tostada-francesa;Carbohidrato;Tostada Francesa;Estándar;porcion;80;215.0;7.0;25.0;9.0;pan,huevo,leche;tostada|francesa;0.0
+carbo-harina-tostada;Carbohidrato;Harina Tostada;Estándar;porcion;15;380.0;11.0;70.0;5.0;;harina|tostada|ulpo;0.0
+carbo-arepa;Carbohidrato;Arepa;Estándar;porcion;100;220.0;4.0;46.0;2.0;harina de maíz;arepa|maiz;0.0
+carbo-tortilla-maiz;Carbohidrato;Tortilla de Maíz;Estándar;porcion;30;218.0;6.0;45.0;3.0;;tortilla|maiz;0.0
+carbo-tortilla-trigo;Carbohidrato;Tortilla de Trigo;Estándar;porcion;40;325.0;7.5;55.0;7.5;;tortilla|trigo;0.0
+carbo-galleta-agua;Carbohidrato;Galleta de Agua;Estándar;porcion;30;420.0;9.0;72.0;11.0;;galleta|agua|cracker;0.0
+carbo-galletas-arroz;Carbohidrato;Galletas de Arroz;Estándar;porcion;18;389.0;5.6;83.3;0.0;;galletas|arroz;0.0
+carbo-galletas-soda;Carbohidrato;Galletas de Soda;Estándar;porcion;28;420.0;9.0;70.0;12.0;;galletas|soda|cracker;0.0
+carbo-galletas-integrales;Carbohidrato;Galletas Integrales;Estándar;porcion;30;400.0;6.7;60.0;16.7;;galletas|integrales;0.0
+carbo-barra-cereal;Carbohidrato;Barra de Cereal;Estándar;porcion;30;433.0;6.7;73.3;13.3;;barra|cereal;0.0
+carbo-granola;Carbohidrato;Granola;Estándar;g;50;471.0;10.0;64.0;20.0;;granola;0.0
+carbo-cereales-leche;Carbohidrato;Cereales con Leche;Estándar;porcion;200;110.0;3.0;20.0;2.0;cereales,leche;cereales|leche;0.0
+carbo-hummus;Carbohidrato;Hummus;Estándar;g;100;166.0;8.0;14.0;10.0;garbanzos,tahini,limón,ajo;hummus|garbanzo;0.0
+verdura-lechuga;Fibra/Micronutriente;Lechuga;Cruda;g;70;14.0;1.4;2.9;0.0;;lechuga|ensalada;0.0
+verdura-tomate;Fibra/Micronutriente;Tomate;Crudo;g;100;18.0;1.0;4.0;0.0;;tomate;0.0
+verdura-cebolla;Fibra/Micronutriente;Cebolla;Cruda;g;100;40.0;1.0;9.0;0.0;;cebolla;0.0
+verdura-zanahoria;Fibra/Micronutriente;Zanahoria;Cruda;g;100;41.0;1.0;10.0;0.0;;zanahoria;0.0
+verdura-espinaca-cruda;Fibra/Micronutriente;Espinaca;Cruda;g;100;23.0;3.0;4.0;0.0;;espinaca;0.0
+verdura-espinaca-cocida;Fibra/Micronutriente;Espinaca;Cocida;g;100;20.0;1.9;4.0;0.1;;espinaca|cocida;0.0
+verdura-acelga-cocida;Fibra/Micronutriente;Acelga;Cocida;g;100;20.0;1.9;4.0;0.1;;acelga|cocida;0.0
+verdura-brocoli-crudo;Fibra/Micronutriente;Brócoli;Crudo;g;100;34.0;2.8;7.0;0.0;;brocoli|crudo;0.0
+verdura-brocoli-cocido;Fibra/Micronutriente;Brócoli;Cocido;g;100;35.0;2.0;7.0;0.0;;brocoli|cocido;0.0
+verdura-brocoli-vapor;Fibra/Micronutriente;Brócoli;Vapor;g;100;33.0;2.5;7.0;0.0;;brocoli|vapor;0.0
+verdura-coliflor-cruda;Fibra/Micronutriente;Coliflor;Cruda;g;100;25.0;2.0;5.0;0.3;;coliflor|cruda;0.0
+verdura-coliflor-cocida;Fibra/Micronutriente;Coliflor;Cocida;g;100;25.0;2.0;5.0;0.3;;coliflor|cocida;0.0
+verdura-champinones-crudo;Fibra/Micronutriente;Champiñones;Crudos;g;100;22.0;3.0;3.0;0.0;;champinones|hongos;0.0
+verdura-champinones-salteado;Fibra/Micronutriente;Champiñones;Salteados;g;100;35.0;3.0;3.0;2.0;;champinones|salteados;0.0
+verdura-pimenton;Fibra/Micronutriente;Pimentón;Crudo;g;100;31.0;1.0;6.0;0.0;;pimenton|pimiento;0.0
+verdura-berenjena-asada;Fibra/Micronutriente;Berenjena;Asada;g;100;25.0;1.0;6.0;0.2;;berenjena|asada;0.0
+verdura-berenjena-salteada;Fibra/Micronutriente;Berenjena;Salteada;g;100;35.0;1.0;5.0;2.0;;berenjena|salteada;0.0
+verdura-zapallo-cocido;Fibra/Micronutriente;Zapallo;Cocido;g;100;26.0;1.0;6.5;0.1;;zapallo|cocido|calabaza;0.0
+verdura-zapallo-italiano;Fibra/Micronutriente;Zapallo Italiano;Crudo;g;100;17.0;1.0;3.0;0.0;;zapallo|italiano|zucchini;0.0
+verdura-betarraga-cocida;Fibra/Micronutriente;Betarraga;Cocida;g;100;43.0;1.6;10.0;0.2;;betarraga|remolacha|cocida;0.0
+verdura-pepino;Fibra/Micronutriente;Pepino;Crudo;g;100;15.0;1.0;4.0;0.0;;pepino;0.0
+verdura-arvejas-verdes;Fibra/Micronutriente;Arvejas Verdes;Cocidas;g;100;81.0;5.0;14.0;0.4;;arvejas|verdes;0.0
+verdura-poroto-verde-cocido;Fibra/Micronutriente;Poroto Verde;Cocido;g;100;31.0;1.8;7.0;0.2;;poroto|verde|ejote|cocido;0.0
+verdura-poroto-verde-salteado;Fibra/Micronutriente;Poroto Verde;Salteado;g;100;60.0;2.0;8.0;3.0;;poroto|verde|salteado;0.0
+verdura-kale;Fibra/Micronutriente;Kale;Crudo;g;70;35.0;2.9;4.0;1.5;;kale|col|rizada;0.0
+verdura-repollo;Fibra/Micronutriente;Repollo;Crudo;g;90;25.0;1.3;6.0;0.1;;repollo|col;0.0
+verdura-rucula;Fibra/Micronutriente;Rúcula;Cruda;g;40;25.0;2.6;4.0;0.7;;rucula;0.0
+verdura-palmitos;Fibra/Micronutriente;Palmitos;Estándar;g;100;28.0;2.5;4.0;0.5;;palmitos;0.0
+verdura-alcachofa-cocida;Fibra/Micronutriente;Alcachofa;Cocida;porcion;120;47.0;3.3;11.0;0.2;;alcachofa|cocida;0.0
+verdura-esparragos;Fibra/Micronutriente;Espárragos;Cocidos;g;100;20.0;2.2;4.0;0.1;;esparragos;0.0
+verdura-ajo;Fibra/Micronutriente;Ajo;Crudo;porcion;5;149.0;6.0;33.0;0.5;;ajo;0.0
+verdura-choclo-desgranado;Fibra/Micronutriente;Choclo Desgranado;Cocido;g;100;96.0;3.0;21.0;1.5;;choclo|desgranado|maiz;0.0
+verdura-cilantro;Fibra/Micronutriente;Cilantro;Fresco;g;10;23.0;2.1;3.7;0.5;;cilantro|hierba;0.0
+verdura-perejil;Fibra/Micronutriente;Perejil;Fresco;g;10;36.0;3.0;6.3;0.8;;perejil|hierba;0.0
+verdura-cebollin;Fibra/Micronutriente;Cebollín;Fresco;g;10;27.0;1.8;4.7;0.4;;cebollin|cebolla|verde|hierba;0.0
+verdura-puerro;Fibra/Micronutriente;Puerro;Cocido;g;100;31.0;0.8;7.6;0.3;;puerro|ajo|porro;0.0
+verdura-sopa-verduras;Fibra/Micronutriente;Sopa de Verduras;Cocida;porcion;250;26.0;0.8;4.8;0.4;verduras variadas;sopa|verduras;0.0
+verdura-salsa-tomate;Fibra/Micronutriente;Salsa de Tomate;Estándar;porcion;30;50.0;0.0;10.0;0.0;;salsa|tomate;0.0
+verdura-ensalada-chilena;Fibra/Micronutriente;Ensalada a la Chilena;Estándar;porcion;150;40.0;1.0;5.0;2.0;tomate,cebolla;ensalada|chilena;0.0
+fruta-manzana;Grasa/Prote�na;Manzana;Fresca;g;130;40.0;0.0;10.8;0.0;;manzana;0.0
+fruta-platano;Grasa/Prote�na;Plátano;Fresco;g;120;74.0;0.8;19.2;0.0;;platano|banana;0.0
+fruta-naranja;Grasa/Prote�na;Naranja;Fresca;g;130;36.0;0.8;9.2;0.0;;naranja;0.0
+fruta-pera;Grasa/Prote�na;Pera;Fresca;g;150;38.0;0.0;10.0;0.0;;pera;0.0
+fruta-durazno;Grasa/Prote�na;Durazno;Fresco;g;150;39.0;0.9;10.0;0.3;;durazno|melocoton;0.0
+fruta-uva;Grasa/Prote�na;Uva;Fresca;porcion;150;69.0;0.7;18.0;0.0;;uva|racimo;0.0
+fruta-kiwi;Grasa/Prote�na;Kiwi;Fresco;porcion;70;60.0;1.4;14.3;0.0;;kiwi;0.0
+fruta-sandia;Grasa/Prote�na;Sandía;Fresca;g;100;30.0;0.7;7.7;0.0;;sandia;0.0
+fruta-melon;Grasa/Prote�na;Melón;Fresco;g;160;34.0;0.8;8.0;0.2;;melon;0.0
+fruta-frutilla;Grasa/Prote�na;Frutilla;Fresca;g;150;33.0;0.7;8.0;0.0;;frutilla|fresa;0.0
+fruta-arandanos;Grasa/Prote�na;Arándanos;Frescos;porcion;148;57.0;0.7;14.2;0.0;;arandanos|berries;0.0
+fruta-frambuesa;Grasa/Prote�na;Frambuesa;Fresca;porcion;125;52.0;1.2;12.0;0.7;;frambuesa|berries;0.0
+fruta-palta;Grasa/Prote�na;Palta;Fresca;porcion;100;160.0;2.0;9.0;15.0;;palta|aguacate;0.0
+fruta-mango;Grasa/Prote�na;Mango;Fresco;g;165;60.0;0.6;15.2;0.6;;mango;0.0
+fruta-pina;Grasa/Prote�na;Piña;Fresca;g;165;50.0;0.6;13.3;0.0;;pina|anana;0.0
+fruta-papaya;Grasa/Prote�na;Papaya;Fresca;g;140;43.0;0.5;11.0;0.3;;papaya;0.0
+fruta-maracuya;Grasa/Prote�na;Maracuyá;Fresco;g;100;97.0;2.2;23.0;0.7;;maracuya|parchita;0.0
+fruta-pomelo;Grasa/Prote�na;Pomelo;Fresco;g;120;42.0;0.8;11.0;0.1;;pomelo|toronja;0.0
+fruta-granada;Grasa/Prote�na;Granada;Fresca;g;90;83.0;1.7;19.0;1.2;;granada;0.0
+fruta-mandarina;Grasa/Prote�na;Mandarina;Fresca;porcion;90;53.0;0.8;13.0;0.3;;mandarina;0.0
+fruta-limon;Grasa/Prote�na;Limón;Fresco;g;50;29.0;1.1;9.0;0.3;;limon;0.0
+fruta-lucuma;Grasa/Prote�na;Lúcuma;Fresca;g;100;99.0;1.5;25.0;0.4;;lucuma|fruta;0.0
+fruta-pepino-dulce;Grasa/Prote�na;Pepino Dulce;Fresco;g;100;26.0;0.5;6.2;0.2;;pepino|dulce|fruta;0.0
+fruta-ciruela;Grasa/Prote�na;Ciruela;Fresca;g;65;46.0;0.7;11.0;0.3;;ciruela;0.0
+fruta-cereza;Grasa/Prote�na;Cereza;Fresca;g;100;63.0;1.0;16.0;0.2;;cereza|guinda;0.0
+fruta-damasco;Grasa/Prote�na;Damasco;Fresco;g;40;48.0;1.4;11.0;0.4;;damasco|albaricoque;0.0
+fruta-caqui;Grasa/Prote�na;Caqui;Fresco;g;170;70.0;0.6;18.0;0.2;;caqui|persimon;0.0
+fruta-higo;Grasa/Prote�na;Higo;Fresco;g;100;74.0;0.8;19.0;0.3;;higo|breva;0.0
+fruta-chirimoya;Grasa/Prote�na;Chirimoya;Fresca;g;150;75.0;1.6;18.0;0.7;;chirimoya;0.0
+fruta-coco;Grasa/Prote�na;Coco;Pulpa;porcion;40;354.0;3.3;15.0;33.0;;coco|pulpa;0.0
+fruta-datiles;Grasa/Prote�na;Dátiles;Estándar;porcion;24;282.0;2.5;75.0;0.4;;datiles|datil;0.0
+fruta-pasas;Grasa/Prote�na;Pasas;Estándar;porcion;15;299.0;3.0;79.0;0.5;;pasas|uva|seca;0.0
+fruta-frutillas-deshidratadas;Grasa/Prote�na;Frutillas Deshidratadas;Estándar;porcion;30;375.0;1.0;90.0;1.0;;frutillas|deshidratadas;0.0
+fruta-jugo-naranja;Grasa/Prote�na;Jugo de Naranja;Natural;porcion;250;45.0;0.8;10.4;0.0;naranja;jugo|naranja|natural;0.0
+grasa-aceite-oliva;Grasa/Prote�na;Aceite de Oliva;Estándar;porcion;14;884.0;0.0;0.0;100.0;;aceite|oliva;0.0
+grasa-aceite-vegetal;Grasa/Prote�na;Aceite Vegetal;Estándar;porcion;14;884.0;0.0;0.0;100.0;;aceite|vegetal;0.0
+grasa-aceite-coco;Grasa/Prote�na;Aceite de Coco;Estándar;porcion;14;892.0;0.0;0.0;100.0;;aceite|coco;0.0
+grasa-mantequilla;Grasa/Prote�na;Mantequilla;Estándar;porcion;14;729.0;0.0;0.0;85.7;;mantequilla;0.0
+grasa-margarina;Grasa/Prote�na;Margarina;Estándar;porcion;5;717.0;0.0;0.0;80.0;;margarina;0.0
+grasa-mayonesa;Grasa/Prote�na;Mayonesa;Estándar;porcion;14;671.0;0.0;0.0;71.4;;mayonesa;0.0
+grasa-mayonesa-light;Grasa/Prote�na;Mayonesa Light;Estándar;porcion;14;350.0;0.0;7.1;35.7;;mayonesa|light;0.0
+grasa-ketchup;Grasa/Prote�na;Ketchup;Estándar;porcion;15;110.0;1.0;26.0;0.0;;ketchup|catsup;0.0
+grasa-mostaza;Grasa/Prote�na;Mostaza;Estándar;porcion;15;66.0;4.0;6.0;3.0;;mostaza;0.0
+grasa-mermelada;Grasa/Prote�na;Mermelada;Estándar;porcion;20;250.0;0.5;60.0;0.0;;mermelada;0.0
+grasa-miel;Grasa/Prote�na;Miel;Estándar;porcion;21;305.0;0.0;81.0;0.0;;miel;0.0
+grasa-azucar;Grasa/Prote�na;Azúcar;Estándar;porcion;5;400.0;0.0;100.0;0.0;;azucar;0.0
+grasa-aceitunas;Grasa/Prote�na;Aceitunas;Estándar;porcion;30;115.0;0.8;6.0;11.0;;aceitunas|aceituna;0.0
+grasa-pebre;Grasa/Prote�na;Pebre;Estándar;porcion;30;60.0;1.0;5.0;4.0;tomate,cilantro,cebolla;pebre|salsa;0.0
+grasa-salsa-soya;Grasa/Prote�na;Salsa de Soya;Estándar;porcion;15;60.0;6.7;6.7;0.0;;salsa|soya;0.0
+grasa-merken;Grasa/Prote�na;Merkén;Estándar;porcion;5;340.0;11.0;42.0;12.0;;merken|merkén|aji|condimento;0.0
+grasa-tahini;Grasa/Prote�na;Tahini;Estándar;porcion;15;595.0;17.0;21.0;53.0;;tahini|sesamo;0.0
+grasa-palta-molida;Grasa/Prote�na;Palta Molida;Estándar;porcion;60;160.0;2.0;9.0;15.0;palta;palta|molida|guacamole;0.0
+grasa-almendras;Grasa/Prote�na;Almendras;Estándar;porcion;28;586.0;21.4;21.4;50.0;;almendras|frutos|secos;0.0
+grasa-nueces;Grasa/Prote�na;Nueces;Estándar;porcion;28;661.0;14.3;14.3;64.3;;nueces|frutos|secos;0.0
+grasa-mani;Grasa/Prote�na;Maní;Estándar;porcion;28;575.0;25.0;17.9;50.0;;mani|frutos|secos;0.0
+grasa-mani-salado;Grasa/Prote�na;Maní Salado;Estándar;porcion;30;580.0;26.0;16.0;49.0;;mani|salado;0.0
+grasa-mani-confitado;Grasa/Prote�na;Maní Confitado;Estándar;porcion;30;480.0;12.0;55.0;24.0;;mani|confitado;0.0
+grasa-pistachos;Grasa/Prote�na;Pistachos;Estándar;porcion;30;562.0;20.0;28.0;45.0;;pistachos;0.0
+grasa-avellanas;Grasa/Prote�na;Avellanas;Estándar;porcion;28;628.0;15.0;17.0;61.0;;avellanas;0.0
+grasa-castanas-caju;Grasa/Prote�na;Castañas de Cajú;Estándar;porcion;30;553.0;18.0;30.0;44.0;;castanas|caju|anacardo;0.0
+grasa-frutos-secos-mix;Grasa/Prote�na;Frutos Secos Mix;Estándar;porcion;30;577.0;16.7;23.3;50.0;;frutos|secos|mix;0.0
+grasa-mantequilla-mani;Grasa/Prote�na;Mantequilla de Maní;Estándar;porcion;16;588.0;25.0;18.8;50.0;;mantequilla|mani;0.0
+grasa-mantequilla-almendras;Grasa/Prote�na;Mantequilla de Almendras;Estándar;porcion;16;614.0;21.0;19.0;56.0;;mantequilla|almendras;0.0
+grasa-semillas-chia;Grasa/Prote�na;Semillas de Chía;Estándar;porcion;12;483.0;16.7;41.7;33.3;;semillas|chia;0.0
+grasa-semillas-linaza;Grasa/Prote�na;Semillas de Linaza;Estándar;porcion;10;550.0;20.0;30.0;40.0;;semillas|linaza;0.0
+grasa-semillas-maravilla;Grasa/Prote�na;Semillas de Maravilla;Estándar;porcion;12;584.0;21.0;20.0;51.0;;semillas|maravilla|girasol;0.0
+grasa-semillas-zapallo;Grasa/Prote�na;Semillas de Zapallo;Estándar;porcion;12;559.0;30.0;11.0;49.0;;semillas|zapallo|pepa;0.0
+plato-cazuela-vacuno;Carbohidrato;Cazuela de Vacuno;Estándar;porcion;350;179.0;15.0;18.0;6.0;vacuno,papa,zapallo,choclo,arroz;cazuela|vacuno;0.0
+plato-cazuela-pollo;Carbohidrato;Cazuela de Pollo;Estándar;porcion;350;175.0;15.0;16.0;5.0;pollo,papa,zapallo,choclo,arroz;cazuela|pollo;0.0
+plato-porotos-con-rienda;Carbohidrato;Porotos con Rienda;Estándar;porcion;300;280.0;14.0;38.0;8.0;porotos,tallarines,longaniza,zapallo;porotos|rienda;0.0
+plato-porotos-granados;Carbohidrato;Porotos Granados;Estándar;porcion;300;420.0;24.0;72.0;6.0;porotos,choclo,zapallo,albahaca;porotos|granados|legumbre;0.0
+plato-pastel-choclo;Carbohidrato;Pastel de Choclo;Estándar;porcion;250;350.0;18.0;30.0;18.0;choclo,carne molida,cebolla,huevo,aceitunas;pastel|choclo;0.0
+plato-charquican;Carbohidrato;Charquicán;Estándar;porcion;300;201.0;12.0;22.0;8.0;charqui,papa,zapallo,maíz;charquican;0.0
+plato-humita;Carbohidrato;Humita;Estándar;porcion;150;160.0;4.0;22.0;6.0;choclo,cebolla,mantequilla;humita|choclo;0.0
+plato-empanada-pino-horneada;Carbohidrato;Empanada de Pino;Horneada;porcion;150;253.0;9.3;23.3;13.3;carne molida,cebolla,huevo,aceituna,pasa;empanada|pino|horneada;0.0
+plato-empanada-pino-frita;Carbohidrato;Empanada de Pino;Frita;porcion;150;300.0;8.0;25.0;17.0;carne molida,cebolla,huevo,aceituna,pasa;empanada|pino|frita;0.0
+plato-empanada-queso;Carbohidrato;Empanada de Queso;Frita;porcion;120;330.0;9.0;30.0;19.0;queso,masa;empanada|queso|frita;0.0
+plato-chorrillana;Carbohidrato;Chorrillana;Estándar;porcion;350;805.0;38.5;63.0;45.5;papas fritas,carne,cebolla,huevo;chorrillana;0.0
+plato-niños-envueltos;Carbohidrato;Niños Envueltos;Estándar;porcion;200;185.0;12.0;15.0;8.0;carne molida,arroz,zanahoria,hoja repollo;niños|envueltos|carne;0.0
+plato-estofado-vacuno;Carbohidrato;Estofado de Vacuno;Olla;porcion;350;311.5;28.0;35.0;17.5;vacuno,papa,zanahoria,cebolla,arveja;estofado|vacuno;0.0
+plato-bistec-papas;Carbohidrato;Bistec con Papas Fritas;Estándar;porcion;350;630.0;38.5;67.5;24.5;vacuno,papa;bistec|papas|fritas;0.0
+plato-crema-zapallo;Carbohidrato;Crema de Zapallo;Estándar;porcion;300;210.0;6.0;30.0;9.0;zapallo,cebolla,crema,caldo;crema|zapallo|sopa;0.0
+plato-tallarines-al-jugo;Carbohidrato;Tallarines al Jugo;Estándar;porcion;350;507.5;24.5;77.0;14.0;pasta,carne molida,tomate,cebolla;tallarines|jugo|pasta;0.0
+plato-caldo-vacuno;Carbohidrato;Caldo de Vacuno;Estándar;porcion;300;105.0;12.0;6.0;3.0;vacuno,cebolla,zanahoria,apio;caldo|vacuno|sopa;0.0
+plato-completo;Carbohidrato;Completo;Estándar;porcion;200;225.0;7.0;21.0;12.5;vienesa,pan,tomate,palta,mayonesa;completo|hotdog;0.0
+plato-chacarero;Carbohidrato;Chacarero;Estándar;porcion;250;240.0;14.0;26.0;9.0;vacuno,poroto verde,tomate,pan;chacarero|sandwich;0.0
+plato-churrasco;Carbohidrato;Churrasco;Estándar;porcion;220;260.0;15.0;24.0;11.0;vacuno,pan,tomate;churrasco|sandwich|barros|luco;0.0
+plato-ave-palta;Carbohidrato;Sándwich Ave Palta;Estándar;porcion;220;250.0;12.0;22.0;13.0;pollo,palta,pan;ave|palta|sandwich;0.0
+plato-hamburguesa-casera;Carbohidrato;Hamburguesa Casera;Estándar;porcion;180;194.0;12.2;15.6;8.9;carne molida,pan,lechuga,tomate;hamburguesa|casera;0.0
+plato-pizza;Carbohidrato;Pizza;Estándar;porcion;120;238.0;10.0;30.0;8.3;masa,salsa tomate,queso;pizza;0.0
+plato-sushi;Carbohidrato;Sushi Roll;Estándar;porcion;200;175.0;6.0;24.0;5.0;arroz,alga,pescado,palta;sushi|roll;0.0
+plato-risotto;Carbohidrato;Risotto;Estándar;porcion;250;170.0;4.0;25.0;6.0;arroz,caldo,vino,parmesano;risotto;0.0
+plato-risotto-champinon;Carbohidrato;Risotto de Champiñón;Estándar;porcion;250;165.0;5.0;24.0;6.0;arroz,champiñón,caldo,parmesano;risotto|champinon;0.0
+plato-lasana;Carbohidrato;Lasaña;Estándar;porcion;300;170.0;9.0;16.0;8.0;pasta,carne molida,bechamel,queso;lasana|lasagna|pasta;0.0
+plato-tallarines-bolonesa;Carbohidrato;Tallarines Bolognesa;Estándar;porcion;350;525.0;24.5;70.0;14.0;pasta,carne molida,tomate,cebolla;tallarines|bolonesa|bolognesa|pasta;0.0
+plato-arroz-con-huevo;Carbohidrato;Arroz con Huevo;Estándar;porcion;250;170.0;5.0;24.0;5.0;arroz,huevo,aceite;arroz|huevo;0.0
+plato-arroz-frito;Carbohidrato;Arroz Frito;Estándar;porcion;300;170.0;6.0;26.0;5.0;arroz,huevo,verduras,soya;arroz|frito|chaufa;0.0
+plato-fajitas-pollo;Carbohidrato;Fajitas de Pollo;Estándar;porcion;200;200.0;14.0;18.0;8.0;pollo,tortilla,pimiento,cebolla;fajitas|pollo;0.0
+plato-kebab-pollo;Carbohidrato;Kebab de Pollo;Estándar;porcion;250;215.0;15.0;18.0;9.0;pollo,pan pita,vegetales,salsa;kebab|pollo|shawarma;0.0
+plato-burrito;Carbohidrato;Burrito;Estándar;porcion;250;210.0;9.0;26.0;8.0;tortilla,frijoles,arroz,carne;burrito;0.0
+plato-tacos;Carbohidrato;Tacos;Estándar;porcion;180;189.0;10.0;15.6;8.9;tortilla,carne,cebolla,cilantro;tacos;0.0
+plato-falafel;Carbohidrato;Falafel;Frito;porcion;120;330.0;13.0;32.0;18.0;garbanzo,cebolla,ajo,especias;falafel|garbanzo;0.0
+plato-wrap-pollo;Carbohidrato;Wrap de Pollo;Estándar;porcion;200;160.0;12.0;15.0;6.0;pollo,tortilla,lechuga,tomate;wrap|pollo;0.0
+plato-omelette;Carbohidrato;Omelette;Plancha;porcion;120;155.0;11.0;1.0;12.0;huevo,aceite;omelette|tortilla|huevo;0.0
+plato-overnight-oats;Carbohidrato;Overnight Oats;Estándar;porcion;250;120.0;4.8;16.8;3.6;avena,leche,yogur,fruta;overnight|oats|avena;0.0
+plato-ensalada-cesar;Carbohidrato;Ensalada César;Estándar;porcion;200;140.0;6.0;5.0;11.0;lechuga,pollo,parmesano,crutones;ensalada|cesar;0.0
+plato-ensalada-rusa;Carbohidrato;Ensalada Rusa;Estándar;porcion;150;130.0;2.0;14.0;8.0;papa,zanahoria,arveja,mayonesa;ensalada|rusa|papa;0.0
+plato-ensalada-atun;Carbohidrato;Ensalada de Atún;Estándar;porcion;150;120.0;12.0;5.0;6.0;atún,lechuga,tomate;ensalada|atun;0.0
+plato-tabule;Carbohidrato;Tabule;Estándar;porcion;150;120.0;3.0;18.0;4.0;trigo,tomate,perejil,limón;tabule|ensalada;0.0
+plato-bowl-poke;Carbohidrato;Bowl de Poké;Estándar;porcion;350;451.0;28.0;50.0;14.0;arroz,salmón,palta,edamame,pepino;bowl|poke;0.0
+plato-sopa-pollo;Carbohidrato;Sopa de Pollo;Estándar;porcion;300;55.0;4.0;6.0;1.5;pollo,verduras,fideos;sopa|pollo|caldo;0.0
+plato-carbonada;Carbohidrato;Carbonada;Estándar;porcion;350;95.0;5.0;12.0;3.0;vacuno,papa,choclo,zanahoria;carbonada|sopa;0.0
+plato-paila-marina;Carbohidrato;Paila Marina;Estándar;porcion;350;90.0;9.0;6.0;3.0;mariscos variados,caldo;paila|marina|mariscos;0.0
+plato-machas-parmesana;Carbohidrato;Machas a la Parmesana;Estándar;porcion;200;170.0;11.0;5.0;11.0;machas,mantequilla,parmesano;machas|parmesana;0.0
+plato-chupe-mariscos;Carbohidrato;Chupe de Mariscos;Estándar;porcion;300;160.0;9.0;12.0;8.0;mariscos,leche,arroz,queso;chupe|mariscos;0.0
+plato-ramen;Carbohidrato;Ramen;Estándar;porcion;400;110.0;5.0;15.0;3.5;fideos,caldo,huevo,cerdo;ramen;0.0
+plato-lentejas-guisadas;Carbohidrato;Lentejas Guisadas;Estándar;porcion;300;130.0;8.0;20.0;2.0;lentejas,zanahoria,cebolla,ajo;lentejas|guisadas;0.0
+plato-pastel-papa;Carbohidrato;Pastel de Papa;Estándar;porcion;300;160.0;10.0;14.0;8.0;papa,carne molida,queso;pastel|papa;0.0
+plato-pollo-arvejado;Carbohidrato;Pollo Arvejado;Estándar;porcion;300;130.0;12.0;8.0;5.0;pollo,arveja,zanahoria,cebolla;pollo|arvejado;0.0
+plato-pollo-naranja;Carbohidrato;Pollo a la Naranja;Estándar;porcion;300;180.0;16.0;12.0;7.0;pollo,naranja,miel,soya;pollo|naranja;0.0
+plato-tomatican;Carbohidrato;Tomaticán;Estándar;porcion;300;110.0;7.0;10.0;5.0;choclo,tomate,carne,cebolla;tomatican;0.0
+plato-ajiaco;Carbohidrato;Ajiaco;Estándar;porcion;350;95.0;7.0;9.0;3.0;vacuno,papa,ají;ajiaco|sopa;0.0
+snack-sopaipilla-pasada;Carbohidrato;Sopaipilla Pasada;Estándar;porcion;60;260.0;4.0;45.0;8.0;harina,zapallo,chancaca;sopaipilla|pasada|chancaca;0.0
+snack-berlin;Carbohidrato;Berlín;Estándar;porcion;90;340.0;6.0;42.0;16.0;harina,manjar,azúcar;berlin|bomba;0.0
+snack-alfajor;Carbohidrato;Alfajor;Estándar;porcion;45;400.0;4.0;60.0;16.0;harina,manjar;alfajor|manjar;0.0
+snack-brownie;Carbohidrato;Brownie;Estándar;porcion;60;420.0;5.0;50.0;22.0;chocolate,harina,mantequilla,huevo;brownie|chocolate;0.0
+snack-churros;Carbohidrato;Churros;Estándar;porcion;40;350.0;5.0;45.0;17.0;harina,azúcar;churros|frito;0.0
+snack-kuchen;Carbohidrato;Kuchen;Estándar;porcion;120;280.0;5.0;38.0;12.0;harina,fruta,mantequilla;kuchen|torta;0.0
+snack-queque;Carbohidrato;Queque;Estándar;porcion;70;320.0;5.0;50.0;11.0;harina,huevo,azúcar;queque|bizcocho;0.0
+snack-pie-limon;Carbohidrato;Pie de Limón;Estándar;porcion;100;300.0;4.0;42.0;13.0;limón,galleta,crema;pie|limon|postre;0.0
+snack-tres-leches;Carbohidrato;Tres Leches;Estándar;porcion;120;260.0;5.0;35.0;11.0;harina,leche,crema,huevo;tres|leches|torta;0.0
+snack-mousse-chocolate;Carbohidrato;Mousse de Chocolate;Estándar;porcion;100;225.0;4.0;28.0;11.0;chocolate,crema,huevo;mousse|chocolate;0.0
+snack-flan;Carbohidrato;Flan;Estándar;porcion;120;145.0;4.0;22.0;4.0;leche,huevo,azúcar,caramelo;flan|postre;0.0
+snack-leche-asada;Carbohidrato;Leche Asada;Estándar;porcion;150;130.0;5.0;18.0;4.0;leche,huevo,azúcar,vainilla;leche|asada|postre;0.0
+snack-arroz-con-leche;Carbohidrato;Arroz con Leche;Estándar;porcion;200;100.0;3.0;18.0;2.0;arroz,leche,azúcar,canela;arroz|leche|postre;0.0
+snack-suspiro-limeno;Carbohidrato;Suspiro Limeño;Estándar;porcion;100;290.0;5.0;45.0;10.0;manjar,merengue,vino oporto;suspiro|limeno|postre;0.0
+snack-helado-vainilla;Carbohidrato;Helado de Vainilla;Estándar;porcion;100;200.0;3.5;24.0;11.0;leche,crema,azúcar,vainilla;helado|vainilla;0.0
+snack-helado-yogur;Carbohidrato;Helado de Yogur;Estándar;porcion;100;130.0;4.0;24.0;2.0;yogur,fruta,azúcar;helado|yogur|frozen;0.0
+snack-gelatina;Carbohidrato;Gelatina;Estándar;porcion;120;62.0;1.2;14.0;0.0;;gelatina|postre;0.0
+snack-empanada-manzana;Carbohidrato;Empanada de Manzana;Horneada;porcion;120;290.0;3.0;42.0;12.0;manzana,harina,azúcar;empanada|manzana|postre;0.0
+snack-picarones;Carbohidrato;Picarones;Fritos;porcion;90;230.0;3.0;42.0;6.0;harina,zapallo,chancaca;picarones|frito;0.0
+snack-cabritas;Carbohidrato;Cabritas;Estándar;porcion;15;354.0;3.7;74.0;4.5;;cabritas|popcorn|palomitas;0.0
+snack-chocolate-leche;Carbohidrato;Chocolate con Leche;Estándar;porcion;40;535.0;7.0;59.0;30.0;;chocolate|leche|barra;0.0
+snack-chocolate-negro;Carbohidrato;Chocolate Negro 70%;Estándar;porcion;30;567.0;6.7;43.3;40.0;;chocolate|negro|70;0.0
+snack-galleton-chips;Carbohidrato;Galleta con Chips;Estándar;porcion;50;470.0;6.0;62.0;22.0;;galleton|chips|cookie;0.0
+snack-ramitas-queso;Carbohidrato;Ramitas de Queso;Estándar;porcion;30;500.0;8.0;55.0;28.0;;ramitas|queso|snack;0.0
+snack-frutos-secos-mix;Carbohidrato;Frutos Secos Mix;Estándar;porcion;30;577.0;16.7;23.3;50.0;;frutos|secos|mix|nueces;0.0
+bebida-agua-mineral;Bebida ;Agua Mineral;Estándar;porcion;500;0.0;0.0;0.0;0.0;;agua|mineral;0.0
+bebida-agua-con-gas;Bebida;Agua con Gas;Estándar;porcion;250;0.0;0.0;0.0;0.0;;agua|gas|soda;0.0
+bebida-cafe-negro;Bebida;Café Negro;Estándar;porcion;200;1.0;0.0;0.0;0.0;;cafe|negro;0.0
+bebida-cafe-espresso;Bebida;Café Espresso;Estándar;porcion;30;2.0;0.1;0.0;0.0;;cafe|espresso;0.0
+bebida-cafe-cortado;Bebida;Café Cortado;Estándar;porcion;120;25.0;1.5;2.0;1.0;;cafe|cortado;0.0
+bebida-cafe-con-leche;Bebida;Café con Leche;Estándar;porcion;200;20.0;1.0;2.0;1.0;;cafe|leche;0.0
+bebida-latte;Bebida;Latte;Estándar;porcion;240;95.0;5.0;9.0;4.0;;latte|cafe;0.0
+bebida-cappuccino;Bebida;Cappuccino;Estándar;porcion;200;55.0;3.0;6.0;2.5;;cappuccino|cafe;0.0
+bebida-te-negro;Bebida;Té Negro;Estándar;porcion;200;1.0;0.0;0.0;0.0;;te|negro;0.0
+bebida-te-con-leche;Bebida;Té con Leche y Azúcar;Estándar;porcion;200;40.0;1.0;6.0;1.0;;te|leche|azucar|once;0.0
+bebida-te-helado;Bebida;Té Helado;Estándar;porcion;250;30.0;0.0;8.0;0.0;;te|helado|ice;0.0
+bebida-te-verde;Bebida;Té Verde;Estándar;porcion;200;1.0;0.0;0.0;0.0;;te|verde;0.0
+bebida-manzanilla;Bebida;Manzanilla;Estándar;porcion;200;2.0;0.0;0.4;0.0;;manzanilla|hierba|infusion;0.0
+bebida-boldo;Bebida;Boldo;Estándar;porcion;200;1.0;0.0;0.2;0.0;;boldo|hierba|infusion;0.0
+bebida-agua-hierbas;Bebida;Agua de Hierbas;Estándar;porcion;200;1.0;0.0;0.0;0.0;;agua|hierbas|hierba;0.0
+bebida-jugo-naranja;Bebida;Jugo de Naranja;Natural;porcion;250;45.0;0.8;10.4;0.0;;jugo|naranja;0.0
+bebida-jugo-manzana;Bebida;Jugo de Manzana;Estándar;porcion;200;46.0;0.1;11.0;0.0;;jugo|manzana;0.0
+bebida-jugo-durazno;Bebida;Jugo de Durazno;Estándar;porcion;200;50.0;0.3;12.0;0.0;;jugo|durazno|nectar;0.0
+bebida-jugo-zanahoria;Bebida;Jugo de Zanahoria;Estándar;porcion;200;40.0;0.9;9.0;0.1;;jugo|zanahoria;0.0
+bebida-jugo-pina;Bebida;Jugo de Piña;Estándar;porcion;200;53.0;0.4;13.0;0.1;;jugo|pina;0.0
+bebida-jugo-polvo;Bebida;Jugo en Polvo;Preparado;porcion;200;35.0;0.0;9.0;0.0;;jugo|polvo|zuko|livean;0.0
+bebida-smoothie-frutas;Bebida;Smoothie de Frutas;Estándar;porcion;300;60.0;1.3;12.7;0.7;frutas variadas;smoothie|frutas;0.0
+bebida-smoothie-verde;Bebida;Smoothie Verde;Estándar;porcion;300;55.0;1.5;11.0;0.5;espinaca,manzana,pepino,limón;smoothie|verde;0.0
+bebida-limonada;Bebida;Limonada;Estándar;porcion;250;40.0;0.1;10.0;0.0;;limonada|limon;0.0
+bebida-mote-huesillo;Bebida;Mote con Huesillo;Estándar;porcion;300;95.0;0.5;23.0;0.0;mote,durazno,chancaca;mote|huesillo;0.0
+bebida-leche-chocolate;Lacteo;Leche con Chocolate;Estándar;porcion;200;83.0;3.0;13.0;2.0;;leche|chocolate|milo|nesquik;0.0
+bebida-batido-proteina;Bebida;Batido de Proteína;Estándar;porcion;300;45.0;9.0;1.0;0.5;whey,agua;batido|proteina|shake|whey;0.0
+bebida-cola;Bebida;Bebida Cola;Estándar;porcion;350;42.0;0.0;11.0;0.0;;bebida|cola|cocacola|gaseosa;0.0
+bebida-cola-zero;Bebida;Bebida Cola Zero;Estándar;porcion;350;0.3;0.0;0.0;0.0;;bebida|cola|zero|light;0.0
+bebida-fantasia;Bebida;Bebida de Fantasía;Estándar;porcion;350;45.0;0.0;11.0;0.0;;bebida|fantasia|fanta|naranja;0.0
+bebida-deportiva;Bebida;Bebida Deportiva;Estándar;porcion;355;23.0;0.0;5.9;0.0;;bebida|deportiva|gatorade|isotonica;0.0
+bebida-energetica;Bebida;Bebida Energética;Estándar;porcion;250;45.0;0.0;11.0;0.0;;bebida|energetica|redbull|monster;0.0
+bebida-sprite;Bebida;Sprite / Lima Limón;Estándar;porcion;350;40.0;0.0;10.0;0.0;;sprite|lima|limon|gaseosa;0.0
+bebida-malta;Bebida Alcoh�lica ;Malta;Estándar;porcion;330;55.0;0.4;13.0;0.0;;malta|bebida;0.0
+bebida-cerveza;Bebida Alcoh�lica ;Cerveza;Estándar;porcion;355;43.0;0.6;3.7;0.0;;cerveza|beer;3.2
+bebida-vino-tinto;Bebida Alcoh�lica ;Vino Tinto;Estándar;porcion;150;83.0;0.0;2.7;0.0;;vino|tinto;10.3
+bebida-vino-blanco;Bebida Alcoh�lica ;Vino Blanco;Estándar;porcion;150;82.0;0.1;2.6;0.0;;vino|blanco;9.5
+bebida-pisco-sour;Bebida Alcoh�lica ;Pisco Sour;Estándar;porcion;120;160.0;0.2;16.0;0.0;pisco,limón,azúcar,hielo;pisco|sour|trago;11.8
+bebida-piscola;Bebida Alcoh�lica ;Piscola;Estándar;porcion;250;170.0;0.0;14.0;0.0;pisco,bebida cola;piscola|pisco|trago;14.0
+bebida-cola-mono;Bebida Alcoh�lica ;Cola de Mono;Estándar;porcion;200;180.0;2.0;18.0;8.0;aguardiente,leche,café,canela;cola|mono|trago;4.0
+bebida-terremoto;Bebida Alcoh�lica ;Terremoto;Estándar;porcion;300;220.0;0.0;28.0;0.0;vino blanco,helado piña,fernet;terremoto|trago|chicha;13.5
+bebida-chicha;Bebida Alcoh�lica ;Chicha;Estándar;porcion;200;150.0;0.5;12.0;0.0;uva o manzana fermentada;chicha|trago;5.5
+bebida-chocolate-caliente;Lacteo;Chocolate Caliente;Estándar;porcion;200;90.0;3.0;15.0;2.5;leche,cacao,azúcar;chocolate|caliente;0.0
+bebida-nectar-durazno;Bebida;Néctar de Durazno;Estándar;porcion;200;54.0;0.0;13.0;0.0;;nectar|durazno|jugo;0.0
+bebida-chocolate-negro-liquido;Bebida;Chocolate Negro 70%;Estándar;porcion;30;567.0;6.7;43.3;40.0;;chocolate|negro;0.0

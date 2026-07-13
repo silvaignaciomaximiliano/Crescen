@@ -1,0 +1,63 @@
+import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import Svg, { Path, Circle } from 'react-native-svg';
+import { colors, radius, space } from '../theme';
+import { PrimaryButton } from '../ui/PrimaryButton';
+
+interface Props {
+  onContinue: () => void;
+}
+
+const METRICS = ['Frecuencia cardíaca', 'HRV', 'Sueño', 'Calorías activas', 'Calorías basales', 'SpO\u2082'];
+
+export function HealthConnectedScreen({ onContinue }: Props) {
+  return (
+    <View style={st.container}>
+      {/* Success check */}
+      <View style={st.checkWrap}>
+        <Text style={st.checkGlyph}>✓</Text>
+      </View>
+
+      <Text style={st.title}>Apple Salud conectado</Text>
+      <Text style={st.subtitle}>Tu Apple Watch ya alimenta a Crescen. El balance del día se calcula con tu gasto real.</Text>
+
+      {/* Card */}
+      <View style={st.card}>
+        <View style={st.cardHeader}>
+          <Svg width={16} height={16} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={10} fill="none" stroke={colors.ok} strokeWidth={2} /><Path d="M12 6v6l4 2" fill="none" stroke={colors.ok} strokeWidth={2} strokeLinecap="round" /></Svg>
+          <Text style={st.cardTitle}>Apple Watch</Text>
+          <Text style={st.cardBadge}>FUENTE ACTIVA</Text>
+        </View>
+        <View style={st.chipsWrap}>
+          {METRICS.map(m => (
+            <View key={m} style={st.chip}>
+              <Text style={st.chipCheck}>✓</Text>
+              <Text style={st.chipText}>{m}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={st.footer}>
+        <PrimaryButton label="Ir al dashboard →" onPress={onContinue} />
+      </View>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bgScreen, padding: space.xl, justifyContent: 'center', alignItems: 'center' },
+  checkWrap: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(47,191,113,0.12)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+  checkGlyph: { fontSize: 40, color: colors.ok, fontWeight: '700' },
+  title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 10, textAlign: 'center', fontFamily: 'Inter' },
+  subtitle: { fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 21, marginBottom: 28, maxWidth: 300, fontFamily: 'Inter' },
+  card: { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: 'rgba(47,191,113,0.28)', borderRadius: radius.card, padding: 18, width: '100%', marginBottom: 32 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+  cardTitle: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, flex: 1 },
+  cardBadge: { fontSize: 9, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.8, color: colors.ok, textTransform: 'uppercase' },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(47,191,113,0.1)', borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 },
+  chipCheck: { fontSize: 12, color: colors.ok, fontWeight: '700' },
+  chipText: { fontSize: 12, color: colors.ok },
+  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: space.xl },
+});

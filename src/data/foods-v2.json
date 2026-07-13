@@ -1,0 +1,7941 @@
+[
+  {
+    "id": "pollo-pechuga-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 120,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "pollo-pechuga-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 165,
+    "prot100": 31,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "pollo-pechuga-horno",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 155,
+    "prot100": 30,
+    "carb100": 0,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "pollo-pechuga-vapor",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Vapor",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 145,
+    "prot100": 28,
+    "carb100": 0,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "pollo-pechuga-frito",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Frito",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 220,
+    "prot100": 25,
+    "carb100": 8,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "pechuga",
+      "frito"
+    ]
+  },
+  {
+    "id": "pavo-pechuga-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 115,
+    "prot100": 25,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "pavo-pechuga-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 135,
+    "prot100": 29,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "pavo-pechuga-horno",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 128,
+    "prot100": 28,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "pavo-pechuga-vapor",
+    "tipo": "Proteína",
+    "subtipo": "Pechuga",
+    "preparacion": "Vapor",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 120,
+    "prot100": 27,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "pechuga"
+    ]
+  },
+  {
+    "id": "huevo-entero-duro",
+    "tipo": "Proteína",
+    "subtipo": "Huevo Entero",
+    "preparacion": "Duro",
+    "unidad": "porcion",
+    "porcion_default_g": 50,
+    "kcal100": 156,
+    "prot100": 12,
+    "carb100": 2,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "huevo",
+      "duro",
+      "entero"
+    ]
+  },
+  {
+    "id": "huevo-entero-frito",
+    "tipo": "Proteína",
+    "subtipo": "Huevo Entero",
+    "preparacion": "Frito",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 196,
+    "prot100": 14,
+    "carb100": 1,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "huevo",
+      "frito"
+    ]
+  },
+  {
+    "id": "huevo-entero-revuelto",
+    "tipo": "Proteína",
+    "subtipo": "Huevo Entero",
+    "preparacion": "Revuelto",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 155,
+    "prot100": 11,
+    "carb100": 2,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "huevo",
+      "revuelto"
+    ]
+  },
+  {
+    "id": "huevo-entero-pochado",
+    "tipo": "Proteína",
+    "subtipo": "Huevo Entero",
+    "preparacion": "Pochado",
+    "unidad": "porcion",
+    "porcion_default_g": 50,
+    "kcal100": 148,
+    "prot100": 12,
+    "carb100": 1,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "huevo",
+      "pochado",
+      "escalfado"
+    ]
+  },
+  {
+    "id": "vacuno-molida-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Carne Molida",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 176,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "carne",
+      "molida"
+    ]
+  },
+  {
+    "id": "vacuno-molida-sarten",
+    "tipo": "Proteína",
+    "subtipo": "Carne Molida",
+    "preparacion": "Sartén",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 188,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "carne",
+      "molida"
+    ]
+  },
+  {
+    "id": "vacuno-molida-horno",
+    "tipo": "Proteína",
+    "subtipo": "Carne Molida",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 182,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "carne",
+      "molida"
+    ]
+  },
+  {
+    "id": "pollo-muslo-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Muslo",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 170,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "muslo",
+      "piel"
+    ]
+  },
+  {
+    "id": "pollo-muslo-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Muslo",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 209,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "muslo"
+    ]
+  },
+  {
+    "id": "pollo-muslo-horno",
+    "tipo": "Proteína",
+    "subtipo": "Muslo",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 200,
+    "prot100": 25,
+    "carb100": 0,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "muslo"
+    ]
+  },
+  {
+    "id": "pollo-muslo-frito",
+    "tipo": "Proteína",
+    "subtipo": "Muslo",
+    "preparacion": "Frito",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 240,
+    "prot100": 23,
+    "carb100": 0,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "muslo",
+      "frito"
+    ]
+  },
+  {
+    "id": "vacuno-lomo-liso-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Lomo Liso",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 175,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "lomo",
+      "liso",
+      "carne",
+      "res"
+    ]
+  },
+  {
+    "id": "vacuno-lomo-liso-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Lomo Liso",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 185,
+    "prot100": 24,
+    "carb100": 0,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "lomo",
+      "liso",
+      "carne",
+      "res"
+    ]
+  },
+  {
+    "id": "vacuno-lomo-liso-horno",
+    "tipo": "Proteína",
+    "subtipo": "Lomo Liso",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 180,
+    "prot100": 23,
+    "carb100": 0,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "lomo",
+      "liso",
+      "carne",
+      "res"
+    ]
+  },
+  {
+    "id": "vacuno-lomo-liso-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Lomo Liso",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 188,
+    "prot100": 24,
+    "carb100": 0,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "lomo",
+      "liso",
+      "carne",
+      "res"
+    ]
+  },
+  {
+    "id": "pescado-salmon-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Salmón",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 180,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "salmon",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-salmon-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Salmón",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 208,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "salmon",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-salmon-horno",
+    "tipo": "Proteína",
+    "subtipo": "Salmón",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 200,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "salmon",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-salmon-vapor",
+    "tipo": "Proteína",
+    "subtipo": "Salmón",
+    "preparacion": "Vapor",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 190,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "salmon",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-salmon-ahumado",
+    "tipo": "Proteína",
+    "subtipo": "Salmón Ahumado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 50,
+    "kcal100": 117,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "salmon",
+      "ahumado",
+      "pescado"
+    ]
+  },
+  {
+    "id": "vacuno-posta-rosada-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Posta Rosada",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 131,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "posta",
+      "rosada",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-posta-rosada-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Posta Rosada",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 140,
+    "prot100": 23,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "posta",
+      "rosada",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-posta-rosada-horno",
+    "tipo": "Proteína",
+    "subtipo": "Posta Rosada",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 136,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "posta",
+      "rosada",
+      "carne"
+    ]
+  },
+  {
+    "id": "cerdo-chuleta-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Chuleta",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 231,
+    "prot100": 25,
+    "carb100": 0,
+    "fat100": 14,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "chuleta",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-chuleta-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Chuleta",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 245,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "chuleta",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-chuleta-horno",
+    "tipo": "Proteína",
+    "subtipo": "Chuleta",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 240,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 14,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "chuleta",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-chuleta-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Chuleta",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 250,
+    "prot100": 27,
+    "carb100": 0,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "chuleta",
+      "chancho"
+    ]
+  },
+  {
+    "id": "huevo-omelette",
+    "tipo": "Proteína",
+    "subtipo": "Huevo Omelette",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 155,
+    "prot100": 11,
+    "carb100": 1,
+    "fat100": 12,
+    "ingredientes": "huevo,aceite",
+    "aliases": [
+      "omelette",
+      "tortilla",
+      "huevo"
+    ]
+  },
+  {
+    "id": "plato-omelette",
+    "tipo": "Mixto",
+    "subtipo": "Huevo Omelette",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 155,
+    "prot100": 11,
+    "carb100": 1,
+    "fat100": 12,
+    "ingredientes": "huevo,aceite",
+    "aliases": [
+      "omelette",
+      "tortilla",
+      "huevo"
+    ]
+  },
+  {
+    "id": "huevo-clara-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Huevo Clara",
+    "preparacion": "Crudo",
+    "unidad": "porcion",
+    "porcion_default_g": 33,
+    "kcal100": 52,
+    "prot100": 12,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "huevo",
+      "clara"
+    ]
+  },
+  {
+    "id": "carbo-arroz-blanco",
+    "tipo": "Carbohidrato",
+    "subtipo": "Arroz Blanco",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 130,
+    "prot100": 3,
+    "carb100": 28,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "arroz",
+      "blanco",
+      "cocido"
+    ]
+  },
+  {
+    "id": "carbo-arroz-integral",
+    "tipo": "Carbohidrato",
+    "subtipo": "Arroz Integral",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 112,
+    "prot100": 3,
+    "carb100": 24,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "arroz",
+      "integral",
+      "cocido"
+    ]
+  },
+  {
+    "id": "carbo-galletas-arroz",
+    "tipo": "Carbohidrato",
+    "subtipo": "Galletas de Arroz",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 18,
+    "kcal100": 389,
+    "prot100": 6,
+    "carb100": 83,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "galletas",
+      "arroz"
+    ]
+  },
+  {
+    "id": "plato-arroz-con-huevo",
+    "tipo": "Mixto",
+    "subtipo": "Arroz con Huevo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 170,
+    "prot100": 5,
+    "carb100": 24,
+    "fat100": 5,
+    "ingredientes": "arroz,huevo,aceite",
+    "aliases": [
+      "arroz",
+      "huevo"
+    ]
+  },
+  {
+    "id": "plato-arroz-frito",
+    "tipo": "Mixto",
+    "subtipo": "Arroz Frito",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 170,
+    "prot100": 6,
+    "carb100": 26,
+    "fat100": 5,
+    "ingredientes": "arroz,huevo,verduras,soya",
+    "aliases": [
+      "arroz",
+      "frito",
+      "chaufa"
+    ]
+  },
+  {
+    "id": "snack-arroz-con-leche",
+    "tipo": "Carbohidrato",
+    "subtipo": "Arroz con Leche",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 100,
+    "prot100": 3,
+    "carb100": 18,
+    "fat100": 2,
+    "ingredientes": "arroz,leche,azúcar,canela",
+    "aliases": [
+      "arroz",
+      "leche",
+      "postre"
+    ]
+  },
+  {
+    "id": "pollo-apanado-frito",
+    "tipo": "Proteína",
+    "subtipo": "Apanado",
+    "preparacion": "Frito",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 250,
+    "prot100": 18,
+    "carb100": 12,
+    "fat100": 14,
+    "ingredientes": "pollo,pan rallado,huevo",
+    "aliases": [
+      "pollo",
+      "apanado",
+      "escalopa",
+      "milanesa"
+    ]
+  },
+  {
+    "id": "carbo-pan-marraqueta",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan Marraqueta",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 280,
+    "prot100": 9,
+    "carb100": 56,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "marraqueta",
+      "pan"
+    ]
+  },
+  {
+    "id": "carbo-pan-hallulla",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan Hallulla",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 320,
+    "prot100": 8,
+    "carb100": 52,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "hallulla",
+      "pan"
+    ]
+  },
+  {
+    "id": "carbo-pan-amasado",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan Amasado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 90,
+    "kcal100": 290,
+    "prot100": 8,
+    "carb100": 55,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "pan",
+      "amasado"
+    ]
+  },
+  {
+    "id": "carbo-pan-blanco-rebanada",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan Blanco",
+    "preparacion": "Rebanada",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 263,
+    "prot100": 10,
+    "carb100": 50,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "pan",
+      "blanco",
+      "rebanada",
+      "molde"
+    ]
+  },
+  {
+    "id": "carbo-pan-integral-rebanada",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan Integral",
+    "preparacion": "Rebanada",
+    "unidad": "porcion",
+    "porcion_default_g": 35,
+    "kcal100": 229,
+    "prot100": 11,
+    "carb100": 43,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "pan",
+      "integral",
+      "rebanada"
+    ]
+  },
+  {
+    "id": "carbo-pan-molde-integral",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan Molde Integral",
+    "preparacion": "Rebanada",
+    "unidad": "porcion",
+    "porcion_default_g": 28,
+    "kcal100": 250,
+    "prot100": 11,
+    "carb100": 43,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "pan",
+      "molde",
+      "integral",
+      "rebanada"
+    ]
+  },
+  {
+    "id": "carbo-pan-pita",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan Pita",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 275,
+    "prot100": 9,
+    "carb100": 55,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pan",
+      "pita",
+      "arabe"
+    ]
+  },
+  {
+    "id": "carbo-pan-completo",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan de Completo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 70,
+    "kcal100": 280,
+    "prot100": 8,
+    "carb100": 50,
+    "fat100": 5,
+    "ingredientes": "",
+    "aliases": [
+      "pan",
+      "completo",
+      "hotdog"
+    ]
+  },
+  {
+    "id": "carbo-pan-hamburguesa",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pan de Hamburguesa",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 70,
+    "kcal100": 270,
+    "prot100": 9,
+    "carb100": 48,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "pan",
+      "hamburguesa"
+    ]
+  },
+  {
+    "id": "carbo-pancake",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pancake",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 215,
+    "prot100": 5,
+    "carb100": 28,
+    "fat100": 10,
+    "ingredientes": "harina,leche,huevo",
+    "aliases": [
+      "pancake"
+    ]
+  },
+  {
+    "id": "plato-empanada-pino-horneada",
+    "tipo": "Mixto",
+    "subtipo": "Empanada de Pino",
+    "preparacion": "Horneada",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 253,
+    "prot100": 9,
+    "carb100": 23,
+    "fat100": 13,
+    "ingredientes": "carne molida,cebolla,huevo,aceituna,pasa",
+    "aliases": [
+      "empanada",
+      "pino",
+      "horneada"
+    ]
+  },
+  {
+    "id": "plato-empanada-pino-frita",
+    "tipo": "Mixto",
+    "subtipo": "Empanada de Pino",
+    "preparacion": "Frita",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 300,
+    "prot100": 8,
+    "carb100": 25,
+    "fat100": 17,
+    "ingredientes": "carne molida,cebolla,huevo,aceituna,pasa",
+    "aliases": [
+      "empanada",
+      "pino",
+      "frita"
+    ]
+  },
+  {
+    "id": "plato-empanada-queso",
+    "tipo": "Mixto",
+    "subtipo": "Empanada de Queso",
+    "preparacion": "Frita",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 330,
+    "prot100": 9,
+    "carb100": 30,
+    "fat100": 19,
+    "ingredientes": "queso,masa",
+    "aliases": [
+      "empanada",
+      "queso",
+      "frita"
+    ]
+  },
+  {
+    "id": "snack-empanada-manzana",
+    "tipo": "Carbohidrato",
+    "subtipo": "Empanada de Manzana",
+    "preparacion": "Horneada",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 290,
+    "prot100": 3,
+    "carb100": 42,
+    "fat100": 12,
+    "ingredientes": "manzana,harina,azúcar",
+    "aliases": [
+      "empanada",
+      "manzana",
+      "postre"
+    ]
+  },
+  {
+    "id": "carbo-pasta-blanca",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pasta Blanca",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 131,
+    "prot100": 5,
+    "carb100": 25,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pasta",
+      "cocida",
+      "fideos",
+      "tallarines"
+    ]
+  },
+  {
+    "id": "carbo-pasta-integral",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pasta Integral",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 124,
+    "prot100": 5,
+    "carb100": 25,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pasta",
+      "integral",
+      "cocida"
+    ]
+  },
+  {
+    "id": "carbo-papa-cocida",
+    "tipo": "Carbohidrato",
+    "subtipo": "Papa",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 87,
+    "prot100": 2,
+    "carb100": 20,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "papa",
+      "cocida"
+    ]
+  },
+  {
+    "id": "carbo-papa-asada",
+    "tipo": "Carbohidrato",
+    "subtipo": "Papa",
+    "preparacion": "Asada al Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 93,
+    "prot100": 3,
+    "carb100": 21,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "papa",
+      "asada",
+      "horno"
+    ]
+  },
+  {
+    "id": "carbo-papas-fritas",
+    "tipo": "Carbohidrato",
+    "subtipo": "Papa",
+    "preparacion": "Frita",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 312,
+    "prot100": 3,
+    "carb100": 41,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "papas",
+      "fritas",
+      "frita"
+    ]
+  },
+  {
+    "id": "carbo-pure-papas",
+    "tipo": "Carbohidrato",
+    "subtipo": "Puré de Papas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 90,
+    "prot100": 2,
+    "carb100": 14,
+    "fat100": 3,
+    "ingredientes": "papa,mantequilla,leche",
+    "aliases": [
+      "pure",
+      "papas"
+    ]
+  },
+  {
+    "id": "fruta-papaya",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Papaya",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 140,
+    "kcal100": 43,
+    "prot100": 1,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "papaya"
+    ]
+  },
+  {
+    "id": "plato-bistec-papas",
+    "tipo": "Mixto",
+    "subtipo": "Bistec con Papas Fritas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 630,
+    "prot100": 39,
+    "carb100": 68,
+    "fat100": 25,
+    "ingredientes": "vacuno,papa",
+    "aliases": [
+      "bistec",
+      "papas",
+      "fritas"
+    ]
+  },
+  {
+    "id": "plato-pastel-papa",
+    "tipo": "Mixto",
+    "subtipo": "Pastel de Papa",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 160,
+    "prot100": 10,
+    "carb100": 14,
+    "fat100": 8,
+    "ingredientes": "papa,carne molida,queso",
+    "aliases": [
+      "pastel",
+      "papa"
+    ]
+  },
+  {
+    "id": "carbo-avena-seca",
+    "tipo": "Carbohidrato",
+    "subtipo": "Avena",
+    "preparacion": "Hojuelas Seca",
+    "unidad": "g",
+    "porcion_default_g": 40,
+    "kcal100": 379,
+    "prot100": 13,
+    "carb100": 67,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "avena",
+      "hojuelas",
+      "seca"
+    ]
+  },
+  {
+    "id": "carbo-avena-cocida",
+    "tipo": "Carbohidrato",
+    "subtipo": "Avena",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 68,
+    "prot100": 2,
+    "carb100": 12,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "avena",
+      "cocida",
+      "porridge"
+    ]
+  },
+  {
+    "id": "lacteo-leche-entera",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche Entera",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 61,
+    "prot100": 3,
+    "carb100": 5,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "entera"
+    ]
+  },
+  {
+    "id": "lacteo-leche-descremada",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche Descremada",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 34,
+    "prot100": 3,
+    "carb100": 5,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "descremada"
+    ]
+  },
+  {
+    "id": "lacteo-leche-semidescremada",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche Semidescremada",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 47,
+    "prot100": 3,
+    "carb100": 5,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "semidescremada",
+      "semi"
+    ]
+  },
+  {
+    "id": "lacteo-leche-sin-lactosa",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche Sin Lactosa",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 42,
+    "prot100": 3,
+    "carb100": 5,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "lactosa",
+      "deslactosada"
+    ]
+  },
+  {
+    "id": "lacteo-leche-almendras",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche de Almendras",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 17,
+    "prot100": 1,
+    "carb100": 1,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "almendras",
+      "vegetal"
+    ]
+  },
+  {
+    "id": "lacteo-leche-soya",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche de Soya",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 43,
+    "prot100": 3,
+    "carb100": 5,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "soya",
+      "vegetal"
+    ]
+  },
+  {
+    "id": "lacteo-leche-cultivada",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche Cultivada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 70,
+    "prot100": 3,
+    "carb100": 8,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "cultivada"
+    ]
+  },
+  {
+    "id": "lacteo-leche-condensada",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Leche Condensada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 20,
+    "kcal100": 320,
+    "prot100": 8,
+    "carb100": 55,
+    "fat100": 8,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "condensada"
+    ]
+  },
+  {
+    "id": "carbo-cereales-leche",
+    "tipo": "Carbohidrato",
+    "subtipo": "Cereales con Leche",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 110,
+    "prot100": 3,
+    "carb100": 20,
+    "fat100": 2,
+    "ingredientes": "cereales,leche",
+    "aliases": [
+      "cereales",
+      "leche"
+    ]
+  },
+  {
+    "id": "snack-tres-leches",
+    "tipo": "Carbohidrato",
+    "subtipo": "Tres Leches",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 260,
+    "prot100": 5,
+    "carb100": 35,
+    "fat100": 11,
+    "ingredientes": "harina,leche,crema,huevo",
+    "aliases": [
+      "tres",
+      "leches",
+      "torta"
+    ]
+  },
+  {
+    "id": "snack-leche-asada",
+    "tipo": "Carbohidrato",
+    "subtipo": "Leche Asada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 130,
+    "prot100": 5,
+    "carb100": 18,
+    "fat100": 4,
+    "ingredientes": "leche,huevo,azúcar,vainilla",
+    "aliases": [
+      "leche",
+      "asada",
+      "postre"
+    ]
+  },
+  {
+    "id": "snack-chocolate-leche",
+    "tipo": "Carbohidrato",
+    "subtipo": "Chocolate con Leche",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 535,
+    "prot100": 7,
+    "carb100": 59,
+    "fat100": 30,
+    "ingredientes": "",
+    "aliases": [
+      "chocolate",
+      "leche",
+      "barra"
+    ]
+  },
+  {
+    "id": "bebida-cafe-con-leche",
+    "tipo": "Bebida",
+    "subtipo": "Café con Leche",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 20,
+    "prot100": 1,
+    "carb100": 2,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "cafe",
+      "leche"
+    ]
+  },
+  {
+    "id": "bebida-te-con-leche",
+    "tipo": "Bebida",
+    "subtipo": "Té con Leche y Azúcar",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 40,
+    "prot100": 1,
+    "carb100": 6,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "te",
+      "leche",
+      "azucar",
+      "once"
+    ]
+  },
+  {
+    "id": "bebida-leche-chocolate",
+    "tipo": "Lacteo",
+    "subtipo": "Leche con Chocolate",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 83,
+    "prot100": 3,
+    "carb100": 13,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "leche",
+      "chocolate",
+      "milo",
+      "nesquik"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-natural",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur Natural",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 125,
+    "kcal100": 61,
+    "prot100": 4,
+    "carb100": 7,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "natural"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-griego-natural",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur Griego Natural",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 97,
+    "prot100": 9,
+    "carb100": 4,
+    "fat100": 5,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "griego",
+      "natural"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-griego-light",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur Griego Light",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 59,
+    "prot100": 10,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "griego",
+      "light"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-proteico",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur Proteico",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 60,
+    "prot100": 10,
+    "carb100": 6,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "proteico",
+      "protein"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-descremado",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur Descremado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 125,
+    "kcal100": 42,
+    "prot100": 4,
+    "carb100": 6,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "descremado",
+      "light"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-batido",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur Batido con Sabor",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 125,
+    "kcal100": 85,
+    "prot100": 3,
+    "carb100": 14,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "batido",
+      "sabor"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-granola",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur con Granola",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 180,
+    "kcal100": 130,
+    "prot100": 5,
+    "carb100": 20,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "granola",
+      "parfait"
+    ]
+  },
+  {
+    "id": "lacteo-yogur-griego-frutas",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Yogur Griego con Frutas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 110,
+    "prot100": 8,
+    "carb100": 12,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "yogur",
+      "griego",
+      "frutas"
+    ]
+  },
+  {
+    "id": "snack-helado-yogur",
+    "tipo": "Carbohidrato",
+    "subtipo": "Helado de Yogur",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 130,
+    "prot100": 4,
+    "carb100": 24,
+    "fat100": 2,
+    "ingredientes": "yogur,fruta,azúcar",
+    "aliases": [
+      "helado",
+      "yogur",
+      "frozen"
+    ]
+  },
+  {
+    "id": "lacteo-queso-fresco",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Fresco",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 174,
+    "prot100": 12,
+    "carb100": 3,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "fresco"
+    ]
+  },
+  {
+    "id": "lacteo-queso-chanco",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Chanco",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 25,
+    "kcal100": 360,
+    "prot100": 24,
+    "carb100": 1,
+    "fat100": 29,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "chanco"
+    ]
+  },
+  {
+    "id": "lacteo-queso-mantecoso",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Mantecoso",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 25,
+    "kcal100": 350,
+    "prot100": 24,
+    "carb100": 2,
+    "fat100": 28,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "mantecoso"
+    ]
+  },
+  {
+    "id": "lacteo-queso-gouda",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Gouda",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 20,
+    "kcal100": 375,
+    "prot100": 25,
+    "carb100": 0,
+    "fat100": 30,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "gouda"
+    ]
+  },
+  {
+    "id": "lacteo-queso-cheddar",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Cheddar",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 20,
+    "kcal100": 403,
+    "prot100": 25,
+    "carb100": 1,
+    "fat100": 35,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "cheddar"
+    ]
+  },
+  {
+    "id": "lacteo-queso-mozzarella",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Mozzarella",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 50,
+    "kcal100": 280,
+    "prot100": 28,
+    "carb100": 3,
+    "fat100": 17,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "mozzarella"
+    ]
+  },
+  {
+    "id": "lacteo-queso-parmesano",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Parmesano",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 10,
+    "kcal100": 431,
+    "prot100": 38,
+    "carb100": 4,
+    "fat100": 29,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "parmesano",
+      "rallado"
+    ]
+  },
+  {
+    "id": "lacteo-queso-cottage",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Cottage",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 98,
+    "prot100": 11,
+    "carb100": 3,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "cottage"
+    ]
+  },
+  {
+    "id": "lacteo-queso-crema",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso Crema",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 250,
+    "prot100": 6,
+    "carb100": 4,
+    "fat100": 24,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "crema",
+      "philadelphia"
+    ]
+  },
+  {
+    "id": "lacteo-queso-cabra",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Queso de Cabra",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 364,
+    "prot100": 22,
+    "carb100": 3,
+    "fat100": 30,
+    "ingredientes": "",
+    "aliases": [
+      "queso",
+      "cabra"
+    ]
+  },
+  {
+    "id": "snack-ramitas-queso",
+    "tipo": "Carbohidrato",
+    "subtipo": "Ramitas de Queso",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 500,
+    "prot100": 8,
+    "carb100": 55,
+    "fat100": 28,
+    "ingredientes": "",
+    "aliases": [
+      "ramitas",
+      "queso",
+      "snack"
+    ]
+  },
+  {
+    "id": "fruta-platano",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Plátano",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 74,
+    "prot100": 1,
+    "carb100": 19,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "platano",
+      "banana"
+    ]
+  },
+  {
+    "id": "fruta-manzana",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Manzana",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 130,
+    "kcal100": 40,
+    "prot100": 0,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "manzana"
+    ]
+  },
+  {
+    "id": "bebida-jugo-manzana",
+    "tipo": "Bebida",
+    "subtipo": "Jugo de Manzana",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 46,
+    "prot100": 0,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "jugo",
+      "manzana"
+    ]
+  },
+  {
+    "id": "fruta-naranja",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Naranja",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 130,
+    "kcal100": 36,
+    "prot100": 1,
+    "carb100": 9,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "naranja"
+    ]
+  },
+  {
+    "id": "fruta-jugo-naranja",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Jugo de Naranja",
+    "preparacion": "Natural",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 45,
+    "prot100": 1,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "naranja",
+    "aliases": [
+      "jugo",
+      "naranja",
+      "natural"
+    ]
+  },
+  {
+    "id": "plato-pollo-naranja",
+    "tipo": "Mixto",
+    "subtipo": "Pollo a la Naranja",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 180,
+    "prot100": 16,
+    "carb100": 12,
+    "fat100": 7,
+    "ingredientes": "pollo,naranja,miel,soya",
+    "aliases": [
+      "pollo",
+      "naranja"
+    ]
+  },
+  {
+    "id": "bebida-jugo-naranja",
+    "tipo": "Bebida",
+    "subtipo": "Jugo de Naranja",
+    "preparacion": "Natural",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 45,
+    "prot100": 1,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "jugo",
+      "naranja"
+    ]
+  },
+  {
+    "id": "verdura-tomate",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Tomate",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 18,
+    "prot100": 1,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "tomate"
+    ]
+  },
+  {
+    "id": "verdura-salsa-tomate",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Salsa de Tomate",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 50,
+    "prot100": 0,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "salsa",
+      "tomate"
+    ]
+  },
+  {
+    "id": "verdura-lechuga",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Lechuga",
+    "preparacion": "Cruda",
+    "unidad": "g",
+    "porcion_default_g": 70,
+    "kcal100": 14,
+    "prot100": 1,
+    "carb100": 3,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "lechuga",
+      "ensalada"
+    ]
+  },
+  {
+    "id": "fruta-palta",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Palta",
+    "preparacion": "Fresca",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 160,
+    "prot100": 2,
+    "carb100": 9,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "palta",
+      "aguacate"
+    ]
+  },
+  {
+    "id": "grasa-palta-molida",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Palta Molida",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 160,
+    "prot100": 2,
+    "carb100": 9,
+    "fat100": 15,
+    "ingredientes": "palta",
+    "aliases": [
+      "palta",
+      "molida",
+      "guacamole"
+    ]
+  },
+  {
+    "id": "plato-ave-palta",
+    "tipo": "Mixto",
+    "subtipo": "Sándwich Ave Palta",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 220,
+    "kcal100": 250,
+    "prot100": 12,
+    "carb100": 22,
+    "fat100": 13,
+    "ingredientes": "pollo,palta,pan",
+    "aliases": [
+      "ave",
+      "palta",
+      "sandwich"
+    ]
+  },
+  {
+    "id": "plato-completo",
+    "tipo": "Mixto",
+    "subtipo": "Completo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 225,
+    "prot100": 7,
+    "carb100": 21,
+    "fat100": 13,
+    "ingredientes": "vienesa,pan,tomate,palta,mayonesa",
+    "aliases": [
+      "completo",
+      "hotdog"
+    ]
+  },
+  {
+    "id": "plato-cazuela-vacuno",
+    "tipo": "Mixto",
+    "subtipo": "Cazuela de Vacuno",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 179,
+    "prot100": 15,
+    "carb100": 18,
+    "fat100": 6,
+    "ingredientes": "vacuno,papa,zapallo,choclo,arroz",
+    "aliases": [
+      "cazuela",
+      "vacuno"
+    ]
+  },
+  {
+    "id": "plato-cazuela-pollo",
+    "tipo": "Mixto",
+    "subtipo": "Cazuela de Pollo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 175,
+    "prot100": 15,
+    "carb100": 16,
+    "fat100": 5,
+    "ingredientes": "pollo,papa,zapallo,choclo,arroz",
+    "aliases": [
+      "cazuela",
+      "pollo"
+    ]
+  },
+  {
+    "id": "vacuno-lomo-vetado-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Lomo Vetado",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 250,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "lomo",
+      "vetado",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-lomo-vetado-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Lomo Vetado",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 265,
+    "prot100": 28,
+    "carb100": 0,
+    "fat100": 16,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "lomo",
+      "vetado",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-lomo-vetado-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Lomo Vetado",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 270,
+    "prot100": 28,
+    "carb100": 0,
+    "fat100": 17,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "lomo",
+      "vetado",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-filete-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Filete",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 196,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "filete",
+      "carne",
+      "res"
+    ]
+  },
+  {
+    "id": "vacuno-filete-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Filete",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 210,
+    "prot100": 28,
+    "carb100": 0,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "filete",
+      "carne",
+      "res"
+    ]
+  },
+  {
+    "id": "vacuno-filete-horno",
+    "tipo": "Proteína",
+    "subtipo": "Filete",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 205,
+    "prot100": 27,
+    "carb100": 0,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "filete",
+      "carne",
+      "res"
+    ]
+  },
+  {
+    "id": "vacuno-plateada-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Plateada",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 230,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 17,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "plateada",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-plateada-horno",
+    "tipo": "Proteína",
+    "subtipo": "Plateada",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 245,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 18,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "plateada",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-plateada-olla",
+    "tipo": "Proteína",
+    "subtipo": "Plateada",
+    "preparacion": "Olla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 225,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 16,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "plateada",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-asado-tira-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Asado de Tira",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 250,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 19,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "asado",
+      "tira",
+      "costilla",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-asado-tira-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Asado de Tira",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 265,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 20,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "asado",
+      "tira",
+      "costilla",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-asado-tira-horno",
+    "tipo": "Proteína",
+    "subtipo": "Asado de Tira",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 258,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 19,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "asado",
+      "tira",
+      "costilla",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-tapapecho-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Tapapecho",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 210,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 14,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "tapapecho",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-tapapecho-olla",
+    "tipo": "Proteína",
+    "subtipo": "Tapapecho",
+    "preparacion": "Olla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 200,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "tapapecho",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-tapapecho-horno",
+    "tipo": "Proteína",
+    "subtipo": "Tapapecho",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 215,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 14,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "tapapecho",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-sobrecostilla-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Sobrecostilla",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 220,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "sobrecostilla",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-sobrecostilla-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Sobrecostilla",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 235,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 16,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "sobrecostilla",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-sobrecostilla-horno",
+    "tipo": "Proteína",
+    "subtipo": "Sobrecostilla",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 228,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "sobrecostilla",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-huachalomo-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Huachalomo",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 200,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "huachalomo",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-huachalomo-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Huachalomo",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 212,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "huachalomo",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-huachalomo-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Huachalomo",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 218,
+    "prot100": 23,
+    "carb100": 0,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "huachalomo",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-osobuco-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Osobuco",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 180,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "osobuco",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-osobuco-olla",
+    "tipo": "Proteína",
+    "subtipo": "Osobuco",
+    "preparacion": "Olla",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 170,
+    "prot100": 17,
+    "carb100": 0,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "osobuco",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-punta-ganso-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Punta de Ganso",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 190,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "punta",
+      "ganso",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-punta-ganso-horno",
+    "tipo": "Proteína",
+    "subtipo": "Punta de Ganso",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 198,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "punta",
+      "ganso",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-punta-ganso-olla",
+    "tipo": "Proteína",
+    "subtipo": "Punta de Ganso",
+    "preparacion": "Olla",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 185,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "punta",
+      "ganso",
+      "carne"
+    ]
+  },
+  {
+    "id": "vacuno-escalopa-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Escalopa",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 150,
+    "prot100": 20,
+    "carb100": 8,
+    "fat100": 6,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "escalopa",
+      "milanesa",
+      "apanado"
+    ]
+  },
+  {
+    "id": "vacuno-escalopa-frito",
+    "tipo": "Proteína",
+    "subtipo": "Escalopa",
+    "preparacion": "Frito",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 240,
+    "prot100": 20,
+    "carb100": 12,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "vacuno",
+      "escalopa",
+      "milanesa",
+      "apanado"
+    ]
+  },
+  {
+    "id": "vacuno-carne-mechada",
+    "tipo": "Proteína",
+    "subtipo": "Carne Mechada",
+    "preparacion": "Olla",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 215,
+    "prot100": 24,
+    "carb100": 2,
+    "fat100": 12,
+    "ingredientes": "vacuno,cebolla,ajo",
+    "aliases": [
+      "vacuno",
+      "carne",
+      "mechada"
+    ]
+  },
+  {
+    "id": "vacuno-charqui",
+    "tipo": "Proteína",
+    "subtipo": "Charqui",
+    "preparacion": "Seco",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 229,
+    "prot100": 33,
+    "carb100": 11,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "charqui",
+      "carne",
+      "seca",
+      "vacuno"
+    ]
+  },
+  {
+    "id": "vacuno-arrollado-huaso",
+    "tipo": "Proteína",
+    "subtipo": "Arrollado Huaso",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 80,
+    "kcal100": 280,
+    "prot100": 18,
+    "carb100": 2,
+    "fat100": 22,
+    "ingredientes": "vacuno,ajo,especias",
+    "aliases": [
+      "arrollado",
+      "huaso",
+      "vacuno",
+      "fiambre"
+    ]
+  },
+  {
+    "id": "cerdo-lomo-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Lomo",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 143,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "lomo",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-lomo-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Lomo",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 152,
+    "prot100": 27,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "lomo",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-lomo-horno",
+    "tipo": "Proteína",
+    "subtipo": "Lomo",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 148,
+    "prot100": 27,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "lomo",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-costillar-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Costillar",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 290,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 24,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "costillar",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-costillar-horno",
+    "tipo": "Proteína",
+    "subtipo": "Costillar",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 305,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 25,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "costillar",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-costillar-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Costillar",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 315,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 25,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "costillar",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-costillas-bbq",
+    "tipo": "Proteína",
+    "subtipo": "Costillas BBQ",
+    "preparacion": "Horno",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 290,
+    "prot100": 22,
+    "carb100": 8,
+    "fat100": 19,
+    "ingredientes": "cerdo,salsa bbq,ajo",
+    "aliases": [
+      "costillas",
+      "bbq",
+      "cerdo"
+    ]
+  },
+  {
+    "id": "cerdo-pernil-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Pernil",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 240,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 17,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "pernil",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-pernil-horno",
+    "tipo": "Proteína",
+    "subtipo": "Pernil",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 255,
+    "prot100": 23,
+    "carb100": 0,
+    "fat100": 18,
+    "ingredientes": "",
+    "aliases": [
+      "cerdo",
+      "pernil",
+      "chancho"
+    ]
+  },
+  {
+    "id": "cerdo-tocino-frito",
+    "tipo": "Proteína",
+    "subtipo": "Tocino",
+    "preparacion": "Frito",
+    "unidad": "porcion",
+    "porcion_default_g": 35,
+    "kcal100": 540,
+    "prot100": 12,
+    "carb100": 1,
+    "fat100": 52,
+    "ingredientes": "",
+    "aliases": [
+      "tocino",
+      "panceta",
+      "bacon",
+      "cerdo"
+    ]
+  },
+  {
+    "id": "pollo-entero-horno",
+    "tipo": "Proteína",
+    "subtipo": "Entero con Piel",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 239,
+    "prot100": 27,
+    "carb100": 0,
+    "fat100": 14,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "entero",
+      "piel"
+    ]
+  },
+  {
+    "id": "pollo-entero-parrilla",
+    "tipo": "Proteína",
+    "subtipo": "Entero con Piel",
+    "preparacion": "Parrilla",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 250,
+    "prot100": 28,
+    "carb100": 0,
+    "fat100": 15,
+    "ingredientes": "",
+    "aliases": [
+      "pollo",
+      "entero",
+      "piel"
+    ]
+  },
+  {
+    "id": "pollo-nuggets",
+    "tipo": "Proteína",
+    "subtipo": "Nuggets",
+    "preparacion": "Frito",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 270,
+    "prot100": 14,
+    "carb100": 16,
+    "fat100": 16,
+    "ingredientes": "pollo,almidón,pan rallado",
+    "aliases": [
+      "nuggets",
+      "pollo"
+    ]
+  },
+  {
+    "id": "pollo-broaster",
+    "tipo": "Proteína",
+    "subtipo": "Broaster",
+    "preparacion": "Frito",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 290,
+    "prot100": 20,
+    "carb100": 14,
+    "fat100": 17,
+    "ingredientes": "pollo,harina,especias",
+    "aliases": [
+      "pollo",
+      "broaster",
+      "frito"
+    ]
+  },
+  {
+    "id": "pavo-molido-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Molido",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 130,
+    "prot100": 17,
+    "carb100": 0,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "molido"
+    ]
+  },
+  {
+    "id": "pavo-molido-sarten",
+    "tipo": "Proteína",
+    "subtipo": "Molido",
+    "preparacion": "Sartén",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 150,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 8,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "molido"
+    ]
+  },
+  {
+    "id": "pavo-molido-horno",
+    "tipo": "Proteína",
+    "subtipo": "Molido",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 145,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "molido"
+    ]
+  },
+  {
+    "id": "pavo-jamon",
+    "tipo": "Proteína",
+    "subtipo": "Jamón",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 110,
+    "prot100": 17,
+    "carb100": 2,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "jamon",
+      "fiambre"
+    ]
+  },
+  {
+    "id": "pavo-salchicha-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Salchicha",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 45,
+    "kcal100": 150,
+    "prot100": 15,
+    "carb100": 2,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "salchicha"
+    ]
+  },
+  {
+    "id": "pavo-navidad-horno",
+    "tipo": "Proteína",
+    "subtipo": "Pavo Entero",
+    "preparacion": "Horno",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 170,
+    "prot100": 28,
+    "carb100": 0,
+    "fat100": 6,
+    "ingredientes": "",
+    "aliases": [
+      "pavo",
+      "navidad",
+      "entero"
+    ]
+  },
+  {
+    "id": "pescado-merluza-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Merluza",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 78,
+    "prot100": 16,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "merluza",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-merluza-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Merluza",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 90,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "merluza",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-merluza-horno",
+    "tipo": "Proteína",
+    "subtipo": "Merluza",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 85,
+    "prot100": 17,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "merluza",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-merluza-frito",
+    "tipo": "Proteína",
+    "subtipo": "Merluza",
+    "preparacion": "Frito",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 230,
+    "prot100": 19,
+    "carb100": 10,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "merluza",
+      "frita",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-reineta-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Reineta",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 90,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "reineta",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-reineta-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Reineta",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 105,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "reineta",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-reineta-horno",
+    "tipo": "Proteína",
+    "subtipo": "Reineta",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 100,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "reineta",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-congrio-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Congrio",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 78,
+    "prot100": 16,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "congrio",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-congrio-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Congrio",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 90,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "congrio",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-congrio-horno",
+    "tipo": "Proteína",
+    "subtipo": "Congrio",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 85,
+    "prot100": 17,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "congrio",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-corvina-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Corvina",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 90,
+    "prot100": 18,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "corvina",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-corvina-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Corvina",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 105,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "corvina",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-trucha-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Trucha",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 130,
+    "prot100": 19,
+    "carb100": 0,
+    "fat100": 6,
+    "ingredientes": "",
+    "aliases": [
+      "trucha",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-trucha-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Trucha",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 148,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "trucha",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-trucha-horno",
+    "tipo": "Proteína",
+    "subtipo": "Trucha",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 142,
+    "prot100": 20,
+    "carb100": 0,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "trucha",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-albacora-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Albacora",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 120,
+    "prot100": 21,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "albacora",
+      "pez",
+      "espada",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-albacora-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Albacora",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 140,
+    "prot100": 24,
+    "carb100": 0,
+    "fat100": 5,
+    "ingredientes": "",
+    "aliases": [
+      "albacora",
+      "pez",
+      "espada",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-atun-fresco-crudo",
+    "tipo": "Proteína",
+    "subtipo": "Atún Fresco",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 160,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 6,
+    "ingredientes": "",
+    "aliases": [
+      "atun",
+      "fresco",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-atun-fresco-plancha",
+    "tipo": "Proteína",
+    "subtipo": "Atún Fresco",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 184,
+    "prot100": 30,
+    "carb100": 0,
+    "fat100": 6,
+    "ingredientes": "",
+    "aliases": [
+      "atun",
+      "fresco",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-atun-agua",
+    "tipo": "Proteína",
+    "subtipo": "Atún en Agua",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 116,
+    "prot100": 26,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "atun",
+      "agua",
+      "lata",
+      "conserva"
+    ]
+  },
+  {
+    "id": "pescado-atun-aceite",
+    "tipo": "Proteína",
+    "subtipo": "Atún en Aceite",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 190,
+    "prot100": 25,
+    "carb100": 0,
+    "fat100": 10,
+    "ingredientes": "",
+    "aliases": [
+      "atun",
+      "aceite",
+      "lata",
+      "conserva"
+    ]
+  },
+  {
+    "id": "pescado-jurel-lata",
+    "tipo": "Proteína",
+    "subtipo": "Jurel en Lata",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 120,
+    "prot100": 22,
+    "carb100": 0,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "jurel",
+      "lata",
+      "conserva",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-sardinas-lata",
+    "tipo": "Proteína",
+    "subtipo": "Sardinas en Lata",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 200,
+    "prot100": 24,
+    "carb100": 0,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "sardinas",
+      "lata",
+      "conserva",
+      "pescado"
+    ]
+  },
+  {
+    "id": "pescado-surimi",
+    "tipo": "Proteína",
+    "subtipo": "Surimi",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 95,
+    "prot100": 8,
+    "carb100": 15,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "surimi",
+      "kanikama",
+      "kani"
+    ]
+  },
+  {
+    "id": "mariscos-camaron-cocido",
+    "tipo": "Carbohidrato",
+    "subtipo": "Camarón",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 99,
+    "prot100": 24,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "camaron",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-camaron-plancha",
+    "tipo": "Carbohidrato",
+    "subtipo": "Camarón",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 105,
+    "prot100": 25,
+    "carb100": 0,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "camaron",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-choritos-cocido",
+    "tipo": "Carbohidrato",
+    "subtipo": "Choritos",
+    "preparacion": "Cocido",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 86,
+    "prot100": 12,
+    "carb100": 4,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "choritos",
+      "mejillon",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-machas-parmesana",
+    "tipo": "Carbohidrato",
+    "subtipo": "Machas",
+    "preparacion": "A la Parmesana",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 170,
+    "prot100": 11,
+    "carb100": 5,
+    "fat100": 11,
+    "ingredientes": "machas,mantequilla,parmesano,limón",
+    "aliases": [
+      "machas",
+      "parmesana",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-locos-cocido",
+    "tipo": "Carbohidrato",
+    "subtipo": "Locos",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 100,
+    "prot100": 20,
+    "carb100": 2,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "locos",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-ostiones-crudo",
+    "tipo": "Carbohidrato",
+    "subtipo": "Ostiones",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 80,
+    "prot100": 15,
+    "carb100": 3,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "ostiones",
+      "vieiras",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-ostiones-plancha",
+    "tipo": "Carbohidrato",
+    "subtipo": "Ostiones",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 90,
+    "prot100": 16,
+    "carb100": 3,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "ostiones",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-ostiones-gratinado",
+    "tipo": "Carbohidrato",
+    "subtipo": "Ostiones",
+    "preparacion": "Gratinado",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 140,
+    "prot100": 14,
+    "carb100": 5,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "ostiones",
+      "gratinado",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-pulpo-cocido",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pulpo",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 82,
+    "prot100": 15,
+    "carb100": 2,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pulpo",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-pulpo-plancha",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pulpo",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 90,
+    "prot100": 16,
+    "carb100": 2,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "pulpo",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "mariscos-piure",
+    "tipo": "Carbohidrato",
+    "subtipo": "Piure",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 50,
+    "kcal100": 80,
+    "prot100": 12,
+    "carb100": 4,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "piure",
+      "mariscos",
+      "erizo"
+    ]
+  },
+  {
+    "id": "embutido-chorizo-plancha",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Chorizo",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 300,
+    "prot100": 16,
+    "carb100": 2,
+    "fat100": 26,
+    "ingredientes": "",
+    "aliases": [
+      "chorizo",
+      "choripan",
+      "embutido"
+    ]
+  },
+  {
+    "id": "embutido-longaniza-plancha",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Longaniza",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 80,
+    "kcal100": 350,
+    "prot100": 15,
+    "carb100": 2,
+    "fat100": 31,
+    "ingredientes": "",
+    "aliases": [
+      "longaniza",
+      "embutido"
+    ]
+  },
+  {
+    "id": "embutido-vienesa-plancha",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Vienesa",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 50,
+    "kcal100": 290,
+    "prot100": 11,
+    "carb100": 3,
+    "fat100": 26,
+    "ingredientes": "",
+    "aliases": [
+      "vienesa",
+      "salchicha",
+      "completo",
+      "embutido"
+    ]
+  },
+  {
+    "id": "embutido-jamon-pierna",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Jamón de Pierna",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 145,
+    "prot100": 19,
+    "carb100": 1,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "jamon",
+      "pierna",
+      "cerdo",
+      "embutido"
+    ]
+  },
+  {
+    "id": "embutido-mortadela",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mortadela",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 310,
+    "prot100": 12,
+    "carb100": 3,
+    "fat100": 28,
+    "ingredientes": "",
+    "aliases": [
+      "mortadela",
+      "fiambre",
+      "embutido"
+    ]
+  },
+  {
+    "id": "embutido-prieta-plancha",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Prieta",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 380,
+    "prot100": 15,
+    "carb100": 2,
+    "fat100": 35,
+    "ingredientes": "",
+    "aliases": [
+      "prieta",
+      "morcilla",
+      "embutido"
+    ]
+  },
+  {
+    "id": "embutido-salchicha-pavo",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Salchicha de Pavo",
+    "preparacion": "Plancha",
+    "unidad": "porcion",
+    "porcion_default_g": 45,
+    "kcal100": 150,
+    "prot100": 15,
+    "carb100": 2,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "salchicha",
+      "pavo",
+      "embutido"
+    ]
+  },
+  {
+    "id": "vegetal-tofu-crudo",
+    "tipo": "Carbohidrato",
+    "subtipo": "Tofu Firme",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 144,
+    "prot100": 17,
+    "carb100": 3,
+    "fat100": 8,
+    "ingredientes": "",
+    "aliases": [
+      "tofu",
+      "firme",
+      "vegetal",
+      "soya"
+    ]
+  },
+  {
+    "id": "vegetal-tofu-plancha",
+    "tipo": "Carbohidrato",
+    "subtipo": "Tofu Firme",
+    "preparacion": "Plancha",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 155,
+    "prot100": 18,
+    "carb100": 3,
+    "fat100": 9,
+    "ingredientes": "",
+    "aliases": [
+      "tofu",
+      "plancha",
+      "vegetal"
+    ]
+  },
+  {
+    "id": "vegetal-tofu-horno",
+    "tipo": "Carbohidrato",
+    "subtipo": "Tofu Firme",
+    "preparacion": "Horno",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 150,
+    "prot100": 18,
+    "carb100": 3,
+    "fat100": 8,
+    "ingredientes": "",
+    "aliases": [
+      "tofu",
+      "horno",
+      "vegetal"
+    ]
+  },
+  {
+    "id": "vegetal-soya-texturizada",
+    "tipo": "Carbohidrato",
+    "subtipo": "Soya Texturizada",
+    "preparacion": "Hidratada",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 100,
+    "prot100": 15,
+    "carb100": 6,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "soya",
+      "texturizada",
+      "carne",
+      "vegetal"
+    ]
+  },
+  {
+    "id": "vegetal-soya-sarten",
+    "tipo": "Carbohidrato",
+    "subtipo": "Soya Texturizada",
+    "preparacion": "Sartén",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 110,
+    "prot100": 16,
+    "carb100": 6,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "soya",
+      "texturizada",
+      "vegetal",
+      "sarten"
+    ]
+  },
+  {
+    "id": "vegetal-edamame",
+    "tipo": "Carbohidrato",
+    "subtipo": "Edamame",
+    "preparacion": "Cocido",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 121,
+    "prot100": 12,
+    "carb100": 9,
+    "fat100": 5,
+    "ingredientes": "",
+    "aliases": [
+      "edamame",
+      "soja",
+      "soya"
+    ]
+  },
+  {
+    "id": "vegetal-whey",
+    "tipo": "Carbohidrato",
+    "subtipo": "Whey Protein",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 400,
+    "prot100": 80,
+    "carb100": 10,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "whey",
+      "protein",
+      "proteina",
+      "suplemento"
+    ]
+  },
+  {
+    "id": "vegetal-proteina-vegana",
+    "tipo": "Carbohidrato",
+    "subtipo": "Proteína Vegana",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 367,
+    "prot100": 67,
+    "carb100": 17,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "proteina",
+      "vegana",
+      "suplemento",
+      "vegetal"
+    ]
+  },
+  {
+    "id": "lacteo-kefir",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Kéfir",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 55,
+    "prot100": 3,
+    "carb100": 5,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "kefir",
+      "leche"
+    ]
+  },
+  {
+    "id": "lacteo-manjar",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Manjar",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 20,
+    "kcal100": 315,
+    "prot100": 6,
+    "carb100": 55,
+    "fat100": 7,
+    "ingredientes": "",
+    "aliases": [
+      "manjar",
+      "dulce",
+      "leche"
+    ]
+  },
+  {
+    "id": "lacteo-quesillo",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Quesillo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 80,
+    "kcal100": 110,
+    "prot100": 14,
+    "carb100": 3,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "quesillo",
+      "queso"
+    ]
+  },
+  {
+    "id": "lacteo-ricotta",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Ricotta",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 174,
+    "prot100": 11,
+    "carb100": 3,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "ricotta",
+      "requesón"
+    ]
+  },
+  {
+    "id": "lacteo-requeson",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Requesón",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 110,
+    "prot100": 11,
+    "carb100": 4,
+    "fat100": 5,
+    "ingredientes": "",
+    "aliases": [
+      "requeson",
+      "ricotta"
+    ]
+  },
+  {
+    "id": "lacteo-crema",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Crema",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 290,
+    "prot100": 2,
+    "carb100": 3,
+    "fat100": 30,
+    "ingredientes": "",
+    "aliases": [
+      "crema",
+      "nata"
+    ]
+  },
+  {
+    "id": "carbo-quinoa",
+    "tipo": "Carbohidrato",
+    "subtipo": "Quinoa",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 120,
+    "prot100": 4,
+    "carb100": 21,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "quinoa",
+      "cocida"
+    ]
+  },
+  {
+    "id": "carbo-cuscus",
+    "tipo": "Carbohidrato",
+    "subtipo": "Cuscús",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 112,
+    "prot100": 4,
+    "carb100": 23,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "cuscus",
+      "couscous",
+      "cocido"
+    ]
+  },
+  {
+    "id": "carbo-lentejas",
+    "tipo": "Carbohidrato",
+    "subtipo": "Lentejas",
+    "preparacion": "Cocidas",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 116,
+    "prot100": 9,
+    "carb100": 20,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "lentejas",
+      "cocidas",
+      "legumbre"
+    ]
+  },
+  {
+    "id": "carbo-porotos-negros",
+    "tipo": "Carbohidrato",
+    "subtipo": "Porotos Negros",
+    "preparacion": "Cocidos",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 132,
+    "prot100": 9,
+    "carb100": 24,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "porotos",
+      "negros",
+      "frijoles",
+      "legumbre"
+    ]
+  },
+  {
+    "id": "carbo-porotos-blancos",
+    "tipo": "Carbohidrato",
+    "subtipo": "Porotos Blancos",
+    "preparacion": "Cocidos",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 127,
+    "prot100": 9,
+    "carb100": 22,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "porotos",
+      "blancos",
+      "frijoles",
+      "legumbre"
+    ]
+  },
+  {
+    "id": "carbo-garbanzos",
+    "tipo": "Carbohidrato",
+    "subtipo": "Garbanzos",
+    "preparacion": "Cocidos",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 164,
+    "prot100": 9,
+    "carb100": 27,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "garbanzos",
+      "cocidos",
+      "legumbre"
+    ]
+  },
+  {
+    "id": "carbo-arvejas",
+    "tipo": "Carbohidrato",
+    "subtipo": "Arvejas",
+    "preparacion": "Cocidas",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 84,
+    "prot100": 5,
+    "carb100": 15,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "arvejas",
+      "cocidas",
+      "legumbre"
+    ]
+  },
+  {
+    "id": "carbo-habas",
+    "tipo": "Carbohidrato",
+    "subtipo": "Habas",
+    "preparacion": "Cocidas",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 110,
+    "prot100": 8,
+    "carb100": 18,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "habas",
+      "cocidas",
+      "legumbre"
+    ]
+  },
+  {
+    "id": "carbo-mote",
+    "tipo": "Carbohidrato",
+    "subtipo": "Mote",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 120,
+    "prot100": 2,
+    "carb100": 26,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "mote",
+      "cocido",
+      "trigo"
+    ]
+  },
+  {
+    "id": "carbo-polenta",
+    "tipo": "Carbohidrato",
+    "subtipo": "Polenta",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 85,
+    "prot100": 2,
+    "carb100": 18,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "polenta",
+      "cocida",
+      "maiz"
+    ]
+  },
+  {
+    "id": "carbo-semola",
+    "tipo": "Carbohidrato",
+    "subtipo": "Sémola",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 200,
+    "kcal100": 100,
+    "prot100": 3,
+    "carb100": 21,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "semola",
+      "cocida"
+    ]
+  },
+  {
+    "id": "carbo-camote",
+    "tipo": "Carbohidrato",
+    "subtipo": "Camote",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 86,
+    "prot100": 2,
+    "carb100": 20,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "camote",
+      "batata",
+      "cocido"
+    ]
+  },
+  {
+    "id": "carbo-choclo-cocido",
+    "tipo": "Carbohidrato",
+    "subtipo": "Choclo",
+    "preparacion": "Cocido",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 96,
+    "prot100": 3,
+    "carb100": 21,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "choclo",
+      "cocido",
+      "maiz"
+    ]
+  },
+  {
+    "id": "carbo-bagel",
+    "tipo": "Carbohidrato",
+    "subtipo": "Bagel",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 95,
+    "kcal100": 250,
+    "prot100": 10,
+    "carb100": 49,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "bagel",
+      "pan"
+    ]
+  },
+  {
+    "id": "carbo-croissant",
+    "tipo": "Carbohidrato",
+    "subtipo": "Croissant",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 406,
+    "prot100": 8,
+    "carb100": 45,
+    "fat100": 21,
+    "ingredientes": "",
+    "aliases": [
+      "croissant",
+      "medialuna"
+    ]
+  },
+  {
+    "id": "carbo-sopaipilla",
+    "tipo": "Carbohidrato",
+    "subtipo": "Sopaipilla",
+    "preparacion": "Frita",
+    "unidad": "porcion",
+    "porcion_default_g": 45,
+    "kcal100": 290,
+    "prot100": 5,
+    "carb100": 40,
+    "fat100": 12,
+    "ingredientes": "harina,zapallo,aceite",
+    "aliases": [
+      "sopaipilla",
+      "frita"
+    ]
+  },
+  {
+    "id": "carbo-waffle",
+    "tipo": "Carbohidrato",
+    "subtipo": "Waffle",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 75,
+    "kcal100": 290,
+    "prot100": 7,
+    "carb100": 33,
+    "fat100": 14,
+    "ingredientes": "harina,huevo,leche",
+    "aliases": [
+      "waffle"
+    ]
+  },
+  {
+    "id": "carbo-tostada-francesa",
+    "tipo": "Carbohidrato",
+    "subtipo": "Tostada Francesa",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 80,
+    "kcal100": 215,
+    "prot100": 7,
+    "carb100": 25,
+    "fat100": 9,
+    "ingredientes": "pan,huevo,leche",
+    "aliases": [
+      "tostada",
+      "francesa"
+    ]
+  },
+  {
+    "id": "carbo-harina-tostada",
+    "tipo": "Carbohidrato",
+    "subtipo": "Harina Tostada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 380,
+    "prot100": 11,
+    "carb100": 70,
+    "fat100": 5,
+    "ingredientes": "",
+    "aliases": [
+      "harina",
+      "tostada",
+      "ulpo"
+    ]
+  },
+  {
+    "id": "carbo-arepa",
+    "tipo": "Carbohidrato",
+    "subtipo": "Arepa",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 220,
+    "prot100": 4,
+    "carb100": 46,
+    "fat100": 2,
+    "ingredientes": "harina de maíz",
+    "aliases": [
+      "arepa",
+      "maiz"
+    ]
+  },
+  {
+    "id": "carbo-tortilla-maiz",
+    "tipo": "Carbohidrato",
+    "subtipo": "Tortilla de Maíz",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 218,
+    "prot100": 6,
+    "carb100": 45,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "tortilla",
+      "maiz"
+    ]
+  },
+  {
+    "id": "carbo-tortilla-trigo",
+    "tipo": "Carbohidrato",
+    "subtipo": "Tortilla de Trigo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 325,
+    "prot100": 8,
+    "carb100": 55,
+    "fat100": 8,
+    "ingredientes": "",
+    "aliases": [
+      "tortilla",
+      "trigo"
+    ]
+  },
+  {
+    "id": "carbo-galleta-agua",
+    "tipo": "Carbohidrato",
+    "subtipo": "Galleta de Agua",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 420,
+    "prot100": 9,
+    "carb100": 72,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "galleta",
+      "agua",
+      "cracker"
+    ]
+  },
+  {
+    "id": "carbo-galletas-soda",
+    "tipo": "Carbohidrato",
+    "subtipo": "Galletas de Soda",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 28,
+    "kcal100": 420,
+    "prot100": 9,
+    "carb100": 70,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "galletas",
+      "soda",
+      "cracker"
+    ]
+  },
+  {
+    "id": "carbo-galletas-integrales",
+    "tipo": "Carbohidrato",
+    "subtipo": "Galletas Integrales",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 400,
+    "prot100": 7,
+    "carb100": 60,
+    "fat100": 17,
+    "ingredientes": "",
+    "aliases": [
+      "galletas",
+      "integrales"
+    ]
+  },
+  {
+    "id": "carbo-barra-cereal",
+    "tipo": "Carbohidrato",
+    "subtipo": "Barra de Cereal",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 433,
+    "prot100": 7,
+    "carb100": 73,
+    "fat100": 13,
+    "ingredientes": "",
+    "aliases": [
+      "barra",
+      "cereal"
+    ]
+  },
+  {
+    "id": "carbo-granola",
+    "tipo": "Carbohidrato",
+    "subtipo": "Granola",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 50,
+    "kcal100": 471,
+    "prot100": 10,
+    "carb100": 64,
+    "fat100": 20,
+    "ingredientes": "",
+    "aliases": [
+      "granola"
+    ]
+  },
+  {
+    "id": "carbo-hummus",
+    "tipo": "Carbohidrato",
+    "subtipo": "Hummus",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 166,
+    "prot100": 8,
+    "carb100": 14,
+    "fat100": 10,
+    "ingredientes": "garbanzos,tahini,limón,ajo",
+    "aliases": [
+      "hummus",
+      "garbanzo"
+    ]
+  },
+  {
+    "id": "verdura-cebolla",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Cebolla",
+    "preparacion": "Cruda",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 40,
+    "prot100": 1,
+    "carb100": 9,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "cebolla"
+    ]
+  },
+  {
+    "id": "verdura-zanahoria",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Zanahoria",
+    "preparacion": "Cruda",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 41,
+    "prot100": 1,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "zanahoria"
+    ]
+  },
+  {
+    "id": "verdura-espinaca-cruda",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Espinaca",
+    "preparacion": "Cruda",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 23,
+    "prot100": 3,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "espinaca"
+    ]
+  },
+  {
+    "id": "verdura-espinaca-cocida",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Espinaca",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 20,
+    "prot100": 2,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "espinaca",
+      "cocida"
+    ]
+  },
+  {
+    "id": "verdura-acelga-cocida",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Acelga",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 20,
+    "prot100": 2,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "acelga",
+      "cocida"
+    ]
+  },
+  {
+    "id": "verdura-brocoli-crudo",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Brócoli",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 34,
+    "prot100": 3,
+    "carb100": 7,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "brocoli",
+      "crudo"
+    ]
+  },
+  {
+    "id": "verdura-brocoli-cocido",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Brócoli",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 35,
+    "prot100": 2,
+    "carb100": 7,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "brocoli",
+      "cocido"
+    ]
+  },
+  {
+    "id": "verdura-brocoli-vapor",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Brócoli",
+    "preparacion": "Vapor",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 33,
+    "prot100": 3,
+    "carb100": 7,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "brocoli",
+      "vapor"
+    ]
+  },
+  {
+    "id": "verdura-coliflor-cruda",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Coliflor",
+    "preparacion": "Cruda",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 25,
+    "prot100": 2,
+    "carb100": 5,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "coliflor",
+      "cruda"
+    ]
+  },
+  {
+    "id": "verdura-coliflor-cocida",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Coliflor",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 25,
+    "prot100": 2,
+    "carb100": 5,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "coliflor",
+      "cocida"
+    ]
+  },
+  {
+    "id": "verdura-champinones-crudo",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Champiñones",
+    "preparacion": "Crudos",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 22,
+    "prot100": 3,
+    "carb100": 3,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "champinones",
+      "hongos"
+    ]
+  },
+  {
+    "id": "verdura-champinones-salteado",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Champiñones",
+    "preparacion": "Salteados",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 35,
+    "prot100": 3,
+    "carb100": 3,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "champinones",
+      "salteados"
+    ]
+  },
+  {
+    "id": "verdura-pimenton",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Pimentón",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 31,
+    "prot100": 1,
+    "carb100": 6,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "pimenton",
+      "pimiento"
+    ]
+  },
+  {
+    "id": "verdura-berenjena-asada",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Berenjena",
+    "preparacion": "Asada",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 25,
+    "prot100": 1,
+    "carb100": 6,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "berenjena",
+      "asada"
+    ]
+  },
+  {
+    "id": "verdura-berenjena-salteada",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Berenjena",
+    "preparacion": "Salteada",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 35,
+    "prot100": 1,
+    "carb100": 5,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "berenjena",
+      "salteada"
+    ]
+  },
+  {
+    "id": "verdura-zapallo-cocido",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Zapallo",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 26,
+    "prot100": 1,
+    "carb100": 7,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "zapallo",
+      "cocido",
+      "calabaza"
+    ]
+  },
+  {
+    "id": "verdura-zapallo-italiano",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Zapallo Italiano",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 17,
+    "prot100": 1,
+    "carb100": 3,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "zapallo",
+      "italiano",
+      "zucchini"
+    ]
+  },
+  {
+    "id": "verdura-betarraga-cocida",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Betarraga",
+    "preparacion": "Cocida",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 43,
+    "prot100": 2,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "betarraga",
+      "remolacha",
+      "cocida"
+    ]
+  },
+  {
+    "id": "verdura-pepino",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Pepino",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 15,
+    "prot100": 1,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "pepino"
+    ]
+  },
+  {
+    "id": "verdura-arvejas-verdes",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Arvejas Verdes",
+    "preparacion": "Cocidas",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 81,
+    "prot100": 5,
+    "carb100": 14,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "arvejas",
+      "verdes"
+    ]
+  },
+  {
+    "id": "verdura-poroto-verde-cocido",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Poroto Verde",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 31,
+    "prot100": 2,
+    "carb100": 7,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "poroto",
+      "verde",
+      "ejote",
+      "cocido"
+    ]
+  },
+  {
+    "id": "verdura-poroto-verde-salteado",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Poroto Verde",
+    "preparacion": "Salteado",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 60,
+    "prot100": 2,
+    "carb100": 8,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "poroto",
+      "verde",
+      "salteado"
+    ]
+  },
+  {
+    "id": "verdura-kale",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Kale",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 70,
+    "kcal100": 35,
+    "prot100": 3,
+    "carb100": 4,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "kale",
+      "col",
+      "rizada"
+    ]
+  },
+  {
+    "id": "verdura-repollo",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Repollo",
+    "preparacion": "Crudo",
+    "unidad": "g",
+    "porcion_default_g": 90,
+    "kcal100": 25,
+    "prot100": 1,
+    "carb100": 6,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "repollo",
+      "col"
+    ]
+  },
+  {
+    "id": "verdura-rucula",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Rúcula",
+    "preparacion": "Cruda",
+    "unidad": "g",
+    "porcion_default_g": 40,
+    "kcal100": 25,
+    "prot100": 3,
+    "carb100": 4,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "rucula"
+    ]
+  },
+  {
+    "id": "verdura-palmitos",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Palmitos",
+    "preparacion": "Estándar",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 28,
+    "prot100": 3,
+    "carb100": 4,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "palmitos"
+    ]
+  },
+  {
+    "id": "verdura-alcachofa-cocida",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Alcachofa",
+    "preparacion": "Cocida",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 47,
+    "prot100": 3,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "alcachofa",
+      "cocida"
+    ]
+  },
+  {
+    "id": "verdura-esparragos",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Espárragos",
+    "preparacion": "Cocidos",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 20,
+    "prot100": 2,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "esparragos"
+    ]
+  },
+  {
+    "id": "verdura-ajo",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Ajo",
+    "preparacion": "Crudo",
+    "unidad": "porcion",
+    "porcion_default_g": 5,
+    "kcal100": 149,
+    "prot100": 6,
+    "carb100": 33,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "ajo"
+    ]
+  },
+  {
+    "id": "verdura-choclo-desgranado",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Choclo Desgranado",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 96,
+    "prot100": 3,
+    "carb100": 21,
+    "fat100": 2,
+    "ingredientes": "",
+    "aliases": [
+      "choclo",
+      "desgranado",
+      "maiz"
+    ]
+  },
+  {
+    "id": "verdura-cilantro",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Cilantro",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 10,
+    "kcal100": 23,
+    "prot100": 2,
+    "carb100": 4,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "cilantro",
+      "hierba"
+    ]
+  },
+  {
+    "id": "verdura-perejil",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Perejil",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 10,
+    "kcal100": 36,
+    "prot100": 3,
+    "carb100": 6,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "perejil",
+      "hierba"
+    ]
+  },
+  {
+    "id": "verdura-cebollin",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Cebollín",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 10,
+    "kcal100": 27,
+    "prot100": 2,
+    "carb100": 5,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "cebollin",
+      "cebolla",
+      "verde",
+      "hierba"
+    ]
+  },
+  {
+    "id": "verdura-puerro",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Puerro",
+    "preparacion": "Cocido",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 31,
+    "prot100": 1,
+    "carb100": 8,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "puerro",
+      "ajo",
+      "porro"
+    ]
+  },
+  {
+    "id": "verdura-sopa-verduras",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Sopa de Verduras",
+    "preparacion": "Cocida",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 26,
+    "prot100": 1,
+    "carb100": 5,
+    "fat100": 0,
+    "ingredientes": "verduras variadas",
+    "aliases": [
+      "sopa",
+      "verduras"
+    ]
+  },
+  {
+    "id": "verdura-ensalada-chilena",
+    "tipo": "Fibra/Micronutriente",
+    "subtipo": "Ensalada a la Chilena",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 40,
+    "prot100": 1,
+    "carb100": 5,
+    "fat100": 2,
+    "ingredientes": "tomate,cebolla",
+    "aliases": [
+      "ensalada",
+      "chilena"
+    ]
+  },
+  {
+    "id": "fruta-pera",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Pera",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 38,
+    "prot100": 0,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "pera"
+    ]
+  },
+  {
+    "id": "fruta-durazno",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Durazno",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 39,
+    "prot100": 1,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "durazno",
+      "melocoton"
+    ]
+  },
+  {
+    "id": "fruta-uva",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Uva",
+    "preparacion": "Fresca",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 69,
+    "prot100": 1,
+    "carb100": 18,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "uva",
+      "racimo"
+    ]
+  },
+  {
+    "id": "fruta-kiwi",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Kiwi",
+    "preparacion": "Fresco",
+    "unidad": "porcion",
+    "porcion_default_g": 70,
+    "kcal100": 60,
+    "prot100": 1,
+    "carb100": 14,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "kiwi"
+    ]
+  },
+  {
+    "id": "fruta-sandia",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Sandía",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 30,
+    "prot100": 1,
+    "carb100": 8,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "sandia"
+    ]
+  },
+  {
+    "id": "fruta-melon",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Melón",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 160,
+    "kcal100": 34,
+    "prot100": 1,
+    "carb100": 8,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "melon"
+    ]
+  },
+  {
+    "id": "fruta-frutilla",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Frutilla",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 33,
+    "prot100": 1,
+    "carb100": 8,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "frutilla",
+      "fresa"
+    ]
+  },
+  {
+    "id": "fruta-arandanos",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Arándanos",
+    "preparacion": "Frescos",
+    "unidad": "porcion",
+    "porcion_default_g": 148,
+    "kcal100": 57,
+    "prot100": 1,
+    "carb100": 14,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "arandanos",
+      "berries"
+    ]
+  },
+  {
+    "id": "fruta-frambuesa",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Frambuesa",
+    "preparacion": "Fresca",
+    "unidad": "porcion",
+    "porcion_default_g": 125,
+    "kcal100": 52,
+    "prot100": 1,
+    "carb100": 12,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "frambuesa",
+      "berries"
+    ]
+  },
+  {
+    "id": "fruta-mango",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mango",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 165,
+    "kcal100": 60,
+    "prot100": 1,
+    "carb100": 15,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "mango"
+    ]
+  },
+  {
+    "id": "fruta-pina",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Piña",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 165,
+    "kcal100": 50,
+    "prot100": 1,
+    "carb100": 13,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "pina",
+      "anana"
+    ]
+  },
+  {
+    "id": "fruta-maracuya",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Maracuyá",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 97,
+    "prot100": 2,
+    "carb100": 23,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "maracuya",
+      "parchita"
+    ]
+  },
+  {
+    "id": "fruta-pomelo",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Pomelo",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 120,
+    "kcal100": 42,
+    "prot100": 1,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "pomelo",
+      "toronja"
+    ]
+  },
+  {
+    "id": "fruta-granada",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Granada",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 90,
+    "kcal100": 83,
+    "prot100": 2,
+    "carb100": 19,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "granada"
+    ]
+  },
+  {
+    "id": "fruta-mandarina",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mandarina",
+    "preparacion": "Fresca",
+    "unidad": "porcion",
+    "porcion_default_g": 90,
+    "kcal100": 53,
+    "prot100": 1,
+    "carb100": 13,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "mandarina"
+    ]
+  },
+  {
+    "id": "fruta-limon",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Limón",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 50,
+    "kcal100": 29,
+    "prot100": 1,
+    "carb100": 9,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "limon"
+    ]
+  },
+  {
+    "id": "fruta-lucuma",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Lúcuma",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 99,
+    "prot100": 2,
+    "carb100": 25,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "lucuma",
+      "fruta"
+    ]
+  },
+  {
+    "id": "fruta-pepino-dulce",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Pepino Dulce",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 26,
+    "prot100": 1,
+    "carb100": 6,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "pepino",
+      "dulce",
+      "fruta"
+    ]
+  },
+  {
+    "id": "fruta-ciruela",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Ciruela",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 65,
+    "kcal100": 46,
+    "prot100": 1,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "ciruela"
+    ]
+  },
+  {
+    "id": "fruta-cereza",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Cereza",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 63,
+    "prot100": 1,
+    "carb100": 16,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "cereza",
+      "guinda"
+    ]
+  },
+  {
+    "id": "fruta-damasco",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Damasco",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 40,
+    "kcal100": 48,
+    "prot100": 1,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "damasco",
+      "albaricoque"
+    ]
+  },
+  {
+    "id": "fruta-caqui",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Caqui",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 170,
+    "kcal100": 70,
+    "prot100": 1,
+    "carb100": 18,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "caqui",
+      "persimon"
+    ]
+  },
+  {
+    "id": "fruta-higo",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Higo",
+    "preparacion": "Fresco",
+    "unidad": "g",
+    "porcion_default_g": 100,
+    "kcal100": 74,
+    "prot100": 1,
+    "carb100": 19,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "higo",
+      "breva"
+    ]
+  },
+  {
+    "id": "fruta-chirimoya",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Chirimoya",
+    "preparacion": "Fresca",
+    "unidad": "g",
+    "porcion_default_g": 150,
+    "kcal100": 75,
+    "prot100": 2,
+    "carb100": 18,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "chirimoya"
+    ]
+  },
+  {
+    "id": "fruta-coco",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Coco",
+    "preparacion": "Pulpa",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 354,
+    "prot100": 3,
+    "carb100": 15,
+    "fat100": 33,
+    "ingredientes": "",
+    "aliases": [
+      "coco",
+      "pulpa"
+    ]
+  },
+  {
+    "id": "fruta-datiles",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Dátiles",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 24,
+    "kcal100": 282,
+    "prot100": 3,
+    "carb100": 75,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "datiles",
+      "datil"
+    ]
+  },
+  {
+    "id": "fruta-pasas",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Pasas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 299,
+    "prot100": 3,
+    "carb100": 79,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "pasas",
+      "uva",
+      "seca"
+    ]
+  },
+  {
+    "id": "fruta-frutillas-deshidratadas",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Frutillas Deshidratadas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 375,
+    "prot100": 1,
+    "carb100": 90,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "frutillas",
+      "deshidratadas"
+    ]
+  },
+  {
+    "id": "grasa-aceite-oliva",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Aceite de Oliva",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 14,
+    "kcal100": 884,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 100,
+    "ingredientes": "",
+    "aliases": [
+      "aceite",
+      "oliva"
+    ]
+  },
+  {
+    "id": "grasa-aceite-vegetal",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Aceite Vegetal",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 14,
+    "kcal100": 884,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 100,
+    "ingredientes": "",
+    "aliases": [
+      "aceite",
+      "vegetal"
+    ]
+  },
+  {
+    "id": "grasa-aceite-coco",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Aceite de Coco",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 14,
+    "kcal100": 892,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 100,
+    "ingredientes": "",
+    "aliases": [
+      "aceite",
+      "coco"
+    ]
+  },
+  {
+    "id": "grasa-mantequilla",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mantequilla",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 14,
+    "kcal100": 729,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 86,
+    "ingredientes": "",
+    "aliases": [
+      "mantequilla"
+    ]
+  },
+  {
+    "id": "grasa-margarina",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Margarina",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 5,
+    "kcal100": 717,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 80,
+    "ingredientes": "",
+    "aliases": [
+      "margarina"
+    ]
+  },
+  {
+    "id": "grasa-mayonesa",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mayonesa",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 14,
+    "kcal100": 671,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 71,
+    "ingredientes": "",
+    "aliases": [
+      "mayonesa"
+    ]
+  },
+  {
+    "id": "grasa-mayonesa-light",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mayonesa Light",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 14,
+    "kcal100": 350,
+    "prot100": 0,
+    "carb100": 7,
+    "fat100": 36,
+    "ingredientes": "",
+    "aliases": [
+      "mayonesa",
+      "light"
+    ]
+  },
+  {
+    "id": "grasa-ketchup",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Ketchup",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 110,
+    "prot100": 1,
+    "carb100": 26,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "ketchup",
+      "catsup"
+    ]
+  },
+  {
+    "id": "grasa-mostaza",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mostaza",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 66,
+    "prot100": 4,
+    "carb100": 6,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "mostaza"
+    ]
+  },
+  {
+    "id": "grasa-mermelada",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mermelada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 20,
+    "kcal100": 250,
+    "prot100": 1,
+    "carb100": 60,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "mermelada"
+    ]
+  },
+  {
+    "id": "grasa-miel",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Miel",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 21,
+    "kcal100": 305,
+    "prot100": 0,
+    "carb100": 81,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "miel"
+    ]
+  },
+  {
+    "id": "grasa-azucar",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Azúcar",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 5,
+    "kcal100": 400,
+    "prot100": 0,
+    "carb100": 100,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "azucar"
+    ]
+  },
+  {
+    "id": "grasa-aceitunas",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Aceitunas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 115,
+    "prot100": 1,
+    "carb100": 6,
+    "fat100": 11,
+    "ingredientes": "",
+    "aliases": [
+      "aceitunas",
+      "aceituna"
+    ]
+  },
+  {
+    "id": "grasa-pebre",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Pebre",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 60,
+    "prot100": 1,
+    "carb100": 5,
+    "fat100": 4,
+    "ingredientes": "tomate,cilantro,cebolla",
+    "aliases": [
+      "pebre",
+      "salsa"
+    ]
+  },
+  {
+    "id": "grasa-salsa-soya",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Salsa de Soya",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 60,
+    "prot100": 7,
+    "carb100": 7,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "salsa",
+      "soya"
+    ]
+  },
+  {
+    "id": "grasa-merken",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Merkén",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 5,
+    "kcal100": 340,
+    "prot100": 11,
+    "carb100": 42,
+    "fat100": 12,
+    "ingredientes": "",
+    "aliases": [
+      "merken",
+      "merkén",
+      "aji",
+      "condimento"
+    ]
+  },
+  {
+    "id": "grasa-tahini",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Tahini",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 595,
+    "prot100": 17,
+    "carb100": 21,
+    "fat100": 53,
+    "ingredientes": "",
+    "aliases": [
+      "tahini",
+      "sesamo"
+    ]
+  },
+  {
+    "id": "grasa-almendras",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Almendras",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 28,
+    "kcal100": 586,
+    "prot100": 21,
+    "carb100": 21,
+    "fat100": 50,
+    "ingredientes": "",
+    "aliases": [
+      "almendras",
+      "frutos",
+      "secos"
+    ]
+  },
+  {
+    "id": "grasa-nueces",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Nueces",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 28,
+    "kcal100": 661,
+    "prot100": 14,
+    "carb100": 14,
+    "fat100": 64,
+    "ingredientes": "",
+    "aliases": [
+      "nueces",
+      "frutos",
+      "secos"
+    ]
+  },
+  {
+    "id": "grasa-mani",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Maní",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 28,
+    "kcal100": 575,
+    "prot100": 25,
+    "carb100": 18,
+    "fat100": 50,
+    "ingredientes": "",
+    "aliases": [
+      "mani",
+      "frutos",
+      "secos"
+    ]
+  },
+  {
+    "id": "grasa-mani-salado",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Maní Salado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 580,
+    "prot100": 26,
+    "carb100": 16,
+    "fat100": 49,
+    "ingredientes": "",
+    "aliases": [
+      "mani",
+      "salado"
+    ]
+  },
+  {
+    "id": "grasa-mani-confitado",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Maní Confitado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 480,
+    "prot100": 12,
+    "carb100": 55,
+    "fat100": 24,
+    "ingredientes": "",
+    "aliases": [
+      "mani",
+      "confitado"
+    ]
+  },
+  {
+    "id": "grasa-pistachos",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Pistachos",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 562,
+    "prot100": 20,
+    "carb100": 28,
+    "fat100": 45,
+    "ingredientes": "",
+    "aliases": [
+      "pistachos"
+    ]
+  },
+  {
+    "id": "grasa-avellanas",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Avellanas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 28,
+    "kcal100": 628,
+    "prot100": 15,
+    "carb100": 17,
+    "fat100": 61,
+    "ingredientes": "",
+    "aliases": [
+      "avellanas"
+    ]
+  },
+  {
+    "id": "grasa-castanas-caju",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Castañas de Cajú",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 553,
+    "prot100": 18,
+    "carb100": 30,
+    "fat100": 44,
+    "ingredientes": "",
+    "aliases": [
+      "castanas",
+      "caju",
+      "anacardo"
+    ]
+  },
+  {
+    "id": "grasa-frutos-secos-mix",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Frutos Secos Mix",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 577,
+    "prot100": 17,
+    "carb100": 23,
+    "fat100": 50,
+    "ingredientes": "",
+    "aliases": [
+      "frutos",
+      "secos",
+      "mix"
+    ]
+  },
+  {
+    "id": "grasa-mantequilla-mani",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mantequilla de Maní",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 16,
+    "kcal100": 588,
+    "prot100": 25,
+    "carb100": 19,
+    "fat100": 50,
+    "ingredientes": "",
+    "aliases": [
+      "mantequilla",
+      "mani"
+    ]
+  },
+  {
+    "id": "grasa-mantequilla-almendras",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Mantequilla de Almendras",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 16,
+    "kcal100": 614,
+    "prot100": 21,
+    "carb100": 19,
+    "fat100": 56,
+    "ingredientes": "",
+    "aliases": [
+      "mantequilla",
+      "almendras"
+    ]
+  },
+  {
+    "id": "grasa-semillas-chia",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Semillas de Chía",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 12,
+    "kcal100": 483,
+    "prot100": 17,
+    "carb100": 42,
+    "fat100": 33,
+    "ingredientes": "",
+    "aliases": [
+      "semillas",
+      "chia"
+    ]
+  },
+  {
+    "id": "grasa-semillas-linaza",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Semillas de Linaza",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 10,
+    "kcal100": 550,
+    "prot100": 20,
+    "carb100": 30,
+    "fat100": 40,
+    "ingredientes": "",
+    "aliases": [
+      "semillas",
+      "linaza"
+    ]
+  },
+  {
+    "id": "grasa-semillas-maravilla",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Semillas de Maravilla",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 12,
+    "kcal100": 584,
+    "prot100": 21,
+    "carb100": 20,
+    "fat100": 51,
+    "ingredientes": "",
+    "aliases": [
+      "semillas",
+      "maravilla",
+      "girasol"
+    ]
+  },
+  {
+    "id": "grasa-semillas-zapallo",
+    "tipo": "Grasa/Prote�na",
+    "subtipo": "Semillas de Zapallo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 12,
+    "kcal100": 559,
+    "prot100": 30,
+    "carb100": 11,
+    "fat100": 49,
+    "ingredientes": "",
+    "aliases": [
+      "semillas",
+      "zapallo",
+      "pepa"
+    ]
+  },
+  {
+    "id": "plato-porotos-con-rienda",
+    "tipo": "Mixto",
+    "subtipo": "Porotos con Rienda",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 280,
+    "prot100": 14,
+    "carb100": 38,
+    "fat100": 8,
+    "ingredientes": "porotos,tallarines,longaniza,zapallo",
+    "aliases": [
+      "porotos",
+      "rienda"
+    ]
+  },
+  {
+    "id": "plato-porotos-granados",
+    "tipo": "Mixto",
+    "subtipo": "Porotos Granados",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 420,
+    "prot100": 24,
+    "carb100": 72,
+    "fat100": 6,
+    "ingredientes": "porotos,choclo,zapallo,albahaca",
+    "aliases": [
+      "porotos",
+      "granados",
+      "legumbre"
+    ]
+  },
+  {
+    "id": "plato-pastel-choclo",
+    "tipo": "Mixto",
+    "subtipo": "Pastel de Choclo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 350,
+    "prot100": 18,
+    "carb100": 30,
+    "fat100": 18,
+    "ingredientes": "choclo,carne molida,cebolla,huevo,aceitunas",
+    "aliases": [
+      "pastel",
+      "choclo"
+    ]
+  },
+  {
+    "id": "plato-charquican",
+    "tipo": "Mixto",
+    "subtipo": "Charquicán",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 201,
+    "prot100": 12,
+    "carb100": 22,
+    "fat100": 8,
+    "ingredientes": "charqui,papa,zapallo,maíz",
+    "aliases": [
+      "charquican"
+    ]
+  },
+  {
+    "id": "plato-humita",
+    "tipo": "Mixto",
+    "subtipo": "Humita",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 160,
+    "prot100": 4,
+    "carb100": 22,
+    "fat100": 6,
+    "ingredientes": "choclo,cebolla,mantequilla",
+    "aliases": [
+      "humita",
+      "choclo"
+    ]
+  },
+  {
+    "id": "plato-chorrillana",
+    "tipo": "Mixto",
+    "subtipo": "Chorrillana",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 805,
+    "prot100": 39,
+    "carb100": 63,
+    "fat100": 46,
+    "ingredientes": "papas fritas,carne,cebolla,huevo",
+    "aliases": [
+      "chorrillana"
+    ]
+  },
+  {
+    "id": "plato-niños-envueltos",
+    "tipo": "Mixto",
+    "subtipo": "Niños Envueltos",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 185,
+    "prot100": 12,
+    "carb100": 15,
+    "fat100": 8,
+    "ingredientes": "carne molida,arroz,zanahoria,hoja repollo",
+    "aliases": [
+      "niños",
+      "envueltos",
+      "carne"
+    ]
+  },
+  {
+    "id": "plato-estofado-vacuno",
+    "tipo": "Mixto",
+    "subtipo": "Estofado de Vacuno",
+    "preparacion": "Olla",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 312,
+    "prot100": 28,
+    "carb100": 35,
+    "fat100": 18,
+    "ingredientes": "vacuno,papa,zanahoria,cebolla,arveja",
+    "aliases": [
+      "estofado",
+      "vacuno"
+    ]
+  },
+  {
+    "id": "plato-crema-zapallo",
+    "tipo": "Mixto",
+    "subtipo": "Crema de Zapallo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 210,
+    "prot100": 6,
+    "carb100": 30,
+    "fat100": 9,
+    "ingredientes": "zapallo,cebolla,crema,caldo",
+    "aliases": [
+      "crema",
+      "zapallo",
+      "sopa"
+    ]
+  },
+  {
+    "id": "plato-tallarines-al-jugo",
+    "tipo": "Mixto",
+    "subtipo": "Tallarines al Jugo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 508,
+    "prot100": 25,
+    "carb100": 77,
+    "fat100": 14,
+    "ingredientes": "pasta,carne molida,tomate,cebolla",
+    "aliases": [
+      "tallarines",
+      "jugo",
+      "pasta"
+    ]
+  },
+  {
+    "id": "plato-caldo-vacuno",
+    "tipo": "Mixto",
+    "subtipo": "Caldo de Vacuno",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 105,
+    "prot100": 12,
+    "carb100": 6,
+    "fat100": 3,
+    "ingredientes": "vacuno,cebolla,zanahoria,apio",
+    "aliases": [
+      "caldo",
+      "vacuno",
+      "sopa"
+    ]
+  },
+  {
+    "id": "plato-chacarero",
+    "tipo": "Mixto",
+    "subtipo": "Chacarero",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 240,
+    "prot100": 14,
+    "carb100": 26,
+    "fat100": 9,
+    "ingredientes": "vacuno,poroto verde,tomate,pan",
+    "aliases": [
+      "chacarero",
+      "sandwich"
+    ]
+  },
+  {
+    "id": "plato-churrasco",
+    "tipo": "Mixto",
+    "subtipo": "Churrasco",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 220,
+    "kcal100": 260,
+    "prot100": 15,
+    "carb100": 24,
+    "fat100": 11,
+    "ingredientes": "vacuno,pan,tomate",
+    "aliases": [
+      "churrasco",
+      "sandwich",
+      "barros",
+      "luco"
+    ]
+  },
+  {
+    "id": "plato-hamburguesa-casera",
+    "tipo": "Mixto",
+    "subtipo": "Hamburguesa Casera",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 180,
+    "kcal100": 194,
+    "prot100": 12,
+    "carb100": 16,
+    "fat100": 9,
+    "ingredientes": "carne molida,pan,lechuga,tomate",
+    "aliases": [
+      "hamburguesa",
+      "casera"
+    ]
+  },
+  {
+    "id": "plato-pizza",
+    "tipo": "Mixto",
+    "subtipo": "Pizza",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 238,
+    "prot100": 10,
+    "carb100": 30,
+    "fat100": 8,
+    "ingredientes": "masa,salsa tomate,queso",
+    "aliases": [
+      "pizza"
+    ]
+  },
+  {
+    "id": "plato-sushi",
+    "tipo": "Mixto",
+    "subtipo": "Sushi Roll",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 175,
+    "prot100": 6,
+    "carb100": 24,
+    "fat100": 5,
+    "ingredientes": "arroz,alga,pescado,palta",
+    "aliases": [
+      "sushi",
+      "roll"
+    ]
+  },
+  {
+    "id": "plato-risotto",
+    "tipo": "Mixto",
+    "subtipo": "Risotto",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 170,
+    "prot100": 4,
+    "carb100": 25,
+    "fat100": 6,
+    "ingredientes": "arroz,caldo,vino,parmesano",
+    "aliases": [
+      "risotto"
+    ]
+  },
+  {
+    "id": "plato-risotto-champinon",
+    "tipo": "Mixto",
+    "subtipo": "Risotto de Champiñón",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 165,
+    "prot100": 5,
+    "carb100": 24,
+    "fat100": 6,
+    "ingredientes": "arroz,champiñón,caldo,parmesano",
+    "aliases": [
+      "risotto",
+      "champinon"
+    ]
+  },
+  {
+    "id": "plato-lasana",
+    "tipo": "Mixto",
+    "subtipo": "Lasaña",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 170,
+    "prot100": 9,
+    "carb100": 16,
+    "fat100": 8,
+    "ingredientes": "pasta,carne molida,bechamel,queso",
+    "aliases": [
+      "lasana",
+      "lasagna",
+      "pasta"
+    ]
+  },
+  {
+    "id": "plato-tallarines-bolonesa",
+    "tipo": "Mixto",
+    "subtipo": "Tallarines Bolognesa",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 525,
+    "prot100": 25,
+    "carb100": 70,
+    "fat100": 14,
+    "ingredientes": "pasta,carne molida,tomate,cebolla",
+    "aliases": [
+      "tallarines",
+      "bolonesa",
+      "bolognesa",
+      "pasta"
+    ]
+  },
+  {
+    "id": "plato-fajitas-pollo",
+    "tipo": "Mixto",
+    "subtipo": "Fajitas de Pollo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 200,
+    "prot100": 14,
+    "carb100": 18,
+    "fat100": 8,
+    "ingredientes": "pollo,tortilla,pimiento,cebolla",
+    "aliases": [
+      "fajitas",
+      "pollo"
+    ]
+  },
+  {
+    "id": "plato-kebab-pollo",
+    "tipo": "Mixto",
+    "subtipo": "Kebab de Pollo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 215,
+    "prot100": 15,
+    "carb100": 18,
+    "fat100": 9,
+    "ingredientes": "pollo,pan pita,vegetales,salsa",
+    "aliases": [
+      "kebab",
+      "pollo",
+      "shawarma"
+    ]
+  },
+  {
+    "id": "plato-burrito",
+    "tipo": "Mixto",
+    "subtipo": "Burrito",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 210,
+    "prot100": 9,
+    "carb100": 26,
+    "fat100": 8,
+    "ingredientes": "tortilla,frijoles,arroz,carne",
+    "aliases": [
+      "burrito"
+    ]
+  },
+  {
+    "id": "plato-tacos",
+    "tipo": "Mixto",
+    "subtipo": "Tacos",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 180,
+    "kcal100": 189,
+    "prot100": 10,
+    "carb100": 16,
+    "fat100": 9,
+    "ingredientes": "tortilla,carne,cebolla,cilantro",
+    "aliases": [
+      "tacos"
+    ]
+  },
+  {
+    "id": "plato-falafel",
+    "tipo": "Mixto",
+    "subtipo": "Falafel",
+    "preparacion": "Frito",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 330,
+    "prot100": 13,
+    "carb100": 32,
+    "fat100": 18,
+    "ingredientes": "garbanzo,cebolla,ajo,especias",
+    "aliases": [
+      "falafel",
+      "garbanzo"
+    ]
+  },
+  {
+    "id": "plato-wrap-pollo",
+    "tipo": "Mixto",
+    "subtipo": "Wrap de Pollo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 160,
+    "prot100": 12,
+    "carb100": 15,
+    "fat100": 6,
+    "ingredientes": "pollo,tortilla,lechuga,tomate",
+    "aliases": [
+      "wrap",
+      "pollo"
+    ]
+  },
+  {
+    "id": "plato-overnight-oats",
+    "tipo": "Mixto",
+    "subtipo": "Overnight Oats",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 120,
+    "prot100": 5,
+    "carb100": 17,
+    "fat100": 4,
+    "ingredientes": "avena,leche,yogur,fruta",
+    "aliases": [
+      "overnight",
+      "oats",
+      "avena"
+    ]
+  },
+  {
+    "id": "plato-ensalada-cesar",
+    "tipo": "Mixto",
+    "subtipo": "Ensalada César",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 140,
+    "prot100": 6,
+    "carb100": 5,
+    "fat100": 11,
+    "ingredientes": "lechuga,pollo,parmesano,crutones",
+    "aliases": [
+      "ensalada",
+      "cesar"
+    ]
+  },
+  {
+    "id": "plato-ensalada-rusa",
+    "tipo": "Mixto",
+    "subtipo": "Ensalada Rusa",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 130,
+    "prot100": 2,
+    "carb100": 14,
+    "fat100": 8,
+    "ingredientes": "papa,zanahoria,arveja,mayonesa",
+    "aliases": [
+      "ensalada",
+      "rusa",
+      "papa"
+    ]
+  },
+  {
+    "id": "plato-ensalada-atun",
+    "tipo": "Mixto",
+    "subtipo": "Ensalada de Atún",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 120,
+    "prot100": 12,
+    "carb100": 5,
+    "fat100": 6,
+    "ingredientes": "atún,lechuga,tomate",
+    "aliases": [
+      "ensalada",
+      "atun"
+    ]
+  },
+  {
+    "id": "plato-tabule",
+    "tipo": "Mixto",
+    "subtipo": "Tabule",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 120,
+    "prot100": 3,
+    "carb100": 18,
+    "fat100": 4,
+    "ingredientes": "trigo,tomate,perejil,limón",
+    "aliases": [
+      "tabule",
+      "ensalada"
+    ]
+  },
+  {
+    "id": "plato-bowl-poke",
+    "tipo": "Mixto",
+    "subtipo": "Bowl de Poké",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 451,
+    "prot100": 28,
+    "carb100": 50,
+    "fat100": 14,
+    "ingredientes": "arroz,salmón,palta,edamame,pepino",
+    "aliases": [
+      "bowl",
+      "poke"
+    ]
+  },
+  {
+    "id": "plato-sopa-pollo",
+    "tipo": "Mixto",
+    "subtipo": "Sopa de Pollo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 55,
+    "prot100": 4,
+    "carb100": 6,
+    "fat100": 2,
+    "ingredientes": "pollo,verduras,fideos",
+    "aliases": [
+      "sopa",
+      "pollo",
+      "caldo"
+    ]
+  },
+  {
+    "id": "plato-carbonada",
+    "tipo": "Mixto",
+    "subtipo": "Carbonada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 95,
+    "prot100": 5,
+    "carb100": 12,
+    "fat100": 3,
+    "ingredientes": "vacuno,papa,choclo,zanahoria",
+    "aliases": [
+      "carbonada",
+      "sopa"
+    ]
+  },
+  {
+    "id": "plato-paila-marina",
+    "tipo": "Mixto",
+    "subtipo": "Paila Marina",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 90,
+    "prot100": 9,
+    "carb100": 6,
+    "fat100": 3,
+    "ingredientes": "mariscos variados,caldo",
+    "aliases": [
+      "paila",
+      "marina",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "plato-machas-parmesana",
+    "tipo": "Mixto",
+    "subtipo": "Machas a la Parmesana",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 170,
+    "prot100": 11,
+    "carb100": 5,
+    "fat100": 11,
+    "ingredientes": "machas,mantequilla,parmesano",
+    "aliases": [
+      "machas",
+      "parmesana"
+    ]
+  },
+  {
+    "id": "plato-chupe-mariscos",
+    "tipo": "Mixto",
+    "subtipo": "Chupe de Mariscos",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 160,
+    "prot100": 9,
+    "carb100": 12,
+    "fat100": 8,
+    "ingredientes": "mariscos,leche,arroz,queso",
+    "aliases": [
+      "chupe",
+      "mariscos"
+    ]
+  },
+  {
+    "id": "plato-ramen",
+    "tipo": "Mixto",
+    "subtipo": "Ramen",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 400,
+    "kcal100": 110,
+    "prot100": 5,
+    "carb100": 15,
+    "fat100": 4,
+    "ingredientes": "fideos,caldo,huevo,cerdo",
+    "aliases": [
+      "ramen"
+    ]
+  },
+  {
+    "id": "plato-lentejas-guisadas",
+    "tipo": "Mixto",
+    "subtipo": "Lentejas Guisadas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 130,
+    "prot100": 8,
+    "carb100": 20,
+    "fat100": 2,
+    "ingredientes": "lentejas,zanahoria,cebolla,ajo",
+    "aliases": [
+      "lentejas",
+      "guisadas"
+    ]
+  },
+  {
+    "id": "plato-pollo-arvejado",
+    "tipo": "Mixto",
+    "subtipo": "Pollo Arvejado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 130,
+    "prot100": 12,
+    "carb100": 8,
+    "fat100": 5,
+    "ingredientes": "pollo,arveja,zanahoria,cebolla",
+    "aliases": [
+      "pollo",
+      "arvejado"
+    ]
+  },
+  {
+    "id": "plato-tomatican",
+    "tipo": "Mixto",
+    "subtipo": "Tomaticán",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 110,
+    "prot100": 7,
+    "carb100": 10,
+    "fat100": 5,
+    "ingredientes": "choclo,tomate,carne,cebolla",
+    "aliases": [
+      "tomatican"
+    ]
+  },
+  {
+    "id": "plato-ajiaco",
+    "tipo": "Mixto",
+    "subtipo": "Ajiaco",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 95,
+    "prot100": 7,
+    "carb100": 9,
+    "fat100": 3,
+    "ingredientes": "vacuno,papa,ají",
+    "aliases": [
+      "ajiaco",
+      "sopa"
+    ]
+  },
+  {
+    "id": "snack-sopaipilla-pasada",
+    "tipo": "Carbohidrato",
+    "subtipo": "Sopaipilla Pasada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 260,
+    "prot100": 4,
+    "carb100": 45,
+    "fat100": 8,
+    "ingredientes": "harina,zapallo,chancaca",
+    "aliases": [
+      "sopaipilla",
+      "pasada",
+      "chancaca"
+    ]
+  },
+  {
+    "id": "snack-berlin",
+    "tipo": "Carbohidrato",
+    "subtipo": "Berlín",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 90,
+    "kcal100": 340,
+    "prot100": 6,
+    "carb100": 42,
+    "fat100": 16,
+    "ingredientes": "harina,manjar,azúcar",
+    "aliases": [
+      "berlin",
+      "bomba"
+    ]
+  },
+  {
+    "id": "snack-alfajor",
+    "tipo": "Carbohidrato",
+    "subtipo": "Alfajor",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 45,
+    "kcal100": 400,
+    "prot100": 4,
+    "carb100": 60,
+    "fat100": 16,
+    "ingredientes": "harina,manjar",
+    "aliases": [
+      "alfajor",
+      "manjar"
+    ]
+  },
+  {
+    "id": "snack-brownie",
+    "tipo": "Carbohidrato",
+    "subtipo": "Brownie",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 60,
+    "kcal100": 420,
+    "prot100": 5,
+    "carb100": 50,
+    "fat100": 22,
+    "ingredientes": "chocolate,harina,mantequilla,huevo",
+    "aliases": [
+      "brownie",
+      "chocolate"
+    ]
+  },
+  {
+    "id": "snack-churros",
+    "tipo": "Carbohidrato",
+    "subtipo": "Churros",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 40,
+    "kcal100": 350,
+    "prot100": 5,
+    "carb100": 45,
+    "fat100": 17,
+    "ingredientes": "harina,azúcar",
+    "aliases": [
+      "churros",
+      "frito"
+    ]
+  },
+  {
+    "id": "snack-kuchen",
+    "tipo": "Carbohidrato",
+    "subtipo": "Kuchen",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 280,
+    "prot100": 5,
+    "carb100": 38,
+    "fat100": 12,
+    "ingredientes": "harina,fruta,mantequilla",
+    "aliases": [
+      "kuchen",
+      "torta"
+    ]
+  },
+  {
+    "id": "snack-queque",
+    "tipo": "Carbohidrato",
+    "subtipo": "Queque",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 70,
+    "kcal100": 320,
+    "prot100": 5,
+    "carb100": 50,
+    "fat100": 11,
+    "ingredientes": "harina,huevo,azúcar",
+    "aliases": [
+      "queque",
+      "bizcocho"
+    ]
+  },
+  {
+    "id": "snack-pie-limon",
+    "tipo": "Carbohidrato",
+    "subtipo": "Pie de Limón",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 300,
+    "prot100": 4,
+    "carb100": 42,
+    "fat100": 13,
+    "ingredientes": "limón,galleta,crema",
+    "aliases": [
+      "pie",
+      "limon",
+      "postre"
+    ]
+  },
+  {
+    "id": "snack-mousse-chocolate",
+    "tipo": "Carbohidrato",
+    "subtipo": "Mousse de Chocolate",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 225,
+    "prot100": 4,
+    "carb100": 28,
+    "fat100": 11,
+    "ingredientes": "chocolate,crema,huevo",
+    "aliases": [
+      "mousse",
+      "chocolate"
+    ]
+  },
+  {
+    "id": "snack-flan",
+    "tipo": "Carbohidrato",
+    "subtipo": "Flan",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 145,
+    "prot100": 4,
+    "carb100": 22,
+    "fat100": 4,
+    "ingredientes": "leche,huevo,azúcar,caramelo",
+    "aliases": [
+      "flan",
+      "postre"
+    ]
+  },
+  {
+    "id": "snack-suspiro-limeno",
+    "tipo": "Carbohidrato",
+    "subtipo": "Suspiro Limeño",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 290,
+    "prot100": 5,
+    "carb100": 45,
+    "fat100": 10,
+    "ingredientes": "manjar,merengue,vino oporto",
+    "aliases": [
+      "suspiro",
+      "limeno",
+      "postre"
+    ]
+  },
+  {
+    "id": "snack-helado-vainilla",
+    "tipo": "Carbohidrato",
+    "subtipo": "Helado de Vainilla",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 100,
+    "kcal100": 200,
+    "prot100": 4,
+    "carb100": 24,
+    "fat100": 11,
+    "ingredientes": "leche,crema,azúcar,vainilla",
+    "aliases": [
+      "helado",
+      "vainilla"
+    ]
+  },
+  {
+    "id": "snack-gelatina",
+    "tipo": "Carbohidrato",
+    "subtipo": "Gelatina",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 62,
+    "prot100": 1,
+    "carb100": 14,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "gelatina",
+      "postre"
+    ]
+  },
+  {
+    "id": "snack-picarones",
+    "tipo": "Carbohidrato",
+    "subtipo": "Picarones",
+    "preparacion": "Fritos",
+    "unidad": "porcion",
+    "porcion_default_g": 90,
+    "kcal100": 230,
+    "prot100": 3,
+    "carb100": 42,
+    "fat100": 6,
+    "ingredientes": "harina,zapallo,chancaca",
+    "aliases": [
+      "picarones",
+      "frito"
+    ]
+  },
+  {
+    "id": "snack-cabritas",
+    "tipo": "Carbohidrato",
+    "subtipo": "Cabritas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 15,
+    "kcal100": 354,
+    "prot100": 4,
+    "carb100": 74,
+    "fat100": 5,
+    "ingredientes": "",
+    "aliases": [
+      "cabritas",
+      "popcorn",
+      "palomitas"
+    ]
+  },
+  {
+    "id": "snack-chocolate-negro",
+    "tipo": "Carbohidrato",
+    "subtipo": "Chocolate Negro 70%",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 567,
+    "prot100": 7,
+    "carb100": 43,
+    "fat100": 40,
+    "ingredientes": "",
+    "aliases": [
+      "chocolate",
+      "negro",
+      "70"
+    ]
+  },
+  {
+    "id": "snack-galleton-chips",
+    "tipo": "Carbohidrato",
+    "subtipo": "Galleta con Chips",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 50,
+    "kcal100": 470,
+    "prot100": 6,
+    "carb100": 62,
+    "fat100": 22,
+    "ingredientes": "",
+    "aliases": [
+      "galleton",
+      "chips",
+      "cookie"
+    ]
+  },
+  {
+    "id": "snack-frutos-secos-mix",
+    "tipo": "Carbohidrato",
+    "subtipo": "Frutos Secos Mix",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 577,
+    "prot100": 17,
+    "carb100": 23,
+    "fat100": 50,
+    "ingredientes": "",
+    "aliases": [
+      "frutos",
+      "secos",
+      "mix",
+      "nueces"
+    ]
+  },
+  {
+    "id": "bebida-agua-mineral",
+    "tipo": "Bebida",
+    "subtipo": "Agua Mineral",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 500,
+    "kcal100": 0,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "agua",
+      "mineral"
+    ]
+  },
+  {
+    "id": "bebida-agua-con-gas",
+    "tipo": "Bebida",
+    "subtipo": "Agua con Gas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 0,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "agua",
+      "gas",
+      "soda"
+    ]
+  },
+  {
+    "id": "bebida-cafe-negro",
+    "tipo": "Bebida",
+    "subtipo": "Café Negro",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 1,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "cafe",
+      "negro"
+    ]
+  },
+  {
+    "id": "bebida-cafe-espresso",
+    "tipo": "Bebida",
+    "subtipo": "Café Espresso",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 2,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "cafe",
+      "espresso"
+    ]
+  },
+  {
+    "id": "bebida-cafe-cortado",
+    "tipo": "Bebida",
+    "subtipo": "Café Cortado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 25,
+    "prot100": 2,
+    "carb100": 2,
+    "fat100": 1,
+    "ingredientes": "",
+    "aliases": [
+      "cafe",
+      "cortado"
+    ]
+  },
+  {
+    "id": "bebida-latte",
+    "tipo": "Bebida",
+    "subtipo": "Latte",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 240,
+    "kcal100": 95,
+    "prot100": 5,
+    "carb100": 9,
+    "fat100": 4,
+    "ingredientes": "",
+    "aliases": [
+      "latte",
+      "cafe"
+    ]
+  },
+  {
+    "id": "bebida-cappuccino",
+    "tipo": "Bebida",
+    "subtipo": "Cappuccino",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 55,
+    "prot100": 3,
+    "carb100": 6,
+    "fat100": 3,
+    "ingredientes": "",
+    "aliases": [
+      "cappuccino",
+      "cafe"
+    ]
+  },
+  {
+    "id": "bebida-te-negro",
+    "tipo": "Bebida",
+    "subtipo": "Té Negro",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 1,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "te",
+      "negro"
+    ]
+  },
+  {
+    "id": "bebida-te-helado",
+    "tipo": "Bebida",
+    "subtipo": "Té Helado",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 30,
+    "prot100": 0,
+    "carb100": 8,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "te",
+      "helado",
+      "ice"
+    ]
+  },
+  {
+    "id": "bebida-te-verde",
+    "tipo": "Bebida",
+    "subtipo": "Té Verde",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 1,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "te",
+      "verde"
+    ]
+  },
+  {
+    "id": "bebida-manzanilla",
+    "tipo": "Bebida",
+    "subtipo": "Manzanilla",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 2,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "manzanilla",
+      "hierba",
+      "infusion"
+    ]
+  },
+  {
+    "id": "bebida-boldo",
+    "tipo": "Bebida",
+    "subtipo": "Boldo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 1,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "boldo",
+      "hierba",
+      "infusion"
+    ]
+  },
+  {
+    "id": "bebida-agua-hierbas",
+    "tipo": "Bebida",
+    "subtipo": "Agua de Hierbas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 1,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "agua",
+      "hierbas",
+      "hierba"
+    ]
+  },
+  {
+    "id": "bebida-jugo-durazno",
+    "tipo": "Bebida",
+    "subtipo": "Jugo de Durazno",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 50,
+    "prot100": 0,
+    "carb100": 12,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "jugo",
+      "durazno",
+      "nectar"
+    ]
+  },
+  {
+    "id": "bebida-jugo-zanahoria",
+    "tipo": "Bebida",
+    "subtipo": "Jugo de Zanahoria",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 40,
+    "prot100": 1,
+    "carb100": 9,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "jugo",
+      "zanahoria"
+    ]
+  },
+  {
+    "id": "bebida-jugo-pina",
+    "tipo": "Bebida",
+    "subtipo": "Jugo de Piña",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 53,
+    "prot100": 0,
+    "carb100": 13,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "jugo",
+      "pina"
+    ]
+  },
+  {
+    "id": "bebida-jugo-polvo",
+    "tipo": "Bebida",
+    "subtipo": "Jugo en Polvo",
+    "preparacion": "Preparado",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 35,
+    "prot100": 0,
+    "carb100": 9,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "jugo",
+      "polvo",
+      "zuko",
+      "livean"
+    ]
+  },
+  {
+    "id": "bebida-smoothie-frutas",
+    "tipo": "Bebida",
+    "subtipo": "Smoothie de Frutas",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 60,
+    "prot100": 1,
+    "carb100": 13,
+    "fat100": 1,
+    "ingredientes": "frutas variadas",
+    "aliases": [
+      "smoothie",
+      "frutas"
+    ]
+  },
+  {
+    "id": "bebida-smoothie-verde",
+    "tipo": "Bebida",
+    "subtipo": "Smoothie Verde",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 55,
+    "prot100": 2,
+    "carb100": 11,
+    "fat100": 1,
+    "ingredientes": "espinaca,manzana,pepino,limón",
+    "aliases": [
+      "smoothie",
+      "verde"
+    ]
+  },
+  {
+    "id": "bebida-limonada",
+    "tipo": "Bebida",
+    "subtipo": "Limonada",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 40,
+    "prot100": 0,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "limonada",
+      "limon"
+    ]
+  },
+  {
+    "id": "bebida-mote-huesillo",
+    "tipo": "Bebida",
+    "subtipo": "Mote con Huesillo",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 95,
+    "prot100": 1,
+    "carb100": 23,
+    "fat100": 0,
+    "ingredientes": "mote,durazno,chancaca",
+    "aliases": [
+      "mote",
+      "huesillo"
+    ]
+  },
+  {
+    "id": "bebida-batido-proteina",
+    "tipo": "Bebida",
+    "subtipo": "Batido de Proteína",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 45,
+    "prot100": 9,
+    "carb100": 1,
+    "fat100": 1,
+    "ingredientes": "whey,agua",
+    "aliases": [
+      "batido",
+      "proteina",
+      "shake",
+      "whey"
+    ]
+  },
+  {
+    "id": "bebida-cola",
+    "tipo": "Bebida",
+    "subtipo": "Bebida Cola",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 42,
+    "prot100": 0,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "bebida",
+      "cola",
+      "cocacola",
+      "gaseosa"
+    ]
+  },
+  {
+    "id": "bebida-cola-zero",
+    "tipo": "Bebida",
+    "subtipo": "Bebida Cola Zero",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 0,
+    "prot100": 0,
+    "carb100": 0,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "bebida",
+      "cola",
+      "zero",
+      "light"
+    ]
+  },
+  {
+    "id": "bebida-fantasia",
+    "tipo": "Bebida",
+    "subtipo": "Bebida de Fantasía",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 45,
+    "prot100": 0,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "bebida",
+      "fantasia",
+      "fanta",
+      "naranja"
+    ]
+  },
+  {
+    "id": "bebida-deportiva",
+    "tipo": "Bebida",
+    "subtipo": "Bebida Deportiva",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 355,
+    "kcal100": 23,
+    "prot100": 0,
+    "carb100": 6,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "bebida",
+      "deportiva",
+      "gatorade",
+      "isotonica"
+    ]
+  },
+  {
+    "id": "bebida-energetica",
+    "tipo": "Bebida",
+    "subtipo": "Bebida Energética",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 45,
+    "prot100": 0,
+    "carb100": 11,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "bebida",
+      "energetica",
+      "redbull",
+      "monster"
+    ]
+  },
+  {
+    "id": "bebida-sprite",
+    "tipo": "Bebida",
+    "subtipo": "Sprite / Lima Limón",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 350,
+    "kcal100": 40,
+    "prot100": 0,
+    "carb100": 10,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "sprite",
+      "lima",
+      "limon",
+      "gaseosa"
+    ]
+  },
+  {
+    "id": "bebida-malta",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Malta",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 330,
+    "kcal100": 55,
+    "prot100": 0,
+    "carb100": 13,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "malta",
+      "bebida"
+    ]
+  },
+  {
+    "id": "bebida-cerveza",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Cerveza",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 355,
+    "kcal100": 43,
+    "prot100": 1,
+    "carb100": 4,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "cerveza",
+      "beer"
+    ]
+  },
+  {
+    "id": "bebida-vino-tinto",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Vino Tinto",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 83,
+    "prot100": 0,
+    "carb100": 3,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "vino",
+      "tinto"
+    ]
+  },
+  {
+    "id": "bebida-vino-blanco",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Vino Blanco",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 150,
+    "kcal100": 82,
+    "prot100": 0,
+    "carb100": 3,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "vino",
+      "blanco"
+    ]
+  },
+  {
+    "id": "bebida-pisco-sour",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Pisco Sour",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 120,
+    "kcal100": 160,
+    "prot100": 0,
+    "carb100": 16,
+    "fat100": 0,
+    "ingredientes": "pisco,limón,azúcar,hielo",
+    "aliases": [
+      "pisco",
+      "sour",
+      "trago"
+    ]
+  },
+  {
+    "id": "bebida-piscola",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Piscola",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 250,
+    "kcal100": 170,
+    "prot100": 0,
+    "carb100": 14,
+    "fat100": 0,
+    "ingredientes": "pisco,bebida cola",
+    "aliases": [
+      "piscola",
+      "pisco",
+      "trago"
+    ]
+  },
+  {
+    "id": "bebida-cola-mono",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Cola de Mono",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 180,
+    "prot100": 2,
+    "carb100": 18,
+    "fat100": 8,
+    "ingredientes": "aguardiente,leche,café,canela",
+    "aliases": [
+      "cola",
+      "mono",
+      "trago"
+    ]
+  },
+  {
+    "id": "bebida-terremoto",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Terremoto",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 300,
+    "kcal100": 220,
+    "prot100": 0,
+    "carb100": 28,
+    "fat100": 0,
+    "ingredientes": "vino blanco,helado piña,fernet",
+    "aliases": [
+      "terremoto",
+      "trago",
+      "chicha"
+    ]
+  },
+  {
+    "id": "bebida-chicha",
+    "tipo": "Bebida Alcoh�lica",
+    "subtipo": "Chicha",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 150,
+    "prot100": 1,
+    "carb100": 12,
+    "fat100": 0,
+    "ingredientes": "uva o manzana fermentada",
+    "aliases": [
+      "chicha",
+      "trago"
+    ]
+  },
+  {
+    "id": "bebida-chocolate-caliente",
+    "tipo": "Lacteo",
+    "subtipo": "Chocolate Caliente",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 90,
+    "prot100": 3,
+    "carb100": 15,
+    "fat100": 3,
+    "ingredientes": "leche,cacao,azúcar",
+    "aliases": [
+      "chocolate",
+      "caliente"
+    ]
+  },
+  {
+    "id": "bebida-nectar-durazno",
+    "tipo": "Bebida",
+    "subtipo": "Néctar de Durazno",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 200,
+    "kcal100": 54,
+    "prot100": 0,
+    "carb100": 13,
+    "fat100": 0,
+    "ingredientes": "",
+    "aliases": [
+      "nectar",
+      "durazno",
+      "jugo"
+    ]
+  },
+  {
+    "id": "bebida-chocolate-negro-liquido",
+    "tipo": "Bebida",
+    "subtipo": "Chocolate Negro 70%",
+    "preparacion": "Estándar",
+    "unidad": "porcion",
+    "porcion_default_g": 30,
+    "kcal100": 567,
+    "prot100": 7,
+    "carb100": 43,
+    "fat100": 40,
+    "ingredientes": "",
+    "aliases": [
+      "chocolate",
+      "negro"
+    ]
+  }
+]

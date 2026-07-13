@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crescen — Política de Privacidad</title>
+<meta name="description" content="Política de privacidad de Crescen. Tus datos de salud y nutrición bajo tu control.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#0A0C10; --card:#14181F; --t1:#EEF1F5; --t2:#A8B0BD; --t3:#8A93A2; --t4:#565E6E; --red:#E2231A; --green:#2FBF71; --blue:#2E7BE8; --bd:rgba(255,255,255,.07); }
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--t1); font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased; line-height:1.7; }
+.wrap { max-width:720px; margin:0 auto; padding:80px 24px 120px; }
+.back { display:inline-flex; align-items:center; gap:6px; color:var(--red); font-size:14px; font-weight:600; text-decoration:none; margin-bottom:40px; }
+.eyebrow { font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.14em; color:var(--red); margin-bottom:12px; }
+h1 { font-size:clamp(28px,5vw,42px); font-weight:800; letter-spacing:-.02em; line-height:1.1; margin-bottom:16px; }
+.chip { display:inline-flex; align-items:center; gap:7px; background:var(--card); border:1px solid rgba(255,255,255,.1); border-radius:100px; padding:6px 14px; margin-bottom:40px; }
+.chip-dot { width:6px; height:6px; border-radius:50%; background:var(--green); }
+.chip span { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--t3); }
+h2 { font-size:20px; font-weight:700; margin:48px 0 16px; }
+h3 { font-size:16px; font-weight:700; margin:32px 0 10px; color:var(--t1); }
+p, li { font-size:15px; color:var(--t2); margin-bottom:12px; }
+ul { padding-left:20px; }
+li { margin-bottom:8px; }
+strong { color:var(--t1); font-weight:600; }
+a { color:var(--red); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.contact { margin-top:48px; padding:20px; background:var(--card); border:1px solid var(--bd); border-radius:16px; }
+.contact p { margin:0; font-size:14px; }
+.mono { font-family:'JetBrains Mono',monospace; }
+footer { text-align:center; padding:40px 24px; font-size:12px; color:var(--t4); }
+footer a { color:var(--t3); margin:0 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="/">‹ Volver a Crescen</a>
+<div class="eyebrow">POLÍTICA DE PRIVACIDAD</div>
+<h1>Tus datos, bajo tu control</h1>
+<div class="chip"><div class="chip-dot"></div><span>Última actualización · 26 jun 2026</span></div>
+
+<h2>1. Quién opera Crescen</h2>
+<p>Crescen es operada por Ignacio Silva ("nosotros"), con domicilio en Santiago, Chile. Contacto: <a href="mailto:contact@crescen.app">contact@crescen.app</a>.</p>
+
+<h2>2. Información que recopilamos</h2>
+<h3>Datos de cuenta</h3>
+<p>Email, nombre y contraseña cifrada al crear tu cuenta.</p>
+<h3>Datos de perfil</h3>
+<p>Peso, altura, edad y objetivo nutricional que ingresas voluntariamente para calcular tus metas.</p>
+<h3>Datos de salud (wearable)</h3>
+<p>Métricas de recuperación, sueño, frecuencia cardíaca, HRV, calorías y SpO₂ que tu wearable comparte. <strong>Solo lectura</strong> — nunca escribimos en tu dispositivo.</p>
+<h3>Registro nutricional</h3>
+<p>Las comidas que registrás (nombre, macros, gramos). Quedan asociadas a tu cuenta.</p>
+
+<h2>3. Cómo usamos tus datos</h2>
+<ul>
+<li>Calcular tu balance calórico y proteico diario.</li>
+<li>Alimentar al Coach IA con contexto de tu día (recovery, kcal, proteína).</li>
+<li>Mejorar las estimaciones nutricionales de la IA (datos anonimizados y agregados).</li>
+</ul>
+<p><strong>Nunca vendemos, alquilamos ni compartimos tus datos de salud o nutrición con terceros para publicidad ni fines comerciales.</strong></p>
+
+<h2>4. Integraciones con terceros</h2>
+<ul>
+<li><strong>Supabase</strong> — almacenamiento y autenticación (datos cifrados en tránsito y reposo).</li>
+<li><strong>Whoop API / Apple HealthKit</strong> — lectura de métricas bajo tu autorización explícita.</li>
+<li><strong>Anthropic (Claude)</strong> — estimación nutricional y coach IA. Los datos enviados no se usan para entrenar modelos.</li>
+<li><strong>MercadoPago</strong> — procesamiento de pagos. No almacenamos datos de tarjeta.</li>
+<li><strong>Cloudflare</strong> — hosting y CDN.</li>
+</ul>
+
+<h2>5. Almacenamiento y seguridad</h2>
+<p>Tus datos se almacenan en Supabase (infraestructura AWS, región US). Credenciales de wearable cifradas con AES-GCM. Conexiones siempre via HTTPS/TLS. Acceso a la base de datos restringido por Row Level Security (RLS).</p>
+
+<h2>6. Datos de salud</h2>
+<p>Los datos de Apple HealthKit y Whoop se leen solo cuando autorizás cada tipo individualmente. No almacenamos datos de salud en servidores más allá de lo necesario para calcular tu balance del día. Los datos nunca salen de tu cuenta.</p>
+
+<h2>7. Retención de datos</h2>
+<p>Mantenemos tus datos mientras tu cuenta esté activa. Si la eliminas, borramos toda tu información personal y registros en un plazo de 30 días.</p>
+
+<h2>8. Cookies y tracking</h2>
+<p>La app nativa no usa cookies. La web usa analytics propio (tabla interna, sin terceros) para contar sesiones y pantallas visitadas. No usamos Google Analytics ni pixels de Facebook.</p>
+
+<h2>9. Menores de edad</h2>
+<p>Crescen no está dirigida a menores de 16 años. No recopilamos intencionalmente datos de menores.</p>
+
+<h2>10. Derechos del usuario</h2>
+<p>Tenés derecho a:</p>
+<ul>
+<li><strong>Acceder</strong> a todos tus datos (exportar desde Configuración).</li>
+<li><strong>Rectificar</strong> tu perfil en cualquier momento.</li>
+<li><strong>Eliminar</strong> tu cuenta y todos tus datos escribiendo a <a href="mailto:contact@crescen.app">contact@crescen.app</a>.</li>
+<li><strong>Revocar</strong> acceso al wearable en cualquier momento desde Configuración.</li>
+</ul>
+
+<h2>11. Cambios a esta política</h2>
+<p>Podemos actualizar esta política. Te notificaremos por email si los cambios son sustanciales. La fecha de actualización siempre está visible arriba.</p>
+
+<div class="contact">
+<p><strong>Contacto:</strong> <a href="mailto:contact@crescen.app">contact@crescen.app</a></p>
+<p style="margin-top:8px;color:var(--t4)">Crescen · Santiago, Chile</p>
+</div>
+</div>
+
+<footer>
+<a href="/">Inicio</a>
+<a href="/privacidad">Privacidad</a>
+<a href="/terminos">Términos</a>
+<p style="margin-top:16px">© 2026 Crescen. Todos los derechos reservados.</p>
+</footer>
+</body>
+</html>

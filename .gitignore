@@ -8,6 +8,7 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
+deploy_output/
 
 # Native
 .kotlin/
@@ -39,3 +40,4 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+.env

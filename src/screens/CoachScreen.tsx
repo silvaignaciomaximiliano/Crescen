@@ -1,0 +1,183 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, TextInput, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { colors, radius, space } from '../theme';
+import { useWhoopAuth } from '../hooks/useWhoopAuth';
+import { useAppStorage } from '../hooks/useAppStorage';
+import { useWearableMetrics } from '../hooks/useWearableMetrics';
+import { useFoodLog } from '../hooks/useFoodLog';
+import { useSubscription } from '../hooks/useSubscription';
+import { supabase, SUPABASE_URL, SUPABASE_ANON } from '../lib/supabaseClient';
+import Svg, { Path } from 'react-native-svg';
+
+const COACH_URL = `${SUPABASE_URL}/functions/v1/ai-coach`;
+type Msg = { id: string; role: 'user' | 'ai'; text: string };
+
+interface Props { onOpenConfig: () => void; }
+
+export function CoachScreen({ onOpenConfig }: Props) {
+  const { profile } = useAppStorage();
+  const { metrics, cycleDateKey } = useWearableMetrics();
+  const { foods } = useFoodLog(cycleDateKey);
+  const { sub, canUseCoach, hasTrial, checkout } = useSubscription();
+
+  const weight = parseFloat(profile?.weight ?? '75');
+  const protKg = parseFloat(profile?.protKg ?? '2');
+  const goal = profile?.goal ?? 'deficit';
+  const totalIng = foods.reduce((s, f) => s + f.kcal, 0);
+  const totalProt = foods.reduce((s, f) => s + f.prot, 0);
+  const protGoal = Math.round(weight * protKg);
+  const balance = totalIng - metrics.kcalBurned;
+  const goalLabel = { deficit: 'Déficit', manten: 'Mantención', super: 'Superávit' }[goal];
+
+  const now = new Date();
+  const hora = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const comidas = foods.length;
+
+  const liveContext = `Hora actual: ${hora} · Comidas registradas hoy: ${comidas} · Recovery ${metrics.recovery}% · Sueño ${metrics.sleep}% · Strain ${metrics.strain} · Gasto ${metrics.kcalBurned} kcal · Ingeridas ${totalIng} kcal (balance ${balance >= 0 ? '+' : ''}${balance} kcal) · Proteína ${totalProt}g/${protGoal}g · Objetivo: ${goalLabel} · Peso: ${weight}kg`;
+
+  const welcomeText = 'Soy tu coach. Te respondo con tus datos del día y tu historial — sin suposiciones.';
+
+  const [messages, setMessages] = useState<Msg[]>([{ id: '1', role: 'ai', text: welcomeText }]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+
+  const sendMessage = async (text?: string) => {
+    const msg = (text || input).trim();
+    if (!msg) return;
+    const userMsg: Msg = { id: Date.now().toString(), role: 'user', text: msg };
+    const history = [...messages, userMsg];
+    setMessages(history);
+    setInput('');
+    setLoading(true);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      const auth = session?.access_token || SUPABASE_ANON;
+      const res = await fetch(COACH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${auth}` },
+        body: JSON.stringify({ messages: history.map(m => ({ role: m.role, text: m.text })), context: liveContext, llm: 'anthropic' }),
+      });
+      const data = await res.json();
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: data.text || 'No pude responder. Intenta de nuevo.' }]);
+    } catch {
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: 'Error de conexión.' }]);
+    }
+    setLoading(false);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+  };
+
+  // Gate: if user can't use coach (trial expired + no coach plan), show message
+  if (!canUseCoach && !hasTrial) {
+    return (
+      <View style={st.container}>
+        <View style={st.header}>
+          <Text style={st.headerTitle}>Coach</Text>
+          <Pressable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Pressable>
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
+          <Text style={{ fontSize: 20, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', marginBottom: 12 }}>Coach IA no disponible</Text>
+          <Text style={{ fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 21, marginBottom: 24 }}>Tu plan actual no incluye el Coach IA. Actualiza a Pro + Coach para acceder.</Text>
+          {Platform.OS === 'web' ? (
+            <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => checkout('coach')}>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar Pro + Coach</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => { const { Linking: L } = require('react-native'); L.openURL('https://crescen.app/app'); }}>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar en crescen.app</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView style={st.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={100}>
+      {/* Header */}
+      <View style={st.header}>
+        <Text style={st.headerTitle}>Coach</Text>
+        <Pressable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Pressable>
+      </View>
+
+      {/* Trial banner */}
+      {hasTrial && (
+        <View style={st.trial}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>Trial · Pro + Coach</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted }}>{sub.daysLeft} días restantes</Text>
+          </View>
+          <View style={st.trialTrack}><View style={[st.trialFill, { width: `${Math.round(((7 - sub.daysLeft) / 7) * 100)}%` }]} /></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 }}>
+            <Text style={{ fontSize: 12, color: colors.textFaint }}>Acceso completo durante el trial</Text>
+            <Pressable onPress={() => checkout('coach')}><Text style={{ fontSize: 13, fontWeight: '700', color: colors.brand }}>Gestionar plan →</Text></Pressable>
+          </View>
+        </View>
+      )}
+
+      {/* Clear */}
+      <Pressable style={st.clearRow} onPress={() => setMessages([{ id: '1', role: 'ai', text: welcomeText }])}>
+        <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" fill="none" stroke={colors.textFaint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+        <Text style={{ fontSize: 13, color: colors.textFaint }}>Limpiar</Text>
+      </Pressable>
+
+      {/* Messages */}
+      <ScrollView ref={scrollRef} style={{ flex: 1, paddingHorizontal: 16 }} showsVerticalScrollIndicator={false} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}>
+        {messages.map(m => (
+          <View key={m.id} style={[st.bubble, m.role === 'user' ? st.bubbleUser : st.bubbleAi]}>
+            <Text style={[st.bubbleText, m.role === 'user' && { color: colors.white }]}>{m.text}</Text>
+          </View>
+        ))}
+        {loading && <View style={st.bubbleAi}><ActivityIndicator size="small" color={colors.textMuted} /></View>}
+
+        {/* Quick suggestions */}
+        {messages.length <= 2 && !loading && (
+          <View style={st.chips}>
+            {['¿Debería entrenar hoy?', '¿Cómo viene mi proteína?'].map(q => (
+              <Pressable key={q} style={st.chip} onPress={() => sendMessage(q)}>
+                <Text style={st.chipText}>{q}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        <View style={{ height: 10 }} />
+      </ScrollView>
+
+      {/* Input */}
+      <View style={st.inputRow}>
+        <TextInput style={st.input} value={input} onChangeText={setInput} placeholder="Escribe tu pregunta..." placeholderTextColor={colors.textFaint} returnKeyType="send" onSubmitEditing={() => sendMessage()} />
+        <Pressable style={[st.sendBtn, !input.trim() && { opacity: 0.4 }]} onPress={() => sendMessage()} disabled={!input.trim()}>
+          <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const st = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bgScreen },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, paddingHorizontal: 20, paddingBottom: 14 },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, letterSpacing: -0.4 },
+  cfgBtn: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  cfgIcon: { width: 15, height: 15, borderRadius: 999, borderWidth: 2, borderColor: colors.textMuted },
+
+  trial: { marginHorizontal: 16, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, paddingHorizontal: 16, marginBottom: 14 },
+  trialTrack: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
+  trialFill: { height: '100%', backgroundColor: colors.textMuted, borderRadius: 3 },
+
+  clearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, paddingHorizontal: 16, marginBottom: 14 },
+
+  bubble: { maxWidth: '82%', borderRadius: 18, padding: 15, paddingHorizontal: 17, marginBottom: 14 },
+  bubbleAi: { alignSelf: 'flex-start', backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 6 },
+  bubbleUser: { alignSelf: 'flex-end', backgroundColor: colors.brand, borderBottomRightRadius: 6 },
+  bubbleText: { fontSize: 15, color: colors.textPrimary, lineHeight: 22 },
+
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
+  chip: { paddingVertical: 11, paddingHorizontal: 15, backgroundColor: 'rgba(226,35,26,0.06)', borderWidth: 1, borderColor: 'rgba(226,35,26,0.5)', borderRadius: 13 },
+  chipText: { fontSize: 14, fontWeight: '500', color: colors.textPrimary },
+
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 14, paddingBottom: 18 },
+  input: { flex: 1, height: 50, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 15, paddingHorizontal: 16, fontSize: 15, color: colors.textPrimary },
+  sendBtn: { width: 50, height: 50, borderRadius: 15, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
+});

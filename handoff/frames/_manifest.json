@@ -1,0 +1,152 @@
+[
+  {
+    "num": "01",
+    "label": "N · ACCESO",
+    "file": "01-n-acceso.html",
+    "chars": 2924
+  },
+  {
+    "num": "02",
+    "label": "N · INICIAR SESIÓN",
+    "file": "02-n-iniciar-sesion.html",
+    "chars": 3056
+  },
+  {
+    "num": "03",
+    "label": "N · BIENVENIDA",
+    "file": "03-n-bienvenida.html",
+    "chars": 4397
+  },
+  {
+    "num": "04",
+    "label": "O · WEARABLE",
+    "file": "04-o-wearable.html",
+    "chars": 4972
+  },
+  {
+    "num": "05",
+    "label": "P · PERFIL",
+    "file": "05-p-perfil.html",
+    "chars": 4824
+  },
+  {
+    "num": "06",
+    "label": "Q · LISTO",
+    "file": "06-q-listo.html",
+    "chars": 3231
+  },
+  {
+    "num": "07",
+    "label": "HOY · FUSIÓN A+C",
+    "file": "07-hoy-fusion-a-c.html",
+    "chars": 9754
+  },
+  {
+    "num": "08",
+    "label": "1 · HUB",
+    "file": "08-1-hub.html",
+    "chars": 4240
+  },
+  {
+    "num": "09",
+    "label": "2 · BUSCAR",
+    "file": "09-2-buscar.html",
+    "chars": 4271
+  },
+  {
+    "num": "10",
+    "label": "3 · CREAR CON IA",
+    "file": "10-3-crear-con-ia.html",
+    "chars": 7449
+  },
+  {
+    "num": "11",
+    "label": "4 · PORCIÓN + AGREGAR",
+    "file": "11-4-porcion-agregar.html",
+    "chars": 5009
+  },
+  {
+    "num": "12",
+    "label": "5 · BANDEJA",
+    "file": "12-5-bandeja.html",
+    "chars": 6068
+  },
+  {
+    "num": "13",
+    "label": "F · PROGRESO NUTRICIÓN",
+    "file": "13-f-progreso-nutricion.html",
+    "chars": 10658
+  },
+  {
+    "num": "14",
+    "label": "F · NUTRICIÓN · MES",
+    "file": "14-f-nutricion-mes.html",
+    "chars": 10553
+  },
+  {
+    "num": "15",
+    "label": "F · NUTRICIÓN · 3 MESES",
+    "file": "15-f-nutricion-3-meses.html",
+    "chars": 8907
+  },
+  {
+    "num": "16",
+    "label": "F · NUTRICIÓN · 6 MESES",
+    "file": "16-f-nutricion-6-meses.html",
+    "chars": 11354
+  },
+  {
+    "num": "17",
+    "label": "G · PROGRESO COMPOSICIÓN",
+    "file": "17-g-progreso-composicion.html",
+    "chars": 11870
+  },
+  {
+    "num": "18",
+    "label": "G · EDITAR MEDICIÓN",
+    "file": "18-g-editar-medicion.html",
+    "chars": 5745
+  },
+  {
+    "num": "19",
+    "label": "H · COACH",
+    "file": "19-h-coach.html",
+    "chars": 7007
+  },
+  {
+    "num": "20",
+    "label": "I · CONFIGURACIÓN (1/2)",
+    "file": "20-i-configuracion-1-2.html",
+    "chars": 6518
+  },
+  {
+    "num": "21",
+    "label": "I · CONFIGURACIÓN (2/2)",
+    "file": "21-i-configuracion-2-2.html",
+    "chars": 4853
+  },
+  {
+    "num": "22",
+    "label": "J · MODAL · PLAN",
+    "file": "22-j-modal-plan.html",
+    "chars": 3757
+  },
+  {
+    "num": "23",
+    "label": "K · MODAL · FEEDBACK",
+    "file": "23-k-modal-feedback.html",
+    "chars": 4233
+  },
+  {
+    "num": "24",
+    "label": "L · MODAL · CONTRASEÑA",
+    "file": "24-l-modal-contrasena.html",
+    "chars": 3662
+  },
+  {
+    "num": "25",
+    "label": "M · MODAL · EMAIL",
+    "file": "25-m-modal-email.html",
+    "chars": 3658
+  }
+]

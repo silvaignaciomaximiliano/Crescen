@@ -1,0 +1,8825 @@
+[
+ {
+  "id": "albacora",
+  "name": "Albacora",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 140,
+  "prot100": 24,
+  "carb100": 0,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Filete (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "albacora",
+   "pez",
+   "espada"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "albondigas",
+  "name": "Albóndigas",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 200,
+  "prot100": 15,
+  "carb100": 7,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "albondigas",
+   "albondiga",
+   "carne"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "anticucho",
+  "name": "Anticucho",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 215,
+  "prot100": 20,
+  "carb100": 3,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "1 palito (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "anticucho",
+   "brocheta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "asado-de-tira",
+  "name": "Asado de tira",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 19,
+  "carb100": 0,
+  "fat100": 19,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "asado",
+   "tira",
+   "costilla",
+   "vacuno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "atun-en-aceite",
+  "name": "Atún en aceite",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 190,
+  "prot100": 25,
+  "carb100": 0,
+  "fat100": 10,
+  "portions": [
+   {
+    "label": "1 lata (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "atun",
+   "aceite",
+   "lata"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "atun-en-agua",
+  "name": "Atún en agua (lata)",
+  "category": "proteina",
+  "unit": "ml",
+  "kcal100": 116,
+  "prot100": 26,
+  "carb100": 0,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "lata",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "atun",
+   "agua"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "atun-fresco",
+  "name": "Atún fresco",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 184,
+  "prot100": 30,
+  "carb100": 0,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "atun",
+   "fresco"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "camaron-cocido",
+  "name": "Camarón cocido",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 99,
+  "prot100": 24,
+  "carb100": 0,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "camaron",
+   "cocido"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "carne-de-vacuno-molida",
+  "name": "Carne de vacuno molida (10% grasa)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 176,
+  "prot100": 20,
+  "carb100": 0,
+  "fat100": 10,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "carne",
+   "vacuno",
+   "molida"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "carne-mechada",
+  "name": "Carne mechada",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 215,
+  "prot100": 24,
+  "carb100": 2,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "carne",
+   "mechada",
+   "vacuno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cazuela-de-vacuno",
+  "name": "Cazuela de vacuno",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 51,
+  "prot100": 4.3,
+  "carb100": 5.1,
+  "fat100": 1.7,
+  "portions": [
+   {
+    "label": "350 g",
+    "amount": 350,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cazuela",
+   "vacuno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cerdo-lomo",
+  "name": "Cerdo lomo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 143,
+  "prot100": 26,
+  "carb100": 0,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "cerdo",
+   "lomo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "charqui",
+  "name": "Charqui",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 410,
+  "prot100": 50,
+  "carb100": 5,
+  "fat100": 18,
+  "portions": [
+   {
+    "label": "Porción (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "charqui",
+   "carne",
+   "seca"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "choritos-cocidos",
+  "name": "Choritos cocidos",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 86,
+  "prot100": 12,
+  "carb100": 4,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "choritos",
+   "cocidos",
+   "chorito",
+   "mejillon",
+   "mariscos"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chorizo",
+  "name": "Chorizo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 300,
+  "prot100": 16,
+  "carb100": 2,
+  "fat100": 26,
+  "portions": [
+   {
+    "label": "1 unidad (60 g)",
+    "amount": 60,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "chorizo",
+   "choripan"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chuleta-de-cerdo",
+  "name": "Chuleta de cerdo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 231,
+  "prot100": 25,
+  "carb100": 0,
+  "fat100": 14,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "chuleta",
+   "cerdo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "congrio",
+  "name": "Congrio",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 90,
+  "prot100": 18,
+  "carb100": 0,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "congrio",
+   "pescado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "corvina",
+  "name": "Corvina",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 105,
+  "prot100": 21,
+  "carb100": 0,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "Filete (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "corvina",
+   "pescado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "costillar-de-cerdo",
+  "name": "Costillar de cerdo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 18,
+  "carb100": 0,
+  "fat100": 24,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "costillar",
+   "cerdo",
+   "chancho"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "costillas-bbq",
+  "name": "Costillas BBQ",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 22,
+  "carb100": 8,
+  "fat100": 19,
+  "portions": [
+   {
+    "label": "Porción (200 g)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "costillas",
+   "bbq",
+   "costilla",
+   "cerdo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "edamame",
+  "name": "Edamame",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 121,
+  "prot100": 12,
+  "carb100": 9,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "edamame",
+   "soja",
+   "soya"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "escalopa-de-vacuno",
+  "name": "Escalopa de vacuno",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 240,
+  "prot100": 20,
+  "carb100": 12,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "1 unidad (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "escalopa",
+   "vacuno",
+   "milanesa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "filete-de-res",
+  "name": "Filete de res",
+  "category": "proteina",
+  "unit": "ml",
+  "kcal100": 196,
+  "prot100": 26,
+  "carb100": 0,
+  "fat100": 10,
+  "portions": [
+   {
+    "label": "100 ml",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "filete",
+   "res"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "fricandela",
+  "name": "Fricandela",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 240,
+  "prot100": 16,
+  "carb100": 8,
+  "fat100": 16,
+  "portions": [
+   {
+    "label": "1 unidad (90 g)",
+    "amount": 90,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "fricandela",
+   "hamburguesa",
+   "vacuno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "frutilla-fresa",
+  "name": "Frutilla/Fresa (1 taza)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 33,
+  "prot100": 0.7,
+  "carb100": 8,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 taza",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "frutilla",
+   "fresa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "huevo",
+  "name": "Huevo (solo clara)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 52,
+  "prot100": 12.1,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "33 g",
+    "amount": 33,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "huevo"
+  ],
+  "variantGroup": "huevo",
+  "source": "verified"
+ },
+ {
+  "id": "huevo-entero",
+  "name": "Huevo entero",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 156,
+  "prot100": 12,
+  "carb100": 2,
+  "fat100": 10,
+  "portions": [
+   {
+    "label": "50 g",
+    "amount": 50,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "huevo",
+   "entero"
+  ],
+  "variantGroup": "huevo",
+  "source": "verified"
+ },
+ {
+  "id": "huevo-frito",
+  "name": "Huevo frito",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 196,
+  "prot100": 14,
+  "carb100": 1,
+  "fat100": 15,
+  "portions": [
+   {
+    "label": "1 unidad (60 g)",
+    "amount": 60,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "huevo",
+   "frito"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "huevo-revuelto",
+  "name": "Huevo revuelto",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 155,
+  "prot100": 11,
+  "carb100": 2,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "2 huevos (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "huevo",
+   "revuelto"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jamon-de-pavo",
+  "name": "Jamón de pavo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 17,
+  "carb100": 2,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "2 láminas (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jamon",
+   "pavo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jamon-de-pierna",
+  "name": "Jamón de pierna",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 145,
+  "prot100": 19,
+  "carb100": 1,
+  "fat100": 7,
+  "portions": [
+   {
+    "label": "2 láminas (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jamon",
+   "pierna",
+   "cerdo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jurel-en-lata",
+  "name": "Jurel en lata",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 120,
+  "prot100": 22,
+  "carb100": 0,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "1 lata (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jurel",
+   "lata",
+   "pescado",
+   "conserva"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "lomo-de-cerdo",
+  "name": "Lomo de cerdo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 143,
+  "prot100": 26,
+  "carb100": 0,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "lomo",
+   "cerdo",
+   "chancho"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "lomo-liso",
+  "name": "Lomo liso",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 175,
+  "prot100": 22,
+  "carb100": 0,
+  "fat100": 9,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "lomo",
+   "liso",
+   "vacuno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "lomo-vetado",
+  "name": "Lomo vetado",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 26,
+  "carb100": 0,
+  "fat100": 15,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "lomo",
+   "vetado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "longaniza",
+  "name": "Longaniza",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 350,
+  "prot100": 15,
+  "carb100": 2,
+  "fat100": 31,
+  "portions": [
+   {
+    "label": "1 unidad (80 g)",
+    "amount": 80,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "longaniza",
+   "chorizo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "merluza",
+  "name": "Merluza",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 90,
+  "prot100": 18,
+  "carb100": 0,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "merluza"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mortadela",
+  "name": "Mortadela",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 310,
+  "prot100": 12,
+  "carb100": 3,
+  "fat100": 28,
+  "portions": [
+   {
+    "label": "2 láminas (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mortadela",
+   "fiambre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "muslo-de-pollo-sin-piel",
+  "name": "Muslo de pollo sin piel",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 209,
+  "prot100": 26,
+  "carb100": 0,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "muslo",
+   "pollo",
+   "piel"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "nuggets-de-pollo",
+  "name": "Nuggets de pollo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 270,
+  "prot100": 14,
+  "carb100": 16,
+  "fat100": 16,
+  "portions": [
+   {
+    "label": "6 unidades (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "nuggets",
+   "pollo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pavo",
+  "name": "Pavo (navideño)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 170,
+  "prot100": 28,
+  "carb100": 0,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "Porción (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pavo",
+   "navidad"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pavo-molido",
+  "name": "Pavo molido",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 150,
+  "prot100": 19,
+  "carb100": 0,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pavo",
+   "molido"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pechuga-de-pavo",
+  "name": "Pechuga de pavo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 135,
+  "prot100": 29,
+  "carb100": 0,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pechuga",
+   "pavo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pechuga-de-pollo",
+  "name": "Pechuga de pollo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 165,
+  "prot100": 31,
+  "carb100": 0,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pechuga",
+   "pollo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pernil-de-cerdo",
+  "name": "Pernil de cerdo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 240,
+  "prot100": 22,
+  "carb100": 0,
+  "fat100": 17,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pernil",
+   "cerdo",
+   "chancho"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pescado-frito",
+  "name": "Pescado frito",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 230,
+  "prot100": 19,
+  "carb100": 10,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "Filete (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pescado",
+   "frito",
+   "merluza"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "plateada",
+  "name": "Plateada",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 230,
+  "prot100": 19,
+  "carb100": 0,
+  "fat100": 17,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "plateada",
+   "vacuno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pollo-apanado",
+  "name": "Pollo apanado",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 18,
+  "carb100": 12,
+  "fat100": 14,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pollo",
+   "apanado",
+   "escalopa",
+   "milanesa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pollo-entero",
+  "name": "Pollo entero (con piel)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 239,
+  "prot100": 27,
+  "carb100": 0,
+  "fat100": 14,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pollo",
+   "entero"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "posta-rosada-de-vacuno",
+  "name": "Posta rosada de vacuno",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 131,
+  "prot100": 22,
+  "carb100": 0,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "posta",
+   "rosada",
+   "vacuno",
+   "carne"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "prieta",
+  "name": "Prieta",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 380,
+  "prot100": 15,
+  "carb100": 2,
+  "fat100": 35,
+  "portions": [
+   {
+    "label": "1 unidad (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "prieta",
+   "morcilla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "proteina-vegana",
+  "name": "Proteína vegana (1 scoop)",
+  "category": "proteina",
+  "unit": "ml",
+  "kcal100": 367,
+  "prot100": 66.7,
+  "carb100": 16.7,
+  "fat100": 6.7,
+  "portions": [
+   {
+    "label": "1 scoop",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "proteina",
+   "vegana"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "queso-fresco",
+  "name": "Queso fresco",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 174,
+  "prot100": 12,
+  "carb100": 3,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "queso",
+   "fresco"
+  ],
+  "variantGroup": "queso",
+  "source": "verified"
+ },
+ {
+  "id": "reineta",
+  "name": "Reineta",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 105,
+  "prot100": 22,
+  "carb100": 0,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "reineta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "salchicha-de-pavo",
+  "name": "Salchicha de pavo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 150,
+  "prot100": 15,
+  "carb100": 2,
+  "fat100": 9,
+  "portions": [
+   {
+    "label": "1 unidad (45 g)",
+    "amount": 45,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "salchicha",
+   "pavo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "salmon",
+  "name": "Salmón",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 208,
+  "prot100": 20,
+  "carb100": 0,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "salmon"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "salmon-ahumado",
+  "name": "Salmón ahumado",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 117,
+  "prot100": 18,
+  "carb100": 0,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "Porción (50 g)",
+    "amount": 50,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "salmon",
+   "ahumado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sardinas-en-lata",
+  "name": "Sardinas en lata",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 200,
+  "prot100": 24,
+  "carb100": 0,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "1 lata (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "sardinas",
+   "sardina",
+   "lata",
+   "pescado",
+   "conserva"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "soya-texturizada",
+  "name": "Soya texturizada (hidratada)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 100,
+  "prot100": 15,
+  "carb100": 6,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "soya",
+   "texturizada",
+   "carne",
+   "vegetal"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "surimi",
+  "name": "Surimi (kanikama)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 95,
+  "prot100": 8,
+  "carb100": 15,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "surimi",
+   "kanikama",
+   "kani"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tocino",
+  "name": "Tocino",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 540,
+  "prot100": 12,
+  "carb100": 1,
+  "fat100": 52,
+  "portions": [
+   {
+    "label": "3 lonjas (35 g)",
+    "amount": 35,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tocino",
+   "panceta",
+   "bacon"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tofu-firme",
+  "name": "Tofu firme",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 144,
+  "prot100": 17,
+  "carb100": 3,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "tofu",
+   "firme"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "trucha",
+  "name": "Trucha",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 148,
+  "prot100": 21,
+  "carb100": 0,
+  "fat100": 7,
+  "portions": [
+   {
+    "label": "Filete (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "trucha",
+   "pescado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "vienesa",
+  "name": "Vienesa",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 11,
+  "carb100": 3,
+  "fat100": 26,
+  "portions": [
+   {
+    "label": "1 unidad (50 g)",
+    "amount": 50,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "vienesa",
+   "salchicha",
+   "completo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "whey-protein",
+  "name": "Whey protein (1 scoop)",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 400,
+  "prot100": 80,
+  "carb100": 10,
+  "fat100": 6.7,
+  "portions": [
+   {
+    "label": "1 scoop",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "whey",
+   "protein"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "wrap-de-pollo",
+  "name": "Wrap de pollo",
+  "category": "proteina",
+  "unit": "g",
+  "kcal100": 160,
+  "prot100": 12,
+  "carb100": 15,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "200 g",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "wrap",
+   "pollo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cafe-con-leche",
+  "name": "Café con leche",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 20,
+  "prot100": 1,
+  "carb100": 2,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "200 ml",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cafe",
+   "leche"
+  ],
+  "variantGroup": "leche",
+  "source": "verified"
+ },
+ {
+  "id": "crema",
+  "name": "Crema",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 290,
+  "prot100": 2,
+  "carb100": 3,
+  "fat100": 30,
+  "portions": [
+   {
+    "label": "1 cda (15 ml)",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "crema",
+   "nata"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "kefir",
+  "name": "Kéfir",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 55,
+  "prot100": 3.3,
+  "carb100": 4.5,
+  "fat100": 2.5,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "kefir",
+   "leche"
+  ],
+  "source": "verified",
+  "variantGroup": "leche"
+ },
+ {
+  "id": "leche-condensada",
+  "name": "Leche condensada",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 320,
+  "prot100": 8,
+  "carb100": 55,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "1 cda (20 g)",
+    "amount": 20,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "leche",
+   "condensada"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "leche-cultivada",
+  "name": "Leche cultivada",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 70,
+  "prot100": 3,
+  "carb100": 8,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "leche",
+   "cultivada"
+  ],
+  "source": "verified",
+  "variantGroup": "leche"
+ },
+ {
+  "id": "leche-de-almendras",
+  "name": "Leche de almendras",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 17,
+  "prot100": 0.6,
+  "carb100": 1,
+  "fat100": 1.2,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "leche",
+   "almendras",
+   "almendra",
+   "vegetal"
+  ],
+  "source": "verified",
+  "variantGroup": "leche"
+ },
+ {
+  "id": "leche-de-soya",
+  "name": "Leche de soya",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 43,
+  "prot100": 3.3,
+  "carb100": 5,
+  "fat100": 1.8,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "leche",
+   "soya",
+   "vegetal"
+  ],
+  "source": "verified",
+  "variantGroup": "leche"
+ },
+ {
+  "id": "leche-descremada",
+  "name": "Leche descremada",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 34,
+  "prot100": 3,
+  "carb100": 5,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 ml",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "leche",
+   "descremada"
+  ],
+  "variantGroup": "leche",
+  "source": "verified"
+ },
+ {
+  "id": "leche-entera",
+  "name": "Leche entera",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 61,
+  "prot100": 3,
+  "carb100": 5,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "100 ml",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "leche",
+   "entera"
+  ],
+  "variantGroup": "leche",
+  "source": "verified"
+ },
+ {
+  "id": "leche-semidescremada",
+  "name": "Leche semidescremada",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 47,
+  "prot100": 3,
+  "carb100": 5,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "leche",
+   "semidescremada",
+   "semi"
+  ],
+  "source": "verified",
+  "variantGroup": "leche"
+ },
+ {
+  "id": "leche-sin-lactosa",
+  "name": "Leche sin lactosa",
+  "category": "lacteo",
+  "unit": "ml",
+  "kcal100": 42,
+  "prot100": 3,
+  "carb100": 5,
+  "fat100": 1.5,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "leche",
+   "lactosa",
+   "deslactosada"
+  ],
+  "source": "verified",
+  "variantGroup": "leche"
+ },
+ {
+  "id": "manjar",
+  "name": "Manjar",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 315,
+  "prot100": 6,
+  "carb100": 55,
+  "fat100": 7,
+  "portions": [
+   {
+    "label": "1 cda (20 g)",
+    "amount": 20,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "manjar",
+   "dulce",
+   "leche"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "quesillo",
+  "name": "Quesillo",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 14,
+  "carb100": 3,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "Trozo (80 g)",
+    "amount": 80,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "quesillo",
+   "queso"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "queso-chanco",
+  "name": "Queso chanco",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 360,
+  "prot100": 24,
+  "carb100": 1,
+  "fat100": 29,
+  "portions": [
+   {
+    "label": "1 lámina (25 g)",
+    "amount": 25,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "chanco"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "queso-cheddar",
+  "name": "Queso cheddar (1 lámina)",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 400,
+  "prot100": 25,
+  "carb100": 0,
+  "fat100": 35,
+  "portions": [
+   {
+    "label": "1 lámina",
+    "amount": 20,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "cheddar"
+  ],
+  "variantGroup": "queso",
+  "source": "verified"
+ },
+ {
+  "id": "queso-cottage",
+  "name": "Queso cottage",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 98,
+  "prot100": 11,
+  "carb100": 3,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "queso",
+   "cottage"
+  ],
+  "variantGroup": "queso",
+  "source": "verified"
+ },
+ {
+  "id": "queso-crema",
+  "name": "Queso crema",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 6,
+  "carb100": 4,
+  "fat100": 24,
+  "portions": [
+   {
+    "label": "1 cda (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "crema",
+   "philadelphia"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "queso-de-cabra",
+  "name": "Queso de cabra",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 364,
+  "prot100": 22,
+  "carb100": 2.5,
+  "fat100": 30,
+  "portions": [
+   {
+    "label": "Porción (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "cabra"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "queso-gouda",
+  "name": "Queso gouda (1 lámina)",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 375,
+  "prot100": 25,
+  "carb100": 0,
+  "fat100": 30,
+  "portions": [
+   {
+    "label": "1 lámina",
+    "amount": 20,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "gouda"
+  ],
+  "variantGroup": "queso",
+  "source": "verified"
+ },
+ {
+  "id": "queso-mantecoso",
+  "name": "Queso mantecoso",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 350,
+  "prot100": 24,
+  "carb100": 2,
+  "fat100": 28,
+  "portions": [
+   {
+    "label": "1 lámina (25 g)",
+    "amount": 25,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "mantecoso"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "queso-mozzarella",
+  "name": "Queso mozzarella",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 280,
+  "prot100": 28,
+  "carb100": 3,
+  "fat100": 17,
+  "portions": [
+   {
+    "label": "Porción (50 g)",
+    "amount": 50,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "mozzarella"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "queso-parmesano",
+  "name": "Queso parmesano",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 431,
+  "prot100": 38,
+  "carb100": 4,
+  "fat100": 29,
+  "portions": [
+   {
+    "label": "1 cda rallado (10 g)",
+    "amount": 10,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queso",
+   "parmesano",
+   "rallado"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "requeson",
+  "name": "Requesón",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 11,
+  "carb100": 4,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "requeson",
+   "ricotta"
+  ],
+  "source": "verified",
+  "variantGroup": "queso"
+ },
+ {
+  "id": "ricotta",
+  "name": "Ricotta",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 174,
+  "prot100": 11,
+  "carb100": 3,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "ricotta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "yogur-batido-con-sabor",
+  "name": "Yogur batido con sabor",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 85,
+  "prot100": 3,
+  "carb100": 14,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "1 pote (125 g)",
+    "amount": 125,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "batido",
+   "sabor"
+  ],
+  "source": "verified",
+  "variantGroup": "yogur"
+ },
+ {
+  "id": "yogur-con-granola",
+  "name": "Yogur con granola",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 5,
+  "carb100": 20,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "1 pote (180 g)",
+    "amount": 180,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "granola",
+   "parfait"
+  ],
+  "source": "verified",
+  "variantGroup": "yogur"
+ },
+ {
+  "id": "yogur-descremado",
+  "name": "Yogur descremado",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 42,
+  "prot100": 4,
+  "carb100": 6,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 pote (125 g)",
+    "amount": 125,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "descremado",
+   "light"
+  ],
+  "source": "verified",
+  "variantGroup": "yogur"
+ },
+ {
+  "id": "yogur-griego-con-frutas",
+  "name": "Yogur griego con frutas",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 8,
+  "carb100": 12,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "1 pote (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "griego",
+   "frutas"
+  ],
+  "source": "verified",
+  "variantGroup": "yogur"
+ },
+ {
+  "id": "yogur-griego-light",
+  "name": "Yogur griego light",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 59,
+  "prot100": 10,
+  "carb100": 4,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "griego",
+   "light"
+  ],
+  "variantGroup": "yogur",
+  "source": "verified"
+ },
+ {
+  "id": "yogur-griego-natural",
+  "name": "Yogur griego natural",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 97,
+  "prot100": 9,
+  "carb100": 4,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "griego",
+   "natural"
+  ],
+  "variantGroup": "yogur",
+  "source": "verified"
+ },
+ {
+  "id": "yogur-natural",
+  "name": "Yogur natural",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 61,
+  "prot100": 3.5,
+  "carb100": 7,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "1 pote (125 g)",
+    "amount": 125,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "natural"
+  ],
+  "source": "verified",
+  "variantGroup": "yogur"
+ },
+ {
+  "id": "yogur-proteico",
+  "name": "Yogur proteico",
+  "category": "lacteo",
+  "unit": "g",
+  "kcal100": 60,
+  "prot100": 10,
+  "carb100": 6,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 pote (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "yogur",
+   "proteico",
+   "protein"
+  ],
+  "source": "verified",
+  "variantGroup": "yogur"
+ },
+ {
+  "id": "arepa",
+  "name": "Arepa",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 220,
+  "prot100": 4,
+  "carb100": 46,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "1 unidad (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "arepa",
+   "maiz"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "arroz-blanco-cocido",
+  "name": "Arroz blanco cocido",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 3,
+  "carb100": 28,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "arroz",
+   "blanco",
+   "cocido"
+  ],
+  "variantGroup": "arroz",
+  "source": "verified"
+ },
+ {
+  "id": "arroz-integral-cocido",
+  "name": "Arroz integral cocido",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 112,
+  "prot100": 3,
+  "carb100": 24,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "arroz",
+   "integral",
+   "cocido"
+  ],
+  "variantGroup": "arroz",
+  "source": "verified"
+ },
+ {
+  "id": "arvejas-cocidas",
+  "name": "Arvejas cocidas",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 84,
+  "prot100": 5,
+  "carb100": 15,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "arvejas",
+   "cocidas",
+   "arveja",
+   "legumbre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "avena-cocida",
+  "name": "Avena cocida",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 68,
+  "prot100": 2,
+  "carb100": 12,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "avena",
+   "cocida"
+  ],
+  "variantGroup": "avena",
+  "source": "verified"
+ },
+ {
+  "id": "avena-en-hojuelas",
+  "name": "Avena en hojuelas (seca)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 379,
+  "prot100": 13,
+  "carb100": 67,
+  "fat100": 7,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "avena",
+   "hojuelas"
+  ],
+  "variantGroup": "avena",
+  "source": "verified"
+ },
+ {
+  "id": "bagel",
+  "name": "Bagel",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 10,
+  "carb100": 49,
+  "fat100": 1.5,
+  "portions": [
+   {
+    "label": "1 unidad (95 g)",
+    "amount": 95,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "bagel",
+   "pan"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "barra-de-cereal",
+  "name": "Barra de cereal",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 433,
+  "prot100": 6.7,
+  "carb100": 73.3,
+  "fat100": 13.3,
+  "portions": [
+   {
+    "label": "30 g",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "barra",
+   "cereal"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "camote-batata-cocido",
+  "name": "Camote/Batata cocido",
+  "category": "carbo",
+  "unit": "ml",
+  "kcal100": 86,
+  "prot100": 2,
+  "carb100": 20,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 ml",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "camote",
+   "batata",
+   "cocido"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cereales-con-leche",
+  "name": "Cereales con leche",
+  "category": "carbo",
+  "unit": "ml",
+  "kcal100": 110,
+  "prot100": 3,
+  "carb100": 20,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "200 ml",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cereales",
+   "leche"
+  ],
+  "variantGroup": "leche",
+  "source": "verified"
+ },
+ {
+  "id": "choclo-cocido",
+  "name": "Choclo cocido (1 unidad)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 96,
+  "prot100": 3,
+  "carb100": 21,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "1 unidad",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "choclo",
+   "cocido"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "croissant",
+  "name": "Croissant",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 406,
+  "prot100": 8,
+  "carb100": 45,
+  "fat100": 21,
+  "portions": [
+   {
+    "label": "1 unidad (60 g)",
+    "amount": 60,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "croissant",
+   "medialuna"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cuscus-cocido",
+  "name": "Cuscús cocido",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 112,
+  "prot100": 4,
+  "carb100": 23,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cuscus",
+   "cocido",
+   "couscous"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "empanada-de-pino",
+  "name": "Empanada de pino (1 unidad)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 253,
+  "prot100": 9.3,
+  "carb100": 23.3,
+  "fat100": 13.3,
+  "portions": [
+   {
+    "label": "1 unidad",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "empanada",
+   "pino"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "galleta-de-agua",
+  "name": "Galleta de agua",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 420,
+  "prot100": 9,
+  "carb100": 72,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "4 unidades (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "galleta",
+   "agua",
+   "cracker"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "galletas-de-arroz",
+  "name": "Galletas de arroz (2 unidades)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 389,
+  "prot100": 5.6,
+  "carb100": 83.3,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "2 unidades",
+    "amount": 18,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "galletas",
+   "arroz"
+  ],
+  "variantGroup": "arroz",
+  "source": "verified"
+ },
+ {
+  "id": "garbanzos-cocidos",
+  "name": "Garbanzos cocidos",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 164,
+  "prot100": 9,
+  "carb100": 27,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "garbanzos",
+   "cocidos"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "granola",
+  "name": "Granola",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 471,
+  "prot100": 10,
+  "carb100": 64,
+  "fat100": 20,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "granola"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "habas-cocidas",
+  "name": "Habas cocidas",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 8,
+  "carb100": 18,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "habas",
+   "cocidas",
+   "haba",
+   "legumbre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "hallulla",
+  "name": "Hallulla (1 unidad)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 320,
+  "prot100": 8,
+  "carb100": 52,
+  "fat100": 9,
+  "portions": [
+   {
+    "label": "1 unidad",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "hallulla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "harina-tostada",
+  "name": "Harina tostada",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 380,
+  "prot100": 11,
+  "carb100": 70,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "1 cda (15 g)",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "harina",
+   "tostada",
+   "ulpo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "hummus",
+  "name": "Hummus",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 166,
+  "prot100": 8,
+  "carb100": 14,
+  "fat100": 10,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "hummus"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "lentejas-cocidas",
+  "name": "Lentejas cocidas",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 116,
+  "prot100": 9,
+  "carb100": 20,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "lentejas",
+   "cocidas"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "marraqueta",
+  "name": "Marraqueta (1 unidad)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 280,
+  "prot100": 9,
+  "carb100": 56,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "1 unidad",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "marraqueta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mote-cocido",
+  "name": "Mote cocido",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 120,
+  "prot100": 2,
+  "carb100": 26,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mote",
+   "cocido",
+   "trigo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "noquis-con-salsa",
+  "name": "Ñoquis con salsa (porción)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 128,
+  "prot100": 4,
+  "carb100": 19.2,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "250 g",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "noquis",
+   "salsa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pan-amasado",
+  "name": "Pan amasado",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 8,
+  "carb100": 55,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "1 unidad (90 g)",
+    "amount": 90,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "amasado"
+  ],
+  "source": "verified",
+  "variantGroup": "pan"
+ },
+ {
+  "id": "pan-blanco",
+  "name": "Pan blanco (1 rebanada)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 263,
+  "prot100": 10,
+  "carb100": 50,
+  "fat100": 3.3,
+  "portions": [
+   {
+    "label": "1 rebanada",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "blanco"
+  ],
+  "variantGroup": "pan",
+  "source": "verified"
+ },
+ {
+  "id": "pan-de-completo",
+  "name": "Pan de completo",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 280,
+  "prot100": 8,
+  "carb100": 50,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "1 unidad (70 g)",
+    "amount": 70,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "completo",
+   "hotdog"
+  ],
+  "source": "verified",
+  "variantGroup": "pan"
+ },
+ {
+  "id": "pan-de-hamburguesa",
+  "name": "Pan de hamburguesa",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 270,
+  "prot100": 9,
+  "carb100": 48,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "1 unidad (70 g)",
+    "amount": 70,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "hamburguesa"
+  ],
+  "source": "verified",
+  "variantGroup": "pan"
+ },
+ {
+  "id": "pan-de-molde-integral",
+  "name": "Pan de molde integral (1 rebanada)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 10.7,
+  "carb100": 42.9,
+  "fat100": 3.6,
+  "portions": [
+   {
+    "label": "1 rebanada",
+    "amount": 28,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "molde",
+   "integral"
+  ],
+  "variantGroup": "pan",
+  "source": "verified"
+ },
+ {
+  "id": "pan-integral",
+  "name": "Pan integral (1 rebanada)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 229,
+  "prot100": 11.4,
+  "carb100": 42.9,
+  "fat100": 2.9,
+  "portions": [
+   {
+    "label": "1 rebanada",
+    "amount": 35,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "integral"
+  ],
+  "variantGroup": "pan",
+  "source": "verified"
+ },
+ {
+  "id": "pan-integral-grande",
+  "name": "Pan integral grande",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 247,
+  "prot100": 9,
+  "carb100": 46,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "1 unidad (90 g)",
+    "amount": 90,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "integral",
+   "grande"
+  ],
+  "source": "verified",
+  "variantGroup": "pan"
+ },
+ {
+  "id": "pan-pita",
+  "name": "Pan pita",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 275,
+  "prot100": 9,
+  "carb100": 55,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "1 unidad (60 g)",
+    "amount": 60,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pan",
+   "pita",
+   "arabe"
+  ],
+  "source": "verified",
+  "variantGroup": "pan"
+ },
+ {
+  "id": "pancake",
+  "name": "Pancake (1 unidad)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 215,
+  "prot100": 5,
+  "carb100": 27.5,
+  "fat100": 10,
+  "portions": [
+   {
+    "label": "1 unidad",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pancake"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "papa-asada",
+  "name": "Papa asada",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 93,
+  "prot100": 2.5,
+  "carb100": 21,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "1 unidad (170 g)",
+    "amount": 170,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "papa",
+   "asada",
+   "horno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "papa-cocida",
+  "name": "Papa cocida",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 87,
+  "prot100": 2,
+  "carb100": 20,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "papa",
+   "cocida"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "papas-fritas",
+  "name": "Papas fritas",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 312,
+  "prot100": 3,
+  "carb100": 41,
+  "fat100": 15,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "papas",
+   "fritas",
+   "frita"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pasta-cocida",
+  "name": "Pasta cocida",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 131,
+  "prot100": 5,
+  "carb100": 25,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pasta",
+   "cocida"
+  ],
+  "variantGroup": "pasta",
+  "source": "verified"
+ },
+ {
+  "id": "pasta-integral-cocida",
+  "name": "Pasta integral cocida",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 124,
+  "prot100": 5,
+  "carb100": 25,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pasta",
+   "integral",
+   "cocida"
+  ],
+  "variantGroup": "pasta",
+  "source": "verified"
+ },
+ {
+  "id": "pastel-de-choclo",
+  "name": "Pastel de choclo (porción)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 140,
+  "prot100": 7.2,
+  "carb100": 12,
+  "fat100": 7.2,
+  "portions": [
+   {
+    "label": "250 g",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pastel",
+   "choclo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "polenta-cocida",
+  "name": "Polenta cocida",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 85,
+  "prot100": 2,
+  "carb100": 18,
+  "fat100": 0.4,
+  "portions": [
+   {
+    "label": "Porción (200 g)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "polenta",
+   "cocida",
+   "maiz"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "porotos-con-rienda",
+  "name": "Porotos con rienda",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 93,
+  "prot100": 4.7,
+  "carb100": 12.7,
+  "fat100": 2.7,
+  "portions": [
+   {
+    "label": "300 g",
+    "amount": 300,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "porotos",
+   "rienda"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "porotos-negros-cocidos",
+  "name": "Porotos negros cocidos",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 132,
+  "prot100": 9,
+  "carb100": 24,
+  "fat100": 0.5,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "porotos",
+   "negros",
+   "cocidos",
+   "poroto",
+   "negro",
+   "frijol"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "porotos-frijoles-cocidos",
+  "name": "Porotos/Frijoles cocidos",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 127,
+  "prot100": 9,
+  "carb100": 22,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "porotos",
+   "frijoles",
+   "cocidos"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pure-de-papas",
+  "name": "Puré de papas",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 90,
+  "prot100": 2,
+  "carb100": 14,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "Porción (200 g)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pure",
+   "papas",
+   "papa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "quinoa-cocida",
+  "name": "Quinoa cocida",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 120,
+  "prot100": 4,
+  "carb100": 21,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "quinoa",
+   "cocida"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "semola-cocida",
+  "name": "Sémola cocida",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 100,
+  "prot100": 3,
+  "carb100": 21,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "Porción (200 g)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "semola",
+   "cocida"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sopaipilla",
+  "name": "Sopaipilla",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 5,
+  "carb100": 40,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "1 unidad (45 g)",
+    "amount": 45,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "sopaipilla",
+   "frito"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tortilla-de-maiz",
+  "name": "Tortilla de maíz",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 218,
+  "prot100": 6,
+  "carb100": 45,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "1 unidad (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tortilla",
+   "maiz"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tortilla-de-trigo",
+  "name": "Tortilla de trigo (1 unidad)",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 325,
+  "prot100": 7.5,
+  "carb100": 55,
+  "fat100": 7.5,
+  "portions": [
+   {
+    "label": "1 unidad",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tortilla",
+   "trigo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tostada-francesa",
+  "name": "Tostada francesa",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 215,
+  "prot100": 7,
+  "carb100": 25,
+  "fat100": 9,
+  "portions": [
+   {
+    "label": "1 unidad (80 g)",
+    "amount": 80,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tostada",
+   "francesa",
+   "pan"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "waffle",
+  "name": "Waffle",
+  "category": "carbo",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 7,
+  "carb100": 33,
+  "fat100": 14,
+  "portions": [
+   {
+    "label": "1 unidad (75 g)",
+    "amount": 75,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "waffle",
+   "wafle"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "acelga-cocida",
+  "name": "Acelga cocida",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 20,
+  "prot100": 1.9,
+  "carb100": 4,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "acelga",
+   "cocida"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ajo",
+  "name": "Ajo",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 149,
+  "prot100": 6,
+  "carb100": 33,
+  "fat100": 0.5,
+  "portions": [
+   {
+    "label": "1 diente (5 g)",
+    "amount": 5,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "ajo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "alcachofa",
+  "name": "Alcachofa",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 47,
+  "prot100": 3.3,
+  "carb100": 11,
+  "fat100": 0.2,
+  "portions": [
+   {
+    "label": "1 unidad (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "alcachofa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "arvejas-verdes",
+  "name": "Arvejas verdes",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 81,
+  "prot100": 5,
+  "carb100": 14,
+  "fat100": 0.4,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "arvejas",
+   "verdes",
+   "arveja",
+   "verde"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "berenjena",
+  "name": "Berenjena",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 25,
+  "prot100": 1,
+  "carb100": 6,
+  "fat100": 0.2,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "berenjena"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "betarraga-cocida",
+  "name": "Betarraga cocida",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 43,
+  "prot100": 1.6,
+  "carb100": 10,
+  "fat100": 0.2,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "betarraga",
+   "cocida",
+   "remolacha"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "brocoli-cocido",
+  "name": "Brócoli cocido",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 35,
+  "prot100": 2,
+  "carb100": 7,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "brocoli",
+   "cocido"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cebolla",
+  "name": "Cebolla",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 40,
+  "prot100": 1,
+  "carb100": 9,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "cebolla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "champinones",
+  "name": "Champiñones",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 22,
+  "prot100": 3,
+  "carb100": 3,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "champinones"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "choclo-desgranado",
+  "name": "Choclo desgranado",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 96,
+  "prot100": 3,
+  "carb100": 21,
+  "fat100": 1.5,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "choclo",
+   "desgranado",
+   "maiz"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "coliflor-cocida",
+  "name": "Coliflor cocida",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 25,
+  "prot100": 2,
+  "carb100": 5,
+  "fat100": 0.3,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "coliflor",
+   "cocida"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ensalada-a-la-chilena",
+  "name": "Ensalada a la chilena",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 40,
+  "prot100": 1,
+  "carb100": 5,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "ensalada",
+   "chilena",
+   "tomate",
+   "cebolla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "esparragos",
+  "name": "Espárragos",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 20,
+  "prot100": 2.2,
+  "carb100": 4,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "esparragos",
+   "esparrago"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "espinaca",
+  "name": "Espinaca",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 23,
+  "prot100": 3,
+  "carb100": 4,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "espinaca"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "kale",
+  "name": "Kale",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 35,
+  "prot100": 2.9,
+  "carb100": 4,
+  "fat100": 1.5,
+  "portions": [
+   {
+    "label": "1 taza (70 g)",
+    "amount": 70,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "kale",
+   "col",
+   "rizada"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "lechuga",
+  "name": "Lechuga (1 plato)",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 14,
+  "prot100": 1.4,
+  "carb100": 2.9,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 plato",
+    "amount": 70,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "lechuga"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "palmitos",
+  "name": "Palmitos",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 28,
+  "prot100": 2.5,
+  "carb100": 4,
+  "fat100": 0.5,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "palmitos",
+   "palmito"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pepino",
+  "name": "Pepino",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 15,
+  "prot100": 1,
+  "carb100": 4,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pepino"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pimenton-pimiento",
+  "name": "Pimentón/Pimiento",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 31,
+  "prot100": 1,
+  "carb100": 6,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pimenton",
+   "pimiento"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "poroto-verde-cocido",
+  "name": "Poroto verde cocido",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 31,
+  "prot100": 1.8,
+  "carb100": 7,
+  "fat100": 0.2,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "poroto",
+   "verde",
+   "cocido",
+   "ejote"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "porotos-verdes-salteados",
+  "name": "Porotos verdes salteados",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 60,
+  "prot100": 2,
+  "carb100": 8,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "porotos",
+   "verdes",
+   "salteados",
+   "poroto",
+   "verde",
+   "salteado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "repollo",
+  "name": "Repollo",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 25,
+  "prot100": 1.3,
+  "carb100": 6,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "1 taza (90 g)",
+    "amount": 90,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "repollo",
+   "col"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "rucula",
+  "name": "Rúcula",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 25,
+  "prot100": 2.6,
+  "carb100": 4,
+  "fat100": 0.7,
+  "portions": [
+   {
+    "label": "1 plato (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "rucula"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "salsa-de-tomate",
+  "name": "Salsa de tomate (2 cda)",
+  "category": "verdura",
+  "unit": "ml",
+  "kcal100": 50,
+  "prot100": 0,
+  "carb100": 10,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "2 cda",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "salsa",
+   "tomate"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sopa-de-verduras",
+  "name": "Sopa de verduras",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 26,
+  "prot100": 0.8,
+  "carb100": 4.8,
+  "fat100": 0.4,
+  "portions": [
+   {
+    "label": "250 g",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "sopa",
+   "verduras"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tomate",
+  "name": "Tomate",
+  "category": "verdura",
+  "unit": "ml",
+  "kcal100": 18,
+  "prot100": 1,
+  "carb100": 4,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 ml",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "tomate"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "zanahoria",
+  "name": "Zanahoria",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 41,
+  "prot100": 1,
+  "carb100": 10,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "zanahoria"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "zapallo-cocido",
+  "name": "Zapallo cocido",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 26,
+  "prot100": 1,
+  "carb100": 6.5,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "zapallo",
+   "cocido",
+   "calabaza"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "zapallo-italiano-zucchini",
+  "name": "Zapallo italiano/Zucchini",
+  "category": "verdura",
+  "unit": "g",
+  "kcal100": 17,
+  "prot100": 1,
+  "carb100": 3,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "100 g",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "zapallo",
+   "italiano",
+   "zucchini"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "arandanos",
+  "name": "Arándanos (1 taza)",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 57,
+  "prot100": 0.7,
+  "carb100": 14.2,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 taza",
+    "amount": 148,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "arandanos"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "caqui",
+  "name": "Caqui",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 70,
+  "prot100": 0.6,
+  "carb100": 18,
+  "fat100": 0.2,
+  "portions": [
+   {
+    "label": "1 unidad (170 g)",
+    "amount": 170,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "caqui",
+   "persimon"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cereza",
+  "name": "Cereza",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 63,
+  "prot100": 1,
+  "carb100": 16,
+  "fat100": 0.2,
+  "portions": [
+   {
+    "label": "1 taza (140 g)",
+    "amount": 140,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cereza",
+   "guinda"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chirimoya",
+  "name": "Chirimoya",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 75,
+  "prot100": 1.6,
+  "carb100": 18,
+  "fat100": 0.7,
+  "portions": [
+   {
+    "label": "½ unidad (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "chirimoya"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ciruela",
+  "name": "Ciruela",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 46,
+  "prot100": 0.7,
+  "carb100": 11,
+  "fat100": 0.3,
+  "portions": [
+   {
+    "label": "1 unidad (65 g)",
+    "amount": 65,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "ciruela"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "coco",
+  "name": "Coco (pulpa)",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 354,
+  "prot100": 3.3,
+  "carb100": 15,
+  "fat100": 33,
+  "portions": [
+   {
+    "label": "Trozo (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "coco"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "damasco",
+  "name": "Damasco",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 48,
+  "prot100": 1.4,
+  "carb100": 11,
+  "fat100": 0.4,
+  "portions": [
+   {
+    "label": "1 unidad (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "damasco"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "datiles",
+  "name": "Dátiles",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 282,
+  "prot100": 2.5,
+  "carb100": 75,
+  "fat100": 0.4,
+  "portions": [
+   {
+    "label": "2 unidades (24 g)",
+    "amount": 24,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "datiles",
+   "datil"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "durazno",
+  "name": "Durazno",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 39,
+  "prot100": 0.9,
+  "carb100": 10,
+  "fat100": 0.3,
+  "portions": [
+   {
+    "label": "1 unidad (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "durazno"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "frambuesa",
+  "name": "Frambuesa",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 52,
+  "prot100": 1.2,
+  "carb100": 12,
+  "fat100": 0.7,
+  "portions": [
+   {
+    "label": "1 taza (125 g)",
+    "amount": 125,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "frambuesa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "frutillas-deshidratadas",
+  "name": "Frutillas deshidratadas",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 375,
+  "prot100": 1,
+  "carb100": 90,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "Puñado (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "frutillas",
+   "deshidratadas",
+   "frutilla",
+   "deshidratada"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "granada",
+  "name": "Granada",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 83,
+  "prot100": 1.7,
+  "carb100": 19,
+  "fat100": 1.2,
+  "portions": [
+   {
+    "label": "½ unidad (90 g)",
+    "amount": 90,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "granada"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "higo",
+  "name": "Higo",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 74,
+  "prot100": 0.8,
+  "carb100": 19,
+  "fat100": 0.3,
+  "portions": [
+   {
+    "label": "2 unidades (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "higo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jugo-de-naranja-natural",
+  "name": "Jugo de naranja natural",
+  "category": "fruta",
+  "unit": "ml",
+  "kcal100": 45,
+  "prot100": 0.8,
+  "carb100": 10.4,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "250 ml",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jugo",
+   "naranja",
+   "natural"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "kiwi",
+  "name": "Kiwi",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 60,
+  "prot100": 1.4,
+  "carb100": 14.3,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "70 g",
+    "amount": 70,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "kiwi"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mandarina",
+  "name": "Mandarina",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 53,
+  "prot100": 0.8,
+  "carb100": 13,
+  "fat100": 0.3,
+  "portions": [
+   {
+    "label": "1 unidad (90 g)",
+    "amount": 90,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mandarina"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mango",
+  "name": "Mango (1 taza)",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 60,
+  "prot100": 0.6,
+  "carb100": 15.2,
+  "fat100": 0.6,
+  "portions": [
+   {
+    "label": "1 taza",
+    "amount": 165,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mango"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "manzana",
+  "name": "Manzana",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 40,
+  "prot100": 0,
+  "carb100": 10.8,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "130 g",
+    "amount": 130,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "manzana"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "maracuya",
+  "name": "Maracuyá",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 97,
+  "prot100": 2.2,
+  "carb100": 23,
+  "fat100": 0.7,
+  "portions": [
+   {
+    "label": "2 unidades (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "maracuya",
+   "parchita"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "melon",
+  "name": "Melón",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 34,
+  "prot100": 0.8,
+  "carb100": 8,
+  "fat100": 0.2,
+  "portions": [
+   {
+    "label": "1 tajada (160 g)",
+    "amount": 160,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "melon"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "naranja",
+  "name": "Naranja",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 36,
+  "prot100": 0.8,
+  "carb100": 9.2,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "130 g",
+    "amount": 130,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "naranja"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "palta-aguacate",
+  "name": "Palta/Aguacate (½ unidad)",
+  "category": "fruta",
+  "unit": "ml",
+  "kcal100": 160,
+  "prot100": 2,
+  "carb100": 9,
+  "fat100": 15,
+  "portions": [
+   {
+    "label": "½ unidad",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "palta",
+   "aguacate"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "papaya",
+  "name": "Papaya",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 43,
+  "prot100": 0.5,
+  "carb100": 11,
+  "fat100": 0.3,
+  "portions": [
+   {
+    "label": "1 taza (140 g)",
+    "amount": 140,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "papaya"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pasas",
+  "name": "Pasas",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 299,
+  "prot100": 3,
+  "carb100": 79,
+  "fat100": 0.5,
+  "portions": [
+   {
+    "label": "1 cda (15 g)",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pasas",
+   "uva",
+   "seca"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pera",
+  "name": "Pera",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 38,
+  "prot100": 0,
+  "carb100": 10,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "150 g",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pera"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pina",
+  "name": "Piña (1 taza)",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 50,
+  "prot100": 0.6,
+  "carb100": 13.3,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 taza",
+    "amount": 165,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pina"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "platano",
+  "name": "Plátano",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 74,
+  "prot100": 0.8,
+  "carb100": 19.2,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "120 g",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "platano"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pomelo",
+  "name": "Pomelo",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 42,
+  "prot100": 0.8,
+  "carb100": 11,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "½ unidad (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pomelo",
+   "toronja"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sandia",
+  "name": "Sandía (1 tajada)",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 30,
+  "prot100": 0.7,
+  "carb100": 7.7,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 tajada",
+    "amount": 286,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "sandia"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tostada-con-palta",
+  "name": "Tostada con palta",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 275,
+  "prot100": 5,
+  "carb100": 22.5,
+  "fat100": 18.8,
+  "portions": [
+   {
+    "label": "80 g",
+    "amount": 80,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tostada",
+   "palta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "uva",
+  "name": "Uva (1 racimo)",
+  "category": "fruta",
+  "unit": "g",
+  "kcal100": 69,
+  "prot100": 0.7,
+  "carb100": 18,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 racimo",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "uva"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "aceite-de-coco",
+  "name": "Aceite de coco",
+  "category": "grasa",
+  "unit": "ml",
+  "kcal100": 892,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 99,
+  "portions": [
+   {
+    "label": "1 cda (14 ml)",
+    "amount": 14,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "aceite",
+   "coco"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "aceite-de-oliva",
+  "name": "Aceite de oliva (1 cda)",
+  "category": "grasa",
+  "unit": "ml",
+  "kcal100": 850,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 100,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 14,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "aceite",
+   "oliva"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "aceite-vegetal",
+  "name": "Aceite vegetal",
+  "category": "grasa",
+  "unit": "ml",
+  "kcal100": 884,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 100,
+  "portions": [
+   {
+    "label": "1 cda (14 ml)",
+    "amount": 14,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "aceite",
+   "vegetal"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "aceitunas",
+  "name": "Aceitunas",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 115,
+  "prot100": 0.8,
+  "carb100": 6,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "5 unidades (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "aceitunas",
+   "aceituna"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "almendras",
+  "name": "Almendras (puñado)",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 586,
+  "prot100": 21.4,
+  "carb100": 21.4,
+  "fat100": 50,
+  "portions": [
+   {
+    "label": "puñado",
+    "amount": 28,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "almendras"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "avellanas",
+  "name": "Avellanas",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 628,
+  "prot100": 15,
+  "carb100": 17,
+  "fat100": 61,
+  "portions": [
+   {
+    "label": "Puñado (28 g)",
+    "amount": 28,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "avellanas",
+   "avellana"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "azucar",
+  "name": "Azúcar",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 387,
+  "prot100": 0,
+  "carb100": 100,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 cdta (5 g)",
+    "amount": 5,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "azucar"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "castanas-de-caju",
+  "name": "Castañas de cajú",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 553,
+  "prot100": 18,
+  "carb100": 30,
+  "fat100": 44,
+  "portions": [
+   {
+    "label": "Puñado (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "castanas",
+   "caju",
+   "castana",
+   "anacardo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ketchup",
+  "name": "Ketchup",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 1,
+  "carb100": 26,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 cda (15 g)",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "ketchup",
+   "catsup"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mani",
+  "name": "Maní (puñado)",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 575,
+  "prot100": 25,
+  "carb100": 17.9,
+  "fat100": 50,
+  "portions": [
+   {
+    "label": "puñado",
+    "amount": 28,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mani"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mantequilla",
+  "name": "Mantequilla (1 cda)",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 729,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 85.7,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 14,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mantequilla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mantequilla-de-almendras",
+  "name": "Mantequilla de almendras",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 614,
+  "prot100": 21,
+  "carb100": 19,
+  "fat100": 56,
+  "portions": [
+   {
+    "label": "1 cda (16 g)",
+    "amount": 16,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mantequilla",
+   "almendras",
+   "almendra"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mantequilla-de-mani",
+  "name": "Mantequilla de maní (1 cda)",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 588,
+  "prot100": 25,
+  "carb100": 18.8,
+  "fat100": 50,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 16,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mantequilla",
+   "mani"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "margarina",
+  "name": "Margarina",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 717,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 80,
+  "portions": [
+   {
+    "label": "1 cdta (5 g)",
+    "amount": 5,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "margarina"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mermelada",
+  "name": "Mermelada",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 0.5,
+  "carb100": 60,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 cda (20 g)",
+    "amount": 20,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mermelada"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mostaza",
+  "name": "Mostaza",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 66,
+  "prot100": 4,
+  "carb100": 6,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "1 cda (15 g)",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mostaza"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "nueces",
+  "name": "Nueces (puñado)",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 661,
+  "prot100": 14.3,
+  "carb100": 14.3,
+  "fat100": 64.3,
+  "portions": [
+   {
+    "label": "puñado",
+    "amount": 28,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "nueces"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "palta-molida",
+  "name": "Palta molida",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 160,
+  "prot100": 2,
+  "carb100": 9,
+  "fat100": 15,
+  "portions": [
+   {
+    "label": "¼ taza (60 g)",
+    "amount": 60,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "palta",
+   "molida",
+   "aguacate",
+   "guacamole"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pebre",
+  "name": "Pebre",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 60,
+  "prot100": 1,
+  "carb100": 5,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "2 cda (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pebre",
+   "salsa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pistachos",
+  "name": "Pistachos",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 562,
+  "prot100": 20,
+  "carb100": 28,
+  "fat100": 45,
+  "portions": [
+   {
+    "label": "Puñado (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pistachos",
+   "pistacho"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "semillas-de-chia",
+  "name": "Semillas de chía (1 cda)",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 483,
+  "prot100": 16.7,
+  "carb100": 41.7,
+  "fat100": 33.3,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 12,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "semillas",
+   "chia"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "semillas-de-linaza",
+  "name": "Semillas de linaza (1 cda)",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 550,
+  "prot100": 20,
+  "carb100": 30,
+  "fat100": 40,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 10,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "semillas",
+   "linaza"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "semillas-de-maravilla",
+  "name": "Semillas de maravilla",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 584,
+  "prot100": 21,
+  "carb100": 20,
+  "fat100": 51,
+  "portions": [
+   {
+    "label": "1 cda (12 g)",
+    "amount": 12,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "semillas",
+   "maravilla",
+   "girasol",
+   "semilla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "semillas-de-zapallo",
+  "name": "Semillas de zapallo",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 559,
+  "prot100": 30,
+  "carb100": 11,
+  "fat100": 49,
+  "portions": [
+   {
+    "label": "1 cda (12 g)",
+    "amount": 12,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "semillas",
+   "zapallo",
+   "pepa",
+   "semilla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tahini",
+  "name": "Tahini",
+  "category": "grasa",
+  "unit": "g",
+  "kcal100": 595,
+  "prot100": 17,
+  "carb100": 21,
+  "fat100": 53,
+  "portions": [
+   {
+    "label": "1 cda (15 g)",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tahini",
+   "sesamo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ajiaco",
+  "name": "Ajiaco",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 95,
+  "prot100": 7,
+  "carb100": 9,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "Plato (350 g)",
+    "amount": 350,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "ajiaco",
+   "sopa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "arroz-con-huevo",
+  "name": "Arroz con huevo",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 170,
+  "prot100": 5,
+  "carb100": 24,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Plato (250 g)",
+    "amount": 250,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "arroz",
+   "huevo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "arroz-frito",
+  "name": "Arroz frito (chaufa)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 170,
+  "prot100": 6,
+  "carb100": 26,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Plato (300 g)",
+    "amount": 300,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "arroz",
+   "frito",
+   "chaufa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ave-palta",
+  "name": "Ave palta (sándwich)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 12,
+  "carb100": 22,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "1 unidad (220 g)",
+    "amount": 220,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "ave",
+   "palta",
+   "sandwich"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "bowl-de-poke",
+  "name": "Bowl de poké",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 129,
+  "prot100": 8,
+  "carb100": 14.3,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "350 g",
+    "amount": 350,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "bowl",
+   "poke"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "burrito",
+  "name": "Burrito",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 210,
+  "prot100": 9,
+  "carb100": 26,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "1 unidad (250 g)",
+    "amount": 250,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "burrito",
+   "mexicano"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "carbonada",
+  "name": "Carbonada",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 95,
+  "prot100": 5,
+  "carb100": 12,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "Plato (350 g)",
+    "amount": 350,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "carbonada",
+   "sopa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cazuela-de-pollo",
+  "name": "Cazuela de pollo",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 150,
+  "prot100": 13,
+  "carb100": 16,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Plato (350 g)",
+    "amount": 350,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "cazuela",
+   "pollo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chacarero",
+  "name": "Chacarero",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 240,
+  "prot100": 14,
+  "carb100": 26,
+  "fat100": 9,
+  "portions": [
+   {
+    "label": "1 unidad (250 g)",
+    "amount": 250,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "chacarero",
+   "sandwich"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "charquican",
+  "name": "Charquicán",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 67,
+  "prot100": 4,
+  "carb100": 7.3,
+  "fat100": 2.7,
+  "portions": [
+   {
+    "label": "300 g",
+    "amount": 300,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "charquican"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chorrillana",
+  "name": "Chorrillana",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 230,
+  "prot100": 11,
+  "carb100": 18,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "Porción (350 g)",
+    "amount": 350,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "chorrillana"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chupe-de-mariscos",
+  "name": "Chupe de mariscos",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 160,
+  "prot100": 9,
+  "carb100": 12,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "Porción (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "chupe",
+   "mariscos"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "churrasco",
+  "name": "Churrasco (sándwich)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 260,
+  "prot100": 15,
+  "carb100": 24,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "1 unidad (220 g)",
+    "amount": 220,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "churrasco",
+   "sandwich",
+   "barros",
+   "luco"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "completo",
+  "name": "Completo (hot dog)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 225,
+  "prot100": 7,
+  "carb100": 21,
+  "fat100": 12.5,
+  "portions": [
+   {
+    "label": "200 g",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "completo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "empanada-de-queso",
+  "name": "Empanada de queso",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 330,
+  "prot100": 9,
+  "carb100": 30,
+  "fat100": 19,
+  "portions": [
+   {
+    "label": "1 unidad (120 g)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "empanada",
+   "queso",
+   "frita"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ensalada-cesar",
+  "name": "Ensalada César (porción)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 140,
+  "prot100": 6,
+  "carb100": 5,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "200 g",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "ensalada",
+   "cesar"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ensalada-de-atun",
+  "name": "Ensalada de atún",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 120,
+  "prot100": 12,
+  "carb100": 5,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "ensalada",
+   "atun"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ensalada-rusa",
+  "name": "Ensalada rusa",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 2,
+  "carb100": 14,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "ensalada",
+   "rusa",
+   "papa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "fajitas-de-pollo",
+  "name": "Fajitas de pollo",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 200,
+  "prot100": 14,
+  "carb100": 18,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "1 unidad (200 g)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "fajitas",
+   "pollo",
+   "fajita",
+   "mexicano"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "falafel",
+  "name": "Falafel",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 330,
+  "prot100": 13,
+  "carb100": 32,
+  "fat100": 18,
+  "portions": [
+   {
+    "label": "4 unidades (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "falafel",
+   "garbanzo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "hamburguesa-casera",
+  "name": "Hamburguesa casera",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 194,
+  "prot100": 12.2,
+  "carb100": 15.6,
+  "fat100": 8.9,
+  "portions": [
+   {
+    "label": "180 g",
+    "amount": 180,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "hamburguesa",
+   "casera"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "humita",
+  "name": "Humita",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 160,
+  "prot100": 4,
+  "carb100": 22,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "1 unidad (150 g)",
+    "amount": 150,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "humita",
+   "choclo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "kebab-de-pollo",
+  "name": "Kebab de pollo",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 215,
+  "prot100": 15,
+  "carb100": 18,
+  "fat100": 9,
+  "portions": [
+   {
+    "label": "1 unidad (250 g)",
+    "amount": 250,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "kebab",
+   "pollo",
+   "shawarma"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "lasana",
+  "name": "Lasaña",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 170,
+  "prot100": 9,
+  "carb100": 16,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "Porción (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "lasana",
+   "lasaña",
+   "lasagna",
+   "pasta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "lentejas-guisadas",
+  "name": "Lentejas guisadas",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 8,
+  "carb100": 20,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "Plato (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "lentejas",
+   "guisadas",
+   "lenteja",
+   "guiso",
+   "legumbre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "machas-a-la-parmesana",
+  "name": "Machas a la parmesana",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 170,
+  "prot100": 11,
+  "carb100": 5,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "Porción (200 g)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "machas",
+   "parmesana"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mayonesa",
+  "name": "Mayonesa (1 cda)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 671,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 71.4,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 14,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mayonesa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mayonesa-light",
+  "name": "Mayonesa light (1 cda)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 350,
+  "prot100": 0,
+  "carb100": 7.1,
+  "fat100": 35.7,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 14,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mayonesa",
+   "light"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "miel",
+  "name": "Miel (1 cda)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 305,
+  "prot100": 0,
+  "carb100": 81,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 21,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "miel"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "omelette",
+  "name": "Omelette",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 155,
+  "prot100": 11,
+  "carb100": 1,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "2 huevos (120 g)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "omelette",
+   "tortilla",
+   "huevo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "overnight-oats",
+  "name": "Overnight oats",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 120,
+  "prot100": 4.8,
+  "carb100": 16.8,
+  "fat100": 3.6,
+  "portions": [
+   {
+    "label": "250 g",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "overnight",
+   "oats"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "paila-marina",
+  "name": "Paila marina",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 90,
+  "prot100": 9,
+  "carb100": 6,
+  "fat100": 3,
+  "portions": [
+   {
+    "label": "Plato (350 g)",
+    "amount": 350,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "paila",
+   "marina",
+   "mariscos",
+   "sopa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pastel-de-papa",
+  "name": "Pastel de papa",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 160,
+  "prot100": 10,
+  "carb100": 14,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "Porción (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pastel",
+   "papa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pizza",
+  "name": "Pizza (1 porción)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 238,
+  "prot100": 10,
+  "carb100": 30,
+  "fat100": 8.3,
+  "portions": [
+   {
+    "label": "120 g",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pizza"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pollo-a-la-naranja",
+  "name": "Pollo a la naranja",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 180,
+  "prot100": 16,
+  "carb100": 12,
+  "fat100": 7,
+  "portions": [
+   {
+    "label": "Plato (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pollo",
+   "naranja"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pollo-arvejado",
+  "name": "Pollo arvejado",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 12,
+  "carb100": 8,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Plato (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pollo",
+   "arvejado",
+   "guiso"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pollo-broaster",
+  "name": "Pollo broaster",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 20,
+  "carb100": 14,
+  "fat100": 17,
+  "portions": [
+   {
+    "label": "Presa (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "pollo",
+   "broaster",
+   "frito"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "porotos-granados",
+  "name": "Porotos granados",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 140,
+  "prot100": 8,
+  "carb100": 24,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "Plato (300 g)",
+    "amount": 300,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "porotos",
+   "granados",
+   "poroto",
+   "granado",
+   "legumbre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ramen",
+  "name": "Ramen",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 5,
+  "carb100": 15,
+  "fat100": 3.5,
+  "portions": [
+   {
+    "label": "Plato (400 g)",
+    "amount": 400,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "ramen",
+   "fideo",
+   "sopa"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "risotto",
+  "name": "Risotto",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 170,
+  "prot100": 4,
+  "carb100": 25,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "Plato (250 g)",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "risotto",
+   "arroz"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "risotto-de-champinon",
+  "name": "Risotto de champiñón",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 165,
+  "prot100": 5,
+  "carb100": 24,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "Plato (250 g)",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "risotto",
+   "champinon",
+   "champiñon"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "salsa-soya",
+  "name": "Salsa soya (1 cda)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 60,
+  "prot100": 6.7,
+  "carb100": 6.7,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 cda",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "salsa",
+   "soya"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sandwich-de-ave-palta",
+  "name": "Sándwich de ave palta",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 250,
+  "prot100": 12,
+  "carb100": 22,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "1 unidad (220 g)",
+    "amount": 220,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "sandwich",
+   "ave",
+   "palta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sopa-de-pollo",
+  "name": "Sopa de pollo",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 55,
+  "prot100": 4,
+  "carb100": 6,
+  "fat100": 1.5,
+  "portions": [
+   {
+    "label": "Plato (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "sopa",
+   "pollo",
+   "caldo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sushi-roll",
+  "name": "Sushi roll (8 piezas)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 175,
+  "prot100": 6,
+  "carb100": 24,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "200 g",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "sushi",
+   "roll"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tabule",
+  "name": "Tabule",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 120,
+  "prot100": 3,
+  "carb100": 18,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tabule",
+   "ensalada"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tacos",
+  "name": "Tacos (2 unidades)",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 189,
+  "prot100": 10,
+  "carb100": 15.6,
+  "fat100": 8.9,
+  "portions": [
+   {
+    "label": "2 unidades",
+    "amount": 180,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tacos"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tallarines-con-salsa-bolonesa",
+  "name": "Tallarines con salsa boloñesa",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 150,
+  "prot100": 7,
+  "carb100": 20,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "Plato (350 g)",
+    "amount": 350,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "tallarines",
+   "salsa",
+   "bolonesa",
+   "tallarin",
+   "fideo",
+   "bolognesa",
+   "pasta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tomatican",
+  "name": "Tomaticán",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 110,
+  "prot100": 7,
+  "carb100": 10,
+  "fat100": 5,
+  "portions": [
+   {
+    "label": "Plato (300 g)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "tomatican"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tortilla-de-verduras",
+  "name": "Tortilla de verduras",
+  "category": "plato",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 8,
+  "carb100": 6,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "tortilla",
+   "verduras",
+   "verdura",
+   "omelette"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "alfajor",
+  "name": "Alfajor",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 400,
+  "prot100": 4,
+  "carb100": 60,
+  "fat100": 16,
+  "portions": [
+   {
+    "label": "1 unidad (45 g)",
+    "amount": 45,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "alfajor",
+   "manjar"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "arroz-con-leche",
+  "name": "Arroz con leche",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 100,
+  "prot100": 3,
+  "carb100": 18,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "Porción (200 g)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "arroz",
+   "leche",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "berlin",
+  "name": "Berlín",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 340,
+  "prot100": 6,
+  "carb100": 42,
+  "fat100": 16,
+  "portions": [
+   {
+    "label": "1 unidad (90 g)",
+    "amount": 90,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "berlin",
+   "bomba",
+   "frito"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "brownie",
+  "name": "Brownie",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 420,
+  "prot100": 5,
+  "carb100": 50,
+  "fat100": 22,
+  "portions": [
+   {
+    "label": "1 trozo (60 g)",
+    "amount": 60,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "brownie",
+   "chocolate"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cabritas",
+  "name": "Cabritas (popcorn)",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 387,
+  "prot100": 12,
+  "carb100": 78,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "1 taza (15 g)",
+    "amount": 15,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cabritas",
+   "popcorn",
+   "palomitas",
+   "maiz"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chocolate-con-leche",
+  "name": "Chocolate con leche",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 535,
+  "prot100": 7,
+  "carb100": 59,
+  "fat100": 30,
+  "portions": [
+   {
+    "label": "1 barra (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "chocolate",
+   "leche"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "churros",
+  "name": "Churros",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 350,
+  "prot100": 5,
+  "carb100": 45,
+  "fat100": 17,
+  "portions": [
+   {
+    "label": "1 unidad (40 g)",
+    "amount": 40,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "churros",
+   "churro",
+   "frito"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "empanada-de-manzana",
+  "name": "Empanada de manzana",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 3,
+  "carb100": 42,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "1 unidad (120 g)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "empanada",
+   "manzana",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "flan",
+  "name": "Flan",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 145,
+  "prot100": 4,
+  "carb100": 22,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "Porción (120 g)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "flan",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "frutos-secos-mix",
+  "name": "Frutos secos mix (puñado)",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 577,
+  "prot100": 16.7,
+  "carb100": 23.3,
+  "fat100": 50,
+  "portions": [
+   {
+    "label": "puñado",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "frutos",
+   "secos",
+   "mix"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "galletas-de-soda",
+  "name": "Galletas de soda",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 420,
+  "prot100": 9,
+  "carb100": 70,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "4 unidades (28 g)",
+    "amount": 28,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "galletas",
+   "soda",
+   "galleta",
+   "cracker"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "galletas-integrales",
+  "name": "Galletas integrales (3 unid)",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 400,
+  "prot100": 6.7,
+  "carb100": 60,
+  "fat100": 16.7,
+  "portions": [
+   {
+    "label": "30 g",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "galletas",
+   "integrales"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "galleton-con-chips",
+  "name": "Galletón con chips",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 470,
+  "prot100": 6,
+  "carb100": 62,
+  "fat100": 22,
+  "portions": [
+   {
+    "label": "1 unidad (50 g)",
+    "amount": 50,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "galleton",
+   "chips",
+   "cookie",
+   "galleta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "gelatina",
+  "name": "Gelatina",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 62,
+  "prot100": 1.2,
+  "carb100": 14,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "Porción (120 g)",
+    "amount": 120,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "gelatina",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "helado-de-vainilla",
+  "name": "Helado de vainilla",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 200,
+  "prot100": 3.5,
+  "carb100": 24,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "helado",
+   "vainilla"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "helado-de-yogur",
+  "name": "Helado de yogur",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 4,
+  "carb100": 24,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "helado",
+   "yogur",
+   "frozen"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "kuchen",
+  "name": "Kuchen",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 280,
+  "prot100": 5,
+  "carb100": 38,
+  "fat100": 12,
+  "portions": [
+   {
+    "label": "Porción (120 g)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "kuchen",
+   "torta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "leche-asada",
+  "name": "Leche asada",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 130,
+  "prot100": 5,
+  "carb100": 18,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "Porción (150 g)",
+    "amount": 150,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "leche",
+   "asada",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mani-confitado",
+  "name": "Maní confitado",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 480,
+  "prot100": 12,
+  "carb100": 55,
+  "fat100": 24,
+  "portions": [
+   {
+    "label": "Puñado (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mani",
+   "confitado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mani-salado",
+  "name": "Maní salado",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 580,
+  "prot100": 26,
+  "carb100": 16,
+  "fat100": 49,
+  "portions": [
+   {
+    "label": "Puñado (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mani",
+   "salado",
+   "snack"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mousse-de-chocolate",
+  "name": "Mousse de chocolate",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 225,
+  "prot100": 4,
+  "carb100": 28,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "mousse",
+   "chocolate",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "picarones",
+  "name": "Picarones",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 230,
+  "prot100": 3,
+  "carb100": 42,
+  "fat100": 6,
+  "portions": [
+   {
+    "label": "3 unidades (90 g)",
+    "amount": 90,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "picarones",
+   "frito"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pie-de-limon",
+  "name": "Pie de limón",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 300,
+  "prot100": 4,
+  "carb100": 42,
+  "fat100": 13,
+  "portions": [
+   {
+    "label": "1 trozo (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pie",
+   "limon",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "queque",
+  "name": "Queque",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 320,
+  "prot100": 5,
+  "carb100": 50,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "1 trozo (70 g)",
+    "amount": 70,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "queque",
+   "bizcocho",
+   "torta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "ramitas-de-queso",
+  "name": "Ramitas de queso",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 500,
+  "prot100": 8,
+  "carb100": 55,
+  "fat100": 28,
+  "portions": [
+   {
+    "label": "Bolsa chica (30 g)",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 g",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "ramitas",
+   "queso",
+   "snack"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sopaipilla-pasada",
+  "name": "Sopaipilla pasada",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 260,
+  "prot100": 4,
+  "carb100": 45,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "1 unidad (60 g)",
+    "amount": 60,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "sopaipilla",
+   "pasada",
+   "chancaca"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "suspiro-limeno",
+  "name": "Suspiro limeño",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 290,
+  "prot100": 5,
+  "carb100": 45,
+  "fat100": 10,
+  "portions": [
+   {
+    "label": "Porción (100 g)",
+    "amount": 100,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "suspiro",
+   "limeno",
+   "postre"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "tres-leches",
+  "name": "Tres leches",
+  "category": "snack",
+  "unit": "g",
+  "kcal100": 260,
+  "prot100": 5,
+  "carb100": 35,
+  "fat100": 11,
+  "portions": [
+   {
+    "label": "1 trozo (120 g)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "tres",
+   "leches",
+   "torta"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "agua-con-gas",
+  "name": "Agua con gas",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 0,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (250 ml)",
+    "amount": 250,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "agua",
+   "gas",
+   "soda"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "agua-de-hierbas",
+  "name": "Agua de hierbas",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 1,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 taza (200 ml)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "agua",
+   "hierbas",
+   "hierba",
+   "te"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "agua-mineral",
+  "name": "Agua mineral",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 0,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 botella (500 ml)",
+    "amount": 500,
+    "default": true
+   },
+   {
+    "label": "1 vaso (250 ml)",
+    "amount": 250
+   }
+  ],
+  "aliases": [
+   "agua",
+   "mineral"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "batido-de-proteina",
+  "name": "Batido de proteína (con agua)",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 45,
+  "prot100": 9,
+  "carb100": 1,
+  "fat100": 0.5,
+  "portions": [
+   {
+    "label": "1 vaso (300 ml)",
+    "amount": 300,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "batido",
+   "proteina",
+   "shake",
+   "whey"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "bebida-cola",
+  "name": "Bebida cola",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 42,
+  "prot100": 0,
+  "carb100": 11,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 lata (350 ml)",
+    "amount": 350,
+    "default": true
+   },
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "bebida",
+   "cola",
+   "gaseosa",
+   "cocacola"
+  ],
+  "source": "verified",
+  "variantGroup": "bebida"
+ },
+ {
+  "id": "bebida-cola-zero",
+  "name": "Bebida cola zero",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 0.3,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 lata (350 ml)",
+    "amount": 350,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "bebida",
+   "cola",
+   "zero",
+   "light"
+  ],
+  "source": "verified",
+  "variantGroup": "bebida"
+ },
+ {
+  "id": "bebida-de-fantasia",
+  "name": "Bebida de fantasía (naranja)",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 45,
+  "prot100": 0,
+  "carb100": 11,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 lata (350 ml)",
+    "amount": 350,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "bebida",
+   "fantasia",
+   "fanta",
+   "naranja"
+  ],
+  "source": "verified",
+  "variantGroup": "bebida"
+ },
+ {
+  "id": "bebida-deportiva",
+  "name": "Bebida deportiva (Gatorade)",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 23,
+  "prot100": 0,
+  "carb100": 5.9,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "355 ml",
+    "amount": 355,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "bebida",
+   "deportiva"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "bebida-energetica",
+  "name": "Bebida energética",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 45,
+  "prot100": 0,
+  "carb100": 11,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 lata (250 ml)",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "bebida",
+   "energetica",
+   "redbull",
+   "monster"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cafe-cortado",
+  "name": "Café cortado",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 25,
+  "prot100": 1.5,
+  "carb100": 2,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "1 taza (120 ml)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "cafe",
+   "cortado"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cafe-espresso",
+  "name": "Café espresso",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 2,
+  "prot100": 0.1,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 taza (30 ml)",
+    "amount": 30,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "cafe",
+   "espresso"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cafe-negro",
+  "name": "Café negro",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 1,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "200 ml",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cafe",
+   "negro"
+  ],
+  "variantGroup": "cafe",
+  "source": "verified"
+ },
+ {
+  "id": "cappuccino",
+  "name": "Cappuccino",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 55,
+  "prot100": 3,
+  "carb100": 6,
+  "fat100": 2.5,
+  "portions": [
+   {
+    "label": "1 taza (200 ml)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "cappuccino",
+   "cafe"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cerveza",
+  "name": "Cerveza (1 lata)",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 43,
+  "prot100": 0.6,
+  "carb100": 3.7,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 lata",
+    "amount": 355,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cerveza"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chocolate-caliente",
+  "name": "Chocolate caliente",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 90,
+  "prot100": 3,
+  "carb100": 15,
+  "fat100": 2.5,
+  "portions": [
+   {
+    "label": "1 taza (200 ml)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "chocolate",
+   "caliente"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "chocolate-negro-70",
+  "name": "Chocolate negro 70% (3 cuadros)",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 567,
+  "prot100": 6.7,
+  "carb100": 43.3,
+  "fat100": 40,
+  "portions": [
+   {
+    "label": "3 cuadros",
+    "amount": 30,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "chocolate",
+   "negro"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "cola-de-mono",
+  "name": "Cola de mono",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 180,
+  "prot100": 2,
+  "carb100": 18,
+  "fat100": 8,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "cola",
+   "mono",
+   "trago"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jugo-de-durazno",
+  "name": "Jugo de durazno",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 50,
+  "prot100": 0.3,
+  "carb100": 12,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jugo",
+   "durazno",
+   "nectar"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jugo-de-manzana",
+  "name": "Jugo de manzana",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 46,
+  "prot100": 0.1,
+  "carb100": 11,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jugo",
+   "manzana"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jugo-de-pina",
+  "name": "Jugo de piña",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 53,
+  "prot100": 0.4,
+  "carb100": 13,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jugo",
+   "pina",
+   "piña"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jugo-de-zanahoria",
+  "name": "Jugo de zanahoria",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 40,
+  "prot100": 0.9,
+  "carb100": 9,
+  "fat100": 0.1,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jugo",
+   "zanahoria"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "jugo-en-polvo-preparado",
+  "name": "Jugo en polvo preparado",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 35,
+  "prot100": 0,
+  "carb100": 9,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "jugo",
+   "polvo",
+   "preparado",
+   "zuko",
+   "livean"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "latte",
+  "name": "Latte",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 95,
+  "prot100": 5,
+  "carb100": 9,
+  "fat100": 4,
+  "portions": [
+   {
+    "label": "1 taza (240 ml)",
+    "amount": 240,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "latte",
+   "cafe",
+   "leche"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "leche-con-chocolate",
+  "name": "Leche con chocolate",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 83,
+  "prot100": 3,
+  "carb100": 13,
+  "fat100": 2,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "leche",
+   "chocolate",
+   "milo",
+   "nesquik"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "limonada",
+  "name": "Limonada",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 40,
+  "prot100": 0.1,
+  "carb100": 10,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (250 ml)",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "limonada",
+   "limon"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "malta",
+  "name": "Malta",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 55,
+  "prot100": 0.4,
+  "carb100": 13,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 botella (330 ml)",
+    "amount": 330,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "malta",
+   "bebida"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "mote-con-huesillo",
+  "name": "Mote con huesillo",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 95,
+  "prot100": 0.5,
+  "carb100": 23,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (300 ml)",
+    "amount": 300,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "mote",
+   "huesillo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "nectar-de-durazno",
+  "name": "Néctar de durazno",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 54,
+  "prot100": 0,
+  "carb100": 13,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (200 ml)",
+    "amount": 200,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "nectar",
+   "durazno",
+   "jugo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "pisco-sour",
+  "name": "Pisco sour",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 160,
+  "prot100": 0.2,
+  "carb100": 16,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (120 ml)",
+    "amount": 120,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "pisco",
+   "sour",
+   "trago"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "piscola",
+  "name": "Piscola",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 170,
+  "prot100": 0,
+  "carb100": 14,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (250 ml)",
+    "amount": 250,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "piscola",
+   "pisco",
+   "trago"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "smoothie-de-frutas",
+  "name": "Smoothie de frutas",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 60,
+  "prot100": 1.3,
+  "carb100": 12.7,
+  "fat100": 0.7,
+  "portions": [
+   {
+    "label": "300 ml",
+    "amount": 300,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "smoothie",
+   "frutas"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "smoothie-verde",
+  "name": "Smoothie verde",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 55,
+  "prot100": 1.5,
+  "carb100": 11,
+  "fat100": 0.5,
+  "portions": [
+   {
+    "label": "1 vaso (300 ml)",
+    "amount": 300,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "smoothie",
+   "verde",
+   "jugo"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "sprite-lima-limon",
+  "name": "Sprite / lima limón",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 40,
+  "prot100": 0,
+  "carb100": 10,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 lata (350 ml)",
+    "amount": 350,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "sprite",
+   "lima",
+   "limon"
+  ],
+  "source": "verified",
+  "variantGroup": "bebida"
+ },
+ {
+  "id": "te-con-leche-y-azucar",
+  "name": "Té con leche y azúcar",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 40,
+  "prot100": 1,
+  "carb100": 6,
+  "fat100": 1,
+  "portions": [
+   {
+    "label": "1 taza (200 ml)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "leche",
+   "azucar",
+   "te",
+   "once"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "te-helado",
+  "name": "Té helado",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 30,
+  "prot100": 0,
+  "carb100": 8,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 vaso (250 ml)",
+    "amount": 250,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "helado",
+   "te",
+   "ice"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "te-negro",
+  "name": "Té negro",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 1,
+  "prot100": 0,
+  "carb100": 0,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 taza (200 ml)",
+    "amount": 200,
+    "default": true
+   }
+  ],
+  "aliases": [
+   "negro",
+   "te"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "vino-blanco",
+  "name": "Vino blanco",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 82,
+  "prot100": 0.1,
+  "carb100": 2.6,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 copa (150 ml)",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "vino",
+   "blanco"
+  ],
+  "source": "verified"
+ },
+ {
+  "id": "vino-tinto",
+  "name": "Vino tinto (1 copa)",
+  "category": "bebida",
+  "unit": "ml",
+  "kcal100": 83,
+  "prot100": 0,
+  "carb100": 2.7,
+  "fat100": 0,
+  "portions": [
+   {
+    "label": "1 copa",
+    "amount": 150,
+    "default": true
+   },
+   {
+    "label": "100 ml",
+    "amount": 100
+   }
+  ],
+  "aliases": [
+   "vino",
+   "tinto"
+  ],
+  "source": "verified"
+ }
+]

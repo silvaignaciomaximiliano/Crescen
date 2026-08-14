@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
 import Svg, { Circle, Rect, Path } from 'react-native-svg';
@@ -64,17 +64,20 @@ const tabs: { key: Tab; label: string; Icon: React.FC<{ active: boolean }> }[] =
 export function BottomNav({ active, onChange, showNutri, nutriOnly }: Props) {
   const insets = useSafeAreaInsets();
   const visibleTabs = nutriOnly
-    ? tabs.filter(t => t.key === 'nutri')
+    ? (showNutri ? tabs : tabs.filter(t => t.key !== 'nutri'))
     : showNutri ? tabs : tabs.filter(t => t.key !== 'nutri');
 
   return (
-    <View style={[s.bar, { paddingBottom: Math.max(insets.bottom - 20, 2) }]}>
-      {visibleTabs.map(({ key, label, Icon }) => (
-        <Pressable key={key} style={s.item} onPress={() => onChange(key)}>
-          <Icon active={active === key} />
-          <Text style={[s.label, active === key && s.labelActive]}>{label}</Text>
-        </Pressable>
-      ))}
+    <View style={[s.bar, { paddingBottom: Platform.OS === 'web' ? 2 : Math.max(insets.bottom, 2) }]}>
+      {visibleTabs.map(({ key, label, Icon }) => {
+        const disabled = nutriOnly && key !== 'nutri';
+        return (
+          <Pressable key={key} style={[s.item, disabled && { opacity: 0.3 }]} onPress={() => { if (!disabled) onChange(key); }} disabled={disabled}>
+            <Icon active={active === key} />
+            <Text style={[s.label, active === key && s.labelActive]}>{label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Pre-build web check",
+  "description": "Runs `npx expo export --platform web` before builds to catch reference errors, import failures, and other JS issues that would crash the app at runtime but don't surface in TypeScript-only checks.",
+  "version": "1",
+  "when": {
+    "type": "userTriggered"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "npx expo export --platform web"
+  }
+}

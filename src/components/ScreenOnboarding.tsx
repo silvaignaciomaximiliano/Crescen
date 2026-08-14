@@ -1,28 +1,51 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  TextInput, Platform, ActivityIndicator,
+  TextInput, Platform, ActivityIndicator, Alert,
 } from 'react-native';
 import Svg, { Path, Polyline, G } from 'react-native-svg';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { CrescenLogo } from '../ui/CrescenLogo';
+import { SourcePickerScreen } from '../screens/SourcePickerScreen';
+import { SUPABASE_URL, supabase } from '../lib/supabaseClient';
+import { trackEvent } from '../lib/analytics';
 
-type Step = 'role' | 'welcome' | 'wearable' | 'profile' | 'nutri-name' | 'success';
+type Step = 'role' | 'welcome' | 'wearable' | 'profile' | 'nutri-name' | 'success' | 'link';
 type Goal = 'deficit' | 'manten' | 'super';
 
 interface Props {
-  onComplete: (name: string, weight: string, height: string, age: string, goal: Goal, protKg: string, wearableModel?: string, isNutri?: boolean, specialties?: string[]) => void;
+  onComplete: (name: string, weight: string, height: string, age: string, goal: Goal, protGoal: string, wearableModel?: string, isNutri?: boolean, specialties?: string[]) => void;
   reconectarMode?: boolean;
   onCancel?: () => void;
-  onSelectApple?: () => void;
+  onSelectApple?: (name: string, weight: string, height: string, age: string, goal: Goal, protGoal: string, isNutri?: boolean, specialties?: string[], brand?: string) => void;
+  onSignOut?: () => void;
+  onLinked?: () => void;
+  initialStep?: Step;
+  initialIsNutri?: boolean;
 }
 
-export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple }: Props) {
-  const [step, setStep] = useState<Step>(reconectarMode ? 'wearable' : 'role');
+export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri }: Props) {
+  const [step, setStep] = useState<Step>(reconectarMode ? 'wearable' : (initialStep || 'role'));
   const { status: whoopStatus, connect: whoopConnect, disconnect: whoopDisconnect } = useWhoopAuth();
   const connected = whoopStatus === 'connected';
   const connecting = whoopStatus === 'loading';
   const [connectingId, setConnectingId] = useState<string | null>(null);
+
+  // Helper: render back button + sign out link
+  const NavHeader = ({ onBack }: { onBack?: () => void }) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 16, paddingBottom: 4 }}>
+      {onBack ? (
+        <Pressable onPress={onBack} style={{ padding: 8 }} hitSlop={12}>
+          <Text style={{ fontSize: 22, color: '#8A93A2', lineHeight: 22 }}>‹</Text>
+        </Pressable>
+      ) : <View style={{ width: 40 }} />}
+      {onSignOut && (
+        <Pressable onPress={onSignOut} hitSlop={12}>
+          <Text style={{ fontSize: 12, color: '#565E6E', fontFamily: 'Inter' }}>Cerrar sesión</Text>
+        </Pressable>
+      )}
+    </View>
+  );
   const [wearableModel, setWearableModel] = useState('');
 
   React.useEffect(() => { if (reconectarMode) whoopDisconnect(); }, [reconectarMode]);
@@ -32,6 +55,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   }, []);
   React.useEffect(() => {
     if (Platform.OS !== 'web') return;
+    if (initialStep) return; // Don't override if coming back from health flow
     if (localStorage.getItem('whoop_tokens')) setStep('wearable');
   }, []);
 
@@ -40,11 +64,16 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   const [height, setHeight] = useState('');
   const [age, setAge] = useState('');
   const [goal, setGoal] = useState<Goal>('deficit');
-  const [protKg, setProtKg] = useState('2.0');
-  const [isNutri, setIsNutri] = useState(false);
+  const [isNutri, setIsNutri] = useState(initialIsNutri || false);
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
-  const protGoal = weight && protKg ? Math.round(parseFloat(weight) * parseFloat(protKg)) : null;
+  const [linkCode, setLinkCode] = useState('');
+  const [linkLoading, setLinkLoading] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const [linkSuccess, setLinkSuccess] = useState(false);
+  // Protein goal auto-calculated from weight (2.0 g/kg standard)
+  const protGoal = weight ? String(Math.round(parseFloat(weight) * 2)) : '150';
+  const suggestedProt = weight ? Math.round(parseFloat(weight) * 2) : null;
 
   const finish = () => {
     const errs: string[] = [];
@@ -55,13 +84,15 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     if (isNutri && specialties.length === 0) errs.push('specialties');
     setErrors(errs);
     if (errs.length) return;
+    trackEvent('onboarding_step', 'onboarding', { step: 'profile', step_number: 4 });
     setStep('success');
   };
 
   // ===== STEP ROLE: Selección de rol =====
   if (step === 'role') return (
     <View style={s.screen}>
-      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 56 }]} showsVerticalScrollIndicator={false}>
+      <NavHeader />
+      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 16 }]} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingBottom: 36 }}>
           <CrescenLogo size={26} />
         </View>
@@ -97,8 +128,8 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         </Pressable>
       </ScrollView>
       <View style={s.ctaWrap}>
-        <Pressable style={s.cta} onPress={() => setStep('welcome')}>
-          <Text style={s.ctaTxt}>Continuar →</Text>
+        <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_started', 'onboarding'); trackEvent('onboarding_step', 'onboarding', { step: 'role', step_number: 1 }); setStep('welcome'); }}>
+          <Text style={s.ctaTxt}>Continuar</Text>
         </Pressable>
       </View>
     </View>
@@ -107,6 +138,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   // ===== STEP WELCOME: Bienvenida adaptada al rol =====
   if (step === 'welcome') return (
     <View style={s.screen}>
+      <NavHeader onBack={() => setStep('role')} />
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingTop: 60, paddingBottom: 44 }}>
           <CrescenLogo size={30} />
@@ -132,94 +164,57 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         ))}
       </ScrollView>
       <View style={s.ctaWrap}>
-        <Pressable style={s.cta} onPress={() => setStep('wearable')}><Text style={s.ctaTxt}>Comenzar →</Text></Pressable>
+        <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_step', 'onboarding', { step: 'welcome', step_number: 2 }); setStep('wearable'); }}><Text style={s.ctaTxt}>Comenzar →</Text></Pressable>
       </View>
     </View>
   );
 
   // ===== STEP WEARABLE =====
-  if (step === 'wearable') return (
-    <View style={s.screen}>
-      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 56 }]} showsVerticalScrollIndicator={false}>
-        {isNutri && !connected ? (
-          <>
-            <Text style={s.title}>¿Quieres conectar tu wearable?</Text>
-            <Text style={s.sub}>Accede a tu balance calórico y progreso deportivo. Si solo gestionarás pacientes, puedes continuar sin conectarlo.</Text>
-          </>
-        ) : (
-          <>
-            <Text style={s.title}>¿Qué usas para medir tu recuperación?</Text>
-            <Text style={s.sub}>Sincronizamos tu recovery, sueño, esfuerzo y gasto calórico diario.</Text>
-          </>
-        )}
+  // ===== STEP WEARABLE — uses SourcePickerScreen for consistency =====
+  if (step === 'wearable') {
+    // Allow skip for all roles — user can connect wearable later from Config
+    const extraFooter = (
+      <Pressable style={{ alignItems: 'center', paddingVertical: 14 }} onPress={() => {
+        trackEvent('onboarding_step', 'onboarding', { step: 'wearable_skipped', step_number: 3 });
+        if (isNutri) { setStep('nutri-name'); }
+        else { setStep('profile'); }
+      }}>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2' }}>Continuar sin wearable</Text>
+      </Pressable>
+    );
 
-        {[
-          { id: 'whoop', name: 'Whoop', available: true, icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8' },
-          { id: 'apple', name: 'Apple Watch', available: true, icon: 'M12 2a7 7 0 0 0-7 7v6a7 7 0 0 0 14 0V9a7 7 0 0 0-7-7z' },
-          { id: 'garmin', name: 'Garmin', available: false, icon: 'M12 22c5.5 0 10-4.5 10-10S17.5 2 12 2 2 6.5 2 12s4.5 10 10 10zM12 6v6l4 2' },
-          { id: 'oura', name: 'Oura', available: false, icon: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 0 0-12z' },
-          { id: 'huawei', name: 'Huawei', available: false, icon: 'M12 2v20M2 12h20M7 7l10 10M17 7L7 17' },
-        ].map(d => {
-          const active = d.id === 'whoop' && connected;
-          const isConnecting = connecting && connectingId === d.id;
-          return (
-            <Pressable key={d.id} style={[s.deviceRow, active && { borderColor: '#E2231A' }, !d.available && { opacity: 0.5 }]} onPress={() => {
-              if (d.id === 'apple' && onSelectApple) { setConnectingId('apple'); onSelectApple(); return; }
-              if (d.available && !connected) { setConnectingId(d.id); whoopConnect(); }
-            }} disabled={!d.available || connected}>
-              <View style={s.deviceIcon}>
-                <Svg width={20} height={20} viewBox="0 0 24 24"><Path d={d.icon} fill="none" stroke={active ? '#E2231A' : d.available ? '#A8B0BD' : '#565E6E'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[s.deviceName, !d.available && { color: '#A8B0BD' }]}>{d.name}</Text>
-                <Text style={[s.deviceStatus, active && { color: '#2FBF71' }]}>{active ? '✓ Conectado' : isConnecting ? 'Conectando...' : d.available ? 'Disponible' : 'Próximamente'}</Text>
-              </View>
-              {active && <View style={s.radio}><View style={s.radioDot} /></View>}
-            </Pressable>
-          );
-        })}
-
-        {/* Model field — shown right after connection */}
-        {connected && (
-          <View style={{ marginTop: 12, marginBottom: 8 }}>
-            <Text style={s.label}>MODELO DE TU DISPOSITIVO</Text>
-            <TextInput
-              style={[s.input, !wearableModel.trim() && errors.includes('model') && s.inputErr]}
-              value={wearableModel}
-              onChangeText={setWearableModel}
-              placeholder="Ej: Whoop 4.0, Apple Watch Ultra 2"
-              placeholderTextColor="#565E6E"
-            />
-          </View>
-        )}
-      </ScrollView>
-      <View style={s.ctaWrap}>
-        {isNutri && !connected ? (
-          <View style={{ gap: 12 }}>
-            <Pressable style={{ alignItems: 'center', paddingVertical: 12 }} onPress={() => setStep('nutri-name')}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2' }}>Continuar sin wearable</Text>
-            </Pressable>
-          </View>
-        ) : isNutri && connected ? (
-          <Pressable style={s.cta} onPress={() => setStep('profile')}>
-            <Text style={s.ctaTxt}>Continuar →</Text>
-          </Pressable>
-        ) : (
-          <Pressable style={[s.cta, !connected && { opacity: 0.4 }]} onPress={() => {
-            if (connected) { reconectarMode ? setStep('success') : setStep('profile'); }
-          }} disabled={!connected}>
-            <Text style={s.ctaTxt}>Continuar →</Text>
-          </Pressable>
-        )}
-        {reconectarMode && onCancel && <Pressable onPress={onCancel} style={{ alignItems: 'center', marginTop: 12 }}><Text style={{ fontSize: 13, color: '#8A93A2' }}>Cancelar</Text></Pressable>}
-      </View>
-    </View>
-  );
+    return (
+      <SourcePickerScreen
+        onBack={reconectarMode ? onCancel : () => setStep('welcome')}
+        extraFooter={extraFooter}
+        onSelect={(source, label) => {
+          trackEvent('wearable_connect_started', 'onboarding', { provider: source });
+          if (source === 'whoop') {
+            setConnectingId('whoop');
+            whoopConnect();
+          } else if ((source === 'apple' || source === 'health_connect') && onSelectApple) {
+            setConnectingId(source);
+            const brandLabel = label || (source === 'health_connect' ? 'Health Connect' : 'Apple Watch');
+            setWearableModel(brandLabel);
+            onSelectApple(userName, weight, height, age, goal, protGoal || String(suggestedProt || 150), isNutri, specialties.length ? specialties : undefined, brandLabel);
+          }
+        }}
+        onWhoopConnected={() => {
+          trackEvent('wearable_connect_completed', 'onboarding', { provider: 'whoop' });
+          trackEvent('onboarding_step', 'onboarding', { step: 'wearable', step_number: 3 });
+          if (isNutri) { setStep('profile'); }
+          else if (reconectarMode) { setStep('success'); }
+          else { setStep('profile'); }
+        }}
+      />
+    );
+  }
 
   // ===== STEP NUTRI-NAME: Nombre + Especialidades =====
   if (step === 'nutri-name') return (
     <View style={s.screen}>
-      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 30 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <NavHeader onBack={() => setStep('wearable')} />
+      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 10 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={s.stepper}>
           <View style={s.stepDot} /><View style={s.stepDot} /><View style={s.stepPill} />
         </View>
@@ -271,7 +266,8 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   // ===== STEP PROFILE: Datos personales (deportista o nutri con wearable) =====
   if (step === 'profile') return (
     <View style={s.screen}>
-      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 30 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <NavHeader onBack={() => setStep('wearable')} />
+      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 10 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* Stepper */}
         <View style={s.stepper}>
           <View style={s.stepDot} /><View style={s.stepDot} /><View style={s.stepPill} />
@@ -331,12 +327,6 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
             </Pressable>
           ))}
         </View>
-        <Text style={s.label}>OBJETIVO PROTEÍNA</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <TextInput style={[s.input, { flex: 0, width: 70, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 16 }]} value={protKg} onChangeText={setProtKg} keyboardType="decimal-pad" />
-          <Text style={{ fontSize: 13, color: '#8A93A2' }}>g/kg</Text>
-          {protGoal && <Text style={{ fontSize: 12, color: '#E2231A', fontFamily: 'JetBrains Mono', marginLeft: 8 }}>= {protGoal}g/día</Text>}
-        </View>
         <View style={{ height: 24 }} />
       </ScrollView>
       <View style={s.ctaWrap}>
@@ -346,7 +336,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   );
 
   // ===== STEP SUCCESS: LISTO =====
-  return (
+  if (step === 'success') return (
     <View style={[s.screen, { justifyContent: 'space-between' }]}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 22 }}>
         <View style={s.checkCircle}>
@@ -356,16 +346,30 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         <Text style={s.successSub}>Crescen está configurado.{'\n'}Grow in balance.</Text>
         {/* Resumen */}
         <View style={s.summaryCard}>
-          {isNutri && !connected ? (
+          {!wearableModel ? (
             <>
-              <View style={[s.summaryRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
-                <Text style={s.summaryKey}>Rol</Text>
-                <Text style={[s.summaryVal, { color: '#2FBF71' }]}>Nutricionista</Text>
-              </View>
-              <View style={s.summaryRow}>
+              {isNutri && (
+                <View style={[s.summaryRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                  <Text style={s.summaryKey}>Rol</Text>
+                  <Text style={[s.summaryVal, { color: '#2FBF71' }]}>Nutricionista</Text>
+                </View>
+              )}
+              <View style={[s.summaryRow, !isNutri ? { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' } : {}]}>
                 <Text style={s.summaryKey}>Wearable</Text>
                 <Text style={s.summaryVal}>No conectado</Text>
               </View>
+              {!isNutri && (
+                <>
+                  <View style={[s.summaryRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                    <Text style={s.summaryKey}>Objetivo</Text>
+                    <Text style={s.summaryVal}>{goal === 'deficit' ? '↓ Déficit' : goal === 'manten' ? '→ Mantener' : '↑ Superávit'}</Text>
+                  </View>
+                  <View style={s.summaryRow}>
+                    <Text style={s.summaryKey}>Proteína</Text>
+                    <Text style={[s.summaryVal, { fontFamily: 'JetBrains Mono' }]}>{protGoal || suggestedProt} g/día</Text>
+                  </View>
+                </>
+              )}
             </>
           ) : (
             <>
@@ -379,7 +383,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
               </View>
               <View style={s.summaryRow}>
                 <Text style={s.summaryKey}>Proteína</Text>
-                <Text style={[s.summaryVal, { fontFamily: 'JetBrains Mono' }]}>{protKg} g/kg{protGoal ? ` · ${protGoal} g/día` : ''}</Text>
+                <Text style={[s.summaryVal, { fontFamily: 'JetBrains Mono' }]}>{protGoal || suggestedProt} g/día</Text>
               </View>
             </>
           )}
@@ -387,9 +391,117 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
       </View>
       <View style={s.ctaWrap}>
         <Pressable style={s.cta} onPress={() => {
-          if (Platform.OS === 'web') { localStorage.setItem('crescen_onboarded', 'true'); localStorage.setItem('crescen_profile', JSON.stringify({ name: userName, weight, height, age, goal, protKg, wearableModel })); }
-          onComplete(userName, weight || '0', height || '0', age || '0', goal, protKg || '0', wearableModel, isNutri, specialties.length ? specialties : undefined);
-        }}><Text style={s.ctaTxt}>Abrir Crescen →</Text></Pressable>
+          // Non-nutri users go to link step (optional nutri code entry)
+          if (!isNutri) {
+            setStep('link');
+          } else {
+            if (Platform.OS === 'web') { localStorage.setItem('crescen_onboarded', 'true'); localStorage.setItem('crescen_profile', JSON.stringify({ name: userName, weight, height, age, goal, protGoal: protGoal || String(suggestedProt || 150), wearableModel })); }
+            onComplete(userName, weight || '0', height || '0', age || '0', goal, protGoal || String(suggestedProt || 150), wearableModel, isNutri, specialties.length ? specialties : undefined);
+          }
+        }}><Text style={s.ctaTxt}>{isNutri ? 'Abrir Crescen →' : 'Continuar →'}</Text></Pressable>
+      </View>
+    </View>
+  );
+
+  // ===== STEP LINK: Vincular código nutricionista (solo pacientes) =====
+
+  const handleRedeem = async () => {
+    const code = linkCode.trim().toUpperCase();
+    if (code.length !== 6) { setLinkError('El código debe tener 6 caracteres'); return; }
+    setLinkLoading(true);
+    setLinkError('');
+    trackEvent('nutri_link_started', 'onboarding');
+    try {
+      const session = (await supabase.auth.getSession()).data.session;
+      if (!session) { setLinkError('Sesión expirada'); setLinkLoading(false); trackEvent('nutri_link_failed', 'onboarding', { reason: 'session_expired' }); return; }
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+        body: JSON.stringify({ action: 'redeem', code }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setLinkError(data.error || 'Código inválido'); setLinkLoading(false); trackEvent('nutri_link_failed', 'onboarding', { reason: data.error || 'invalid_code' }); return; }
+      setLinkSuccess(true);
+      trackEvent('nutri_link_completed', 'onboarding');
+      onLinked?.(); // Refresh subscription state so isNutriPatient updates immediately
+      // Alert user if they need to cancel Apple subscription manually
+      if (data.apple_needs_cancel && Platform.OS === 'ios') {
+        setTimeout(() => {
+          Alert.alert(
+            'Cancela tu suscripción Apple',
+            'Tu nutricionista cubre tu plan. Para evitar doble cobro, cancela tu suscripción en Ajustes > Apple ID > Suscripciones.',
+            [{ text: 'Entendido' }]
+          );
+        }, 500);
+      }
+    } catch (e) {
+      setLinkError('Error de conexión');
+    }
+    setLinkLoading(false);
+  };
+
+  const finishOnboarding = () => {
+    trackEvent('onboarding_completed', 'onboarding', { has_wearable: !!wearableModel });
+    if (Platform.OS === 'web') { localStorage.setItem('crescen_onboarded', 'true'); localStorage.setItem('crescen_profile', JSON.stringify({ name: userName, weight, height, age, goal, protGoal: protGoal || String(suggestedProt || 150), wearableModel })); }
+    onComplete(userName, weight || '0', height || '0', age || '0', goal, protGoal || String(suggestedProt || 150), wearableModel, isNutri, specialties.length ? specialties : undefined);
+  };
+
+  // step === 'link'
+  return (
+    <View style={[s.screen, { justifyContent: 'space-between' }]}>
+      <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 60, alignItems: 'center' }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(62,120,214,0.12)', borderWidth: 1, borderColor: 'rgba(62,120,214,0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
+          <Svg width={26} height={26} viewBox="0 0 24 24"><Path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" fill="none" stroke="#3E78D6" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+        </View>
+
+        {linkSuccess ? (
+          <>
+            <View style={[s.checkCircle, { width: 72, height: 72, borderRadius: 36, marginBottom: 16 }]}>
+              <Svg width={30} height={30} viewBox="0 0 24 24"><Polyline points="6 12 10 16 18 8" fill="none" stroke="#2FBF71" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </View>
+            <Text style={[s.successTitle, { fontSize: 22, marginBottom: 8 }]}>¡Vinculado!</Text>
+            <Text style={[s.successSub, { fontSize: 14 }]}>Tu nutricionista ahora puede ver tu progreso y ajustar tus objetivos.</Text>
+          </>
+        ) : (
+          <>
+            <Text style={[s.title, { textAlign: 'center', fontSize: 22 }]}>¿Tienes un código de nutricionista?</Text>
+            <Text style={[s.sub, { textAlign: 'center', maxWidth: 300 }]}>Si tu nutricionista te dio un código de vinculación, ingrésalo aquí para conectar tu cuenta.</Text>
+
+            <TextInput
+              style={[s.input, { width: '100%', maxWidth: 220, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 20, letterSpacing: 4, marginBottom: 12 }, linkError ? s.inputErr : null]}
+              value={linkCode}
+              onChangeText={(t) => { setLinkCode(t.toUpperCase().slice(0, 6)); setLinkError(''); }}
+              placeholder="ABC123"
+              placeholderTextColor="#565E6E"
+              autoCapitalize="characters"
+              maxLength={6}
+            />
+            {linkError ? <Text style={{ fontSize: 12, color: '#E2231A', marginBottom: 8 }}>{linkError}</Text> : null}
+
+            <Pressable
+              style={[s.cta, { width: '100%', maxWidth: 300, marginTop: 8, opacity: linkLoading ? 0.6 : 1 }]}
+              onPress={handleRedeem}
+              disabled={linkLoading}
+            >
+              {linkLoading
+                ? <ActivityIndicator color="#fff" />
+                : <Text style={s.ctaTxt}>Vincular</Text>
+              }
+            </Pressable>
+          </>
+        )}
+      </ScrollView>
+
+      <View style={s.ctaWrap}>
+        {linkSuccess ? (
+          <Pressable style={s.cta} onPress={finishOnboarding}>
+            <Text style={s.ctaTxt}>Abrir Crescen →</Text>
+          </Pressable>
+        ) : (
+          <Pressable style={{ alignItems: 'center', paddingVertical: 14 }} onPress={finishOnboarding}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2', fontFamily: 'Inter' }}>No tengo código, continuar</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );

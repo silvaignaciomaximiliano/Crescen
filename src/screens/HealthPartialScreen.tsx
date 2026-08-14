@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Platform } from 'react-native';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -10,20 +10,28 @@ interface Props {
   activeCount: number;
   onOpenSettings: () => void;
   onContinue: () => void;
+  onChangeWearable: () => void;
+  onSkip?: () => void;
 }
 
-type MetricRow = { id: keyof HealthPerms; label: string };
+type MetricRow = { id: keyof HealthPerms; label: string; core?: boolean };
 
 const METRICS: MetricRow[] = [
   { id: 'hr', label: 'Frecuencia cardíaca' },
   { id: 'hrv', label: 'Variabilidad (HRV)' },
-  { id: 'sleep', label: 'Sueño' },
-  { id: 'active', label: 'Calorías activas' },
-  { id: 'basal', label: 'Calorías basales' },
+  { id: 'sleep', label: 'Sueño', core: true },
+  { id: 'active', label: 'Calorías activas', core: true },
+  { id: 'basal', label: 'Calorías basales', core: true },
   { id: 'spo2', label: 'Oxígeno en sangre' },
 ];
 
-export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onContinue }: Props) {
+export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onContinue, onChangeWearable, onSkip }: Props) {
+  const coreMetricsMissing = (
+    perms.sleep !== 'active' &&
+    perms.active !== 'active' &&
+    perms.basal !== 'active'
+  );
+
   return (
     <View style={st.container}>
       <ScrollView contentContainerStyle={st.content} showsVerticalScrollIndicator={false}>
@@ -48,7 +56,10 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
             const isActive = status === 'active';
             return (
               <View key={m.id} style={[st.row, i < METRICS.length - 1 && st.rowBorder]}>
-                <Text style={st.metricLabel}>{m.label}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={st.metricLabel}>{m.label}</Text>
+                  {m.core && <Text style={{ fontSize: 9, color: colors.warn, fontFamily: 'JetBrains Mono', fontWeight: '700' }}>REQUERIDA</Text>}
+                </View>
                 <View style={[st.badge, isActive ? st.badgeActive : st.badgeNoData]}>
                   <Text style={[st.badgeGlyph, isActive ? st.glyphActive : st.glyphNoData]}>
                     {isActive ? '✓' : '–'}
@@ -68,16 +79,34 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
             <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.warn} strokeWidth={2} strokeLinejoin="round" />
           </Svg>
           <Text style={st.noteText}>
-            Algunos tipos no devolvieron datos aún. Puede ser permiso reciente o que tu dispositivo no los mida.
+            No se encontraron datos para algunas métricas. Posibles causas: el permiso se concedió hace poco y aún no hay registros, tu dispositivo no mide ese tipo, o el reloj no sincronizó.{' '}
+            {Platform.OS === 'android'
+              ? 'Verifica en Ajustes › Apps › Health Connect que tu wearable tenga permisos de escritura activos.'
+              : 'Verifica en la app Salud de iOS si los datos existen.'}
           </Text>
         </View>
+
+        {/* Core metrics warning */}
+        {coreMetricsMissing && (
+          <View style={[st.note, { marginTop: 12, borderColor: 'rgba(226,35,26,0.3)', backgroundColor: 'rgba(226,35,26,0.07)' }]}>
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinejoin="round" />
+            </Svg>
+            <Text style={[st.noteText, { color: colors.textSecondary }]}>
+              Crescen necesita al menos <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Sueño, Calorías activas y Calorías basales</Text> para calcular tu balance diario. Sin estas métricas, el balance energético no estará disponible pero podrás usar el registro nutricional.
+            </Text>
+          </View>
+        )}
       </ScrollView>
 
-      {/* Footer */}
+      {/* Footer — skip only, no partial connection */}
       <View style={st.footer}>
-        <PrimaryButton label="Activar el resto en Ajustes" onPress={onOpenSettings} />
-        <Pressable style={st.secondaryBtn} onPress={onContinue}>
-          <Text style={st.secondaryText}>Continuar igual</Text>
+        <PrimaryButton label={Platform.OS === 'android' ? 'Verificar en Ajustes' : 'Verificar en Ajustes de Salud'} onPress={onOpenSettings} />
+        <Pressable style={st.secondaryBtn} onPress={onChangeWearable}>
+          <Text style={st.secondaryText}>Cambiar wearable</Text>
+        </Pressable>
+        <Pressable style={[st.secondaryBtn, { marginTop: 4 }]} onPress={onSkip || onContinue}>
+          <Text style={[st.secondaryText, { color: colors.textFaint }]}>Continuar sin wearable</Text>
         </Pressable>
       </View>
     </View>

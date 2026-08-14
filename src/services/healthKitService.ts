@@ -1,176 +1,267 @@
 /**
  * Apple HealthKit Service — read-only integration.
- * Wraps react-native-health for Crescen.
+ * Uses @kingstinct/react-native-healthkit (Nitro, New Architecture compatible).
  * Only runs on iOS; all calls are no-ops on other platforms.
+ *
+ * IMPORTANT: This library uses Nitro modules. Query parameters must follow
+ * the official interface: { filter: { date: { startDate, endDate } }, limit }
+ * The legacy `from`/`to` shorthand is NOT supported in this version.
  */
 import { Platform } from 'react-native';
+import { reportEvent, crumb } from '../lib/sentryReport';
 
-// Types
 export type Sample = { value: number; startDate: string; endDate: string };
 export type SleepSample = { value: string; startDate: string; endDate: string };
 
-// The 6 metric IDs we track
 export const METRIC_IDS = ['hr', 'hrv', 'sleep', 'active', 'basal', 'spo2'] as const;
 export type MetricId = typeof METRIC_IDS[number];
 
-// HealthKit permissions we request (read-only)
-const PERMISSIONS = {
-  permissions: {
-    read: [
-      'HeartRate',
-      'HeartRateVariabilitySDNN',
-      'SleepAnalysis',
-      'ActiveEnergyBurned',
-      'BasalEnergyBurned',
-      'OxygenSaturation',
-    ],
-    write: [] as string[],
-  },
-};
+// Lazy-load to avoid issues on web/android
+let _hk: typeof import('@kingstinct/react-native-healthkit') | null = null;
 
-let AppleHealthKit: any = null;
-let initialized = false;
-
-/**
- * Try to load react-native-health. Only succeeds on iOS with the package installed.
- */
-function getHealthKitSync(): any {
+function getHK() {
   if (Platform.OS !== 'ios') return null;
-  if (AppleHealthKit) return AppleHealthKit;
-  // Don't even attempt require on non-iOS platforms
-  return null;
+  if (_hk) return _hk;
+  try {
+    _hk = require('@kingstinct/react-native-healthkit');
+    return _hk;
+  } catch (e) {
+    console.warn('[HealthKit] not available:', e);
+    return null;
+  }
 }
 
-async function getHealthKit() {
-  return getHealthKitSync();
-}
-
-/**
- * Initialize HealthKit. Must be called before any queries.
- * Resolves true if available, false otherwise.
- */
 export async function initHealthKit(): Promise<boolean> {
   if (Platform.OS !== 'ios') return false;
-  if (initialized) return true;
-  const HK = await getHealthKit();
-  if (!HK) return false;
-
-  return new Promise((resolve) => {
-    HK.initHealthKit(PERMISSIONS, (err: any) => {
-      if (err) { resolve(false); return; }
-      initialized = true;
-      resolve(true);
-    });
-  });
+  const hk = getHK();
+  if (!hk) return false;
+  try {
+    return hk.isHealthDataAvailable();
+  } catch {
+    return false;
+  }
 }
 
-/**
- * Request authorization for all 6 read types.
- * On iOS this shows the native HealthKit permission sheet.
- * Returns true if the sheet was presented (does NOT mean all granted).
- */
 export async function requestAuthorization(): Promise<boolean> {
   if (Platform.OS !== 'ios') return false;
-  const HK = await getHealthKit();
-  if (!HK) return false;
-
-  return new Promise((resolve) => {
-    HK.initHealthKit(PERMISSIONS, (err: any) => {
-      if (err) { resolve(false); return; }
-      initialized = true;
-      resolve(true);
+  const hk = getHK();
+  if (!hk) return false;
+  try {
+    const result = await hk.requestAuthorization({
+      toRead: [
+        'HKQuantityTypeIdentifierHeartRate',
+        'HKQuantityTypeIdentifierHeartRateVariabilitySDNN',
+        'HKCategoryTypeIdentifierSleepAnalysis',
+        'HKQuantityTypeIdentifierActiveEnergyBurned',
+        'HKQuantityTypeIdentifierBasalEnergyBurned',
+        'HKQuantityTypeIdentifierOxygenSaturation',
+      ],
+      toShare: [],
     });
-  });
+    return result;
+  } catch (e) {
+    console.warn('[HealthKit] requestAuthorization error:', e);
+    return false;
+  }
 }
 
-/**
- * Get heart rate samples for a date range.
- */
+// ─── Quantity Samples (HR, HRV, SpO2) ────────────────────────────────────────
+
 export async function getHeartRate(start: Date, end: Date): Promise<Sample[]> {
   if (Platform.OS !== 'ios') return [];
-  const HK = await getHealthKit();
-  if (!HK) return [];
-  return new Promise((resolve) => {
-    HK.getHeartRateSamples({ startDate: start.toISOString(), endDate: end.toISOString(), ascending: false, limit: 100 }, (err: any, results: any[]) => {
-      if (err || !results) { resolve([]); return; }
-      resolve(results.map(r => ({ value: r.value, startDate: r.startDate, endDate: r.endDate })));
+  const hk = getHK();
+  if (!hk) return [];
+  try {
+    const samples = await hk.queryQuantitySamples('HKQuantityTypeIdentifierHeartRate', {
+      filter: { date: { startDate: start, endDate: end } },
+      limit: 100,
+      ascending: false,
+      unit: 'count/min',
     });
-  });
+    const result = (samples || []).map((s: any) => ({
+      value: s.quantity, startDate: s.startDate, endDate: s.endDate,
+    }));
+    crumb('sync', `[HealthKit] heartRate: ${result.length} samples`, {
+      start: start.toISOString(), end: end.toISOString(), count: result.length,
+      firstValue: result[0]?.value,
+    });
+    return result;
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HEALTH WARN] getHeartRate failed',
+      provider: 'apple', outcome: 'failed',
+      fingerprint: ['healthkit-hr-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    return [];
+  }
 }
 
-/**
- * Get HRV (SDNN) samples for a date range.
- */
 export async function getHRV(start: Date, end: Date): Promise<Sample[]> {
   if (Platform.OS !== 'ios') return [];
-  const HK = await getHealthKit();
-  if (!HK) return [];
-  return new Promise((resolve) => {
-    HK.getHeartRateVariabilitySamples({ startDate: start.toISOString(), endDate: end.toISOString(), ascending: false, limit: 50 }, (err: any, results: any[]) => {
-      if (err || !results) { resolve([]); return; }
-      resolve(results.map(r => ({ value: r.value, startDate: r.startDate, endDate: r.endDate })));
+  const hk = getHK();
+  if (!hk) return [];
+  try {
+    const samples = await hk.queryQuantitySamples('HKQuantityTypeIdentifierHeartRateVariabilitySDNN', {
+      filter: { date: { startDate: start, endDate: end } },
+      limit: 50,
+      ascending: false,
+      unit: 'ms',
     });
-  });
+    const result = (samples || []).map((s: any) => ({
+      value: s.quantity, startDate: s.startDate, endDate: s.endDate,
+    }));
+    crumb('sync', `[HealthKit] HRV: ${result.length} samples`, {
+      start: start.toISOString(), end: end.toISOString(), count: result.length,
+      firstValue: result[0]?.value,
+    });
+    return result;
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HEALTH WARN] getHRV failed',
+      provider: 'apple', outcome: 'failed',
+      fingerprint: ['healthkit-hrv-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    return [];
+  }
 }
 
-/**
- * Get sleep analysis samples for a date range.
- */
+export async function getSpO2(start: Date, end: Date): Promise<Sample[]> {
+  if (Platform.OS !== 'ios') return [];
+  const hk = getHK();
+  if (!hk) return [];
+  try {
+    const samples = await hk.queryQuantitySamples('HKQuantityTypeIdentifierOxygenSaturation', {
+      filter: { date: { startDate: start, endDate: end } },
+      limit: 50,
+      ascending: false,
+      unit: '%',
+    });
+    const result = (samples || []).map((s: any) => ({
+      value: s.quantity * 100, startDate: s.startDate, endDate: s.endDate,
+    }));
+    crumb('sync', `[HealthKit] SpO2: ${result.length} samples`, {
+      start: start.toISOString(), end: end.toISOString(), count: result.length,
+      firstValue: result[0]?.value,
+    });
+    return result;
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HEALTH WARN] getSpO2 failed',
+      provider: 'apple', outcome: 'failed',
+      fingerprint: ['healthkit-spo2-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    return [];
+  }
+}
+
+// ─── Category Samples (Sleep) ────────────────────────────────────────────────
+
 export async function getSleep(start: Date, end: Date): Promise<SleepSample[]> {
   if (Platform.OS !== 'ios') return [];
-  const HK = await getHealthKit();
-  if (!HK) return [];
-  return new Promise((resolve) => {
-    HK.getSleepSamples({ startDate: start.toISOString(), endDate: end.toISOString() }, (err: any, results: any[]) => {
-      if (err || !results) { resolve([]); return; }
-      resolve(results.map(r => ({ value: r.value, startDate: r.startDate, endDate: r.endDate })));
+  const hk = getHK();
+  if (!hk) return [];
+  try {
+    const samples = await hk.queryCategorySamples('HKCategoryTypeIdentifierSleepAnalysis', {
+      filter: { date: { startDate: start, endDate: end } },
+      limit: -1, // all samples in range
     });
-  });
+    const result = (samples || []).map((s: any) => ({
+      value: String(s.value), startDate: s.startDate, endDate: s.endDate,
+    }));
+    crumb('sync', `[HealthKit] sleep: ${result.length} samples`, {
+      start: start.toISOString(), end: end.toISOString(), count: result.length,
+      firstValue: result[0]?.value,
+    });
+    return result;
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HEALTH WARN] getSleep failed',
+      provider: 'apple', outcome: 'failed',
+      fingerprint: ['healthkit-sleep-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    return [];
+  }
 }
 
+// ─── Statistics (Calories) — uses cumulativeSum for deduplication ─────────────
+
 /**
- * Get total active energy burned (kcal) for a date range.
+ * Get total active calories burned in the date range using HealthKit statistics.
+ * Uses cumulativeSum which handles deduplication across sources (iPhone + Watch).
  */
 export async function getActiveCalories(start: Date, end: Date): Promise<number> {
   if (Platform.OS !== 'ios') return 0;
-  const HK = await getHealthKit();
-  if (!HK) return 0;
-  return new Promise((resolve) => {
-    HK.getActiveEnergyBurned({ startDate: start.toISOString(), endDate: end.toISOString() }, (err: any, results: any[]) => {
-      if (err || !results) { resolve(0); return; }
-      const total = results.reduce((sum: number, r: any) => sum + (r.value || 0), 0);
-      resolve(Math.round(total));
+  const hk = getHK();
+  if (!hk) return 0;
+  try {
+    const result = await hk.queryStatisticsForQuantity(
+      'HKQuantityTypeIdentifierActiveEnergyBurned',
+      ['cumulativeSum'],
+      { filter: { date: { startDate: start, endDate: end } }, unit: 'kcal' },
+    );
+    const kcal = result?.sumQuantity?.quantity ?? 0;
+
+    // Instrumentation: report to Sentry for diagnosis
+    crumb('sync', `[HealthKit] activeCalories: ${Math.round(kcal)} kcal`, {
+      start: start.toISOString(),
+      end: end.toISOString(),
+      raw: kcal,
+      unit: result?.sumQuantity?.unit,
     });
-  });
+
+    return Math.round(kcal);
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HEALTH WARN] getActiveCalories failed',
+      provider: 'apple', outcome: 'failed',
+      fingerprint: ['healthkit-active-calories-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    return 0;
+  }
 }
 
 /**
- * Get total basal energy burned (kcal) for a date range.
+ * Get total basal calories burned in the date range using HealthKit statistics.
+ * Uses cumulativeSum which handles deduplication across sources.
  */
 export async function getBasalCalories(start: Date, end: Date): Promise<number> {
   if (Platform.OS !== 'ios') return 0;
-  const HK = await getHealthKit();
-  if (!HK) return 0;
-  return new Promise((resolve) => {
-    HK.getBasalEnergyBurned({ startDate: start.toISOString(), endDate: end.toISOString() }, (err: any, results: any[]) => {
-      if (err || !results) { resolve(0); return; }
-      const total = results.reduce((sum: number, r: any) => sum + (r.value || 0), 0);
-      resolve(Math.round(total));
-    });
-  });
-}
+  const hk = getHK();
+  if (!hk) return 0;
+  try {
+    const result = await hk.queryStatisticsForQuantity(
+      'HKQuantityTypeIdentifierBasalEnergyBurned',
+      ['cumulativeSum'],
+      { filter: { date: { startDate: start, endDate: end } }, unit: 'kcal' },
+    );
+    const kcal = result?.sumQuantity?.quantity ?? 0;
 
-/**
- * Get SpO2 (oxygen saturation) samples for a date range.
- */
-export async function getSpO2(start: Date, end: Date): Promise<Sample[]> {
-  if (Platform.OS !== 'ios') return [];
-  const HK = await getHealthKit();
-  if (!HK) return [];
-  return new Promise((resolve) => {
-    HK.getOxygenSaturationSamples({ startDate: start.toISOString(), endDate: end.toISOString(), ascending: false, limit: 50 }, (err: any, results: any[]) => {
-      if (err || !results) { resolve([]); return; }
-      resolve(results.map(r => ({ value: r.value * 100, startDate: r.startDate, endDate: r.endDate })));
+    crumb('sync', `[HealthKit] basalCalories: ${Math.round(kcal)} kcal`, {
+      start: start.toISOString(),
+      end: end.toISOString(),
+      raw: kcal,
+      unit: result?.sumQuantity?.unit,
     });
-  });
+
+    return Math.round(kcal);
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HEALTH WARN] getBasalCalories failed',
+      provider: 'apple', outcome: 'failed',
+      fingerprint: ['healthkit-basal-calories-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    return 0;
+  }
 }

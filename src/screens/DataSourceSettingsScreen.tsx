@@ -5,7 +5,7 @@ import { colors, radius, space } from '../theme';
 import { HealthPerms, MetricStatus } from '../hooks/useHealthKit';
 
 interface Props {
-  source: 'whoop' | 'apple' | null;
+  source: 'whoop' | 'apple' | 'health_connect' | null;
   wearableModel?: string;
   perms: HealthPerms;
   activeCount: number;
@@ -33,8 +33,8 @@ const APPLE_METRICS: { id: keyof HealthPerms; label: string }[] = [
 ];
 
 export function DataSourceSettingsScreen({ source, wearableModel, perms, activeCount, onBack, onSyncNow, onDisconnect }: Props) {
-  const brandName = source === 'apple' ? 'Apple Watch' : source === 'whoop' ? 'Whoop' : 'Sin conexión';
-  const metrics = source === 'apple' ? APPLE_METRICS : WHOOP_METRICS;
+  const brandName = source === 'apple' ? 'Apple Watch' : source === 'health_connect' ? 'Health Connect' : source === 'whoop' ? 'Whoop' : 'Sin conexión';
+  const metrics = (source === 'apple' || source === 'health_connect') ? APPLE_METRICS : WHOOP_METRICS;
   const metricsCount = source === 'whoop' ? 6 : activeCount;
 
   return (
@@ -79,9 +79,11 @@ export function DataSourceSettingsScreen({ source, wearableModel, perms, activeC
             );
           })}
         </View>
-        {source === 'apple' && (
+        {(source === 'apple' || source === 'health_connect') && (
           <Text style={st.caption}>
-            Estos permisos los controla iOS. Para cambiarlos: Ajustes › Salud › Crescen.
+            {source === 'apple'
+              ? 'Estos permisos los controla iOS. Para cambiarlos: Ajustes › Salud › Crescen.'
+              : 'Estos permisos los controla Health Connect. Para cambiarlos: Ajustes › Health Connect › Crescen.'}
           </Text>
         )}
 

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Preview — Conecta Apple Watch (iOS)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0A0C10; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: 'Inter', sans-serif; padding: 24px; }
+
+.phone { width: 390px; background: #0A0C10; border-radius: 42px; border: 8px solid #1c1c1e; box-shadow: 0 30px 60px rgba(0,0,0,.6); overflow: hidden; position: relative; }
+.screen { padding: 20px 22px 100px; }
+
+.tile { width: 62px; height: 62px; border-radius: 18px; background: rgba(226,35,26,0.1); display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+.tile svg { stroke: #E2231A; }
+
+.title { font-size: 22px; font-weight: 800; color: #EEF1F5; margin-bottom: 10px; }
+.body { font-size: 15px; color: #A8B0BD; line-height: 1.6; margin-bottom: 28px; }
+.body strong { color: #EEF1F5; font-weight: 700; }
+
+.section-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; color: #565E6E; text-transform: uppercase; margin-bottom: 12px; }
+
+.metrics-list { background: #14181F; border: 1px solid rgba(255,255,255,.07); border-radius: 18px; margin-bottom: 20px; overflow: hidden; }
+.metric-row { display: flex; align-items: center; gap: 14px; padding: 14px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.metric-row:last-child { border-bottom: none; }
+.metric-icon { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.metric-icon svg { stroke: #A8B0BD; }
+.metric-label { font-size: 15px; font-weight: 600; color: #EEF1F5; }
+.metric-desc { font-size: 12px; color: #8A93A2; margin-top: 2px; }
+
+.privacy-banner { display: flex; align-items: center; gap: 10px; background: rgba(47,191,113,0.07); border-radius: 12px; padding: 14px; }
+.privacy-banner svg { stroke: #2FBF71; flex-shrink: 0; }
+.privacy-text { font-size: 13px; color: #2FBF71; line-height: 1.5; }
+
+.footer { position: absolute; bottom: 0; left: 0; right: 0; padding: 20px 22px; background: #0A0C10; }
+.btn-primary { display: block; width: 100%; height: 54px; background: #E2231A; border-radius: 16px; border: none; color: #fff; font-size: 17px; font-weight: 700; font-family: 'Inter', sans-serif; cursor: pointer; box-shadow: 0 8px 24px rgba(226,35,26,.3); }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+
+    <!-- Tile -->
+    <div class="tile">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z"/>
+      </svg>
+    </div>
+
+    <!-- Title -->
+    <div class="title">Conecta Apple Watch</div>
+
+    <!-- Subtitle — CAMBIADO -->
+    <div class="body">
+      Crescen lee tu actividad desde <strong>Apple Salud (HealthKit)</strong> para cruzar tu gasto con lo que comes. <strong>Solo lectura.</strong>
+    </div>
+
+    <!-- Section label — CAMBIADO -->
+    <div class="section-label">Qué leemos de Apple Salud</div>
+
+    <!-- Metrics list -->
+    <div class="metrics-list">
+      <div class="metric-row">
+        <div class="metric-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z"/></svg>
+        </div>
+        <div>
+          <div class="metric-label">Frecuencia cardíaca</div>
+          <div class="metric-desc">Ritmo del día</div>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </div>
+        <div>
+          <div class="metric-label">Variabilidad (HRV)</div>
+          <div class="metric-desc">Señal de recuperación</div>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </div>
+        <div>
+          <div class="metric-label">Sueño</div>
+          <div class="metric-desc">Horas y calidad</div>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8"/></svg>
+        </div>
+        <div>
+          <div class="metric-label">Calorías activas</div>
+          <div class="metric-desc">Gasto por movimiento</div>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        </div>
+        <div>
+          <div class="metric-label">Calorías basales</div>
+          <div class="metric-desc">Gasto en reposo</div>
+        </div>
+      </div>
+      <div class="metric-row">
+        <div class="metric-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0L12 2.69z"/></svg>
+        </div>
+        <div>
+          <div class="metric-label">Oxígeno en sangre</div>
+          <div class="metric-desc">SpO₂</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Privacy banner — CAMBIADO -->
+    <div class="privacy-banner">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2"/>
+        <path d="M7 11V7a5 5 0 0110 0v4"/>
+      </svg>
+      <div class="privacy-text">Solo lectura · vía Apple Salud · tus datos no salen de tu dispositivo.</div>
+    </div>
+
+  </div>
+
+  <!-- Footer button -->
+  <div class="footer">
+    <button class="btn-primary">Permitir acceso</button>
+  </div>
+</div>
+</body>
+</html>

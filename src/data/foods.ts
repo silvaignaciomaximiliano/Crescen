@@ -19,6 +19,11 @@ interface SearchEntry {
 let _searchIndex: SearchEntry[] | null = null;
 let _grouped: Record<string, FoodV2[]> | null = null;
 
+/** Strip accents for search normalization */
+function stripAccents(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function getSearchIndex(): SearchEntry[] {
   if (_searchIndex) return _searchIndex;
   const seen = new Set<string>();
@@ -35,12 +40,12 @@ function getSearchIndex(): SearchEntry[] {
       aliases = [f.aliases];
     }
     const tokens: string[] = [
-      (f.tipo || '').toLowerCase(),
-      (f.subtipo || '').toLowerCase(),
+      stripAccents((f.tipo || '').toLowerCase()),
+      stripAccents((f.subtipo || '').toLowerCase()),
     ];
     for (let i = 0; i < aliases.length; i++) {
       const a = aliases[i];
-      if (typeof a === 'string' && a) tokens.push(a.toLowerCase());
+      if (typeof a === 'string' && a) tokens.push(stripAccents(a.toLowerCase()));
     }
     entries.push({ tipo: f.tipo, subtipo: f.subtipo, tokens, isPlato: f.id.startsWith('plato-') });
   }
@@ -67,7 +72,7 @@ function getGrouped(): Record<string, FoodV2[]> {
  */
 export function searchFoods(query: string): FoodSearchResult[] {
   try {
-    const q = (query || '').toLowerCase().trim();
+    const q = stripAccents((query || '').toLowerCase().trim());
     if (!q || q.length < 2) return [];
 
     const index = getSearchIndex();

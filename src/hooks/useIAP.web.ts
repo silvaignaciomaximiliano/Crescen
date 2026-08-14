@@ -12,24 +12,37 @@ export interface IAPProduct {
   currency: string;
 }
 
+export interface IAPDiagnostic {
+  initResult: string;
+  requestedSKUs: string[];
+  productsFound: number;
+  productDetails: string;
+  fallbackResult: string;
+  allIdsResult: string;
+  error: string;
+  purchaseFlow: string;
+}
+
 interface UseIAPReturn {
   available: boolean;
   products: IAPProduct[];
   loading: boolean;
   purchasing: boolean;
   error: string | null;
+  diagnostic: IAPDiagnostic | null;
   purchase: (productId: string) => Promise<boolean>;
-  restore: () => Promise<void>;
+  restore: () => Promise<'restored' | 'none' | 'error'>;
 }
 
-export function useIAP(_role: 'user' | 'nutritionist'): UseIAPReturn {
+export function useIAP(_role: 'user' | 'nutritionist', _onSuccess?: () => void): UseIAPReturn {
   return {
     available: false,
     products: [],
     loading: false,
     purchasing: false,
     error: null,
+    diagnostic: null,
     purchase: async () => false,
-    restore: async () => {},
+    restore: async () => 'none' as const,
   };
 }

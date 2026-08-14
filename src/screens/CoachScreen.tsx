@@ -4,7 +4,7 @@ import { colors, radius, space } from '../theme';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
-import { useFoodLog } from '../hooks/useFoodLog';
+import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useSubscription } from '../hooks/useSubscription';
 import { supabase, SUPABASE_URL, SUPABASE_ANON } from '../lib/supabaseClient';
 import Svg, { Path } from 'react-native-svg';
@@ -12,20 +12,19 @@ import Svg, { Path } from 'react-native-svg';
 const COACH_URL = `${SUPABASE_URL}/functions/v1/ai-coach`;
 type Msg = { id: string; role: 'user' | 'ai'; text: string };
 
-interface Props { onOpenConfig: () => void; }
+interface Props { onOpenConfig: () => void; onOpenPaywall?: () => void; }
 
-export function CoachScreen({ onOpenConfig }: Props) {
+export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   const { profile } = useAppStorage();
   const { metrics, cycleDateKey } = useWearableMetrics();
-  const { foods } = useFoodLog(cycleDateKey);
+  const { foods } = useFoodLogProvider();
   const { sub, canUseCoach, hasTrial, checkout } = useSubscription();
 
   const weight = parseFloat(profile?.weight ?? '75');
-  const protKg = parseFloat(profile?.protKg ?? '2');
   const goal = profile?.goal ?? 'deficit';
   const totalIng = foods.reduce((s, f) => s + f.kcal, 0);
   const totalProt = foods.reduce((s, f) => s + f.prot, 0);
-  const protGoal = Math.round(weight * protKg);
+  const protGoal = profile?.protGoal ? parseInt(profile.protGoal) : 150;
   const balance = totalIng - metrics.kcalBurned;
   const goalLabel = { deficit: 'Déficit', manten: 'Mantención', super: 'Superávit' }[goal];
 
@@ -83,9 +82,13 @@ export function CoachScreen({ onOpenConfig }: Props) {
             <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => checkout('coach')}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar Pro + Coach</Text>
             </Pressable>
-          ) : (
+          ) : Platform.OS === 'android' ? (
             <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => { const { Linking: L } = require('react-native'); L.openURL('https://crescen.app/app'); }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar en crescen.app</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => onOpenPaywall?.()}>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar Pro + Coach</Text>
             </Pressable>
           )}
         </View>
@@ -111,7 +114,7 @@ export function CoachScreen({ onOpenConfig }: Props) {
           <View style={st.trialTrack}><View style={[st.trialFill, { width: `${Math.round(((7 - sub.daysLeft) / 7) * 100)}%` }]} /></View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 }}>
             <Text style={{ fontSize: 12, color: colors.textFaint }}>Acceso completo durante el trial</Text>
-            <Pressable onPress={() => checkout('coach')}><Text style={{ fontSize: 13, fontWeight: '700', color: colors.brand }}>Gestionar plan →</Text></Pressable>
+            <Pressable onPress={() => { if (Platform.OS === 'ios' && onOpenPaywall) { onOpenPaywall(); } else { checkout('coach'); } }}><Text style={{ fontSize: 13, fontWeight: '700', color: colors.brand }}>Gestionar plan →</Text></Pressable>
           </View>
         </View>
       )}

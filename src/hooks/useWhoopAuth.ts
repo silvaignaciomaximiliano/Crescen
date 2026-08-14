@@ -1,10 +1,12 @@
-import { useState, useCallback, useEffect, createContext, useContext } from 'react';
+import { useState, useCallback, useEffect, useRef, createContext, useContext } from 'react';
 import React from 'react';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { aesEncrypt } from '../lib/crypto';
+import { captureError, addBreadcrumb } from '../lib/sentry';
+import { trackEvent } from '../lib/analytics';
 
 // Required for iOS/Android OAuth redirect to return to app
 WebBrowser.maybeCompleteAuthSession();
@@ -60,6 +62,34 @@ async function clearStoredTokens() {
   }
 }
 
+// ─── Refresh lock: shared promise to prevent concurrent token rotations ──────
+let refreshPromise: Promise<string | null> | null = null;
+
+// ─── Read tokens from DB (fallback for cross-device token rotation) ───────────
+async function getTokensFromDB(): Promise<{ accessToken: string; refreshToken: string; expiresAt: number } | null> {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('whoop_tokens_enc')
+      .eq('id', user.id)
+      .single();
+    if (!profile?.whoop_tokens_enc) return null;
+    const { aesDecrypt } = await import('../lib/crypto');
+    const json = await aesDecrypt(profile.whoop_tokens_enc, user.id);
+    return JSON.parse(json);
+  } catch (e: any) {
+    // Report decryption/parse failures — this was previously silenced and hid the bug
+    captureError(new Error(`getTokensFromDB failed: ${e?.message || e}`), {
+      level: 'warning',
+      tags: { source: 'whoop_token_db', failure_type: 'decrypt_or_parse' },
+      extra: { platform: Platform.OS, error: e?.message?.slice(0, 200) },
+    });
+    return null;
+  }
+}
+
 // ─── Hook (internal — use via Provider) ──────────────────────────────────────
 function useWhoopAuthInternal() {
   const [status, setStatus] = useState<WhoopAuthStatus>('idle');
@@ -70,6 +100,7 @@ function useWhoopAuthInternal() {
     let cancelled = false;
     (async () => {
       const tokens = await getStoredTokens();
+      if (__DEV__) console.log(`[whoopAuth] initial token check: tokens=${tokens ? 'YES' : 'NULL'}`);
       if (!cancelled) {
         if (tokens) setStatus('connected');
       }
@@ -90,13 +121,88 @@ function useWhoopAuthInternal() {
   useEffect(() => {
     if (status !== 'idle') return;
     let attempts = 0;
+    if (__DEV__) console.log(`[whoopAuth] polling started (status=idle)`);
     const interval = setInterval(async () => {
       attempts++;
       const tokens = await getStoredTokens();
-      if (tokens) { setStatus('connected'); clearInterval(interval); }
-      else if (attempts >= 6) clearInterval(interval); // stop after 3s
+      if (tokens) {
+        if (__DEV__) console.log(`[whoopAuth] polling found tokens at attempt #${attempts}`);
+        setStatus('connected');
+        clearInterval(interval);
+      } else if (attempts >= 20) {
+        if (__DEV__) console.log(`[whoopAuth] polling exhausted (20 attempts), status stays idle`);
+        clearInterval(interval);
+      }
     }, 500);
     return () => clearInterval(interval);
+  }, [status]);
+
+  // Sync effect: ensure local tokens are persisted to DB (cross-device recovery source).
+  // Runs once when status becomes 'connected'. Compares refreshToken to detect if
+  // the DB has stale tokens from another session (e.g., mobile tokens invalidated by web OAuth).
+  const recoveryDoneRef = useRef(false);
+  useEffect(() => {
+    if (status !== 'connected' || recoveryDoneRef.current) return;
+    recoveryDoneRef.current = true;
+
+    (async () => {
+      try {
+        const tokens = await getStoredTokens();
+        if (!tokens) return;
+
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        // Read DB tokens (if any)
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('whoop_tokens_enc')
+          .eq('id', user.id)
+          .single();
+
+        if (!profile?.whoop_tokens_enc) {
+          // DB is empty — upload local tokens
+          const tokensEnc = await aesEncrypt(JSON.stringify(tokens), user.id);
+          await supabase.from('profiles')
+            .update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() })
+            .eq('id', user.id);
+          if (__DEV__) console.log(`[whoopAuth] sync: uploaded local tokens to DB (was empty)`);
+          return;
+        }
+
+        // DB has tokens — decrypt and compare refreshToken
+        const { aesDecrypt } = await import('../lib/crypto');
+        let dbTokens: { accessToken: string; refreshToken: string; expiresAt: number };
+        try {
+          const json = await aesDecrypt(profile.whoop_tokens_enc, user.id);
+          dbTokens = JSON.parse(json);
+        } catch {
+          // Decryption failed — overwrite with local (DB data is corrupt)
+          const tokensEnc = await aesEncrypt(JSON.stringify(tokens), user.id);
+          await supabase.from('profiles')
+            .update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() })
+            .eq('id', user.id);
+          if (__DEV__) console.log(`[whoopAuth] sync: overwrote corrupt DB tokens`);
+          return;
+        }
+
+        if (dbTokens.refreshToken === tokens.refreshToken) {
+          // Same tokens — already synced, nothing to do
+          return;
+        }
+
+        // Different refreshToken — local tokens are from a newer OAuth session.
+        // Overwrite DB so other devices can recover.
+        const tokensEnc = await aesEncrypt(JSON.stringify(tokens), user.id);
+        await supabase.from('profiles')
+          .update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() })
+          .eq('id', user.id);
+        if (__DEV__) console.log(`[whoopAuth] sync: local tokens differ from DB — overwrote DB`);
+        addBreadcrumb({ category: 'whoop', message: `Token sync: overwrote DB (local refreshToken differs). localExpiresAt=${new Date(tokens.expiresAt).toISOString()}`, level: 'info' });
+      } catch (e) {
+        if (__DEV__) console.warn(`[whoopAuth] sync effect failed:`, e);
+      }
+    })();
   }, [status]);
 
   // ─── Connect ────────────────────────────────────────────────────────────────
@@ -160,13 +266,16 @@ function useWhoopAuthInternal() {
           // Exchange code for tokens via proxy
           await exchangeCode(code, redirectUri);
           setStatus('connected');
+          trackEvent('wearable_connect_completed', undefined, { provider: 'whoop' });
         } else {
           // User cancelled
           setStatus('idle');
+          trackEvent('wearable_connect_failed', undefined, { provider: 'whoop', reason: 'user_cancelled' });
         }
       } catch (e: any) {
         setStatus('error');
         setError(e.message || 'Error al conectar con Whoop.');
+        trackEvent('wearable_connect_failed', undefined, { provider: 'whoop', reason: e.message || 'oauth_error' });
       }
     }
   }, [status]);
@@ -187,68 +296,173 @@ function useWhoopAuthInternal() {
     setError(null);
   }, []);
 
-  // ─── Get Valid Token (with proactive refresh) ───────────────────────────────
+  // ─── Get Valid Token (with proactive refresh + DB-first concurrency) ─────────
   const getValidToken = useCallback(async (): Promise<string | null> => {
     const stored = await getStoredTokens();
-    if (!stored) return null;
+    if (__DEV__) console.log(`[wearable-sync] getValidToken: stored=${stored ? 'YES' : 'NULL'}, expiresAt=${stored?.expiresAt ? new Date(stored.expiresAt).toISOString() : 'N/A'}, now=${new Date().toISOString()}`);
+    if (!stored) {
+      // No local tokens — check DB (another device may have refreshed)
+      const dbTokens = await getTokensFromDB();
+      if (dbTokens) {
+        await setStoredTokens(dbTokens);
+        return dbTokens.accessToken;
+      }
+      return null;
+    }
 
     const THIRTY_MIN = 30 * 60 * 1000;
     if (stored.expiresAt > Date.now() + THIRTY_MIN) {
-      // Token is fresh — if status was error, reset to connected
-      if (status === 'error') setStatus('connected');
+      // Token is fresh — no refresh needed
+      if (status === 'error') { setStatus('connected'); setError(null); }
       return stored.accessToken;
     }
 
-    // Refresh via proxy
-    try {
-      const res = await fetch(PROXY_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          grant_type: 'refresh_token',
-          refresh_token: stored.refreshToken,
-        }),
-      });
+    // Token expired or near expiry — check DB first (another device may have already refreshed)
+    const dbTokens = await getTokensFromDB();
+    if (dbTokens && dbTokens.expiresAt > stored.expiresAt + 60_000) {
+      // DB has a fresher token (written by another device) — use it without refresh
+      if (__DEV__) console.log(`[wearable-sync] getValidToken: DB has fresher token (expiresAt=${new Date(dbTokens.expiresAt).toISOString()})`);
+      await setStoredTokens(dbTokens);
+      if (status === 'error') { setStatus('connected'); setError(null); }
+      return dbTokens.accessToken;
+    }
 
-      if (!res.ok) {
-        if (res.status === 400 || res.status === 401) {
-          // Check if the current access token is still technically valid (not expired)
-          if (stored.expiresAt > Date.now()) {
-            // Access token still valid — just return it, don't mark error
-            if (status === 'error') setStatus('connected');
-            return stored.accessToken;
-          }
-          // Access token truly expired AND refresh failed — mark error but don't clear tokens (allow retry)
-          setStatus('error');
-          setError('Conexión con Whoop expirada. Reconecta desde Configuración.');
-        }
-        // Return access token if it hasn't expired yet
-        return stored.expiresAt > Date.now() ? stored.accessToken : null;
+    // ─── Pre-check: is network available? ─────────────────────────────────
+    // If no network, don't attempt refresh. Return null to signal "cannot sync now"
+    // but DON'T mark as terminal failure — the token isn't dead, just unreachable.
+    let isOnline = true;
+    try {
+      const NetInfo = require('@react-native-community/netinfo').default;
+      const state = await NetInfo.fetch();
+      isOnline = !!(state.isConnected && state.isInternetReachable !== false);
+    } catch {
+      // NetInfo unavailable (web) — assume online, let fetch fail naturally
+    }
+
+    if (!isOnline) {
+      // Network unavailable — return existing token if it might still work,
+      // otherwise null. Do NOT discard or mark as terminal.
+      if (__DEV__) console.log(`[wearable-sync] getValidToken: offline, skipping refresh`);
+      // Return stored token even if expired — caller will get a network error
+      // from the API call and handle it as offline, not as disconnected
+      return stored.accessToken;
+    }
+
+    // Token needs refresh — use shared promise lock to prevent concurrent rotations
+    if (refreshPromise) {
+      const result = await refreshPromise;
+      if (result) return result;
+      const reread = await getStoredTokens();
+      return reread?.expiresAt && reread.expiresAt > Date.now() ? reread.accessToken : null;
+    }
+
+    // We are the first — take ownership of the refresh
+    refreshPromise = (async (): Promise<string | null> => {
+      const fresh = dbTokens || stored; // Use DB token if available (most recent)
+
+      // If someone else already refreshed while we waited to start, use their result
+      if (fresh.expiresAt > Date.now() + THIRTY_MIN) {
+        if (status === 'error') { setStatus('connected'); setError(null); }
+        return fresh.accessToken;
       }
 
-      const data = await res.json();
-      const refreshed = {
-        accessToken: data.access_token,
-        refreshToken: data.refresh_token || stored.refreshToken,
-        expiresAt: Date.now() + data.expires_in * 1000,
-      };
-      await setStoredTokens(refreshed);
-      setStatus('connected');
-      setError(null);
-
-      // Sync to Supabase
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const tokensEnc = await aesEncrypt(JSON.stringify(refreshed), user.id);
-          await supabase.from('profiles')
-            .update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() })
-            .eq('id', user.id);
-        }
-      } catch { /* no crítico */ }
+        const res = await fetch(PROXY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            grant_type: 'refresh_token',
+            refresh_token: fresh.refreshToken,
+          }),
+        });
 
-      return refreshed.accessToken;
-    } catch { return null; }
+        if (!res.ok) {
+          const responseStatus = res.status;
+          let responseBody = '';
+          try { responseBody = await res.text(); } catch {}
+
+          if (responseStatus === 400 || responseStatus === 401) {
+            // TERMINAL: refresh token is dead — may have been rotated by another device
+            // Check DB: the other device may have written a newer token
+            const recoveryTokens = await getTokensFromDB();
+
+            if (recoveryTokens && recoveryTokens.refreshToken !== fresh.refreshToken) {
+              // DB has DIFFERENT tokens (written by another session) — store locally.
+              // Don't mark error: next sync cycle will use these tokens.
+              await setStoredTokens(recoveryTokens);
+              addBreadcrumb({ category: 'whoop', message: `Refresh recovery: found different tokens in DB, stored for next sync. expiresAt=${new Date(recoveryTokens.expiresAt).toISOString()}`, level: 'info' });
+              if (__DEV__) console.log(`[wearable-sync] getValidToken: recovered different tokens from DB — will retry on next cycle`);
+              return null; // Transient: next sync will use recovered tokens
+            }
+
+            // True terminal: either no tokens in DB, or DB has the same dead token
+            const recoveryReason = !recoveryTokens
+              ? 'no_tokens_in_db'
+              : recoveryTokens.refreshToken === fresh.refreshToken
+                ? 'db_has_same_dead_token'
+                : 'db_token_also_expired';
+
+            console.error(`[Whoop] Refresh TERMINAL failure: ${responseStatus} — recovery: ${recoveryReason}`);
+            captureError(new Error(`Whoop refresh terminal failure: ${responseStatus}`), {
+              level: 'error',
+              tags: { source: 'whoop_refresh', failure_type: 'terminal', recovery_reason: recoveryReason },
+              extra: { responseStatus, responseBody: responseBody.slice(0, 200), recoveryReason },
+            });
+            setStatus('error');
+            setError('Conexión con Whoop perdida. Reconecta desde Configuración.');
+            return null;
+          }
+
+          // TRANSIENT: server error — don't mark disconnected, return existing token
+          console.warn(`[Whoop] Refresh transient failure: ${responseStatus} — ${responseBody}`);
+          captureError(new Error(`Whoop refresh transient failure: ${responseStatus}`), {
+            level: 'warning',
+            tags: { source: 'whoop_refresh', failure_type: 'transient' },
+            extra: { responseStatus, responseBody: responseBody.slice(0, 200) },
+          });
+          return fresh.accessToken; // Return existing token — might still work for API calls
+        }
+
+        const data = await res.json();
+        const refreshed = {
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || fresh.refreshToken,
+          expiresAt: Date.now() + data.expires_in * 1000,
+        };
+        await setStoredTokens(refreshed);
+        setStatus('connected');
+        setError(null);
+
+        // Sync to Supabase — BLOCKING, not fire-and-forget, so other devices see the new token
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const tokensEnc = await aesEncrypt(JSON.stringify(refreshed), user.id);
+            await supabase.from('profiles')
+              .update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() })
+              .eq('id', user.id);
+          }
+        } catch {}
+
+        return refreshed.accessToken;
+      } catch (e: any) {
+        // Network error during refresh — DON'T mark terminal, just can't refresh right now
+        console.warn(`[Whoop] Refresh network error: ${e?.message || e}`);
+        captureError(new Error(`Whoop refresh network error: ${e?.message || e}`), {
+          level: 'warning',
+          tags: { source: 'whoop_refresh', failure_type: 'network' },
+        });
+        // Return existing token — caller's API call will fail with network error
+        // and the sync will be retried when connectivity returns
+        return fresh.accessToken;
+      }
+    })();
+
+    try {
+      return await refreshPromise;
+    } finally {
+      refreshPromise = null;
+    }
   }, [status]);
 
   return { status, error, connect, disconnect, getValidToken };
@@ -297,9 +511,42 @@ async function exchangeCode(code: string, redirectUri: string) {
   const data = await res.json();
   if (!data.access_token) throw new Error('No access_token en respuesta');
 
-  await setStoredTokens({
+  const tokens = {
     accessToken: data.access_token,
     refreshToken: data.refresh_token,
     expiresAt: Date.now() + data.expires_in * 1000,
-  });
+  };
+  await setStoredTokens(tokens);
+
+  // Persist to Supabase immediately so tokens survive reinstall/device change
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const tokensEnc = await aesEncrypt(JSON.stringify(tokens), user.id);
+      await supabase.from('profiles')
+        .update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() })
+        .eq('id', user.id);
+
+      // Detect: is another Crescen user already using this Whoop account?
+      // Whoop doesn't expose account ID in the token response, but we can detect
+      // if this user's previous whoop_client_id matches another user's.
+      // Simpler signal: if we just rotated tokens, the previous holder is now disconnected.
+      // Log it so we can detect multi-account usage via Sentry.
+      const { count } = await supabase
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .neq('id', user.id)
+        .not('whoop_tokens_enc', 'is', null);
+      if ((count ?? 0) > 0) {
+        // Other users have Whoop connected — potential token sharing (multi-account or test scenario)
+        captureError('Whoop OAuth: multiple Crescen users have active Whoop tokens', {
+          level: 'warning',
+          tags: { source: 'whoop_oauth', issue: 'potential_shared_account' },
+          extra: { user_id: user.id, other_users_with_tokens: count },
+        });
+      }
+    }
+  } catch {
+    // Non-blocking — recovery effect will pick this up on next launch if it fails
+  }
 }

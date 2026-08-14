@@ -26,6 +26,8 @@ config.resolver.extraNodeModules = {
   os: emptyModule,
   assert: emptyModule,
   child_process: emptyModule,
+  // HealthKit — iOS only
+  '@kingstinct/react-native-healthkit': emptyModule,
   // IAP — native only, shimmed for web bundle
   'react-native-iap': emptyModule,
   'react-native-nitro-modules': emptyModule,

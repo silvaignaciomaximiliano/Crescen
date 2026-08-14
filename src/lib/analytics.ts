@@ -3,6 +3,7 @@ import { supabase } from './supabaseClient';
 let currentUserId: string | null = null;
 let currentScreen: string | null = null;
 let screenEnteredAt: number | null = null;
+let appOpenTracked = false;
 
 /**
  * Set the current user for analytics. Call after login.
@@ -23,6 +24,25 @@ export function resetAnalytics() {
   currentUserId = null;
   currentScreen = null;
   screenEnteredAt = null;
+}
+
+/**
+ * Track app_opened event. Call once per cold start.
+ * Subsequent background→active transitions are NOT cold starts.
+ */
+export function trackAppOpened(coldStart: boolean) {
+  if (!currentUserId) return;
+  trackEvent('app_opened', undefined, { cold_start: coldStart });
+}
+
+/**
+ * Mark that the initial cold start has been tracked.
+ * Returns true if this is the first call (i.e., it IS the cold start).
+ */
+export function markColdStartTracked(): boolean {
+  if (appOpenTracked) return false;
+  appOpenTracked = true;
+  return true;
 }
 
 /**

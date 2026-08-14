@@ -4,14 +4,26 @@ import {
   Modal, ActivityIndicator, Platform, Keyboard,
 } from 'react-native';
 import Svg, { Circle, Line, G, Path, Polygon } from 'react-native-svg';
+import * as Haptics from 'expo-haptics';
 import { colors } from '../theme';
 import { fmtNum } from '../utils/format';
 import { useFoodFavorites, FavItem } from '../hooks/useFoodFavorites';
 import { useSharedFoods } from '../hooks/useSharedFoods';
 import { useAiCache } from '../hooks/useAiCache';
+import { useUserFoods, CreateUserFoodInput } from '../hooks/useUserFoods';
 import { searchFoods, getPreparaciones, calcMacros, FoodSearchResult, FoodPreparacion } from '../data/foods';
 import { SUPABASE_ANON, supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { trackEvent } from '../lib/analytics';
+import { LabelEntrySheet, LabelEntryData } from './LabelEntrySheet';
+import { validateCalorieCoherence } from '../utils/validateNutrition';
+import NetInfo from '@react-native-community/netinfo';
+import { BarcodeScannerView, isScannerAvailable } from './BarcodeScannerView';
+import { ManualGtinEntry } from './ManualGtinEntry';
+import { ProductFoundCard } from './ProductFoundCard';
+import { fetchProductByBarcode, hasCompleteMacros, getProductDisplayName, getProductBrand, extractMacros } from '../lib/openFoodFacts';
+import { normalizeProductName } from '../utils/normalizeProductName';
+import { getQualityMessage } from '../utils/qualitySignals';
+import { Sentry } from '../lib/sentry';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Props {
@@ -30,6 +42,71 @@ type TrayItem = { name: string; kcal: number; prot: number; carb: number; fat: n
 const AMBER = '#E5A23B';
 const UNDO_TIMEOUT = 3200;
 const TRAY_LABELS = ['Desayuno', 'Almuerzo', 'Colación', 'Cena', 'Otro'] as const;
+
+/** Closed vocabulary of valid preparation values from the catalog */
+const VALID_PREPARACIONES = [
+  'Estándar', 'Plancha', 'Horno', 'Vapor', 'Frito', 'Crudo', 'Cocido',
+  'Parrilla', 'Olla', 'Sartén', 'Asada', 'Natural', 'Fresco', 'Fresca',
+  'Duro', 'Revuelto', 'Pochado', 'Salteado', 'Rebanada',
+];
+
+/** Normalize a free-text preparation value to the catalog vocabulary.
+ *  Returns the canonical value or null if no match found. */
+function normalizePreparacionOption(raw: string): string | null {
+  const lower = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  // Direct match
+  for (const v of VALID_PREPARACIONES) {
+    if (v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === lower) return v;
+  }
+  // Common synonyms
+  const synonyms: Record<string, string> = {
+    'a la plancha': 'Plancha', 'a la parrilla': 'Parrilla', 'al horno': 'Horno',
+    'al vapor': 'Vapor', 'hervido': 'Cocido', 'hervida': 'Cocido',
+    'a la sarten': 'Sartén', 'en sarten': 'Sartén',
+    'a la olla': 'Olla', 'guisado': 'Olla', 'guisada': 'Olla',
+    'asado': 'Parrilla', 'asada': 'Asada', 'grillado': 'Parrilla',
+    'cruda': 'Crudo', 'crudas': 'Crudo', 'crudos': 'Crudo',
+    'frita': 'Frito', 'fritas': 'Frito', 'fritos': 'Frito',
+    'cocida': 'Cocido', 'cocidas': 'Cocido', 'cocidos': 'Cocido',
+    'salteada': 'Salteado', 'salteadas': 'Salteado', 'salteados': 'Salteado',
+    'pochado': 'Pochado', 'pochada': 'Pochado',
+    'natural': 'Natural', 'fresco': 'Fresco', 'fresca': 'Fresca',
+    'tostada': 'Horno', 'horneado': 'Horno', 'horneada': 'Horno',
+  };
+  if (synonyms[lower]) return synonyms[lower];
+  return null;
+}
+
+/** Sanitize AI questions: enforce catalog vocabulary for preparation options */
+function sanitizeAiQuestions(questions: AiQuestion[]): AiQuestion[] {
+  return questions.map(q => {
+    // If this is a preparation question, replace options with valid vocabulary
+    const isPrep = q.id === 'preparacion' || q.id === 'prep' || q.id === 'coccion'
+      || q.label.toLowerCase().includes('preparaci') || q.label.toLowerCase().includes('cocci');
+    if (isPrep) {
+      const validOptions: string[] = [];
+      for (const opt of q.options) {
+        const normalized = normalizePreparacionOption(opt);
+        if (normalized && !validOptions.includes(normalized)) {
+          validOptions.push(normalized);
+        }
+      }
+      // If no options map to the vocabulary, discard the question entirely.
+      // Use "Estándar" as default — better than offering inapplicable options.
+      if (validOptions.length === 0) {
+        return null; // will be filtered out below
+      }
+      return { ...q, id: 'preparacion', options: validOptions };
+    }
+    // If this is a portion question, normalize id
+    const isPorcion = q.id === 'porcion' || q.id === 'cantidad' || q.id === 'tamano'
+      || q.label.toLowerCase().includes('porci') || q.label.toLowerCase().includes('cantid') || q.label.toLowerCase().includes('tamaño');
+    if (isPorcion) {
+      return { ...q, id: 'porcion' };
+    }
+    return q;
+  }).filter((q): q is AiQuestion => q !== null);
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function reorderByTime(items: FavItem[]): FavItem[] {
@@ -55,8 +132,15 @@ function getLabelByHour(): typeof TRAY_LABELS[number] {
 // ─── Component ───────────────────────────────────────────────────────────────
 export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, userFoodsExt }: Props) {
   const { favorites, addFavorite, removeFavorite } = useFoodFavorites();
-  const { search: searchShared, contribute: contributeFood } = useSharedFoods();
+  const { search: searchShared } = useSharedFoods();
   const { get: getCached, set: setCached } = useAiCache();
+  const { search: searchUserFoods, upsertFood, upsertFoodByGtin, findByGtin } = useUserFoods();
+
+  // ─── Label entry state ───────────────────────────────────────────────────────
+  const [labelSheetVisible, setLabelSheetVisible] = useState(false);
+  const [labelPrefill, setLabelPrefill] = useState<LabelEntryData>({ tipo: 'Preparación', subtipo: '', preparacion: 'Estándar', marca: null });
+  // ─── Manual entry (direct, no barcode) ──────────────────────────────────────
+  const [manualEntryOpen, setManualEntryOpen] = useState(false);
 
   // ─── Core state ─────────────────────────────────────────────────────────────
   const [query, setQuery] = useState('');
@@ -89,10 +173,217 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const [aiAssumptions, setAiAssumptions] = useState('');
   const [showAdjust, setShowAdjust] = useState(false);
   const [aiError, setAiError] = useState(false);
+  const [aiUserAdjusted, setAiUserAdjusted] = useState(false);
 
   // Toast
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // ─── Barcode flow state ────────────────────────────────────────────────────
+  type BarcodeStep = 'idle' | 'scanning' | 'manual_gtin' | 'product_found' | 'loading';
+  const [barcodeStep, setBarcodeStep] = useState<BarcodeStep>('idle');
+  const [barcodeProduct, setBarcodeProduct] = useState<{
+    name: string; brand: string | null; kcal100: number; prot100: number;
+    carb100: number; fat100: number; nutritionBase: '100g' | '100ml';
+    porcionG: number; qualityMessage: string; gtin: string; source: 'off' | 'cache';
+  } | null>(null);
+  // GTIN to pass to LabelEntrySheet when product not found
+  const [barcodeLabelGtin, setBarcodeLabelGtin] = useState<string | undefined>(undefined);
+  const [barcodeLabelBrand, setBarcodeLabelBrand] = useState<string | undefined>(undefined);
+  const [barcodeLabelNutrBase, setBarcodeLabelNutrBase] = useState<'100g' | '100ml' | undefined>(undefined);
+  const [barcodeOfflineMsg, setBarcodeOfflineMsg] = useState<string | undefined>(undefined);
+
+  /** Handle a GTIN resolved from scanner or manual entry */
+  const handleGtinResolved = useCallback(async (gtin: string) => {
+    setBarcodeStep('loading');
+
+    // 1. Check local cache first (user_foods with GTIN)
+    const cached = findByGtin(gtin);
+    if (cached) {
+      const qMsg = getQualityMessage(undefined, undefined, cached.kcal100, cached.prot100, cached.carb100, cached.fat100);
+      setBarcodeProduct({
+        name: cached.subtipo, brand: cached.marca, kcal100: cached.kcal100,
+        prot100: cached.prot100, carb100: cached.carb100, fat100: cached.fat100,
+        nutritionBase: cached.nutrition_base, porcionG: cached.porcion_default_g,
+        qualityMessage: qMsg, gtin, source: 'cache',
+      });
+      setBarcodeStep('product_found');
+      trackEvent('barcode_cache_hit', 'registrar', { gtin });
+      return;
+    }
+
+    // 2. Check connectivity
+    const netState = await NetInfo.fetch();
+    if (!(netState.isConnected && netState.isInternetReachable !== false)) {
+      // Offline → LabelEntrySheet with GTIN + message
+      setBarcodeLabelGtin(gtin);
+      setBarcodeOfflineMsg('Sin conexión — ingresa los datos de la etiqueta manualmente');
+      setLabelSheetVisible(true);
+      setBarcodeStep('idle');
+      trackEvent('barcode_offline', 'registrar', { gtin });
+      return;
+    }
+
+    // 3. Query Open Food Facts
+    const product = await fetchProductByBarcode(gtin);
+
+    if (!product) {
+      // Case C/D: not found or error → LabelEntrySheet with GTIN
+      setBarcodeLabelGtin(gtin);
+      setBarcodeOfflineMsg('No encontramos este producto. Ingresa los datos de la etiqueta.');
+      setLabelSheetVisible(true);
+      setBarcodeStep('idle');
+      trackEvent('barcode_not_found', 'registrar', { gtin });
+      return;
+    }
+
+    const macros = extractMacros(product);
+    if (!macros) {
+      // Case B: product found but incomplete macros → LabelEntrySheet with prefill
+      const displayName = getProductDisplayName(product);
+      const brand = getProductBrand(product);
+      setBarcodeLabelGtin(gtin);
+      setBarcodeLabelBrand(brand || undefined);
+      setBarcodeLabelNutrBase(product.nutrition_data_per?.includes('ml') ? '100ml' : '100g');
+      setLabelPrefill({ tipo: 'Preparación', subtipo: displayName, preparacion: 'Estándar', marca: brand });
+      setBarcodeOfflineMsg('Encontramos el producto pero sin información nutricional completa.');
+      setLabelSheetVisible(true);
+      setBarcodeStep('idle');
+      trackEvent('barcode_incomplete', 'registrar', { gtin, name: displayName });
+      return;
+    }
+
+    // Case A: product found with complete macros
+    const displayName = normalizeProductName(getProductDisplayName(product), getProductBrand(product));
+    const brand = getProductBrand(product);
+    const qMsg = getQualityMessage(
+      product.completeness, product.data_quality_errors_tags,
+      macros.kcal100, macros.prot100, macros.carb100, macros.fat100
+    );
+
+    setBarcodeProduct({
+      name: displayName, brand, kcal100: macros.kcal100, prot100: macros.prot100,
+      carb100: macros.carb100, fat100: macros.fat100, nutritionBase: macros.nutritionBase,
+      porcionG: macros.servingG || 100, qualityMessage: qMsg, gtin, source: 'off',
+    });
+    setBarcodeStep('product_found');
+    trackEvent('barcode_found', 'registrar', { gtin, name: displayName });
+  }, [findByGtin]);
+
+  // ─── Hoisted declarations (needed by handleBarcodeRegister and addItem) ────
+
+  const resetAI = useCallback(() => {
+    setAiLoading(false); setAiQuestions([]); setAiAnswers({});
+    setAiEstimate(null); setAiAssumptions(''); setShowAdjust(false); setAiError(false);
+    setAiUserAdjusted(false);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    setQuery(''); setExpandedIdx(null); setCustomGrams(''); resetAI();
+    setShowTrayView(false);
+    setTrayMode(false);
+    setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount('');
+    setPendingFavAction(null); // Discard uncommitted favorite action
+    // Reset barcode flow state
+    setBarcodeStep('idle');
+    setBarcodeProduct(null);
+    setBarcodeLabelGtin(undefined);
+    setBarcodeLabelBrand(undefined);
+    setBarcodeLabelNutrBase(undefined);
+    setBarcodeOfflineMsg(undefined);
+    onClose();
+  }, [onClose, resetAI]);
+
+  // Toggle favorite — DEFERRED: only persists on registration confirm
+  // pendingFavAction: null (no change), 'add' (mark as fav), 'remove' (unmark)
+  const [pendingFavAction, setPendingFavAction] = useState<{ action: 'add' | 'remove'; item: FavItem; existingId?: string } | null>(null);
+  // Ref mirrors state to avoid stale closure in commitPendingFav
+  const pendingFavActionRef = useRef<typeof pendingFavAction>(null);
+  useEffect(() => { pendingFavActionRef.current = pendingFavAction; }, [pendingFavAction]);
+
+  /** Commit pending favorite action (called on registration confirm).
+   * Uses ref to avoid stale closure — pendingFavAction may have changed
+   * after the calling useCallback was memoized. */
+  const commitPendingFav = useCallback(async () => {
+    const action = pendingFavActionRef.current;
+    if (!action) return;
+    if (action.action === 'add') {
+      await addFavorite(action.item.name, [action.item]);
+    } else if (action.action === 'remove' && action.existingId) {
+      await removeFavorite(action.existingId);
+    }
+    setPendingFavAction(null);
+  }, [addFavorite, removeFavorite]);
+
+  const toggleFav = useCallback((item: FavItem) => {
+    // Haptic feedback on star tap
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    const ex = favorites.find(f => f.items.length === 1 && f.items[0].name.toLowerCase() === item.name.toLowerCase());
+    if (pendingFavAction) {
+      // Already pending — cancel it (toggle back)
+      setPendingFavAction(null);
+    } else if (ex) {
+      // Currently a favorite — stage removal
+      setPendingFavAction({ action: 'remove', item, existingId: ex.id });
+    } else {
+      // Not a favorite — stage addition
+      setPendingFavAction({ action: 'add', item });
+    }
+  }, [favorites, pendingFavAction]);
+
+  /** Check if item appears as favorite (considering pending action) */
+  const isEffectiveFav = useCallback((name: string): boolean => {
+    const existsInDB = favorites.some(f => f.items.some(i => i.name.toLowerCase() === name.toLowerCase()) || f.name.toLowerCase() === name.toLowerCase());
+    if (!pendingFavAction) return existsInDB;
+    const pendingName = pendingFavAction.item.name.toLowerCase();
+    if (name.toLowerCase() === pendingName) {
+      return pendingFavAction.action === 'add';
+    }
+    return existsInDB;
+  }, [favorites, pendingFavAction]);
+
+  /** Register product from ProductFoundCard */
+  const handleBarcodeRegister = useCallback(async (gramos: number, adjustedMacros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean) => {
+    if (!barcodeProduct) return;
+    const { name, brand, kcal100: origKcal, prot100: origProt, carb100: origCarb, fat100: origFat, nutritionBase, gtin, source, porcionG } = barcodeProduct;
+    
+    // Use adjusted macros if user edited them, otherwise original
+    const kcal100 = adjustedMacros?.kcal100 ?? origKcal;
+    const prot100 = adjustedMacros?.prot100 ?? origProt;
+    const carb100 = adjustedMacros?.carb100 ?? origCarb;
+    const fat100 = adjustedMacros?.fat100 ?? origFat;
+    
+    const factor = gramos / 100;
+    const kcal = Math.round(kcal100 * factor);
+    const prot = Math.round(prot100 * factor * 10) / 10;
+    const carb = Math.round(carb100 * factor * 10) / 10;
+    const fat = Math.round(fat100 * factor * 10) / 10;
+
+    // 1. Register in food_logs (today's record)
+    // Brand is part of the display name (position 0), not position 1 which the parser shows as "Preparación"
+    const displayName = brand ? `${name} (${brand})` : name;
+    onAddFood(displayName, kcal, prot, carb, fat, gramos);
+
+    // 2. Persist in user_foods (with GTIN for future cache hits)
+    // origen: 'user_adjusted' if user edited macros, otherwise 'off'
+    const origen = userAdjusted ? 'user_adjusted' as const : (source === 'off' ? 'off' as const : 'off' as const);
+    await upsertFoodByGtin({
+      gtin, tipo: null, subtipo: name, preparacion: 'Estándar',
+      marca: brand, porcion_default_g: gramos, kcal100, prot100, carb100, fat100,
+      origen, nutrition_base: nutritionBase,
+    });
+
+    // 3. Commit pending favorite action (if star was toggled)
+    await commitPendingFav();
+
+    // 4. Close
+    setBarcodeProduct(null);
+    setBarcodeStep('idle');
+    handleClose();
+    trackEvent('barcode_registered', 'registrar', { gtin, name, gramos, source });
+  }, [barcodeProduct, onAddFood, upsertFoodByGtin, handleClose, commitPendingFav]);
 
   // Keyboard height (Android fix — Modal doesn't respect windowSoftInputMode)
   const [kbHeight, setKbHeight] = useState(0);
@@ -135,28 +426,19 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     setTimeout(() => setQuickFlash(null), 600);
   }, [onAddFood, trayMode]);
 
-  const showToast = useCallback((msg: string, duration = 1500) => {
+  const showToast = useCallback((msg: string, duration?: number) => {
     setToast(msg);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), duration);
+    // Errors (no duration) persist until dismissed; confirmations auto-dismiss
+    if (duration) {
+      toastTimer.current = setTimeout(() => setToast(null), duration);
+    }
   }, []);
 
-  const resetAI = useCallback(() => {
-    setAiLoading(false); setAiQuestions([]); setAiAnswers({});
-    setAiEstimate(null); setAiAssumptions(''); setShowAdjust(false); setAiError(false);
-  }, []);
-
-  const handleClose = useCallback(() => {
-    setQuery(''); setExpandedIdx(null); setCustomGrams(''); resetAI();
-    setShowTrayView(false);
-    setTrayMode(false);
-    setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount('');
-    onClose();
-  }, [onClose, resetAI]);
-
-  // ─── Search (V2: Tipo-Subtipo pairs + user history) ──────────────────────────
+  // ─── Search (V2: Tipo-Subtipo pairs + user history + user foods) ──────────────
   const dbResults: FoodSearchResult[] = query.trim().length >= 2 ? searchFoods(query) : [];
   const personalResults = query.trim() ? userFoodsExt.filter(f => f.name.toLowerCase().includes(query.toLowerCase().trim())).slice(0, 5) : [];
+  const userFoodResults = query.trim().length >= 2 ? searchUserFoods(query) : [];
 
   const isFavorite = useCallback((name: string) => favorites.some(f => f.items.some(i => i.name.toLowerCase() === name.toLowerCase()) || f.name.toLowerCase() === name.toLowerCase()), [favorites]);
 
@@ -173,7 +455,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   );
 
   // ─── Add food (direct or tray) ──────────────────────────────────────────────
-  const addItem = useCallback((name: string, kcal: number, prot: number, carb: number, fat: number, gr: number) => {
+  const addItem = useCallback(async (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number) => {
     // Sanitize: clamp to valid ranges
     const safeKcal = Math.max(0, Math.min(Math.round(kcal), 9999));
     const safeProt = Math.max(0, Math.min(Math.round(prot), 999));
@@ -185,18 +467,24 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       setTray(prev => [...prev, { name, kcal: safeKcal, prot: safeProt, carb: safeCarb, fat: safeFat, gr: safeGr }]);
       trackEvent('food_added_to_tray', 'registrar', { name, kcal });
     } else {
-      onAddFood(name, safeKcal, safeProt, safeCarb, safeFat, safeGr);
+      // Check connectivity before attempting to save
+      const netState = await NetInfo.fetch();
+      if (!(netState.isConnected && netState.isInternetReachable !== false)) {
+        showToast('Sin conexión. No se pudo guardar el registro.');
+        return; // Don't close modal — user keeps their data
+      }
+      const result = await onAddFood(name, safeKcal, safeProt, safeCarb, safeFat, safeGr);
+      if (result === false) {
+        // Insert failed (connection dropped mid-operation)
+        showToast('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
+        return; // Don't close modal — user keeps their data
+      }
       onAddToHistory(name, safeKcal, safeProt, safeCarb, safeFat, safeGr);
+      commitPendingFav();
       trackEvent('food_registered', 'registrar', { name, kcal: safeKcal, source: 'direct' });
       handleClose();
     }
-  }, [trayMode, onAddFood, onAddToHistory, handleClose]);
-
-  // Toggle favorite
-  const toggleFav = useCallback((item: FavItem) => {
-    const ex = favorites.find(f => f.items.length === 1 && f.items[0].name.toLowerCase() === item.name.toLowerCase());
-    if (ex) removeFavorite(ex.id); else addFavorite(item.name, [item]);
-  }, [favorites, addFavorite, removeFavorite]);
+  }, [trayMode, onAddFood, onAddToHistory, handleClose, commitPendingFav]);
 
   // Refs to avoid stale closures in registerTray
   const traySaveOpenRef = useRef(traySaveOpen);
@@ -225,6 +513,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       await addFavorite(comboName, [...tray]);
     }
     onAddFood(comboName, totalKcal, totalProt, totalCarb, totalFat, totalGr, [...tray]);
+    commitPendingFav(); // Persist any pending favorite action
     trackEvent('tray_registered', 'registrar', { name: comboName, items: tray.length, kcal: totalKcal, saved_favorite: shouldSave });
     // Reset
     setTray([]); setTrayMode(false); setShowTrayView(false);
@@ -246,7 +535,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       if (!res.ok) { setAiError(true); setAiLoading(false); return; }
       const parsed = await res.json();
       if (parsed.needsClarification) {
-        const qs = (parsed.questions ?? []).slice(0, 4) as AiQuestion[];
+        const qs = sanitizeAiQuestions((parsed.questions ?? []).slice(0, 4) as AiQuestion[]);
         setAiQuestions(qs);
         const defs: Record<string, string> = {};
         for (const q of qs) { defs[q.id] = q.default || q.options?.[0] || ''; }
@@ -254,13 +543,12 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       } else if (parsed.estimate) {
         const e = parsed.estimate;
         setCached(nombre.toLowerCase(), { kcal: e.kcal, prot: e.protein, carb: e.carbs, fat: e.fat, grams: e.grams });
-        contributeFood(e.name || nombre, e.kcal, e.protein, e.carbs, e.fat, e.grams);
         setAiEstimate(e); setAiAssumptions('Porción estándar');
         trackEvent('ai_estimate_direct', 'registrar', { food: nombre });
       }
     } catch { setAiError(true); }
     setAiLoading(false);
-  }, [query, getCached, setCached, contributeFood]);
+  }, [query, getCached, setCached]);
 
   const handleAiSubmit = useCallback(async () => {
     const nombre = query.trim();
@@ -274,13 +562,29 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       const parsed = await res.json();
       if (parsed.estimate) {
         const e = parsed.estimate;
+
+        // DIRECT MAPPING: override structured fields with user's explicit answers.
+        // These are certain data from the user, not inferences from the model.
+        if (aiAnswers.preparacion && VALID_PREPARACIONES.includes(aiAnswers.preparacion)) {
+          e.preparacion = aiAnswers.preparacion;
+        } else if (!e.preparacion) {
+          // Question was discarded (no valid options) — default to Estándar
+          e.preparacion = 'Estándar';
+        }
+        if (aiAnswers.porcion) {
+          const parsedG = parseInt(aiAnswers.porcion.replace(/[^\d]/g, ''));
+          if (parsedG > 0) {
+            e.gramos = parsedG;
+            e.grams = parsedG;
+          }
+        }
+
         setCached(`${nombre.toLowerCase()}|${detalles.toLowerCase()}`, { kcal: e.kcal, prot: e.protein, carb: e.carbs, fat: e.fat, grams: e.grams });
-        contributeFood(e.name || nombre, e.kcal, e.protein, e.carbs, e.fat, e.grams);
         setAiEstimate(e); setAiAssumptions(Object.values(aiAnswers).join(' · '));
       }
     } catch { setAiError(true); }
     setAiLoading(false);
-  }, [query, aiAnswers, setCached, contributeFood]);
+  }, [query, aiAnswers, setCached]);
 
   const allQAnswered = aiQuestions.length > 0 && aiQuestions.every(q => aiAnswers[q.id]);
   const showAI = aiQuestions.length > 0 || aiEstimate !== null || aiError;
@@ -300,7 +604,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   // ═══════════════════════════════════════════════════════════════════════════════
   if (showTrayView) {
     return (
-      <Modal visible={visible} animationType="slide" transparent>
+      <Modal visible={visible && !labelSheetVisible && !manualEntryOpen} animationType="slide" transparent>
         <View style={st.overlay}>
           <Pressable style={st.scrim} onPress={handleClose} />
           <View style={st.sheet}>
@@ -317,7 +621,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 onPress={() => {
                   if (vaciarConfirm) {
                     setTray([]); setTrayMode(false); setShowTrayView(false); setVaciarConfirm(false);
-                    showToast('Bandeja vaciada');
+                    showToast('Bandeja vaciada', 1500);
                   } else {
                     setVaciarConfirm(true);
                     if (vaciarTimer.current) clearTimeout(vaciarTimer.current);
@@ -405,7 +709,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   // RENDER: Main sheet (Hub / Search / AI)
   // ═══════════════════════════════════════════════════════════════════════════════
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <>
+    <Modal visible={visible && !labelSheetVisible && !manualEntryOpen} animationType="slide" transparent>
       <View style={st.overlay}>
         <Pressable style={st.scrim} onPress={handleClose} />
         <View style={st.sheet}>
@@ -433,6 +738,19 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 <Text style={{ fontSize: 14, color: '#565E6E' }}>✕</Text>
               </Pressable>
             )}
+            {/* Barcode scan icon — always visible, one tap to scan */}
+              <Pressable onPress={() => { Keyboard.dismiss(); setBarcodeStep(isScannerAvailable() ? 'scanning' : 'manual_gtin'); }} hitSlop={8} style={st.scanIconBtn}>
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" fill="none" stroke={colors.brandBlue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                  <Path d="M7 12h10M7 8h2M7 16h2M15 8h2M15 16h2M11 8h2M11 16h2" fill="none" stroke={colors.brandBlue} strokeWidth={1.5} strokeLinecap="round" />
+                </Svg>
+              </Pressable>
+            {/* Manual entry icon — opens LabelEntrySheet without barcode */}
+              <Pressable onPress={() => { Keyboard.dismiss(); setManualEntryOpen(true); }} hitSlop={8} style={st.scanIconBtn}>
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path d="M12 20h9M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4L16.5 3.5z" fill="none" stroke={colors.brandBlue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+              </Pressable>
           </View>
 
           {/* ═══ TRAY BAR (below search) ═══ */}
@@ -447,8 +765,54 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
             </Pressable>
           )}
 
+          {/* ═══ BARCODE FLOW ═══ */}
+          {/* Scanner renders as absolute fullscreen layer (not a separate Modal, to avoid iOS nested modal issues) */}
+          {barcodeStep === 'manual_gtin' && (
+            <ManualGtinEntry
+              onSubmit={handleGtinResolved}
+              onCancel={() => setBarcodeStep('idle')}
+            />
+          )}
+          {barcodeStep === 'loading' && (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 }}>
+              <ActivityIndicator size="large" color={colors.brand} />
+              <Text style={{ fontSize: 13, color: colors.textMuted, marginTop: 12, fontFamily: 'Inter' }}>Buscando producto...</Text>
+            </View>
+          )}
+          {barcodeStep === 'product_found' && barcodeProduct && (
+            <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <ProductFoundCard
+                productName={barcodeProduct.name}
+                brand={barcodeProduct.brand}
+                kcal100={barcodeProduct.kcal100}
+                prot100={barcodeProduct.prot100}
+                carb100={barcodeProduct.carb100}
+                fat100={barcodeProduct.fat100}
+                nutritionBase={barcodeProduct.nutritionBase}
+                porcionDefaultG={barcodeProduct.porcionG}
+                qualityMessage={barcodeProduct.qualityMessage}
+                source={barcodeProduct.source}
+                onRegister={handleBarcodeRegister}
+                onClose={() => { setBarcodeProduct(null); setBarcodeStep('idle'); }}
+                isFavorite={isEffectiveFav(`${barcodeProduct.name} · Estándar`)}
+                onToggleFavorite={() => {
+                  const g = barcodeProduct.porcionG;
+                  const factor = g / 100;
+                  toggleFav({
+                    name: `${barcodeProduct.name} · Estándar`,
+                    kcal: Math.round(barcodeProduct.kcal100 * factor),
+                    prot: Math.round(barcodeProduct.prot100 * factor),
+                    carb: Math.round(barcodeProduct.carb100 * factor),
+                    fat: Math.round(barcodeProduct.fat100 * factor),
+                    gr: g,
+                  });
+                }}
+              />
+            </ScrollView>
+          )}
+
           {/* ═══ CAMINO 1: HUB ═══ */}
-          {showHub && (
+          {barcodeStep === 'idle' && showHub && (
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {/* Quick-add: Azúcar + Aceite */}
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
@@ -479,8 +843,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     const isCombo = fav && fav.items.length > 1;
                     const isExpanded = expandedIdx === idx;
                     const parts = item.name.split(' · ');
-                    const displayName = parts.length >= 2 ? `${parts[0]} · ${parts[1]}` : item.name;
-                    const prep = parts.length >= 3 ? parts[2] : null;
+                    const displayName = parts[0] || item.name;
+                    const prep = parts.length >= 2 && parts[1] !== 'Estándar' ? parts[1] : null;
                     return (
                       <View key={`fav-${idx}`} style={{ borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}>
                         <View style={[st.row, { borderBottomWidth: 0 }]}>
@@ -523,8 +887,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                           <View style={{ paddingLeft: 36, paddingBottom: 8, gap: 6 }}>
                             {fav.items.map((sub, si) => {
                               const subParts = sub.name.split(' · ');
-                              const subName = subParts.length >= 2 ? `${subParts[0]} · ${subParts[1]}` : sub.name;
-                              const subPrep = subParts.length >= 3 ? subParts[2] : null;
+                              const subName = subParts[0] || sub.name;
+                              const subPrep = subParts.length >= 2 && subParts[1] !== 'Estándar' ? subParts[1] : null;
                               return (
                                 <View key={si}>
                                   <Text style={{ fontSize: 13, fontWeight: '600', color: '#EEF1F5' }}>{subName}</Text>
@@ -563,7 +927,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           )}
 
           {/* ═══ CAMINO 2: RESULTADOS (Tipo-Subtipo pairs) ═══ */}
-          {showResults && (
+          {barcodeStep === 'idle' && showResults && (
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {/* DB results: Tipo - Subtipo */}
               {dbResults.length > 0 && (
@@ -581,7 +945,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                       }
                     }}>
                       <View style={st.rowContent}>
-                        <Text style={st.rowName}>{item.tipo} - {item.subtipo}</Text>
+                        <Text style={st.rowName}>{item.subtipo}</Text>
                         <Text style={st.rowMeta}>{item.preparaciones} preparacion{item.preparaciones !== 1 ? 'es' : ''}</Text>
                       </View>
                       <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
@@ -589,10 +953,45 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   ))}
                 </View>
               )}
-              {/* AI anchor */}
+              {/* User's own foods (structured, from user_foods table) */}
+              {userFoodResults.length > 0 && (
+                <View style={{ marginTop: dbResults.length > 0 ? 14 : 0 }}>
+                  <Text style={st.sectionLabel}>MIS ALIMENTOS</Text>
+                  {userFoodResults.map((uf) => {
+                    const kcalPortion = Math.round(uf.kcal100 * uf.porcion_default_g / 100);
+                    const protPortion = Math.round(uf.prot100 * uf.porcion_default_g / 100);
+                    return (
+                      <Pressable key={uf.id} style={st.row} onPress={() => {
+                        // Open paso 2c (quantity selector) with this user food's data
+                        const displayName = uf.marca ? `${uf.subtipo} (${uf.marca})` : uf.subtipo;
+                        setSelectedTipoSubtipo({ tipo: uf.tipo || 'Preparación', subtipo: displayName });
+                        setPreparaciones([]);
+                        setSelectedPrep({
+                          id: uf.id,
+                          preparacion: uf.preparacion || 'Estándar',
+                          porcion_default_g: uf.porcion_default_g,
+                          kcal100: uf.kcal100,
+                          prot100: uf.prot100,
+                          carb100: uf.carb100,
+                          fat100: uf.fat100,
+                          ingredientes: '',
+                        });
+                        setRegAmount(String(uf.porcion_default_g));
+                      }}>
+                        <View style={st.rowContent}>
+                          <Text style={st.rowName}>{uf.subtipo}{uf.marca ? ` (${uf.marca})` : ''}</Text>
+                          <Text style={st.rowMeta}>{uf.porcion_default_g}g · {kcalPortion} kcal · {protPortion}g prot{uf.origen === 'label' ? ' · ✓' : ''}</Text>
+                        </View>
+                        <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+              {/* AI estimation — always visible below results when user has typed */}
               {query.trim().length > 1 && (
-                <Pressable style={[st.aiButton, dbResults.length === 0 && personalResults.length === 0 && st.aiButtonHighlight]} onPress={handleEstimateAI} disabled={aiLoading}>
-                  {aiLoading ? <ActivityIndicator size="small" color={colors.brand} /> : (<><BrandIsotipo size={16} /><Text style={st.aiButtonText}>{dbResults.length === 0 && personalResults.length === 0 ? `Estimar '${query.trim()}' con IA` : '¿No está? Estimar con IA'}</Text></>)}
+                <Pressable style={[st.aiButton, dbResults.length === 0 && personalResults.length === 0 && userFoodResults.length === 0 && st.aiButtonHighlight]} onPress={handleEstimateAI} disabled={aiLoading}>
+                  {aiLoading ? <ActivityIndicator size="small" color={colors.brand} /> : (<><BrandIsotipo size={16} /><Text style={st.aiButtonText}>{dbResults.length === 0 && personalResults.length === 0 && userFoodResults.length === 0 ? `Estimar '${query.trim()}' con IA` : '¿No está? Estimar con IA'}</Text></>)}
                 </Pressable>
               )}
               <View style={{ height: Math.max(60, kbHeight) }} />
@@ -600,12 +999,12 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           )}
 
           {/* ═══ CAMINO 2b: PREPARACIONES ═══ */}
-          {showPrep && selectedTipoSubtipo && (
+          {barcodeStep === 'idle' && showPrep && selectedTipoSubtipo && (
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Pressable onPress={() => { setSelectedTipoSubtipo(null); setPreparaciones([]); }} style={{ marginBottom: 14 }}>
-                <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', fontFamily: 'Inter' }}>‹ Volver a resultados</Text>
+                <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', fontFamily: 'Inter' }}>‹</Text>
               </Pressable>
-              <Text style={st.sectionLabel}>{selectedTipoSubtipo.tipo} - {selectedTipoSubtipo.subtipo}</Text>
+              <Text style={st.sectionLabel}>{selectedTipoSubtipo.subtipo}</Text>
               <Text style={{ fontSize: 13, color: '#8A93A2', marginBottom: 14, fontFamily: 'Inter' }}>Elige la preparación</Text>
               {preparaciones.map((prep, idx) => {
                 const m = calcMacros(prep, prep.porcion_default_g);
@@ -624,12 +1023,12 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           )}
 
           {/* ═══ CAMINO 2c: REGISTRO (cantidad + macros) ═══ */}
-          {showRegister && selectedPrep && selectedTipoSubtipo && (
+          {barcodeStep === 'idle' && showRegister && selectedPrep && selectedTipoSubtipo && (
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Pressable onPress={() => { setSelectedPrep(null); setRegAmount(''); }} style={{ marginBottom: 14 }}>
-                <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', fontFamily: 'Inter' }}>‹ Volver a preparaciones</Text>
+              <Pressable onPress={() => { setSelectedPrep(null); setRegAmount(''); if (preparaciones.length === 0) setSelectedTipoSubtipo(null); }} style={{ marginBottom: 14 }}>
+                <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', fontFamily: 'Inter' }}>‹</Text>
               </Pressable>
-              <Text style={{ fontSize: 20, fontWeight: '700', color: '#EEF1F5', marginBottom: 4, fontFamily: 'Inter' }}>{selectedTipoSubtipo.tipo} - {selectedTipoSubtipo.subtipo}</Text>
+              <Text style={{ fontSize: 20, fontWeight: '700', color: '#EEF1F5', marginBottom: 4, fontFamily: 'Inter' }}>{selectedTipoSubtipo.subtipo}</Text>
               <Text style={{ fontSize: 14, color: '#8A93A2', marginBottom: 20, fontFamily: 'Inter' }}>{selectedPrep.preparacion}</Text>
 
               {/* Ingredientes */}
@@ -695,7 +1094,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 <Pressable style={[st.primaryBtn, { flex: 1 }]} onPress={() => {
                   const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
                   const m = calcMacros(selectedPrep, g);
-                  const name = `${selectedTipoSubtipo.tipo} · ${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}g`;
+                  const name = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}g`;
                   addItem(name, m.kcal, Math.round(m.prot), Math.round(m.carb), Math.round(m.fat), g);
                   // Reset
                   setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount('');
@@ -706,14 +1105,14 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               {/* ★ Guardar en lo de siempre */}
               {(() => {
                 const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
-                const favName = `${selectedTipoSubtipo.tipo} · ${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion}`;
-                const isFav = isFavorite(favName) || isFavorite(`${favName} · ${g}g`);
+                const favName = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion}`;
+                const isFav = isEffectiveFav(favName) || isEffectiveFav(`${favName} · ${g}g`);
                 return (
                   <Pressable style={st.favRegisterRow} onPress={() => {
                     const m = calcMacros(selectedPrep, g);
                     toggleFav({ name: favName, kcal: m.kcal, prot: Math.round(m.prot), carb: Math.round(m.carb), fat: Math.round(m.fat), gr: g });
                   }}>
-                    <Text style={{ fontSize: 18, color: isFav ? AMBER : '#565E6E' }}>★</Text>
+                    <Text style={{ fontSize: 18, color: isFav ? AMBER : '#565E6E', transform: [{ scale: isFav ? 1.15 : 1 }] }}>★</Text>
                     <Text style={{ fontSize: 13, color: '#8A93A2', fontFamily: 'Inter' }}>
                       {isFav ? 'En lo de siempre' : 'Guardar en lo de siempre'}
                     </Text>
@@ -766,27 +1165,130 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     <Text style={st.assumptionText}>{aiAssumptions || 'Porción estándar'}</Text>
                     <Pressable onPress={() => setShowAdjust(!showAdjust)} hitSlop={8}><Text style={st.adjustLink}>{showAdjust ? 'Cerrar' : 'Ajustar ›'}</Text></Pressable>
                   </View>
-                  {showAdjust && aiQuestions.length > 0 && (
+                  {showAdjust && (
                     <View style={{ marginBottom: 14 }}>
-                      {aiQuestions.map(q => (<View key={`adj-${q.id}`} style={st.questionGroup}><Text style={st.questionLabel}>{q.label.toUpperCase()}</Text><View style={st.chipsWrap}>{q.options.map(opt => (<Pressable key={opt} style={[st.chip, aiAnswers[q.id] === opt && st.chipActive]} onPress={() => setAiAnswers(p => ({ ...p, [q.id]: opt }))}><Text style={[st.chipText, aiAnswers[q.id] === opt && st.chipTextActive]}>{opt}</Text></Pressable>))}</View></View>))}
-                      <Pressable style={[st.secondaryBtn, aiLoading && { opacity: 0.5 }]} onPress={handleAiSubmit} disabled={aiLoading}>{aiLoading ? <ActivityIndicator color="#A8B0BD" size="small" /> : <Text style={st.secondaryBtnText}>Recalcular</Text>}</Pressable>
+                      {/* Re-show clarification questions if available */}
+                      {aiQuestions.length > 0 && (
+                        <View style={{ marginBottom: 10 }}>
+                          {aiQuestions.map(q => (<View key={`adj-${q.id}`} style={st.questionGroup}><Text style={st.questionLabel}>{q.label.toUpperCase()}</Text><View style={st.chipsWrap}>{q.options.map(opt => (<Pressable key={opt} style={[st.chip, aiAnswers[q.id] === opt && st.chipActive]} onPress={() => setAiAnswers(p => ({ ...p, [q.id]: opt }))}><Text style={[st.chipText, aiAnswers[q.id] === opt && st.chipTextActive]}>{opt}</Text></Pressable>))}</View></View>))}
+                          <Pressable style={[st.secondaryBtn, aiLoading && { opacity: 0.5 }]} onPress={handleAiSubmit} disabled={aiLoading}>{aiLoading ? <ActivityIndicator color="#A8B0BD" size="small" /> : <Text style={st.secondaryBtnText}>Recalcular</Text>}</Pressable>
+                        </View>
+                      )}
+                      {/* Editable macro fields */}
+                      <Text style={st.questionLabel}>AJUSTAR VALORES</Text>
+                      <View style={{ gap: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={{ width: 50, fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }}>KCAL</Text>
+                          <TextInput style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 10, height: 38, paddingHorizontal: 12, color: colors.textPrimary, fontSize: 15, fontFamily: 'JetBrains Mono', fontWeight: '700' }} value={String(aiEstimate.kcal)} onChangeText={v => { setAiEstimate({ ...aiEstimate, kcal: parseInt(v) || 0 }); setAiUserAdjusted(true); }} keyboardType="numeric" />
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={{ width: 50, fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }}>PROT</Text>
+                          <TextInput style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 10, height: 38, paddingHorizontal: 12, color: colors.textPrimary, fontSize: 15, fontFamily: 'JetBrains Mono', fontWeight: '700' }} value={String(aiEstimate.protein)} onChangeText={v => { setAiEstimate({ ...aiEstimate, protein: parseInt(v) || 0 }); setAiUserAdjusted(true); }} keyboardType="numeric" />
+                          <Text style={{ fontSize: 11, color: colors.textFaint }}>g</Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={{ width: 50, fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }}>CARB</Text>
+                          <TextInput style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 10, height: 38, paddingHorizontal: 12, color: colors.textPrimary, fontSize: 15, fontFamily: 'JetBrains Mono', fontWeight: '700' }} value={String(aiEstimate.carbs)} onChangeText={v => { setAiEstimate({ ...aiEstimate, carbs: parseInt(v) || 0 }); setAiUserAdjusted(true); }} keyboardType="numeric" />
+                          <Text style={{ fontSize: 11, color: colors.textFaint }}>g</Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={{ width: 50, fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }}>GRASA</Text>
+                          <TextInput style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 10, height: 38, paddingHorizontal: 12, color: colors.textPrimary, fontSize: 15, fontFamily: 'JetBrains Mono', fontWeight: '700' }} value={String(aiEstimate.fat)} onChangeText={v => { setAiEstimate({ ...aiEstimate, fat: parseInt(v) || 0 }); setAiUserAdjusted(true); }} keyboardType="numeric" />
+                          <Text style={{ fontSize: 11, color: colors.textFaint }}>g</Text>
+                        </View>
+                      </View>
+                      {/* Coherence warning */}
+                      {(() => {
+                        const v = validateCalorieCoherence(aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat);
+                        if (v.valid) return null;
+                        return <Text style={{ fontSize: 11, color: colors.warn, fontFamily: 'Inter', marginTop: 8 }}>{v.message}</Text>;
+                      })()}
                     </View>
                   )}
-                  {/* Macro card */}
+                  {/* Macro card — all 4 values, editable */}
                   <View style={st.macroCard}>
+                    {/* Title: what the AI understood */}
+                    <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter', marginBottom: 2 }}>
+                      {(aiEstimate as any).subtipo || aiEstimate.name || query.trim()}
+                    </Text>
+                    {(aiEstimate as any).preparacion && (aiEstimate as any).preparacion !== 'Estándar' && (
+                      <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: 'Inter', marginBottom: 8 }}>
+                        {(aiEstimate as any).preparacion}
+                      </Text>
+                    )}
                     <Text style={st.macroCardLabel}>PORCIÓN ESTIMADA · {aiEstimate.grams}g</Text>
-                    <View style={st.macroRow}>
-                      <View style={st.macroBox}><Text style={st.macroNum}>{fmtNum(aiEstimate.kcal)}</Text><Text style={st.macroLabel}>KCAL</Text></View>
-                      <View style={st.macroBox}><Text style={[st.macroNum, { color: colors.ok }]}>{fmtNum(aiEstimate.protein)}g</Text><Text style={st.macroLabel}>PROTEÍNA</Text></View>
+                    <View style={{ flexDirection: 'row', gap: 5, marginTop: 8 }}>
+                      <View style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 10, padding: 8, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>{fmtNum(aiEstimate.kcal)}</Text>
+                        <Text style={{ fontSize: 8, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.5, color: colors.textFaint, marginTop: 2 }}>KCAL</Text>
+                      </View>
+                      <View style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 10, padding: 8, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.ok, fontFamily: 'JetBrains Mono' }}>{fmtNum(aiEstimate.protein)}g</Text>
+                        <Text style={{ fontSize: 8, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.5, color: colors.textFaint, marginTop: 2 }}>PROT</Text>
+                      </View>
+                      <View style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 10, padding: 8, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>{fmtNum(aiEstimate.carbs)}g</Text>
+                        <Text style={{ fontSize: 8, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.5, color: colors.textFaint, marginTop: 2 }}>CARB</Text>
+                      </View>
+                      <View style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 10, padding: 8, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>{fmtNum(aiEstimate.fat)}g</Text>
+                        <Text style={{ fontSize: 8, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.5, color: colors.textFaint, marginTop: 2 }}>GRASA</Text>
+                      </View>
                     </View>
                   </View>
+                  {/* Estimation badge */}
+                  <Text style={{ fontSize: 11, color: colors.textMuted, fontFamily: 'Inter', textAlign: 'center', marginBottom: 12 }}>
+                    Estimado — no verificado
+                  </Text>
                   {/* CTA: Agregar full-width */}
-                  <Pressable style={st.primaryBtn} onPress={() => addItem(aiEstimate.name || query.trim(), aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams)}>
+                  <Pressable style={st.primaryBtn} onPress={() => {
+                    // Build name from structured fields, same format as catalog
+                    const est = aiEstimate as any;
+                    const aiSubtipo = est.subtipo || aiEstimate.name || query.trim();
+                    const aiPrep = est.preparacion || 'Estándar';
+                    const aiName = `${aiSubtipo} · ${aiPrep} · ${aiEstimate.grams}g`;
+                    addItem(aiName, aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams);
+                    // Save as structured user_food (ai_estimate)
+                    if ((aiEstimate as any).tipo) {
+                      const est = aiEstimate as any;
+                      upsertFood({
+                        tipo: est.tipo, subtipo: est.subtipo || aiEstimate.name || query.trim(),
+                        preparacion: est.preparacion || 'Estándar', marca: est.marca || null,
+                        porcion_default_g: aiEstimate.grams, kcal100: est.kcal100 || Math.round(aiEstimate.kcal / aiEstimate.grams * 100),
+                        prot100: est.prot100 || Math.round(aiEstimate.protein / aiEstimate.grams * 100),
+                        carb100: est.carb100 || Math.round(aiEstimate.carbs / aiEstimate.grams * 100),
+                        fat100: est.fat100 || Math.round(aiEstimate.fat / aiEstimate.grams * 100),
+                        origen: aiUserAdjusted ? 'user_adjusted' : 'ai_estimate',
+                      });
+                    }
+                  }}>
                     <Text style={st.primaryBtnText}>Agregar</Text>
+                  </Pressable>
+                  {/* "Tengo el envase" action */}
+                  <Pressable style={{ marginTop: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => {
+                    const est = aiEstimate as any;
+                    setLabelPrefill({
+                      tipo: est.tipo || 'Preparación',
+                      subtipo: est.subtipo || aiEstimate.name || query.trim(),
+                      preparacion: est.preparacion || 'Estándar',
+                      marca: est.marca || null,
+                    });
+                    setLabelSheetVisible(true);
+                  }}>
+                    <Text style={{ fontSize: 13, color: colors.brandBlue, fontFamily: 'Inter', fontWeight: '600' }}>
+                      Tengo el envase, ingresar datos reales
+                    </Text>
                   </Pressable>
                   {/* Secondary links: ★ Fijar · Cancelar */}
                   <View style={st.aiSecondaryRow}>
-                    <Pressable onPress={() => { toggleFav({ name: aiEstimate.name || query.trim(), kcal: aiEstimate.kcal, prot: aiEstimate.protein, carb: aiEstimate.carbs, fat: aiEstimate.fat, gr: aiEstimate.grams }); showToast('Fijado en lo de siempre'); }} hitSlop={8}>
+                    <Pressable onPress={() => {
+                      const est = aiEstimate as any;
+                      const favSubtipo = est.subtipo || aiEstimate.name || query.trim();
+                      const favPrep = est.preparacion || 'Estándar';
+                      const favName = `${favSubtipo} · ${favPrep}`;
+                      toggleFav({ name: favName, kcal: aiEstimate.kcal, prot: aiEstimate.protein, carb: aiEstimate.carbs, fat: aiEstimate.fat, gr: aiEstimate.grams });
+                      showToast('Fijado en lo de siempre', 1500);
+                    }} hitSlop={8}>
                       <Text style={st.aiSecondaryLink}>★ Fijar en lo de siempre</Text>
                     </Pressable>
                     <Text style={st.aiSecondaryDot}>·</Text>
@@ -800,13 +1302,125 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
             </ScrollView>
           )}
 
-          {/* Generic toast (centered, fades) */}
+          {/* Generic toast (centered) — tap to dismiss errors */}
           {toast && (
-            <View style={st.toastBox}><Text style={st.toastText}>{toast}</Text></View>
+            <Pressable style={st.toastBox} onPress={() => setToast(null)}>
+              <Text style={st.toastText}>{toast}</Text>
+            </Pressable>
           )}
         </View>
+        {/* Barcode scanner — absolute fullscreen layer OVER the sheet (not a nested Modal) */}
+        {barcodeStep === 'scanning' && (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, backgroundColor: '#000' }}>
+            <BarcodeScannerView
+              onScan={handleGtinResolved}
+              onCancel={() => setBarcodeStep('idle')}
+              onPermissionDenied={() => setBarcodeStep('manual_gtin')}
+              onManualEntry={() => setBarcodeStep('manual_gtin')}
+            />
+          </View>
+        )}
       </View>
     </Modal>
+
+    {/* Label Entry Sheet (datos reales desde etiqueta) */}
+    <LabelEntrySheet
+      visible={labelSheetVisible}
+      onClose={() => { setLabelSheetVisible(false); setBarcodeLabelGtin(undefined); setBarcodeLabelBrand(undefined); setBarcodeLabelNutrBase(undefined); setBarcodeOfflineMsg(undefined); }}
+      prefill={labelPrefill}
+      gtin={barcodeLabelGtin}
+      brandPrefill={barcodeLabelBrand}
+      nutritionBase={barcodeLabelNutrBase}
+      offlineMessage={barcodeOfflineMsg}
+      onSave={async (data) => {
+        // Calculate macros for the consumed portion
+        const factor = data.gramos / 100;
+        const kcal = Math.round(data.kcal100 * factor);
+        const prot = Math.round(data.prot100 * factor);
+        const carb = Math.round(data.carb100 * factor);
+        const fat = Math.round(data.fat100 * factor);
+        const name = `${data.subtipo} · ${data.preparacion} · ${data.gramos}g`;
+
+        // Save structured user_food
+        if (data.gtin) {
+          // Scanned product → upsert by GTIN (tipo null, classified later in background)
+          await upsertFoodByGtin({
+            gtin: data.gtin,
+            tipo: null,
+            subtipo: data.subtipo,
+            preparacion: data.preparacion,
+            brand: data.marca,
+            porcion_default_g: data.porcion_default_g,
+            kcal100: data.kcal100,
+            prot100: data.prot100,
+            carb100: data.carb100,
+            fat100: data.fat100,
+            origen: 'label',
+            nutrition_base: barcodeLabelNutrBase || '100g',
+          });
+        } else {
+          // Manual entry without barcode → existing flow
+          await upsertFood({
+            tipo: data.tipo,
+            subtipo: data.subtipo,
+            preparacion: data.preparacion,
+            marca: data.marca,
+            porcion_default_g: data.porcion_default_g,
+            kcal100: data.kcal100,
+            prot100: data.prot100,
+            carb100: data.carb100,
+            fat100: data.fat100,
+            origen: 'label',
+          });
+        }
+
+        // Add to today's food log
+        addItem(name, kcal, prot, carb, fat, data.gramos);
+        setLabelSheetVisible(false);
+        setBarcodeLabelGtin(undefined); setBarcodeLabelBrand(undefined); setBarcodeLabelNutrBase(undefined); setBarcodeOfflineMsg(undefined);
+        trackEvent('food_registered', 'registrar', { name, kcal, source: data.gtin ? 'label_barcode' : 'label' });
+      }}
+    />
+
+    {/* Manual Entry Sheet (direct input, no barcode) */}
+    {manualEntryOpen && <LabelEntrySheet
+      visible={manualEntryOpen}
+      onClose={() => setManualEntryOpen(false)}
+      prefill={{ tipo: 'Preparación', subtipo: '', preparacion: 'Estándar', marca: null }}
+      title="Ingresar alimento"
+      onSearch={(q) => searchUserFoods(q).map(uf => ({ subtipo: uf.subtipo, marca: uf.marca, preparacion: uf.preparacion, kcal100: uf.kcal100, prot100: uf.prot100, carb100: uf.carb100, fat100: uf.fat100, porcion_default_g: uf.porcion_default_g }))}
+      onSave={async (data) => {
+        const factor = data.gramos / 100;
+        const kcal = Math.round(data.kcal100 * factor);
+        const prot = Math.round(data.prot100 * factor);
+        const carb = Math.round(data.carb100 * factor);
+        const fat = Math.round(data.fat100 * factor);
+        // Normalize name using same function as barcode path
+        const normalizedName = normalizeProductName(data.subtipo, data.marca);
+        const name = data.preparacion && data.preparacion !== 'Estándar'
+          ? `${normalizedName} · ${data.preparacion} · ${data.gramos}g`
+          : `${normalizedName} · ${data.gramos}g`;
+
+        await upsertFood({
+          tipo: null, // Pending classification (same as barcode path)
+          subtipo: data.subtipo,
+          preparacion: data.preparacion,
+          marca: data.marca,
+          porcion_default_g: data.porcion_default_g,
+          kcal100: data.kcal100,
+          prot100: data.prot100,
+          carb100: data.carb100,
+          fat100: data.fat100,
+          origen: 'manual',
+        });
+
+        addItem(name, kcal, prot, carb, fat, data.gramos);
+        setManualEntryOpen(false);
+        trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });
+      }}
+    />}
+
+    </>
   );
 }
 
@@ -835,6 +1449,7 @@ const st = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', borderRadius: 14, paddingHorizontal: 14, marginBottom: 16 },
   searchFocused: { borderColor: '#2E7BE8' },
   searchInput: { flex: 1, fontSize: 15, color: '#EEF1F5', fontFamily: 'Inter' },
+  scanIconBtn: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(46,123,232,0.08)', alignItems: 'center', justifyContent: 'center' },
 
   body: { flex: 1 },
   sectionLabel: { fontSize: 10, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.8, color: '#565E6E', textTransform: 'uppercase', marginBottom: 10 },
@@ -884,6 +1499,9 @@ const st = StyleSheet.create({
   aiButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.12)', borderRadius: 14, paddingVertical: 14, marginTop: 12 },
   aiButtonHighlight: { borderColor: 'rgba(226,35,26,0.4)', backgroundColor: 'rgba(226,35,26,0.05)' },
   aiButtonText: { fontSize: 14, color: '#A8B0BD', fontFamily: 'Inter' },
+  barcodeButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: 'rgba(46,123,232,0.3)', backgroundColor: 'rgba(46,123,232,0.05)', borderRadius: 14, paddingVertical: 14 },
+  barcodeButtonIcon: { fontSize: 18, color: colors.brandBlue },
+  barcodeButtonText: { fontSize: 14, color: colors.brandBlue, fontFamily: 'Inter', fontWeight: '500' },
   aiLoadingBox: { alignItems: 'center', paddingVertical: 50, gap: 14 },
   aiLoadingText: { fontSize: 14, color: '#8A93A2' },
   aiErrorBox: { alignItems: 'center', paddingVertical: 30, gap: 12 },

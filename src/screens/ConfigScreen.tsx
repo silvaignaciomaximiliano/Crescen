@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Modal, Platform, KeyboardAvoidingView, Linking, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Modal, Platform, KeyboardAvoidingView, Linking, Alert, Keyboard, Switch } from 'react-native';
+import Constants from 'expo-constants';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
 import { colors, radius, space } from '../theme';
 import { Card } from '../ui/Card';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -7,17 +10,21 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
+import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { useSubscription } from '../hooks/useSubscription';
 import { useNutriSubscription } from '../hooks/useNutriSubscription';
-import { useIAP } from '../hooks/useIAP';
+import { useDayClosure } from '../providers/DayClosureProvider';
+import { useSummaryService } from '../hooks/useSummaryService';
 import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
 import Svg, { Path } from 'react-native-svg';
+import { trackEvent } from '../lib/analytics';
 
-interface Props { onBack: () => void; onReconectarWhoop: () => void; onDisconnectWearable?: () => void; onOpenPrivacy?: () => void; onOpenTerms?: () => void; }
+interface Props { onBack: () => void; onReconectarWhoop: () => void; onDisconnectWearable?: () => void; onOpenPrivacy?: () => void; onOpenTerms?: () => void; onOpenPaywall?: () => void; healthSource?: 'whoop' | 'apple' | null; healthBrand?: string | null; }
 type Goal = 'deficit' | 'manten' | 'super';
 const GOAL_LABELS: Record<Goal, string> = { deficit: '↓ Déficit', manten: '→ Mantener', super: '↑ Superávit' };
 
-function NutriLinkSection() {
+function NutriLinkSection({ onLinked }: { onLinked?: () => void }) {
   const [code, setCode] = useState('');
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,18 +35,19 @@ function NutriLinkSection() {
     if (code.length !== 6) { setError('Código de 6 caracteres'); return; }
     setLinking(true);
     setError(null);
+    trackEvent('nutri_link_started', 'config');
     try {
       const session = (await supabase.auth.getSession()).data.session;
-      if (!session) { setError('Sesión expirada'); setLinking(false); return; }
+      if (!session) { setError('Sesión expirada'); setLinking(false); trackEvent('nutri_link_failed', 'config', { reason: 'session_expired' }); return; }
       const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
         body: JSON.stringify({ action: 'redeem', code: code.toUpperCase() }),
       });
       const data = await res.json();
-      if (!res.ok) { setError(data.error || 'Error al vincular'); }
-      else { setLinked(true); setPaused(data.personal_paused === true); }
-    } catch (e: any) { setError(e.message || 'Error de conexión'); }
+      if (!res.ok) { setError(data.error || 'Error al vincular'); trackEvent('nutri_link_failed', 'config', { reason: data.error || 'invalid_code' }); }
+      else { setLinked(true); setPaused(data.personal_paused === true); trackEvent('nutri_link_completed', 'config'); onLinked?.(); }
+    } catch (e: any) { setError(e.message || 'Error de conexión'); trackEvent('nutri_link_failed', 'config', { reason: 'network_error' }); }
     setLinking(false);
   };
 
@@ -120,102 +128,63 @@ function NutriProfileSection() {
   );
 }
 
-function NutriRangeSection() {
-  const { user } = useAuth();
-  const [rangeMin, setRangeMin] = useState('90');
-  const [rangeMax, setRangeMax] = useState('110');
-  const [nutriGoal, setNutriGoal] = useState<'deficit' | 'manten' | 'super'>('manten');
-  const [saved, setSaved] = useState(false);
-  const [editing, setEditing] = useState(false);
-
-  React.useEffect(() => {
-    if (!user) return;
-    supabase.from('profiles').select('nutri_range_min, nutri_range_max, nutri_goal').eq('id', user.id).single().then(({ data }) => {
-      if (data?.nutri_range_min) setRangeMin(String(data.nutri_range_min));
-      if (data?.nutri_range_max) setRangeMax(String(data.nutri_range_max));
-      if (data?.nutri_goal) setNutriGoal(data.nutri_goal);
-    });
-  }, [user]);
-
-  const handleSave = async (goal?: string, min?: string, max?: string) => {
-    if (!user) return;
-    const update: Record<string, any> = { updated_at: new Date().toISOString() };
-    update.nutri_range_min = parseInt(min || rangeMin) || 90;
-    update.nutri_range_max = parseInt(max || rangeMax) || 110;
-    update.nutri_goal = goal || nutriGoal;
-    await supabase.from('profiles').update(update).eq('id', user.id);
-    setEditing(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
-
-  const goalIdx = nutriGoal === 'deficit' ? 0 : nutriGoal === 'manten' ? 1 : 2;
-  const goalColor = nutriGoal === 'deficit' ? colors.ok : nutriGoal === 'super' ? colors.brand : colors.brandBlue;
-
-  return (
-    <View style={{ gap: 14 }}>
-      <SegmentedControl
-        segments={['↓ Déficit', '→ Mantener', '↑ Superávit']}
-        active={goalIdx}
-        onChange={(i) => {
-          const g = (['deficit', 'manten', 'super'] as const)[i];
-          setNutriGoal(g);
-          const defs = g === 'super' ? ['110', '130'] : g === 'manten' ? ['90', '110'] : ['70', '90'];
-          setRangeMin(defs[0]);
-          setRangeMax(defs[1]);
-          handleSave(g, defs[0], defs[1]);
-        }}
-      />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontSize: 14, color: colors.textSecondary }}>Rango</Text>
-        {editing ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <TextInput
-              style={{ width: 46, height: 36, backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 14, color: goalColor }}
-              value={rangeMin}
-              onChangeText={setRangeMin}
-              keyboardType="numeric"
-              autoFocus
-            />
-            <Text style={{ color: colors.textFaint }}>–</Text>
-            <TextInput
-              style={{ width: 46, height: 36, backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 14, color: goalColor }}
-              value={rangeMax}
-              onChangeText={setRangeMax}
-              onBlur={() => handleSave()}
-              keyboardType="numeric"
-            />
-            <Text style={{ fontSize: 13, color: colors.textMuted }}>%</Text>
-          </View>
-        ) : (
-          <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 16, color: goalColor }}>
-              {saved ? '✓' : `${rangeMin}–${rangeMax}%`}
-            </Text>
-            <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
-          </Pressable>
-        )}
-      </View>
-    </View>
-  );
-}
-
-export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, onOpenPrivacy, onOpenTerms }: Props) {
+export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, onOpenPrivacy, onOpenTerms, onOpenPaywall, healthSource, healthBrand }: Props) {
   const { profile, saveProfile } = useAppStorage();
   const { signOut, user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
-  const { sub, checkout, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked } = useSubscription();
+  const { lastUpdated, needsReconnect, connectionState } = useWearableMetrics();
+  const { sub, checkout, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, refresh: refreshSub } = useSubscription();
   const nutri = useNutriSubscription();
-  const iap = useIAP(profile?.isNutri ? 'nutritionist' : 'user');
+  const { runClosureSweep } = useDayClosure();
+  const summaryService = useSummaryService();
   const [savedOk, setSavedOk] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+
+  // Nutri patient goals (carbs, fat) — read from nutri_patients when linked
+  const [nutriGoals, setNutriGoals] = useState<{ carb_goal?: number; fat_goal?: number } | null>(null);
+  useEffect(() => {
+    if (!isNutriPatient || !user) return;
+    supabase
+      .from('nutri_patients')
+      .select('carb_goal, fat_goal')
+      .eq('patient_id', user.id)
+      .eq('status', 'active')
+      .maybeSingle()
+      .then(({ data }) => { if (data) setNutriGoals(data); });
+  }, [isNutriPatient, user]);
+
+  // Use connectionState from hook — single source of truth (shared with Dashboard)
+  const wearableState = connectionState;
+  const staleHours = lastUpdated ? Math.floor((Date.now() - lastUpdated.getTime()) / 3600_000) : 0;
+
+  const openHealthSettings = () => {
+    if (Platform.OS === 'ios') Linking.openURL('x-apple-health://');
+    else if (Platform.OS === 'android') {
+      try { require('react-native-health-connect').openHealthConnectSettings(); } catch {}
+    }
+  };
+
+  // Load biometric preference on mount
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    SecureStore.getItemAsync('crescen_biometric_enabled').then(v => {
+      setBiometricEnabled(v === 'true');
+    }).catch(() => {});
+  }, []);
 
   const [weight, setWeight] = useState(profile?.weight ?? '75');
   const [height, setHeight] = useState(profile?.height ?? '178');
   const [age, setAge] = useState(profile?.age ?? '32');
   const [goal, setGoal] = useState<Goal>((profile?.goal as Goal) ?? 'deficit');
-  const [protKg, setProtKg] = useState(profile?.protKg ?? '2.0');
-  const [balanceMin, setBalanceMin] = useState(profile?.balanceMin ?? '70');
-  const [balanceMax, setBalanceMax] = useState(profile?.balanceMax ?? '90');
+  const [protGoal, setProtGoal] = useState(profile?.protGoal ?? '150');
+  const [carbGoal, setCarbGoal] = useState(profile?.carbGoal ?? '');
+  const [protRangeMin, setProtRangeMin] = useState(profile?.protRangeMin ?? '90');
+  const [protRangeMax, setProtRangeMax] = useState(profile?.protRangeMax ?? '100');
+  const [carbRangeMin, setCarbRangeMin] = useState(profile?.carbRangeMin ?? '90');
+  const [carbRangeMax, setCarbRangeMax] = useState(profile?.carbRangeMax ?? '100');
+  const _goalPreset = RANGE_PRESETS_BY_GOAL[(profile?.goal as Goal) ?? 'deficit'];
+  const [balanceMin, setBalanceMin] = useState(profile?.balanceMin ?? String(_goalPreset.deficitMin));
+  const [balanceMax, setBalanceMax] = useState(profile?.balanceMax ?? String(_goalPreset.deficitMax));
 
   const [confirmAction, setConfirmAction] = useState<'cerrar' | 'reconectar' | 'cancelar' | null>(null);
   const [passModal, setPassModal] = useState(false);
@@ -239,12 +208,15 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [nutriLoading, setNutriLoading] = useState(false);
   const [nutriResult, setNutriResult] = useState<string | null>(null);
 
-  const protGoal = Math.round(parseFloat(weight) * parseFloat(protKg));
   const displayName = profile?.name || user?.email?.split('@')[0] || '';
   const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
-  const autoSave = () => {
-    saveProfile({ weight, height, age, goal, protKg, balanceMin, balanceMax });
+  const autoSave = async () => {
+    // Close pending days with current (old) config before saving new values
+    const today = new Date().toISOString().split('T')[0];
+    await runClosureSweep();
+    await summaryService.updateOpenDayConfig(today, { goal, balanceMin: parseFloat(balanceMin), balanceMax: parseFloat(balanceMax) });
+    saveProfile({ weight, height, age, goal, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, balanceMin, balanceMax, goalsCustomized: true });
     setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
   };
 
@@ -254,13 +226,13 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     <View style={s.container}>
       {/* Header */}
       <View style={s.header}>
-        {Platform.OS !== 'android' && <Pressable onPress={onBack} style={{ flex: 1 }}><Text style={s.back}>‹ Volver</Text></Pressable>}
+        {Platform.OS !== 'android' && <Pressable onPress={onBack} style={{ flex: 1 }}><Text style={s.back}>‹</Text></Pressable>}
         {Platform.OS === 'android' && <View style={{ flex: 1 }} />}
         <Text style={s.headerTitle}>Configuración</Text>
         <View style={{ flex: 1 }} />
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScrollBeginDrag={() => Keyboard.dismiss()}>
 
         {/* PERFIL — unified for nutri (name + specialties in one card) */}
         <Text style={s.secLabel}>PERFIL</Text>
@@ -273,47 +245,131 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           {profile?.isNutri && <NutriProfileSection />}
         </Card>
 
-        {/* RANGO OBJETIVO — nutri define el rango de adherencia para sus pacientes */}
-        {profile?.isNutri && (
-          <>
-            <Text style={s.secLabel}>RANGO OBJETIVO</Text>
-            <Card style={{ padding: 16 }}>
-              <Text style={{ fontSize: 12, color: colors.textMuted, marginBottom: 12, lineHeight: 17 }}>
-                Rango calórico que define "día cumplido" para tus pacientes. Si un paciente come dentro de este % respecto a su meta, cuenta como día ok.
-              </Text>
-              <NutriRangeSection />
+        {/* WEARABLE */}
+        <Text style={s.secLabel}>WEARABLE</Text>
+        {Platform.OS === 'ios' ? (
+          /* ═══ iOS: 5-state wearable display ═══ */
+          healthSource ? (
+            wearableState === 'disconnected' ? (
+              /* PERMISOS REVOCADOS O TOKEN MUERTO */
+              <Card style={{ padding: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: 'rgba(226,35,26,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                    <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>
+                      {healthBrand || (healthSource === 'apple' ? 'Apple Salud' : healthSource === 'health_connect' ? 'Health Connect' : 'Whoop')}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Sin acceso</Text>
+                </View>
+                <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
+                  {(healthSource === 'apple' || healthSource === 'health_connect')
+                    ? 'Los permisos de Salud fueron revocados. Concédelos en Ajustes > Salud > Crescen.'
+                    : 'La conexión se perdió. Reconecta para seguir sincronizando.'}
+                </Text>
+                <Pressable onPress={(healthSource === 'apple' || healthSource === 'health_connect') ? openHealthSettings : onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>
+                    {(healthSource === 'apple' || healthSource === 'health_connect') ? 'Abrir Ajustes de Salud' : 'Reconectar'}
+                  </Text>
+                  <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
+                </Pressable>
+              </Card>
+            ) : (
+              /* CONNECTED / STALE / OFFLINE / LOADING — all non-error states */
+              <Card style={{ padding: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: wearableState === 'stale' ? 'rgba(245,165,36,0.12)' : wearableState === 'offline' ? 'rgba(138,147,162,0.12)' : 'rgba(47,191,113,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                    <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : '#2FBF71'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>
+                      {healthBrand || (healthSource === 'apple' ? 'Apple Salud' : healthSource === 'health_connect' ? 'Health Connect' : 'Whoop')}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : colors.ok, fontFamily: 'Inter' }}>
+                    {wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : 'Conectado ✓'}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
+                  {wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : (healthSource === 'apple' || healthSource === 'health_connect') ? 'Sincronizado vía Apple Salud · solo lectura' : 'Conexión directa · solo lectura'}
+                </Text>
+                <Pressable onPress={onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
+                  <Text style={{ fontSize: 14, color: colors.textPrimary, fontFamily: 'Inter' }}>Cambiar o desconectar</Text>
+                  <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+                </Pressable>
+              </Card>
+            )
+          ) : (
+            /* ESTADO 1 — SIN CONEXIÓN */
+            <Card style={{ padding: 14 }}>
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} onPress={onReconectarWhoop}>
+                <View>
+                  <Text style={{ fontSize: 15, fontWeight: '600', color: colors.textPrimary, fontFamily: 'Inter' }}>Conecta tu wearable</Text>
+                  <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 3, fontFamily: 'Inter' }}>Apple Health · Whoop</Text>
+                </View>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Conectar</Text>
+              </Pressable>
             </Card>
-          </>
-        )}
-
-        {/* WEARABLE — solo si tiene wearable */}
-        {(!profile?.isNutri || profile?.wearableModel) && (
-          <>
-            <Text style={s.secLabel}>WEARABLE</Text>
+          )
+        ) : (
+          /* ═══ Android / Web: 5-state wearable display ═══ */
+          ((!profile?.isNutri || profile?.wearableModel) ? (
             <Card style={{ padding: 14, gap: 10 }}>
               <View style={s.row}>
-                <View style={[s.dot, (whoopStatus === 'connected' || whoopStatus === 'error') && { backgroundColor: whoopStatus === 'connected' ? colors.ok : colors.warn }]} />
+                <View style={[s.dot, { backgroundColor: wearableState === 'connected' ? colors.ok : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }]} />
                 <Text style={{ flex: 1, fontSize: 16, color: colors.textPrimary }}>
-                  {whoopStatus === 'connected' || whoopStatus === 'error' ? 'Whoop' : 'Sin conexión'}
+                  {whoopStatus === 'connected' || whoopStatus === 'error' ? 'Whoop' : profile?.wearableModel || 'Sin conexión'}
                 </Text>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: whoopStatus === 'connected' ? colors.ok : whoopStatus === 'error' ? colors.warn : colors.textFaint }}>
-                  {whoopStatus === 'connected' ? 'Conectado' : whoopStatus === 'error' ? 'Reconectar' : 'Desconectado'}
+                <Text style={{ fontSize: 14, fontWeight: '600', color: wearableState === 'connected' ? colors.ok : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }}>
+                  {wearableState === 'connected' ? 'Conectado' : wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : (healthSource && healthSource !== 'whoop') ? 'Sin permisos' : 'Reconectar'}
                 </Text>
               </View>
               <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', paddingTop: 10, gap: 4 }}>
-                <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }} onPress={onReconectarWhoop}>
-                  <Text style={{ fontSize: 15, color: colors.textPrimary }}>Sincronizar</Text>
-                  <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+                <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }} onPress={wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? openHealthSettings : onReconectarWhoop}>
+                  <Text style={{ fontSize: 15, color: wearableState === 'disconnected' ? colors.brand : colors.textPrimary }}>
+                    {wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? 'Abrir Ajustes de Salud' : 'Sincronizar'}
+                  </Text>
+                  <Text style={{ fontSize: 16, color: wearableState === 'disconnected' ? colors.brand : colors.textFaint }}>›</Text>
                 </Pressable>
               </View>
             </Card>
-          </>
+          ) : (
+            <Card style={{ padding: 16 }}>
+              <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginBottom: 14, fontFamily: 'Inter' }}>
+                Conecta un wearable para ver tus propias métricas de recuperación, sueño y gasto calórico.
+              </Text>
+              <Pressable
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
+                onPress={onReconectarWhoop}
+              >
+                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Conectar wearable</Text>
+                <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
+              </Pressable>
+            </Card>
+          ))
         )}
 
         {/* DATOS PERSONALES — solo si tiene wearable (deportista activo) */}
+        {profile?.isNutri && !profile?.wearableModel && (
+          <Card style={{ padding: 16, marginBottom: 14, borderColor: 'rgba(46,123,232,0.25)' }}>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>
+              ¿Querés usar Crescen para tu propio balance?
+            </Text>
+            <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.textMuted, marginTop: 4, lineHeight: 17 }}>
+              Conecta un wearable para trackear tu gasto calórico y registrar tu balance personal, además de atender pacientes.
+            </Text>
+          </Card>
+        )}
         {(!profile?.isNutri || profile?.wearableModel) && (
           <>
             <Text style={s.secLabel}>DATOS PERSONALES</Text>
+            {!profile?.weight && (
+              <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 13, color: colors.brandBlue, marginBottom: 8 }}>
+                Ingresa tu peso para activar el objetivo de proteína en g/kg.
+              </Text>
+            )}
             {isNutriPatient ? (
               /* Read-only mode for linked patients */
               <Card style={{ padding: 2, paddingHorizontal: 16 }}>
@@ -345,17 +401,97 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 <SegmentedControl
                   segments={['↓ Déficit', '→ Mantener', '↑ Superávit']}
                   active={goalIdx}
-                  onChange={(i) => {
+                  onChange={async (i) => {
                     const g = (['deficit', 'manten', 'super'] as Goal[])[i];
                     setGoal(g);
-                    const defs = g === 'super' ? ['110','130'] : g === 'manten' ? ['90','110'] : ['70','90'];
+                    const preset = RANGE_PRESETS_BY_GOAL[g];
+                    const defs = [String(preset.deficitMin), String(preset.deficitMax)];
                     setBalanceMin(defs[0]); setBalanceMax(defs[1]);
-                    saveProfile({ weight, height, age, goal: g, protKg, balanceMin: defs[0], balanceMax: defs[1] });
+                    // Close pending days with OLD config, then apply new
+                    const today = new Date().toISOString().split('T')[0];
+                    await runClosureSweep();
+                    await summaryService.updateOpenDayConfig(today, { goal: g, balanceMin: parseFloat(defs[0]), balanceMax: parseFloat(defs[1]) });
+                    saveProfile({ weight, height, age, goal: g, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, balanceMin: defs[0], balanceMax: defs[1] });
                   }}
                 />
-                <Card style={{ padding: 2, paddingHorizontal: 16, marginTop: 12 }}>
-                  <RangeRow balanceMin={balanceMin} balanceMax={balanceMax} setBalanceMin={setBalanceMin} setBalanceMax={setBalanceMax} onSave={autoSave} />
-                  <ProtRow protKg={protKg} setProtKg={setProtKg} onSave={autoSave} protGoal={protGoal} weight={weight} />
+                <Card style={{ padding: 0, paddingHorizontal: 16, paddingVertical: 12 }}>
+                  {/* Calorías */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={s.rowLabel} maxFontSizeMultiplier={1.2}>Calorías</Text>
+                    <PillEdit value={`${balanceMin}–${balanceMax}`} unit="%" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <TextInput style={[s.pillInput, { width: 36 }]} value={balanceMin} onChangeText={setBalanceMin} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} autoFocus />
+                        <Text style={s.unit}>–</Text>
+                        <TextInput style={[s.pillInput, { width: 36 }]} value={balanceMax} onChangeText={setBalanceMax} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} />
+                        <Text style={s.unit}>%</Text>
+                      </View>
+                    )} />
+                  </View>
+
+                  {/* Separator */}
+                  <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 12 }} />
+
+                  {/* Proteína */}
+                  <View style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 }} numberOfLines={1}>
+                        <Text style={s.rowLabel} maxFontSizeMultiplier={1.2}>Proteína</Text>
+                        {parseFloat(weight) > 0 && parseInt(protGoal) > 0 && (
+                          <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }} maxFontSizeMultiplier={1.2}>{(parseInt(protGoal) / parseFloat(weight)).toFixed(1)} g/kg</Text>
+                        )}
+                      </View>
+                      <PillEdit value={protGoal} unit="g" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <TextInput style={[s.pillInput, { width: 50 }]} value={protGoal} onChangeText={setProtGoal} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" autoFocus />
+                          <Text style={s.unit}>g</Text>
+                        </View>
+                      )} />
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter' }} maxFontSizeMultiplier={1.2}>
+                        {parseInt(protGoal) > 0 ? `Cumple ${Math.round(parseInt(protGoal) * parseInt(protRangeMin) / 100)}–${Math.round(parseInt(protGoal) * parseInt(protRangeMax) / 100)} g` : ''}
+                      </Text>
+                      <PillEdit value={`${protRangeMin}–${protRangeMax}`} unit="%" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <TextInput style={[s.pillInput, { width: 44 }]} value={protRangeMin} onChangeText={setProtRangeMin} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} autoFocus />
+                          <Text style={s.unit}>–</Text>
+                          <TextInput style={[s.pillInput, { width: 44 }]} value={protRangeMax} onChangeText={setProtRangeMax} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} />
+                          <Text style={s.unit}>%</Text>
+                        </View>
+                      )} />
+                    </View>
+                  </View>
+
+                  {/* Separator */}
+                  <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 12 }} />
+
+                  {/* Carbohidratos */}
+                  <View style={{ gap: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={s.rowLabel} maxFontSizeMultiplier={1.2} numberOfLines={1}>Carbohidratos</Text>
+                      <PillEdit value={carbGoal || '—'} unit="g" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <TextInput style={[s.pillInput, { width: 50 }]} value={carbGoal} onChangeText={setCarbGoal} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" autoFocus placeholder="—" placeholderTextColor={colors.textFaint} />
+                          <Text style={s.unit}>g</Text>
+                        </View>
+                      )} />
+                    </View>
+                    {parseInt(carbGoal) > 0 && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter' }} maxFontSizeMultiplier={1.2}>
+                          Cumple {Math.round(parseInt(carbGoal) * parseInt(carbRangeMin) / 100)}–{Math.round(parseInt(carbGoal) * parseInt(carbRangeMax) / 100)} g
+                        </Text>
+                        <PillEdit value={`${carbRangeMin}–${carbRangeMax}`} unit="%" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <TextInput style={[s.pillInput, { width: 44 }]} value={carbRangeMin} onChangeText={setCarbRangeMin} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} autoFocus />
+                            <Text style={s.unit}>–</Text>
+                            <TextInput style={[s.pillInput, { width: 44 }]} value={carbRangeMax} onChangeText={setCarbRangeMax} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} />
+                            <Text style={s.unit}>%</Text>
+                          </View>
+                        )} />
+                      </View>
+                    )}
+                  </View>
                 </Card>
               </>
             ) : (
@@ -366,10 +502,42 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     <Text style={s.rowLabel}>Objetivo</Text>
                     <Text style={s.valDisplay}>{GOAL_LABELS[goal]}</Text>
                   </View>
-                  <View style={s.dataRow}>
-                    <Text style={s.rowLabel}>Proteína</Text>
-                    <Text style={s.valDisplay}>{protKg} <Text style={s.unit}>g/kg</Text></Text>
+                  <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                    <Text style={s.rowLabel}>Rango</Text>
+                    <Text style={s.valDisplay}>{profile?.balanceMin || '—'}–{profile?.balanceMax || '—'} <Text style={s.unit}>%</Text></Text>
                   </View>
+                  <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                    <Text style={s.rowLabel}>Proteína</Text>
+                    <Text style={s.valDisplay}>{protGoal} <Text style={s.unit}>g/día</Text></Text>
+                  </View>
+                  <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                    <Text style={s.rowLabel}>Rango proteína</Text>
+                    <Text style={s.valDisplay}>{profile?.protRangeMin || '90'}–{profile?.protRangeMax || '100'} <Text style={s.unit}>%</Text></Text>
+                  </View>
+                  {nutriGoals?.carb_goal && (
+                    <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                      <Text style={s.rowLabel}>Carbohidratos</Text>
+                      <Text style={s.valDisplay}>{nutriGoals.carb_goal} <Text style={s.unit}>g</Text></Text>
+                    </View>
+                  )}
+                  {nutriGoals?.carb_goal && (
+                    <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                      <Text style={s.rowLabel}>Rango carbohidratos</Text>
+                      <Text style={s.valDisplay}>{profile?.carbRangeMin || '90'}–{profile?.carbRangeMax || '100'} <Text style={s.unit}>%</Text></Text>
+                    </View>
+                  )}
+                  {nutriGoals?.fat_goal && (
+                    <View style={[s.dataRow, { borderBottomWidth: profile?.nutriCaloricRef ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                      <Text style={s.rowLabel}>Grasas</Text>
+                      <Text style={s.valDisplay}>{nutriGoals.fat_goal} <Text style={s.unit}>g</Text></Text>
+                    </View>
+                  )}
+                  {profile?.nutriCaloricRef && (
+                    <View style={s.dataRow}>
+                      <Text style={s.rowLabel}>Referencia</Text>
+                      <Text style={s.valDisplay}>{profile.nutriCaloricRef} <Text style={s.unit}>kcal{profile.nutriCaloricRefDate ? ` · ${new Date(profile.nutriCaloricRefDate + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}` : ''}</Text></Text>
+                    </View>
+                  )}
                 </Card>
                 <View style={{ marginTop: 8, paddingHorizontal: 4 }}>
                   <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textFaint, lineHeight: 17 }}>
@@ -408,7 +576,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           <Card style={{ padding: 2, paddingHorizontal: 16, marginBottom: 12 }}>
             <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
               <Text style={s.rowLabel}>Plan actual</Text>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>{sub.plan || 'Trial'}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>{sub.plan === 'coach' ? 'Pro + Coach' : sub.plan === 'pro' ? 'Pro' : sub.status === 'trial' ? 'Pro + Coach' : 'Trial'}</Text>
             </View>
             <View style={[s.dataRow, { borderBottomWidth: 0 }]}>
               <Text style={s.rowLabel}>Estado</Text>
@@ -451,7 +619,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               </Pressable>
             </Card>
             {isNutriPatient && (
-              <Card style={{ marginTop: 14, padding: 16 }}>
+              <Card style={{ marginTop: 14, padding: 16, gap: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.ok }} />
@@ -472,6 +640,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                               headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
                               body: JSON.stringify({ action: 'self_unlink' }),
                             });
+                            refreshSub();
                             setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
                           } catch {}
                         }},
@@ -489,24 +658,49 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         {/* CUENTA */}
         <Text style={[s.secLabel, { marginTop: 24 }]}>CUENTA</Text>
         <Card style={{ padding: 2, paddingHorizontal: 16 }}>
-          <Pressable style={s.accountRow} onPress={() => setPassModal(true)}>
+          <Pressable style={[s.accountRow, s.accountRowBorder]} onPress={() => setPassModal(true)}>
             <Text style={s.accountLabel}>Contraseña</Text>
             <Text style={s.accountAction}>Cambiar</Text>
           </Pressable>
-          <Pressable style={s.accountRow} onPress={() => setEmailModal(true)}>
+          <Pressable style={[s.accountRow, { borderBottomWidth: 0 }]} onPress={() => setEmailModal(true)}>
             <Text style={s.accountLabel}>Email</Text>
             <Text style={s.accountAction}>Cambiar</Text>
           </Pressable>
-          {Platform.OS === 'ios' && (
-            <Pressable style={s.accountRow} onPress={async () => {
-              await iap.restore();
-              setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
-            }}>
-              <Text style={s.accountLabel}>Restaurar compras</Text>
-              <Text style={s.accountAction}>iOS</Text>
-            </Pressable>
-          )}
         </Card>
+
+        {/* BIOMETRÍA — solo nativo */}
+        {Platform.OS !== 'web' && (
+          <Card style={{ padding: 2, paddingHorizontal: 16, marginTop: 14 }}>
+            <View style={[s.accountRow, { justifyContent: 'space-between' }]}>
+              <Text style={s.accountLabel}>Acceso biométrico</Text>
+              <Switch
+                value={biometricEnabled}
+                onValueChange={async (value) => {
+                  if (value) {
+                    const hasHw = await LocalAuthentication.hasHardwareAsync();
+                    const enrolled = await LocalAuthentication.isEnrolledAsync();
+                    if (!hasHw || !enrolled) {
+                      Alert.alert('No disponible', 'Configura Face ID o huella en los ajustes de tu dispositivo primero.');
+                      return;
+                    }
+                    const { success } = await LocalAuthentication.authenticateAsync({
+                      promptMessage: 'Confirma para activar acceso biométrico',
+                    });
+                    if (success) {
+                      await SecureStore.setItemAsync('crescen_biometric_enabled', 'true');
+                      setBiometricEnabled(true);
+                    }
+                  } else {
+                    await SecureStore.deleteItemAsync('crescen_biometric_enabled');
+                    setBiometricEnabled(false);
+                  }
+                }}
+                trackColor={{ false: 'rgba(255,255,255,0.1)', true: 'rgba(47,191,113,0.5)' }}
+                thumbColor={biometricEnabled ? '#2FBF71' : '#565E6E'}
+              />
+            </View>
+          </Card>
+        )}
 
         {/* DESTRUCTIVOS — mensajes adaptados al rol */}
         <Card style={{ padding: 2, paddingHorizontal: 16, marginTop: 14, borderColor: 'rgba(226,35,26,0.25)' }}>
@@ -514,10 +708,12 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             <Text style={s.dangerText}>Cerrar sesión</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
           </Pressable>
+          {Platform.OS !== 'ios' && (
           <Pressable style={s.dangerRow} onPress={() => setCancelModal(true)}>
             <Text style={s.dangerText}>{profile?.isNutri ? 'Cancelar plan nutricionista' : 'Cancelar suscripción'}</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
           </Pressable>
+          )}
           <Pressable style={[s.dangerRow, { borderBottomWidth: 0 }]} onPress={() => setDeleteModal(true)}>
             <Text style={s.dangerText}>Eliminar cuenta</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
@@ -544,6 +740,11 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
             </Pressable>
           </View>
+        </View>
+
+        {/* Version */}
+        <View style={{ alignItems: 'center', marginTop: 20 }}>
+          <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }}>v{Constants.expoConfig?.version ?? '?'} ({Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber : Constants.expoConfig?.android?.versionCode})</Text>
         </View>
 
         <View style={{ height: 40 }} />
@@ -666,33 +867,120 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               <Text style={s.modalTitle}>Tu plan</Text>
               <Pressable onPress={() => setPlanModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
             </View>
+            {profile?.isNutri ? (
+              <>
+                <Card style={{ padding: 14, marginBottom: 16 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>
+                      {nutri.sub?.plan ? nutri.sub.plan.charAt(0).toUpperCase() + nutri.sub.plan.slice(1) : 'Starter'}
+                    </Text>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: nutri.status === 'active' ? colors.ok : nutri.status === 'trial' ? colors.brandBlue : colors.brand, fontFamily: 'JetBrains Mono' }}>
+                      {nutri.status === 'trial' ? `Trial · ${nutri.daysLeft}d` : nutri.status === 'active' ? 'Activo' : 'Expirado'}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Plan nutricionista</Text>
+                </Card>
+                <View style={{ gap: 0 }}>
+                  {(nutri.status === 'active' ? [
+                    { label: 'Pacientes', value: `${nutri.patientCount}/${nutri.maxPatients}` },
+                    { label: 'Inicio', value: nutri.sub?.started_at ? nutri.sub.started_at.split('T')[0] : '—' },
+                    { label: 'Próx. facturación', value: nutri.sub?.expires_at ? nutri.sub.expires_at.split('T')[0] : '—' },
+                  ] : [
+                    { label: 'Pacientes', value: `${nutri.patientCount}/${nutri.maxPatients}` },
+                    { label: 'Inicio', value: nutri.sub?.started_at ? nutri.sub.started_at.split('T')[0] : '—' },
+                    { label: 'Expira', value: nutri.sub?.expires_at ? nutri.sub.expires_at.split('T')[0] : '—' },
+                  ]).map((row, i) => (
+                    <View key={row.label} style={[s.dataRow, i < 2 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+                      <Text style={s.rowLabel}>{row.label}</Text>
+                      <Text style={{ fontSize: 14, color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>{row.value}</Text>
+                    </View>
+                  ))}
+                </View>
+                {(nutri.status === 'trial' || nutri.status === 'expired') && onOpenPaywall && (
+                  <View style={{ marginTop: 16 }}>
+                    <PrimaryButton label="Suscripción" onPress={() => { setPlanModal(false); onOpenPaywall(); }} />
+                  </View>
+                )}
+                {nutri.status === 'active' && Platform.OS === 'ios' && (
+                  <View style={{ marginTop: 16 }}>
+                    <PrimaryButton label="Gestionar suscripción" onPress={() => { setPlanModal(false); Linking.openURL('itms-apps://apps.apple.com/account/subscriptions'); }} />
+                  </View>
+                )}
+              </>
+            ) : (
+              <>
             <Card style={{ padding: 14, marginBottom: 16 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>{sub.plan || 'Pro + Coach'}</Text>
-                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>Pro + Coach</Text>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>{sub.plan === 'coach' ? 'Pro + Coach' : sub.plan === 'pro' ? 'Pro' : 'Pro + Coach'}</Text>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: sub.status === 'active' ? colors.ok : sub.status === 'trial' ? colors.brandBlue : colors.brand, fontFamily: 'JetBrains Mono' }}>
+                  {sub.status === 'trial' ? `Trial · ${sub.daysLeft}d` : sub.status === 'active' ? 'Activo' : 'Expirado'}
+                </Text>
               </View>
-              <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Período de prueba</Text>
+              <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Plan personal</Text>
             </Card>
             <View style={{ gap: 0 }}>
-              {[
-                { label: 'Inicio', value: user?.created_at ? user.created_at.split('T')[0] : '—' },
-                { label: 'Próximo cobro', value: '—' },
-                { label: 'Último pago', value: '—' },
-                { label: 'Método de pago', value: '—' },
-              ].map((row, i) => (
-                <View key={row.label} style={[s.dataRow, i < 3 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+              {(sub.status === 'active' ? [
+                { label: 'Inicio', value: sub.startedAt ? sub.startedAt.split('T')[0] : '—' },
+                { label: 'Próx. facturación', value: sub.nextBillingAt ? sub.nextBillingAt.split('T')[0] : sub.expiresAt ? sub.expiresAt.split('T')[0] : '—' },
+              ] : [
+                { label: 'Inicio', value: sub.startedAt ? sub.startedAt.split('T')[0] : user?.created_at ? user.created_at.split('T')[0] : '—' },
+                { label: 'Expira', value: sub.expiresAt ? sub.expiresAt.split('T')[0] : (() => { const start = sub.startedAt || user?.created_at; if (!start) return '—'; const d = new Date(start); d.setDate(d.getDate() + 7); return d.toISOString().split('T')[0]; })() },
+              ]).map((row, i) => (
+                <View key={row.label} style={[s.dataRow, i < 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
                   <Text style={s.rowLabel}>{row.label}</Text>
                   <Text style={{ fontSize: 14, color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>{row.value}</Text>
                 </View>
               ))}
             </View>
             <View style={{ marginTop: 16 }}>
-              {sub.paymentChannel === 'apple_iap' ? (
+              {sub.status === 'trial' && onOpenPaywall ? (
+                <PrimaryButton label="Suscripción" onPress={() => { setPlanModal(false); onOpenPaywall(); }} />
+              ) : sub.paymentChannel === 'apple_iap' || Platform.OS === 'ios' ? (
                 <PrimaryButton label="Gestionar suscripción" onPress={() => { setPlanModal(false); Linking.openURL('itms-apps://apps.apple.com/account/subscriptions'); }} />
               ) : (
                 <PrimaryButton label="Gestionar plan en crescen.app" onPress={() => { setPlanModal(false); checkout('coach'); }} />
               )}
             </View>
+              </>
+            )}
+            {Platform.OS === 'ios' && (
+              <Pressable style={{ marginTop: 16, alignItems: 'center', paddingVertical: 12 }} onPress={async () => {
+                try {
+                  const iapLib = require('react-native-iap');
+                  try { await iapLib.syncIOS(); } catch {}
+                  const allSkus = profile?.isNutri
+                    ? ['crescen_nutri_pro_monthly', 'crescen_nutri_growth_monthly', 'crescen_nutri_starter_monthly']
+                    : ['crescen_pro_coach_monthly', 'crescen_pro_monthly'];
+                  let foundSku: string | null = null;
+                  for (const sku of allSkus) {
+                    try {
+                      const r = await iapLib.validateReceipt(sku);
+                      if (r && r.isValid) { foundSku = sku; break; }
+                    } catch {}
+                  }
+                  if (!foundSku) {
+                    const { Alert } = require('react-native');
+                    Alert.alert('Sin compras', 'No se encontraron suscripciones activas en tu cuenta Apple.');
+                    return;
+                  }
+                  let jws: string | null = null;
+                  try { jws = await iapLib.getTransactionJwsIOS(foundSku); } catch {}
+                  if (!jws) { try { const tx = await iapLib.latestTransactionIOS(foundSku); jws = tx?.purchaseToken || null; } catch {} }
+                  if (!jws) { const { Alert } = require('react-native'); Alert.alert('Error', 'No se pudo obtener el recibo.'); return; }
+                  const session = (await supabase.auth.getSession()).data.session;
+                  const res = await fetch(`${SUPABASE_URL}/functions/v1/iap-validate-receipt`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
+                    body: JSON.stringify({ jws, productId: foundSku }),
+                  });
+                  const data = await res.json();
+                  if (data.ok && data.active !== false) { setPlanModal(false); setSavedOk(true); setTimeout(() => setSavedOk(false), 2000); }
+                  else { const { Alert } = require('react-native'); Alert.alert('Error', data.error || 'No se encontró suscripción activa'); }
+                } catch { const { Alert } = require('react-native'); Alert.alert('Error', 'Error al restaurar compras'); }
+              }}>
+                <Text style={{ fontSize: 14, color: colors.textMuted, fontFamily: 'Inter' }}>Restaurar compras</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </Modal>
@@ -757,7 +1045,11 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               <Text style={{ fontSize: 13, color: colors.textMuted }}>• Tu perfil y datos personales</Text>
               <Text style={{ fontSize: 13, color: colors.textMuted }}>• Historial de comidas y progreso</Text>
               <Text style={{ fontSize: 13, color: colors.textMuted }}>• Conexión a wearable</Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted }}>• Suscripción activa (se cancela)</Text>
+              {Platform.OS === 'ios' ? (
+                <Text style={{ fontSize: 13, color: colors.warn }}>• Suscripción: debes cancelarla manualmente en Ajustes → Apple ID → Suscripciones</Text>
+              ) : (
+                <Text style={{ fontSize: 13, color: colors.textMuted }}>• Suscripción activa (se cancela)</Text>
+              )}
               <Text style={{ fontSize: 13, color: colors.textMuted }}>• Composición corporal e informes</Text>
             </View>
             <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', marginBottom: 20 }}>
@@ -787,6 +1079,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
 
       {/* Nutri vinculacion modal */}
       <Modal visible={nutriModal} animationType="slide" transparent>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <View style={s.modalOverlay}>
           <View style={s.modalCard}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
@@ -818,6 +1111,15 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 const data = await res.json();
                 if (data.ok) {
                   setNutriResult('✓ Vinculado con tu nutricionista');
+                  refreshSub();
+                  // Alert user if they need to cancel Apple subscription manually
+                  if (data.apple_needs_cancel && Platform.OS === 'ios') {
+                    Alert.alert(
+                      'Cancela tu suscripción Apple',
+                      'Tu nutricionista cubre tu plan. Para evitar doble cobro, cancela tu suscripción en Ajustes > Apple ID > Suscripciones.',
+                      [{ text: 'Entendido' }]
+                    );
+                  }
                   setTimeout(() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }, 2000);
                 } else {
                   setNutriResult(data.error || 'Error al vincular');
@@ -827,6 +1129,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             }} />
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -854,26 +1157,98 @@ function RangeRow({ balanceMin, balanceMax, setBalanceMin, setBalanceMax, onSave
   );
 }
 
-function ProtRow({ protKg, setProtKg, onSave, protGoal, weight }: { protKg: string; setProtKg: (v: string) => void; onSave: () => void; protGoal: number; weight: string }) {
+function ProtRow({ protGoal, setProtGoal, onSave, weight }: { protGoal: string; setProtGoal: (v: string) => void; onSave: () => void; weight: string }) {
   const [editing, setEditing] = useState(false);
+  const protGoalNum = parseInt(protGoal) || 0;
+  const weightNum = parseFloat(weight) || 0;
+  const gKg = weightNum > 0 ? (protGoalNum / weightNum).toFixed(1) : '—';
+  // Warn on implausible values
+  const showWarn = protGoalNum > 0 && (protGoalNum < 30 || protGoalNum > 400);
   return (
     <View style={[s.dataRow, { borderBottomWidth: 0, flexDirection: 'column', alignItems: 'flex-start' }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
         <Text style={s.rowLabel}>Proteína</Text>
         {editing ? (
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-            <TextInput style={[s.valInput, { width: 36 }]} value={protKg} onChangeText={setProtKg} onBlur={() => { setEditing(false); onSave(); }} keyboardType="decimal-pad" autoFocus />
-            <Text style={s.unit}> g/kg</Text>
+            <TextInput style={[s.valInput, { width: 50 }]} value={protGoal} onChangeText={setProtGoal} onBlur={() => { setEditing(false); onSave(); }} keyboardType="numeric" autoFocus />
+            <Text style={s.unit}> g/día</Text>
           </View>
         ) : (
           <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text style={s.valDisplay}>{protKg} g/kg</Text>
+            <Text style={s.valDisplay}>{protGoal} g/día</Text>
             <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
           </Pressable>
         )}
       </View>
-      <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 4, fontFamily: 'JetBrains Mono' }}>= {protGoal} g/día con {weight} kg</Text>
+      <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 4, fontFamily: 'JetBrains Mono' }}>= {gKg} g/kg con {weight} kg</Text>
+      {showWarn && <Text style={{ fontSize: 11, color: colors.warn, marginTop: 4, fontFamily: 'Inter' }}>⚠ Valor inusual — verifica que sean gramos totales por día</Text>}
     </View>
+  );
+}
+
+function CarbGoalRow({ carbGoal, setCarbGoal, onSave, weight }: { carbGoal: string; setCarbGoal: (v: string) => void; onSave: () => void; weight: string }) {
+  const [editing, setEditing] = useState(false);
+  const carbGoalNum = parseInt(carbGoal) || 0;
+  const weightNum = parseFloat(weight) || 0;
+  const gKg = weightNum > 0 && carbGoalNum > 0 ? (carbGoalNum / weightNum).toFixed(1) : '—';
+  return (
+    <View style={[s.dataRow, { borderBottomWidth: 0, flexDirection: 'column', alignItems: 'flex-start' }]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
+        <Text style={s.rowLabel}>Carbohidratos</Text>
+        {editing ? (
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+            <TextInput style={[s.valInput, { width: 50 }]} value={carbGoal} onChangeText={setCarbGoal} onBlur={() => { setEditing(false); onSave(); }} keyboardType="numeric" autoFocus placeholder="—" placeholderTextColor={colors.textFaint} />
+            <Text style={s.unit}> g/día</Text>
+          </View>
+        ) : (
+          <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <Text style={s.valDisplay}>{carbGoal || '—'} g/día</Text>
+            <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
+          </Pressable>
+        )}
+      </View>
+      {carbGoalNum > 0 && <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 4, fontFamily: 'JetBrains Mono' }}>= {gKg} g/kg con {weight} kg</Text>}
+      {!carbGoal && <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 4, fontFamily: 'Inter' }}>Opcional — define un objetivo para ver la barra en Hoy</Text>}
+    </View>
+  );
+}
+
+function MacroRangeRow({ label, rangeMin, rangeMax, setRangeMin, setRangeMax, onSave }: { label: string; rangeMin: string; rangeMax: string; setRangeMin: (v: string) => void; setRangeMax: (v: string) => void; onSave: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const handleDone = () => { setEditing(false); onSave(); };
+  return (
+    <View style={[s.dataRow, { borderBottomWidth: 0 }]}>
+      <Text style={[s.rowLabel, { flex: 1 }]}>{label}</Text>
+      {editing ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <TextInput style={[s.valInput, { width: 44 }]} value={rangeMin} onChangeText={setRangeMin} keyboardType="numeric" maxLength={3} autoFocus />
+          <Text style={s.unit}>–</Text>
+          <TextInput style={[s.valInput, { width: 44 }]} value={rangeMax} onChangeText={setRangeMax} onBlur={handleDone} keyboardType="numeric" maxLength={3} />
+          <Text style={s.unit}>%</Text>
+        </View>
+      ) : (
+        <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Text style={s.valDisplay}>{rangeMin}–{rangeMax}%</Text>
+          <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function PillEdit({ value, unit, prominent, onSave, renderEdit }: { value: string; unit?: string; prominent?: boolean; onSave: () => void; renderEdit: (done: () => void, onBlur: () => void, onFocus: () => void) => React.ReactNode }) {
+  const [editing, setEditing] = useState(false);
+  const blurTimer = React.useRef<any>(null);
+  const done = () => { if (blurTimer.current) clearTimeout(blurTimer.current); setEditing(false); onSave(); };
+  const handleBlur = () => { blurTimer.current = setTimeout(done, 150); };
+  const handleFocus = () => { if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; } };
+  if (editing) return <>{renderEdit(done, handleBlur, handleFocus)}</>;
+  return (
+    <Pressable onPress={() => setEditing(true)} style={s.pill}>
+      <Text style={s.pillText} maxFontSizeMultiplier={1.2}>{value}</Text>
+      {unit && <Text style={s.pillUnit} maxFontSizeMultiplier={1.2}>{unit}</Text>}
+      <Text style={s.pillEdit}>✎</Text>
+    </Pressable>
   );
 }
 
@@ -924,9 +1299,19 @@ const s = StyleSheet.create({
   rangeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   rangeInput: { width: 50, height: 38, backgroundColor: colors.bgInput, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 10, textAlign: 'center', fontSize: 15, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono', paddingHorizontal: 4 },
 
+  // Pills (editable value controls)
+  pill: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  pillProminent: {},
+  pillText: { fontSize: 16, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textPrimary },
+  pillTextProminent: {},
+  pillUnit: { fontSize: 13, color: colors.textMuted, fontWeight: '400' },
+  pillEdit: { fontSize: 12, color: colors.textFaint, marginLeft: 6 },
+  pillInput: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', fontFamily: 'JetBrains Mono', backgroundColor: colors.bgInput, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 8, paddingHorizontal: 4, paddingVertical: 4 },
+
   savedMsg: { textAlign: 'center', fontSize: 13, color: colors.ok, marginTop: 8, fontWeight: '600' },
 
-  accountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
+  accountRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 15 },
+  accountRowBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   accountLabel: { fontSize: 15, color: colors.textPrimary },
   accountAction: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
 

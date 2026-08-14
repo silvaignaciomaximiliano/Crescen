@@ -9,7 +9,7 @@ import {
 } from '../services/healthKitService';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-export type HealthSource = 'whoop' | 'apple' | null;
+export type HealthSource = 'whoop' | 'apple' | 'health_connect' | null;
 export type MetricStatus = 'active' | 'no_data' | 'off';
 
 export interface HealthPerms {
@@ -32,12 +32,23 @@ const DEFAULT_PERMS: HealthPerms = { hr: 'off', hrv: 'off', sleep: 'off', active
 // Persist source selection
 async function loadSource(): Promise<HealthSource> {
   try {
+    let v: string | null = null;
     if (Platform.OS === 'web') {
-      const v = localStorage.getItem('crescen_wearable_source');
-      return (v === 'whoop' || v === 'apple') ? v : null;
+      v = localStorage.getItem('crescen_wearable_source');
+    } else {
+      v = await SecureStore.getItemAsync('crescen_wearable_source');
     }
-    const v = await SecureStore.getItemAsync('crescen_wearable_source');
-    return (v === 'whoop' || v === 'apple') ? v : null;
+    if (v === 'whoop') return 'whoop';
+    if (v === 'health_connect') return 'health_connect';
+    if (v === 'apple') {
+      // Migration: Android users stored 'apple' in previous versions — normalize to 'health_connect'
+      if (Platform.OS === 'android') {
+        await saveSource('health_connect');
+        return 'health_connect';
+      }
+      return 'apple';
+    }
+    return null;
   } catch { return null; }
 }
 
@@ -53,21 +64,50 @@ async function saveSource(source: HealthSource) {
   } catch {}
 }
 
+// Persist brand selection (Garmin, Apple Watch, Oura, etc.)
+async function loadBrand(): Promise<string | null> {
+  try {
+    if (Platform.OS === 'web') {
+      return localStorage.getItem('crescen_wearable_brand') || null;
+    }
+    return await SecureStore.getItemAsync('crescen_wearable_brand') || null;
+  } catch { return null; }
+}
+
+async function saveBrand(brand: string | null) {
+  try {
+    if (Platform.OS === 'web') {
+      if (brand) localStorage.setItem('crescen_wearable_brand', brand);
+      else localStorage.removeItem('crescen_wearable_brand');
+      return;
+    }
+    if (brand) await SecureStore.setItemAsync('crescen_wearable_brand', brand);
+    else await SecureStore.deleteItemAsync('crescen_wearable_brand');
+  } catch {}
+}
+
 // ─── Hook ────────────────────────────────────────────────────────────────────
 export function useHealthKit() {
   const [source, _setSource] = useState<HealthSource>(null);
+  const [brand, _setBrand] = useState<string | null>(null);
   const [perms, setPerms] = useState<HealthPerms>(DEFAULT_PERMS);
   const [syncProgress, setSyncProgress] = useState<SyncProgress>({ phase: 'idle', completed: [], total: 6 });
 
-  // Load persisted source on mount
+  // Load persisted source + brand on mount
   useEffect(() => {
     loadSource().then(s => { if (s) _setSource(s); });
+    loadBrand().then(b => { if (b) _setBrand(b); });
   }, []);
 
   // Wrapper that persists
   const setSource = useCallback((s: HealthSource) => {
     _setSource(s);
     saveSource(s);
+  }, []);
+
+  const setBrand = useCallback((b: string | null) => {
+    _setBrand(b);
+    saveBrand(b);
   }, []);
 
   /**
@@ -80,18 +120,19 @@ export function useHealthKit() {
     const ok = await requestAuthorization();
     if (!ok) return 'denied';
 
-    // After authorization, probe each metric for data in last 30 days
+    // After authorization, probe each metric for ANY data (limit: 1, last 7 days)
+    // Using 7 days instead of 30 to be faster; 1 sample is enough to confirm access
     const now = new Date();
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400000);
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000);
     const results: HealthPerms = { ...DEFAULT_PERMS };
 
     const [hr, hrv, sleep, active, basal, spo2] = await Promise.all([
-      getHeartRate(thirtyDaysAgo, now),
-      getHRV(thirtyDaysAgo, now),
-      getSleep(thirtyDaysAgo, now),
-      getActiveCalories(thirtyDaysAgo, now),
-      getBasalCalories(thirtyDaysAgo, now),
-      getSpO2(thirtyDaysAgo, now),
+      getHeartRate(sevenDaysAgo, now),
+      getHRV(sevenDaysAgo, now),
+      getSleep(sevenDaysAgo, now),
+      getActiveCalories(sevenDaysAgo, now),
+      getBasalCalories(sevenDaysAgo, now),
+      getSpO2(sevenDaysAgo, now),
     ]);
 
     results.hr = hr.length > 0 ? 'active' : 'no_data';
@@ -170,6 +211,12 @@ export function useHealthKit() {
   const openHealthSettings = useCallback(() => {
     if (Platform.OS === 'ios') {
       Linking.openURL('x-apple-health://');
+    } else if (Platform.OS === 'android') {
+      // Open Health Connect app settings
+      Linking.openURL('content://com.google.android.apps.healthdata').catch(() => {
+        // Fallback: open Android app settings
+        Linking.openSettings();
+      });
     }
   }, []);
 
@@ -178,10 +225,43 @@ export function useHealthKit() {
 
   return {
     source, setSource,
+    brand, setBrand,
     perms, activeCount,
     syncProgress,
     requestPerms,
     startSync,
     openHealthSettings,
   };
+}
+
+// ─── Context + Provider (singleton — all consumers share same source state) ───
+
+import { createContext, useContext } from 'react';
+import React from 'react';
+
+type HealthKitState = ReturnType<typeof useHealthKit>;
+
+const defaultHealthKitState: HealthKitState = {
+  source: null, setSource: () => {},
+  brand: null, setBrand: () => {},
+  perms: DEFAULT_PERMS, activeCount: 0,
+  syncProgress: { phase: 'idle', completed: [], total: 6 },
+  requestPerms: async () => 'unavailable' as const,
+  startSync: async () => {},
+  openHealthSettings: () => {},
+};
+
+const HealthKitContext = createContext<HealthKitState>(defaultHealthKitState);
+
+export function HealthKitProvider({ children }: { children: React.ReactNode }) {
+  const value = useHealthKit();
+  return React.createElement(HealthKitContext.Provider, { value }, children);
+}
+
+/**
+ * Singleton access to health kit state. All consumers share the same instance
+ * via HealthKitProvider. Must be called inside the provider tree.
+ */
+export function useHealthKitShared(): HealthKitState {
+  return useContext(HealthKitContext);
 }

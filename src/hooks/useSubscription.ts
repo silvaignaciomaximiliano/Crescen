@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, createContext, useContext } from 'react';
 import { Platform, Linking, AppState } from 'react-native';
+import React from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase, SUPABASE_ANON, SUPABASE_URL } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
@@ -32,7 +33,8 @@ export interface Payment {
 
 const TRIAL_DAYS = 7;
 
-export function useSubscription() {
+// ─── Internal hook (use via Provider) ────────────────────────────────────────
+function useSubscriptionInternal() {
   const { user } = useAuth();
   const [sub, setSub] = useState<Subscription>({ plan: null, status: 'trial', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: TRIAL_DAYS, source: null });
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -72,11 +74,15 @@ export function useSubscription() {
         return;
       }
 
-      // Verificar si expiró
+      // Verificar estado — confiar en DB status, pero con safety check:
+      // Si expires_at pasó hace más de 24h y status es 'active', puede ser que el webhook
+      // no actualizó. Tratamos como expired para safety. En producción Apple renueva antes de 24h.
       const expires = new Date(data.expires_at);
       const now = new Date();
       const daysLeft = Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / 86400000));
-      const isActive = (data.status === 'active' || data.status === 'cancelled') && expires > now;
+      const msOverdue = now.getTime() - expires.getTime();
+      const GRACE_MS = 24 * 60 * 60 * 1000; // 24 hours grace
+      const isActive = data.status === 'active' && msOverdue < GRACE_MS;
 
       setSub({
         plan: data.plan as PlanType,
@@ -119,9 +125,16 @@ export function useSubscription() {
 
   /**
    * Inicia el checkout para un plan.
-   * Abre la URL de MercadoPago en el browser.
+   * Web: abre MercadoPago. Android: abre link a web. iOS: BLOQUEADO (usar IAP paywall).
    */
   const checkout = useCallback(async (plan: 'pro' | 'coach' | 'byo') => {
+    // iOS: NEVER open MercadoPago. All purchases must go through StoreKit IAP.
+    // Callers on iOS should use onOpenPaywall() instead.
+    if (Platform.OS === 'ios') {
+      console.warn('[checkout] Blocked on iOS — use IAP paywall instead');
+      return;
+    }
+
     if (!user) { alert('No hay sesión activa'); return; }
 
     const session = (await supabase.auth.getSession()).data.session;
@@ -149,6 +162,7 @@ export function useSubscription() {
         if (Platform.OS === 'web') {
           window.open(url, '_blank') || (window.location.href = url);
         } else {
+          // Android: open in in-app browser (user returns to app after payment)
           await WebBrowser.openBrowserAsync(url);
         }
       } else {
@@ -174,9 +188,12 @@ export function useSubscription() {
       const expires = new Date(data.expires_at);
       const now = new Date();
       const daysLeft = Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / 86400000));
+      const msOverdue = now.getTime() - expires.getTime();
+      const GRACE_MS = 24 * 60 * 60 * 1000;
+      const isActive = data.status === 'active' && msOverdue < GRACE_MS;
       setSub({
         plan: data.plan as PlanType,
-        status: (data.status === 'active' || data.status === 'cancelled') && expires > now ? 'active' : 'expired',
+        status: isActive ? 'active' : 'expired',
         expiresAt: data.expires_at,
         startedAt: data.started_at || null,
         nextBillingAt: data.next_billing_at || null,
@@ -234,4 +251,26 @@ export function useSubscription() {
   }, [user]);
 
   return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked };
+}
+
+// ─── Context + Provider + Public hook ────────────────────────────────────────
+
+type SubscriptionCtx = ReturnType<typeof useSubscriptionInternal>;
+
+const defaultCtx: SubscriptionCtx = {
+  sub: { plan: null, status: 'trial', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: 7, source: null },
+  payments: [], loading: true, checkout: async () => {}, refresh: async () => {},
+  hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false,
+  isNutriPatient: false, wasNutriUnlinked: false, dismissNutriUnlinked: async () => {},
+};
+
+const SubscriptionContext = createContext<SubscriptionCtx>(defaultCtx);
+
+export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
+  const value = useSubscriptionInternal();
+  return React.createElement(SubscriptionContext.Provider, { value }, children);
+}
+
+export function useSubscription(): SubscriptionCtx {
+  return useContext(SubscriptionContext);
 }

@@ -7,6 +7,7 @@ import { PrimaryButton } from '../ui/PrimaryButton';
 interface Props {
   onAllow: () => void;
   brand?: string;
+  onBack?: () => void;
 }
 
 const METRICS = [
@@ -31,13 +32,18 @@ function MetricIcon({ type }: { type: string }) {
   }
 }
 
-export function HealthPrePermissionScreen({ onAllow, brand }: Props) {
+export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
   const displayBrand = brand || 'Apple Salud';
   const isAndroid = Platform.OS === 'android';
   const [showHelp, setShowHelp] = useState(false);
   const wearableApp = displayBrand === 'Samsung Galaxy Watch' ? 'Samsung Health' : displayBrand === 'Garmin' ? 'Garmin Connect' : displayBrand === 'Huawei Watch' ? 'Huawei Health' : displayBrand === 'Fitbit' ? 'Fitbit' : displayBrand === 'Xiaomi / Amazfit' ? 'Zepp / Mi Fitness' : 'la app de tu wearable';
   return (
     <View style={st.container}>
+      {onBack && (
+        <Pressable onPress={onBack} style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 }} hitSlop={12}>
+          <Text style={{ fontSize: 22, color: '#8A93A2', lineHeight: 22 }}>‹</Text>
+        </Pressable>
+      )}
       <ScrollView contentContainerStyle={st.content} showsVerticalScrollIndicator={false}>
         {/* Hero tile */}
         <View style={st.tile}>
@@ -46,7 +52,7 @@ export function HealthPrePermissionScreen({ onAllow, brand }: Props) {
 
         <Text style={st.title}>Conecta {displayBrand}</Text>
         <Text style={st.body}>
-          Crescen lee tu actividad{isAndroid ? ' vía Health Connect' : ' desde tu Apple Watch'} para cruzar tu gasto con lo que comes.{' '}
+          Crescen lee tu actividad{isAndroid ? ' vía Health Connect' : ' desde Apple Salud (HealthKit)'} para cruzar tu gasto con lo que comes.{' '}
           <Text style={{ fontWeight: '700' }}>Solo lectura.</Text>
         </Text>
 
@@ -76,12 +82,12 @@ export function HealthPrePermissionScreen({ onAllow, brand }: Props) {
             <Text style={st.helpStep}>Paso 3 · Activar sincronización</Text>
             <Text style={st.helpDetail}>Abre {wearableApp} → Configuración (o Perfil) → busca "Health Connect" → Activa los permisos de lectura (calorías, sueño, frecuencia cardíaca).</Text>
             <Text style={st.helpStep}>Paso 4 · Vuelve aquí</Text>
-            <Text style={st.helpDetail}>Toca "Permitir acceso" abajo y acepta los permisos que te muestre Android.</Text>
+            <Text style={st.helpDetail}>Toca "Continuar" abajo y acepta los permisos que te muestre Android.</Text>
           </View>
         )}
 
         {/* Metrics list */}
-        <Text style={st.sectionLabel}>QUÉ LEEMOS</Text>
+        <Text style={st.sectionLabel}>{Platform.OS === 'ios' ? 'QUÉ LEEMOS DE APPLE SALUD' : 'QUÉ LEEMOS'}</Text>
         <View style={st.metricsList}>
           {METRICS.map((m, i) => (
             <View key={m.icon} style={[st.metricRow, i < METRICS.length - 1 && st.metricBorder]}>
@@ -97,12 +103,12 @@ export function HealthPrePermissionScreen({ onAllow, brand }: Props) {
         {/* Privacy banner */}
         <View style={st.privacyBanner}>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Rect x={3} y={11} width={18} height={11} rx={2} fill="none" stroke={colors.ok} strokeWidth={2} /><Path d="M7 11V7a5 5 0 0110 0v4" fill="none" stroke={colors.ok} strokeWidth={2} /></Svg>
-          <Text style={st.privacyText}>Solo lectura · tus datos no salen de tu dispositivo.</Text>
+          <Text style={st.privacyText}>{Platform.OS === 'ios' ? 'Solo lectura · vía Apple Salud · tus datos no salen de tu dispositivo.' : 'Solo lectura · tus datos no salen de tu dispositivo.'}</Text>
         </View>
       </ScrollView>
 
       <View style={st.footer}>
-        <PrimaryButton label="Permitir acceso" onPress={onAllow} />
+        <PrimaryButton label="Continuar" onPress={onAllow} />
       </View>
     </View>
   );

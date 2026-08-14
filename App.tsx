@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   SafeAreaView, StatusBar, Platform, ActivityIndicator,
-  TextInput, KeyboardAvoidingView, ScrollView, BackHandler, Linking, Pressable,
+  TextInput, KeyboardAvoidingView, ScrollView, BackHandler, Linking, Pressable, Keyboard, Alert, AppState,
 } from 'react-native';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
@@ -20,7 +20,7 @@ import { colors } from './src/theme';
 import ScreenOnboarding from './src/components/ScreenOnboarding';
 import { CrescenLogo } from './src/ui/CrescenLogo';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { identifyUser, trackScreen, resetAnalytics } from './src/lib/analytics';
+import { identifyUser, trackScreen, trackEvent, trackAppOpened, markColdStartTracked, resetAnalytics } from './src/lib/analytics';
 import { SourcePickerScreen } from './src/screens/SourcePickerScreen';
 import { NutriScreen } from './src/screens/NutriScreen';
 import { HealthPrePermissionScreen } from './src/screens/HealthPrePermissionScreen';
@@ -29,12 +29,26 @@ import { HealthConnectedScreen } from './src/screens/HealthConnectedScreen';
 import { HealthPartialScreen } from './src/screens/HealthPartialScreen';
 import { HealthDeniedScreen } from './src/screens/HealthDeniedScreen';
 import { DataSourceSettingsScreen } from './src/screens/DataSourceSettingsScreen';
+import { LockScreen } from './src/screens/LockScreen';
 import { PrivacyScreen } from './src/screens/PrivacyScreen';
 import { TermsScreen } from './src/screens/TermsScreen';
-import { useHealthKit, HealthSource } from './src/hooks/useHealthKit';
+import { useHealthKitShared, HealthKitProvider, HealthSource } from './src/hooks/useHealthKit';
 import { useWhoopAuth, WhoopAuthProvider } from './src/hooks/useWhoopAuth';
-import { useSubscription } from './src/hooks/useSubscription';
+import { useWearableMetrics, WearableMetricsProvider } from './src/hooks/useWearableMetrics';
+import { useSubscription, SubscriptionProvider } from './src/hooks/useSubscription';
+import { DayClosureProvider } from './src/providers/DayClosureProvider';
+import { FoodLogProvider } from './src/providers/FoodLogProvider';
 import { useIAP } from './src/hooks/useIAP';
+import { initSentry, setSentryUser, clearSentryUser, captureError } from './src/lib/sentry';
+import { loadTelemetryConfig, startTelemetryRefresh, setTelemetryUserId } from './src/lib/telemetryConfig';
+import { ErrorBoundary } from './src/ui/ErrorBoundary';
+
+// Initialize Sentry as early as possible
+initSentry();
+
+// Load telemetry config (non-blocking — uses defaults if table doesn't exist)
+loadTelemetryConfig();
+startTelemetryRefresh();
 
 // ===== GLOBAL FONT FIX (iOS WebKit) =====
 // iOS Chrome/Safari no matchea @font-face sin font-weight explícito.
@@ -180,6 +194,7 @@ function ScreenResetPassword() {
   const [loading,  setLoading]    = useState(false);
   const [error,    setError]      = useState<string | null>(null);
   const [success,  setSuccess]    = useState(false);
+  const [showPass, setShowPass]   = useState(false);
 
   const handleReset = async () => {
     setError(null);
@@ -223,28 +238,38 @@ function ScreenResetPassword() {
 
                   <View style={auth.fieldWrap}>
                     <Text style={auth.fieldLabel}>NUEVA CONTRASEÑA</Text>
-                    <TextInput
-                      style={auth.input}
-                      value={password}
-                      onChangeText={setPassword}
-                      placeholder="Mínimo 6 caracteres"
-                      placeholderTextColor={Colors.t3}
-                      secureTextEntry
-                      keyboardAppearance="dark"
-                    />
+                    <View style={{ position: 'relative' }}>
+                      <TextInput
+                        style={auth.input}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="Mínimo 6 caracteres"
+                        placeholderTextColor={Colors.t3}
+                        secureTextEntry={!showPass}
+                        keyboardAppearance="dark"
+                      />
+                      <Pressable onPress={() => setShowPass(v => !v)} style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }} hitSlop={8}>
+                        <Text style={{ fontSize: 16, color: Colors.t2 }}>{showPass ? '◉' : '◎'}</Text>
+                      </Pressable>
+                    </View>
                   </View>
 
                   <View style={auth.fieldWrap}>
                     <Text style={auth.fieldLabel}>CONFIRMAR CONTRASEÑA</Text>
-                    <TextInput
-                      style={auth.input}
-                      value={confirm}
-                      onChangeText={setConfirm}
-                      placeholder="Repite la contraseña"
-                      placeholderTextColor={Colors.t3}
-                      secureTextEntry
-                      keyboardAppearance="dark"
-                    />
+                    <View style={{ position: 'relative' }}>
+                      <TextInput
+                        style={auth.input}
+                        value={confirm}
+                        onChangeText={setConfirm}
+                        placeholder="Repite la contraseña"
+                        placeholderTextColor={Colors.t3}
+                        secureTextEntry={!showPass}
+                        keyboardAppearance="dark"
+                      />
+                      <Pressable onPress={() => setShowPass(v => !v)} style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }} hitSlop={8}>
+                        <Text style={{ fontSize: 16, color: Colors.t2 }}>{showPass ? '◉' : '◎'}</Text>
+                      </Pressable>
+                    </View>
                   </View>
 
                   {error && <Text style={auth.error}>{error}</Text>}
@@ -284,11 +309,57 @@ function ScreenAuth() {
   const [password, setPassword] = useState('');
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState<string | null>(null);
+  const [showPass, setShowPass] = useState(false);
   const [success,  setSuccess]  = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [otpCode,  setOtpCode]  = useState('');
   const [otpError, setOtpError] = useState<string | null>(null);
   const [otpLoading, setOtpLoading] = useState(false);
+  const [otpFocused, setOtpFocused] = useState(false);
+  const otpAutoPastedRef = React.useRef(false);  // true after first successful auto-paste attempt
+  const otpRejectedClipRef = React.useRef('');   // last clipboard value that failed validation — don't retry
+  const otpWasAutoPasted = React.useRef(false);  // was the current otpCode value auto-pasted?
+
+  // Auto-paste from clipboard when screen appears or app returns to foreground
+  React.useEffect(() => {
+    if (!success) { otpAutoPastedRef.current = false; otpRejectedClipRef.current = ''; return; }
+
+    const tryAutoPaste = async () => {
+      if (otpAutoPastedRef.current) return;  // already auto-pasted this session
+      if (otpCode.length > 0) return;        // user already typed something
+      try {
+        const { getStringAsync } = await import('expo-clipboard');
+        const text = await getStringAsync();
+        const clean = text.replace(/[^0-9]/g, '').slice(0, 6);
+        if (clean.length !== 6) return;
+        if (clean === otpRejectedClipRef.current) return; // this exact value already failed
+        otpAutoPastedRef.current = true;
+        otpWasAutoPasted.current = true;
+        setOtpCode(clean);
+        setOtpError(null);
+        setOtpLoading(true);
+        supabase.auth.verifyOtp({ email: email.trim(), token: clean, type: 'signup' }).then(({ error: otpErr }) => {
+          setOtpLoading(false);
+          if (otpErr) {
+            otpRejectedClipRef.current = clean; // block this value from being retried
+            otpAutoPastedRef.current = false;   // allow a fresh auto-paste after resend
+            otpWasAutoPasted.current = false;
+            setOtpError('Código no válido. Puede ser un código anterior. Ingresa el último que recibiste.');
+            setOtpCode('');
+          } else {
+            trackEvent('email_verification_completed', 'auth');
+          }
+        });
+      } catch {}
+    };
+
+    tryAutoPaste();
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tryAutoPaste();
+    });
+    return () => sub.remove();
+  }, [success, email]);
 
   const handleSubmit = async () => {
     setError(null);
@@ -309,9 +380,14 @@ function ScreenAuth() {
         }
       }
     } else {
+      trackEvent('signup_started', 'auth');
       const err = await signUp(email.trim(), password);
       if (err) setError(err);
-      else setSuccess(true);
+      else {
+        trackEvent('signup_completed', 'auth');
+        trackEvent('email_verification_sent', 'auth');
+        setSuccess(true);
+      }
     }
     setLoading(false);
   };
@@ -334,10 +410,15 @@ function ScreenAuth() {
                     Enviamos un código de 6 dígitos a {email}
                   </Text>
                   <TextInput
-                    style={[auth.input, { textAlign: 'center', fontSize: 24, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 8, marginTop: 20 }]}
+                    style={[auth.input, { textAlign: 'center', fontSize: Platform.OS === 'android' ? 20 : 24, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: Platform.OS === 'android' ? 12 : 8, marginTop: 20, borderWidth: 2, borderColor: otpFocused ? Colors.brand : 'rgba(255,255,255,0.1)', backgroundColor: otpFocused ? 'rgba(226,35,26,0.04)' : '#14181F', paddingVertical: Platform.OS === 'android' ? 14 : 12, minHeight: Platform.OS === 'android' ? 56 : 50 }]}
                     value={otpCode}
+                    onFocus={() => setOtpFocused(true)}
+                    onBlur={() => setOtpFocused(false)}
+                    selectionColor={Colors.brand}
+                    cursorColor={Colors.brand}
                     onChangeText={(v) => {
                       const clean = v.replace(/[^0-9]/g, '').slice(0, 6);
+                      otpWasAutoPasted.current = false; // user is typing manually
                       setOtpCode(clean);
                       setOtpError(null);
                       // Auto-submit when 6 digits
@@ -348,6 +429,8 @@ function ScreenAuth() {
                           if (otpErr) {
                             setOtpError('Código incorrecto. Intenta de nuevo.');
                             setOtpCode('');
+                          } else {
+                            trackEvent('email_verification_completed', 'auth');
                           }
                           // Success: onAuthStateChange will fire and user will be logged in
                         });
@@ -356,11 +439,10 @@ function ScreenAuth() {
                     placeholder="— — — — — —"
                     placeholderTextColor={Colors.t3}
                     keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
-                    textContentType="oneTimeCode"
-                    autoComplete="one-time-code"
+                    textContentType={Platform.OS === 'ios' ? 'oneTimeCode' : undefined}
+                    autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
                     maxLength={6}
                     autoFocus
-                    selectTextOnFocus
                   />
                   {otpLoading && <ActivityIndicator color={Colors.brand} style={{ marginTop: 12 }} />}
                   {otpError && <Text style={[auth.error, { marginTop: 12 }]}>{otpError}</Text>}
@@ -369,13 +451,19 @@ function ScreenAuth() {
                     await supabase.auth.resend({ type: 'signup', email: email.trim() });
                     setOtpLoading(false);
                     setResetSent(true);
+                    // Reset auto-paste so it fires again with the new code
+                    otpAutoPastedRef.current = false;
+                    otpRejectedClipRef.current = '';
+                    otpWasAutoPasted.current = false;
+                    setOtpCode('');
+                    setOtpError(null);
                   }} style={{ marginTop: 20 }}>
                     <Text style={{ fontSize: 13, color: Colors.brand, textAlign: 'center' }}>
                       {resetSent ? '✓ Código reenviado' : '¿No llegó? Reenviar código'}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => { setSuccess(false); setMode('login'); setResetSent(false); setOtpCode(''); setOtpError(null); }} style={{ marginTop: 12 }}>
-                    <Text style={{ fontSize: 13, color: Colors.t2, textAlign: 'center' }}>← Volver</Text>
+                    <Text style={{ fontSize: 13, color: Colors.t2, textAlign: 'center' }}>‹</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -414,15 +502,20 @@ function ScreenAuth() {
 
                   <View style={auth.fieldWrap}>
                     <Text style={auth.fieldLabel}>CONTRASEÑA</Text>
-                    <TextInput
-                      style={auth.input}
-                      value={password}
-                      onChangeText={setPassword}
-                      placeholder="Mínimo 6 caracteres"
-                      placeholderTextColor={Colors.t3}
-                      secureTextEntry
-                      keyboardAppearance="dark"
-                    />
+                    <View style={{ position: 'relative' }}>
+                      <TextInput
+                        style={auth.input}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="Mínimo 6 caracteres"
+                        placeholderTextColor={Colors.t3}
+                        secureTextEntry={!showPass}
+                        keyboardAppearance="dark"
+                      />
+                      <Pressable onPress={() => setShowPass(v => !v)} style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }} hitSlop={8}>
+                        <Text style={{ fontSize: 16, color: Colors.t2 }}>{showPass ? '◉' : '◎'}</Text>
+                      </Pressable>
+                    </View>
                   </View>
 
                   {error && <Text style={auth.error}>{error}</Text>}
@@ -468,8 +561,8 @@ function ScreenAuth() {
 
 // ===== APP PRINCIPAL =====
 function AppInner() {
-  const { user, loading: authLoading, recoveryMode, signOut } = useAuth();
-  const { onboarded, profile, completeOnboarding } = useAppStorage();
+  const { user, loading: authLoading, recoveryMode, signOut, locked, setLocked } = useAuth();
+  const { onboarded, profile, completeOnboarding, saveProfile } = useAppStorage();
   const [activeTab,     setActiveTab]    = useState<Tab>('hoy');
   const [configOpen,    setConfigOpen]   = useState(false);
   const [reconectando, setReconectando] = useState(false);
@@ -482,6 +575,16 @@ function AppInner() {
   }, [profile?.isNutri, profile?.wearableModel]);
   const [searchOpen,    setSearchOpen]   = useState(false);
   const [showPaywall,  setShowPaywall]  = useState(false);
+  const [showIAPDiag,  setShowIAPDiag]  = useState(false);
+  const [diagTaps, setDiagTaps] = useState(0);
+  const [purchasingId, setPurchasingId] = useState<string | null>(null);
+  const [pendingOnboarding, setPendingOnboarding] = React.useState<null | { name: string; weight: string; height: string; age: string; goal: any; protGoal: string; wearableModel?: string; isNutri?: boolean; specialties?: string[] }>(null);
+  const [healthCompletedOk, setHealthCompletedOk] = React.useState(false);
+  const [healthFlowDone, setHealthFlowDone] = React.useState(false);
+  const [redeemCode, setRedeemCode] = useState('');
+  const [redeemLoading, setRedeemLoading] = useState(false);
+  const [redeemError, setRedeemError] = useState('');
+  const [redeemSuccess, setRedeemSuccess] = useState(false);
   const registrarRef = React.useRef<{ addFn: any; histFn: any; foods: any[] } | null>(null);
   const [progresoSection, setProgresoSection] = useState<'calorias' | 'proteina' | null>(null);
 
@@ -489,50 +592,117 @@ function AppInner() {
   const [legalScreen, setLegalScreen] = useState<'none' | 'privacy' | 'terms'>('none');
 
   // Apple Health flow state
-  type HealthFlowStep = 'none' | 'source' | 'pre-permission' | 'syncing' | 'connected' | 'partial' | 'denied' | 'settings';
+  type HealthFlowStep = 'none' | 'source' | 'pre-permission' | 'syncing' | 'connected' | 'partial' | 'denied' | 'settings' | 'no-device';
   const [healthStep, setHealthStep] = useState<HealthFlowStep>('none');
   const [selectedBrand, setSelectedBrand] = useState<string>('');
-  const healthKit = useHealthKit();
-  const { status: appWhoopStatus, connect: whoopConnectFn } = useWhoopAuth();
-  const { isActive: subIsActive, sub, checkout } = useSubscription();
-  const userIAP = useIAP('user');
+  const healthKit = useHealthKitShared();
+  const { status: appWhoopStatus, connect: whoopConnectFn, disconnect: whoopDisconnectFn } = useWhoopAuth();
+  const { isActive: subIsActive, sub, checkout, refresh: subRefresh } = useSubscription();
+  const userIAP = useIAP('user', () => {
+    // After successful IAP purchase: refresh subscription state, then close paywall
+    subRefresh().then(() => setShowPaywall(false));
+  });
 
-  // Auto-set source based on Whoop connection
+  // Auto-set source based on Whoop connection + update profile wearableModel
   React.useEffect(() => {
     if (appWhoopStatus === 'connected' && healthKit.source !== 'whoop') {
       healthKit.setSource('whoop');
+      healthKit.setBrand('Whoop');
     }
-  }, [appWhoopStatus]);
+    // Update profile.wearableModel if not set (nutri connecting from Config, or missed during onboarding)
+    if (appWhoopStatus === 'connected' && profile && !profile.wearableModel) {
+      const updated = { ...profile, wearableModel: 'Whoop' };
+      saveProfile(updated);
+    }
+  }, [appWhoopStatus, profile?.wearableModel]);
 
-  // Auto-login from auth_token URL param (Android paywall → web)
+  // Derive source from profile.wearableModel when tokens haven't been detected yet
+  // (covers the case where useWhoopAuth polling times out before useAppStorage restores tokens)
+  React.useEffect(() => {
+    if (__DEV__) console.log(`[source-derive] effect fired: healthKit.source=${healthKit.source}, profile?.wearableModel=${profile?.wearableModel}`);
+    if (healthKit.source) return; // Already resolved
+    if (!profile?.wearableModel) return;
+    const model = profile.wearableModel.toLowerCase();
+    if (__DEV__) console.log(`[source-derive] model=${model}, will set source`);
+    if (model.includes('whoop')) {
+      healthKit.setSource('whoop');
+      healthKit.setBrand('Whoop');
+    } else if (Platform.OS === 'android') {
+      // Android: all non-Whoop wearables route through Health Connect
+      healthKit.setSource('health_connect');
+      healthKit.setBrand(profile.wearableModel);
+    } else {
+      // iOS/web: non-Whoop wearables route through Apple Health
+      healthKit.setSource('apple');
+      healthKit.setBrand(profile.wearableModel);
+    }
+  }, [healthKit.source, profile?.wearableModel]);
+
+  // Magic link session: Supabase handles the token exchange via hash fragment
+  // automatically through onAuthStateChange (SIGNED_IN event).
+  // No manual processing needed — the redirect from /auth/v1/verify lands here with
+  // #access_token=...&refresh_token=... which supabase-js picks up automatically.
   const [emailConfirmed, setEmailConfirmed] = useState(_wasEmailConfirm);
   const [linkExpired, setLinkExpired] = useState(_wasLinkExpired);
   React.useEffect(() => {
     if (Platform.OS !== 'web') return;
+    // Clean up any stale query params (legacy auth_token if someone bookmarked old link)
     const params = new URLSearchParams(window.location.search);
-    const authToken = params.get('auth_token');
-    if (authToken) {
-      window.history.replaceState(null, '', window.location.pathname);
-      supabase.auth.getUser(authToken).then(({ data }) => {
-        if (data?.user) {
-          const sessionData = { access_token: authToken, refresh_token: '', token_type: 'bearer', expires_in: 3600, user: data.user };
-          supabase.auth.setSession({ access_token: authToken, refresh_token: '' }).catch(() => {});
-        }
+    if (params.has('auth_token')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      captureError('Legacy auth_token param detected — this flow is removed', {
+        level: 'info', tags: { source: 'web_auth', flow: 'auth' },
       });
     }
   }, []);
+
+  // Complete pending onboarding when health flow finishes successfully
+  // DON'T call completeOnboarding yet — return to ScreenOnboarding at 'profile' step
+  // so user fills name/weight/height/age first
+  React.useEffect(() => {
+    if (healthStep === 'none' && healthCompletedOk && pendingOnboarding && !onboarded) {
+      // Health flow succeeded — user needs to fill profile now
+      setHealthCompletedOk(false);
+      setHealthFlowDone(true);
+    }
+    // Already onboarded user reconnecting from Config — update wearableModel
+    if (healthStep === 'none' && healthCompletedOk && onboarded && profile) {
+      setHealthCompletedOk(false);
+      if (!profile.wearableModel || profile.wearableModel === '') {
+        const brandName = healthKit.brand || 'Apple Salud';
+        const updated = { ...profile, wearableModel: brandName };
+        saveProfile(updated);
+      }
+      setConfigOpen(true);
+    }
+  }, [healthStep, healthCompletedOk, pendingOnboarding, onboarded]);
 
   // Reset navegación al cambiar usuario
   React.useEffect(() => {
     setConfigOpen(false);
     setActiveTab('hoy');
   }, [user]);
-
-  // Analytics: identify + screen tracking
   React.useEffect(() => {
-    if (user) identifyUser(user.id);
-    else resetAnalytics();
+    if (user) { identifyUser(user.id); setTelemetryUserId(user.id); }
+    else { resetAnalytics(); setTelemetryUserId(null); }
   }, [user]);
+  // Track app_opened: cold start on first mount, warm on background→active
+  React.useEffect(() => {
+    if (!user) return;
+    const isCold = markColdStartTracked();
+    trackAppOpened(isCold);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') trackAppOpened(false);
+    });
+    return () => sub.remove();
+  }, [user]);
+  React.useEffect(() => {
+    if (user && profile) {
+      setSentryUser(user.id, !!profile.isNutri, healthKit.source);
+    } else if (!user) {
+      clearSentryUser();
+    }
+  }, [user, profile, healthKit.source]);
   React.useEffect(() => { trackScreen(activeTab); }, [activeTab]);
 
   // Android back button handler
@@ -605,6 +775,19 @@ function AppInner() {
   // Recovery mode — mostrar formulario de nueva contraseña
   if (recoveryMode) return <ScreenResetPassword />;
 
+  // Biometric lock screen
+  if (locked && user) {
+    return (
+      <View style={s.outer}>
+        <View style={s.phone}>
+          <SafeAreaView style={s.safe}>
+            <LockScreen onUnlock={() => setLocked(false)} onSignOut={signOut} />
+          </SafeAreaView>
+        </View>
+      </View>
+    );
+  }
+
   // Sin sesión → Login/Registro
   if (!user) {
     return <ScreenAuth />;
@@ -629,19 +812,52 @@ function AppInner() {
       switch (healthStep) {
         case 'source':
           return (
-            <SourcePickerScreen onBack={() => { setHealthStep('none'); setConfigOpen(true); }} onSelect={async (src, label) => {
-              healthKit.setSource(src);
-              if (src === 'apple') {
+            <SourcePickerScreen
+              onBack={() => {
+                // If still in onboarding flow, go back to wearable step in onboarding
+                if (!onboarded || pendingOnboarding) {
+                  setHealthStep('none');
+                } else {
+                  setHealthStep('none'); setConfigOpen(true);
+                }
+              }}
+              extraFooter={pendingOnboarding ? (
+                <Pressable style={{ alignItems: 'center', paddingVertical: 14 }} onPress={() => {
+                  // Skip wearable — continue to profile step
+                  if (pendingOnboarding) {
+                    setPendingOnboarding({ ...pendingOnboarding, wearableModel: '' });
+                  }
+                  setHealthFlowDone(true);
+                  setHealthStep('none');
+                }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2' }}>Continuar sin wearable</Text>
+                </Pressable>
+              ) : undefined}
+              onDisconnect={(onboarded && (healthKit.source || appWhoopStatus === 'connected')) ? () => {
+                // Disconnect current wearable
+                healthKit.setSource(null);
+                healthKit.setBrand(null);
+                whoopDisconnectFn(); // Clear Whoop tokens
+                if (profile?.wearableModel) {
+                  saveProfile({ ...profile, wearableModel: '' });
+                }
+                setHealthStep('none');
+                setConfigOpen(true);
+              } : undefined}
+              onSelect={async (src, label) => {
+              // DON'T set source/brand yet — only after permissions are granted
+              if (src === 'apple' || src === 'health_connect') {
                 setSelectedBrand(label || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud'));
                 setHealthStep('pre-permission');
               } else {
+                // Whoop: source/brand will be set when OAuth completes (appWhoopStatus effect)
                 whoopConnectFn(); setHealthStep('none');
               }
             }} />
           );
         case 'pre-permission':
           return (
-            <HealthPrePermissionScreen brand={selectedBrand} onAllow={async () => {
+            <HealthPrePermissionScreen brand={selectedBrand} onBack={() => setHealthStep('source')} onAllow={async () => {
               setHealthStep('syncing');
               if (Platform.OS === 'android') {
                 // Android: Health Connect permissions
@@ -649,8 +865,11 @@ function AppInner() {
                   const { initHealthConnect, requestHealthConnectPermissions } = require('./src/services/healthConnectService');
                   await initHealthConnect();
                   const granted = await requestHealthConnectPermissions();
+                  if (granted) { trackEvent('wearable_connect_completed', undefined, { provider: 'health_connect' }); }
+                  else { trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'permission_denied' }); }
                   setHealthStep(granted ? 'connected' : 'denied');
                 } catch {
+                  trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'init_error' });
                   setHealthStep('denied');
                 }
               } else {
@@ -658,11 +877,14 @@ function AppInner() {
                 const result = await healthKit.requestPerms();
                 if (result === 'granted_all') {
                   await healthKit.startSync();
+                  trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health' });
                   setHealthStep('connected');
                 } else if (result === 'granted_some') {
                   await healthKit.startSync();
+                  trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health', partial: true });
                   setHealthStep('partial');
                 } else {
+                  trackEvent('wearable_connect_failed', undefined, { provider: 'apple_health', reason: 'permission_denied' });
                   setHealthStep('denied');
                 }
               }
@@ -671,27 +893,51 @@ function AppInner() {
         case 'syncing':
           return <HealthSyncingScreen syncProgress={healthKit.syncProgress} />;
         case 'connected':
-          return <HealthConnectedScreen onContinue={() => setHealthStep('none')} />;
+          return <HealthConnectedScreen onContinue={() => { healthKit.setSource(Platform.OS === 'android' ? 'health_connect' : 'apple'); healthKit.setBrand(selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud')); setHealthCompletedOk(true); setHealthStep('none'); }} />;
         case 'partial':
           return (
             <HealthPartialScreen
               perms={healthKit.perms}
               activeCount={healthKit.activeCount}
               onOpenSettings={() => healthKit.openHealthSettings()}
-              onContinue={() => setHealthStep('none')}
+              onChangeWearable={() => setHealthStep('source')}
+              onContinue={() => { healthKit.setSource(Platform.OS === 'android' ? 'health_connect' : 'apple'); healthKit.setBrand(selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud')); setHealthCompletedOk(true); setHealthStep('none'); }}
+              onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
             />
           );
         case 'denied':
           return (
             <HealthDeniedScreen
+              onBack={() => setHealthStep('pre-permission')}
               onOpenSettings={() => healthKit.openHealthSettings()}
               onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
+              onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
               onRetry={async () => {
                 setHealthStep('syncing');
                 const result = await healthKit.requestPerms();
                 if (result === 'granted_all') { await healthKit.startSync(); setHealthStep('connected'); }
                 else if (result === 'granted_some') { await healthKit.startSync(); setHealthStep('partial'); }
                 else setHealthStep('denied');
+              }}
+            />
+          );
+        case 'no-device':
+          return (
+            <HealthDeniedScreen
+              noDevice
+              onBack={() => setHealthStep('pre-permission')}
+              onOpenSettings={() => healthKit.openHealthSettings()}
+              onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
+              onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
+              onRetry={async () => {
+                setHealthStep('syncing');
+                await healthKit.startSync();
+                const hasData = healthKit.perms && (
+                  healthKit.perms.active === 'active' ||
+                  healthKit.perms.basal === 'active' ||
+                  healthKit.perms.sleep === 'active'
+                );
+                setHealthStep(hasData ? 'none' : 'no-device');
               }}
             />
           );
@@ -740,13 +986,25 @@ function AppInner() {
         <View style={s.phone}>
           <SafeAreaView style={s.safe}>
             <ScreenOnboarding
-              onComplete={(name, weight, height, age, goal, protKg, wearableModel, isNutri, specialties) => {
+              initialStep={healthFlowDone ? (pendingOnboarding?.isNutri && !pendingOnboarding?.wearableModel ? 'nutri-name' : 'profile') : (pendingOnboarding ? 'wearable' : undefined)}
+              initialIsNutri={pendingOnboarding?.isNutri}
+              onLinked={() => subRefresh()}
+              onComplete={(name, weight, height, age, goal, protGoal, wearableModel, isNutri, specialties) => {
                 const cid    = Platform.OS === 'web' ? localStorage.getItem('whoop_client_id')     ?? '' : '';
                 const cs     = Platform.OS === 'web' ? localStorage.getItem('whoop_client_secret') ?? '' : '';
                 const tokens = Platform.OS === 'web' ? localStorage.getItem('whoop_tokens')        ?? '' : '';
-                completeOnboarding({ name, weight, height, age, goal, protKg, wearableModel }, cid, cs, tokens, isNutri, specialties);
+                completeOnboarding({ name, weight, height, age, goal, protGoal, wearableModel: wearableModel || pendingOnboarding?.wearableModel || '' }, cid, cs, tokens, isNutri, specialties);
+                setPendingOnboarding(null);
+                setHealthFlowDone(false);
+                setConfigOpen(false);
               }}
-              onSelectApple={() => setHealthStep('pre-permission')}
+              onSelectApple={(name, weight, height, age, goal, protGoal, isNutri, specialties, brand) => {
+                const brandLabel = brand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud');
+                setPendingOnboarding({ name, weight, height, age, goal, protGoal, wearableModel: brandLabel, isNutri, specialties });
+                setSelectedBrand(brandLabel);
+                setHealthStep('pre-permission');
+              }}
+              onSignOut={signOut}
             />
           </SafeAreaView>
         </View>
@@ -767,7 +1025,7 @@ function AppInner() {
                 const cs     = Platform.OS === 'web' ? localStorage.getItem('whoop_client_secret') ?? '' : '';
                 const tokens = Platform.OS === 'web' ? localStorage.getItem('whoop_tokens')        ?? '' : '';
                 // Usar el perfil existente, solo actualizar tokens Whoop
-                const p = profile ?? { weight: '75', height: '175', age: '30', goal: 'deficit' as const, protKg: '2' };
+                const p = profile ?? { weight: '75', height: '175', age: '30', goal: 'deficit' as const, protGoal: '150' };
                 completeOnboarding(p, cid, cs, tokens);
                 setReconectando(false);
               }}
@@ -780,34 +1038,55 @@ function AppInner() {
     );
   }
 
+  // Nutri checkout — when nutri manually opens paywall from config
+  if (showPaywall && profile?.isNutri && subIsActive) {
+    return (
+      <View style={s.outer}>
+        <View style={s.phone}>
+          <SafeAreaView style={s.safe}>
+            <NutriScreen onOpenConfig={() => { setShowPaywall(false); setConfigOpen(true); }} onLogout={signOut} initialScreen="checkout" onCloseCheckout={() => setShowPaywall(false)} />
+          </SafeAreaView>
+        </View>
+      </View>
+    );
+  }
+
   // Paywall — trial expirado o suscripción pausada/cancelada o manual trigger
   if ((!subIsActive || showPaywall) && onboarded) {
     // When manually triggered during active trial, show different title and allow dismiss
     const isManualPreview = showPaywall && subIsActive;
-    const isPaused = !isManualPreview && sub.status === 'expired' && sub.expiresAt !== null;
-    const title = isManualPreview ? 'Elige tu plan' : isPaused ? 'Tu suscripción está pausada' : 'Tu trial terminó';
+    const isNutriUnlinked = !isManualPreview && (sub.source === 'nutri' || sub.source === 'nutri_unlinked') && sub.status === 'expired';
+    const hadPaidPlan = !isManualPreview && !isNutriUnlinked && sub.status === 'expired' && sub.expiresAt !== null;
+    const title = isManualPreview ? 'Elige tu plan'
+      : isNutriUnlinked ? 'Tu nutricionista te desvinculó'
+      : hadPaidPlan ? 'Suscripción vencida'
+      : 'Tu trial terminó';
     const message = isManualPreview
       ? 'Tu trial sigue activo. Revisa los planes disponibles para cuando termine.'
-      : isPaused
-        ? 'Hubo un problema con tu método de pago. Actualiza tu suscripción para seguir usando Crescen.'
-        : Platform.OS === 'web'
-          ? 'Para seguir usando Crescen, elige tu plan. Toda tu data se mantiene intacta.'
-          : 'Para seguir usando Crescen, activa tu plan desde crescen.app. Toda tu data se mantiene intacta.';
+      : isNutriUnlinked
+        ? 'Para seguir usando Crescen, elige tu plan. Tu data se mantiene intacta.'
+      : hadPaidPlan
+        ? 'Tu suscripción expiró. Renueva tu plan para seguir usando Crescen.'
+        : 'Para seguir usando Crescen, elige tu plan. Toda tu data se mantiene intacta.';
 
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={[s.safe, { justifyContent: 'center', alignItems: 'center', padding: 28 }]}>  
+          <SafeAreaView style={[s.safe]}>
             <StatusBar barStyle="light-content" backgroundColor={colors.bgScreen} />
+            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+            <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, paddingVertical: 28 }} keyboardShouldPersistTaps="handled">
             {isManualPreview && (
               <Pressable style={{ position: 'absolute', top: 50, right: 20, zIndex: 10, padding: 8 }} onPress={() => setShowPaywall(false)}>
                 <Text style={{ fontSize: 16, color: colors.textMuted, fontFamily: 'Inter' }}>✕ Cerrar</Text>
               </Pressable>
             )}
-            <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: isPaused ? 'rgba(245,165,36,0.12)' : isManualPreview ? 'rgba(62,120,214,0.12)' : 'rgba(226,35,26,0.12)', borderWidth: 1, borderColor: isPaused ? 'rgba(245,165,36,0.3)' : isManualPreview ? 'rgba(62,120,214,0.3)' : 'rgba(226,35,26,0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
-              <Text style={{ fontSize: 36 }}>{isPaused ? '⚠' : isManualPreview ? '📋' : '⏱'}</Text>
+            <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: hadPaidPlan ? 'rgba(245,165,36,0.12)' : isManualPreview ? 'rgba(62,120,214,0.12)' : 'rgba(226,35,26,0.12)', borderWidth: 1, borderColor: hadPaidPlan ? 'rgba(245,165,36,0.3)' : isManualPreview ? 'rgba(62,120,214,0.3)' : 'rgba(226,35,26,0.3)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
+              <Text style={{ fontSize: 36 }}>{hadPaidPlan ? '⚠' : isManualPreview ? '📋' : '⏱'}</Text>
             </View>
-            <Text style={{ fontSize: 24, fontWeight: '800', color: colors.textPrimary, textAlign: 'center', marginBottom: 10, fontFamily: 'Inter' }}>{title}</Text>
+            <Pressable onPress={() => { setDiagTaps(t => { const n = t + 1; if (n >= 5) { setShowIAPDiag(v => !v); return 0; } return n; }); }}>
+              <Text style={{ fontSize: 24, fontWeight: '800', color: colors.textPrimary, textAlign: 'center', marginBottom: 10, fontFamily: 'Inter' }}>{title}</Text>
+            </Pressable>
             <Text style={{ fontSize: 15, color: colors.textMuted, textAlign: 'center', lineHeight: 22, marginBottom: 28, fontFamily: 'Inter' }}>
               {message}
             </Text>
@@ -847,66 +1126,59 @@ function AppInner() {
                   </Pressable>
                 </View>
               </>
-            ) : Platform.OS === 'ios' && userIAP.available ? (
-              /* iOS: Plan cards with IAP + MercadoPago link-out */
+            ) : Platform.OS === 'ios' ? (
+              /* iOS: Plan cards with IAP */
               <>
-                {/* Plan Pro */}
-                <View style={{ width: '100%', backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 18, padding: 18, marginBottom: 12 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <View>
-                      <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>Pro</Text>
-                      <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, fontFamily: 'Inter' }}>Sin coach IA</Text>
-                    </View>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>
-                      {userIAP.products.find(p => p.productId === 'crescen_pro_monthly')?.localizedPrice || '$5.990'}
-                      <Text style={{ fontSize: 11, color: colors.textMuted }}>/mes</Text>
-                    </Text>
-                  </View>
-                  <Pressable
-                    style={[{ height: 44, backgroundColor: '#E2231A', borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, userIAP.products.length === 0 && { opacity: 0.5 }]}
-                    onPress={() => userIAP.purchase('crescen_pro_monthly')}
-                    disabled={userIAP.purchasing || userIAP.products.length === 0}
-                  >
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>Suscribirse a Pro</Text>
-                  </Pressable>
-                </View>
-                {/* Plan Pro + Coach */}
-                <View style={{ width: '100%', backgroundColor: 'rgba(226,35,26,0.08)', borderWidth: 1.5, borderColor: 'rgba(226,35,26,0.5)', borderRadius: 18, padding: 18, marginBottom: 16 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <View>
-                      <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>Pro + Coach</Text>
-                      <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, fontFamily: 'Inter' }}>Con IA integrada</Text>
-                    </View>
-                    <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>
-                      {userIAP.products.find(p => p.productId === 'crescen_pro_coach_monthly')?.localizedPrice || '$9.990'}
-                      <Text style={{ fontSize: 11, color: colors.textMuted }}>/mes</Text>
-                    </Text>
-                  </View>
-                  <Pressable
-                    style={[{ height: 44, backgroundColor: '#E2231A', borderRadius: 15, alignItems: 'center', justifyContent: 'center', shadowColor: '#E2231A', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, userIAP.products.length === 0 && { opacity: 0.5 }]}
-                    onPress={() => userIAP.purchase('crescen_pro_coach_monthly')}
-                    disabled={userIAP.purchasing || userIAP.products.length === 0}
-                  >
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>Suscribirse a Pro + Coach</Text>
-                  </Pressable>
-                </View>
-                {/* MercadoPago link-out alternative */}
-                <Pressable
-                  style={{ width: '100%', height: 48, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}
-                  onPress={async () => {
-                    try {
-                      const { data: { session } } = await supabase.auth.getSession();
-                      const token = session?.access_token || '';
-                      Linking.openURL(token ? `https://crescen.app/app?auth_token=${token}` : 'https://crescen.app/app');
-                    } catch { Linking.openURL('https://crescen.app/app'); }
-                  }}
-                >
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textPrimary, fontFamily: 'Inter' }}>Pagar en el navegador</Text>
-                </Pressable>
-                <Text style={{ fontSize: 11, color: colors.textFaint, textAlign: 'center', lineHeight: 15, fontFamily: 'Inter' }}>
-                  La suscripción se renueva automáticamente. Puedes cancelar en cualquier momento.
+                {userIAP.loading ? (
+                  <ActivityIndicator color={colors.brand} style={{ marginVertical: 20 }} />
+                ) : userIAP.products.length === 0 ? (
+                  <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', marginVertical: 20, fontFamily: 'Inter' }}>No se pudieron cargar los planes. Intenta de nuevo más tarde.</Text>
+                ) : (
+                  <>
+                    {userIAP.products.map(product => (
+                      <View key={product.productId} style={{ width: '100%', backgroundColor: product.productId === 'crescen_pro_coach_monthly' ? 'rgba(226,35,26,0.08)' : colors.bgCard, borderWidth: product.productId === 'crescen_pro_coach_monthly' ? 1.5 : 1, borderColor: product.productId === 'crescen_pro_coach_monthly' ? 'rgba(226,35,26,0.5)' : colors.borderStrong, borderRadius: 18, padding: 18, marginBottom: 12 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                          <View>
+                            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>{product.productId === 'crescen_pro_monthly' ? 'Pro' : 'Pro + Coach'}</Text>
+                            <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2, fontFamily: 'Inter' }}>Suscripción mensual · {product.productId === 'crescen_pro_monthly' ? 'Sin coach IA' : 'Con IA integrada'}</Text>
+                          </View>
+                          <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>
+                            {product.localizedPrice}<Text style={{ fontSize: 11, color: colors.textMuted }}>/mes</Text>
+                          </Text>
+                        </View>
+                        <Pressable
+                          style={[{ height: 44, backgroundColor: '#E2231A', borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, (userIAP.purchasing && purchasingId !== product.productId) && { opacity: 0.3 }, (userIAP.purchasing && purchasingId === product.productId) && { opacity: 0.7 }]}
+                          onPress={() => { setPurchasingId(product.productId); userIAP.purchase(product.productId); }}
+                          disabled={userIAP.purchasing}
+                        >
+                          <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>{userIAP.purchasing && purchasingId === product.productId ? 'Procesando...' : `Suscribirse a ${product.productId === 'crescen_pro_monthly' ? 'Pro' : 'Pro + Coach'}`}</Text>
+                        </Pressable>
+                      </View>
+                    ))}
+                  </>
+                )}
+                {/* Auto-renew + legal disclosure — required by Apple Guideline 3.1.2(c) */}
+                <Text style={{ fontSize: 11, color: colors.textFaint, textAlign: 'center', lineHeight: 16, fontFamily: 'Inter', marginTop: 4 }}>
+                  El pago se cargará a tu cuenta de Apple ID al confirmar la compra. La suscripción se renueva automáticamente por el mismo período y precio, salvo que se cancele al menos 24 horas antes del fin del período actual. Puedes gestionar o cancelar en los Ajustes de tu Apple ID.
                 </Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 8 }}>
+                  <Pressable onPress={() => Linking.openURL('https://crescen.app/terminos.html')}>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, textDecorationLine: 'underline', fontFamily: 'Inter' }}>Términos de uso</Text>
+                  </Pressable>
+                  <Pressable onPress={() => Linking.openURL('https://crescen.app/privacidad.html')}>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, textDecorationLine: 'underline', fontFamily: 'Inter' }}>Política de privacidad</Text>
+                  </Pressable>
+                </View>
                 {userIAP.error && <Text style={{ fontSize: 12, color: colors.brand, textAlign: 'center', marginTop: 8 }}>{userIAP.error}</Text>}
+                {/* ON-SCREEN DIAGNOSTIC — tap title 5 times to toggle */}
+                {showIAPDiag && userIAP.diagnostic && (
+                  <View style={{ width: '100%', backgroundColor: 'rgba(62,120,214,0.08)', borderWidth: 1, borderColor: 'rgba(62,120,214,0.3)', borderRadius: 12, padding: 12, marginTop: 12 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#3E78D6', marginBottom: 6, fontFamily: 'JetBrains Mono' }}>DIAGNÓSTICO IAP (build 45)</Text>
+                    <Text style={{ fontSize: 10, color: colors.textSecondary, fontFamily: 'JetBrains Mono', lineHeight: 16 }}>
+                      {`Productos: ${userIAP.diagnostic.productsFound}\n${userIAP.diagnostic.productDetails || '(vacío)'}\n\nFlujo compra: ${userIAP.diagnostic.purchaseFlow || '(sin actividad)'}\n\nError: ${userIAP.diagnostic.error || 'ninguno'}`}
+                    </Text>
+                  </View>
+                )}
               </>
             ) : (
               /* Android: solo link a web (Google Play policy) */
@@ -917,11 +1189,28 @@ function AppInner() {
                     const { data: { session } } = await supabase.auth.getSession();
                     const token = session?.access_token || '';
                     if (token) {
-                      Linking.openURL(`https://crescen.app/app?auth_token=${token}`);
+                      // Request a one-time magic link from the edge function
+                      const res = await fetch(`${SUPABASE_URL}/functions/v1/create-web-session`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                      });
+                      const data = await res.json();
+                      if (data?.url) {
+                        Linking.openURL(data.url);
+                      } else {
+                        // Fallback: open without session (user will need to login)
+                        captureError('create-web-session failed: ' + (data?.error || 'no url'), {
+                          level: 'warning', tags: { source: 'paywall_android' },
+                        });
+                        Linking.openURL('https://crescen.app/app');
+                      }
                     } else {
                       Linking.openURL('https://crescen.app/app');
                     }
-                  } catch {
+                  } catch (e) {
+                    captureError(e instanceof Error ? e : new Error(String(e)), {
+                      level: 'warning', tags: { source: 'paywall_android' },
+                    });
                     Linking.openURL('https://crescen.app/app');
                   }
                 }}
@@ -931,12 +1220,70 @@ function AppInner() {
               </TouchableOpacity>
             )}
 
+            {/* Vincular con nutricionista — inline compact */}
+            {isNutriUnlinked && (
+              <View style={{ marginTop: 16, width: '100%' }}>
+                <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', marginBottom: 8, fontFamily: 'Inter' }}>¿Tienes un código de nutricionista?</Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TextInput
+                    style={{ flex: 1, height: 44, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 13, paddingHorizontal: 14, fontSize: 16, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textPrimary, textAlign: 'center', letterSpacing: 3 }}
+                    placeholder="CÓDIGO"
+                    placeholderTextColor={colors.textFaint}
+                    maxLength={6}
+                    autoCapitalize="characters"
+                    value={redeemCode}
+                    onChangeText={setRedeemCode}
+                  />
+                  <Pressable
+                    style={[{ height: 44, paddingHorizontal: 18, backgroundColor: '#E2231A', borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, (redeemCode.length !== 6 || redeemLoading) && { opacity: 0.5 }]}
+                    onPress={async () => {
+                      if (redeemCode.length !== 6) return;
+                      setRedeemLoading(true); setRedeemError(''); setRedeemSuccess(false);
+                      try {
+                        const session = (await supabase.auth.getSession()).data.session;
+                        const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
+                          body: JSON.stringify({ action: 'redeem', code: redeemCode }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.ok) {
+                          setRedeemSuccess(true);
+                          subRefresh(); // Refresh subscription state so isNutriPatient updates
+                          // Alert user if they need to cancel Apple subscription manually
+                          if (data.apple_needs_cancel && Platform.OS === 'ios') {
+                            setTimeout(() => {
+                              Alert.alert(
+                                'Cancela tu suscripción Apple',
+                                'Tu nutricionista cubre tu plan. Para evitar doble cobro, cancela tu suscripción en Ajustes > Apple ID > Suscripciones.',
+                                [{ text: 'Entendido' }]
+                              );
+                            }, 500);
+                          }
+                          if (Platform.OS === 'web') { setTimeout(() => window.location.reload(), 1500); }
+                        }
+                        else { setRedeemError(data.error || 'Error al vincular'); }
+                      } catch { setRedeemError('Error de conexión'); }
+                      setRedeemLoading(false);
+                    }}
+                    disabled={redeemCode.length !== 6 || redeemLoading}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>{redeemLoading ? '...' : 'Vincular'}</Text>
+                  </Pressable>
+                </View>
+                {redeemError ? <Text style={{ fontSize: 11, color: colors.brand, marginTop: 4, textAlign: 'center', fontFamily: 'Inter' }}>{redeemError}</Text> : null}
+                {redeemSuccess ? <Text style={{ fontSize: 11, color: colors.ok, marginTop: 4, textAlign: 'center', fontFamily: 'Inter' }}>✓ Vinculado</Text> : null}
+              </View>
+            )}
+
             {/* Cerrar sesión — escape hatch para usuarios bloqueados en paywall */}
             {!isManualPreview && (
               <Pressable style={{ marginTop: 20 }} onPress={signOut}>
                 <Text style={{ fontSize: 14, fontWeight: '500', color: colors.textMuted, fontFamily: 'Inter' }}>Cerrar sesión</Text>
               </Pressable>
             )}
+            </ScrollView>
+            </KeyboardAvoidingView>
           </SafeAreaView>
         </View>
       </View>
@@ -949,8 +1296,8 @@ function AppInner() {
       <View style={s.outer}>
         <View style={s.phone}>
           <SafeAreaView style={s.safe}>
-            {legalScreen === 'privacy' && <PrivacyScreen onBack={() => { setLegalScreen('none'); setConfigOpen(true); }} />}
-            {legalScreen === 'terms' && <TermsScreen onBack={() => { setLegalScreen('none'); setConfigOpen(true); }} />}
+            {legalScreen === 'privacy' && <PrivacyScreen onBack={() => { setLegalScreen('none'); setConfigOpen(true); }} isNutri={profile?.isNutri} />}
+            {legalScreen === 'terms' && <TermsScreen onBack={() => { setLegalScreen('none'); setConfigOpen(true); }} isNutri={profile?.isNutri} />}
           </SafeAreaView>
         </View>
       </View>
@@ -963,21 +1310,12 @@ function AppInner() {
       <View style={s.outer}>
         <View style={s.phone}>
           <SafeAreaView style={s.safe}>
-            <ConfigScreen onBack={() => setConfigOpen(false)} onReconectarWhoop={() => {
+            <ConfigScreen onBack={() => setConfigOpen(false)} onOpenPaywall={() => { setConfigOpen(false); setShowPaywall(true); }} healthSource={healthKit.source} healthBrand={healthKit.brand} onReconectarWhoop={() => {
               setConfigOpen(false);
-              // If already connected, just refresh data directly
-              if (healthKit.source === 'apple') {
-                // Re-sync Apple Health: go to syncing screen briefly
-                setHealthStep('syncing');
-                healthKit.startSync().then(() => setHealthStep('connected'));
-              } else if (appWhoopStatus === 'connected') {
-                // Whoop already connected — just trigger a data refresh without re-auth
-                setHealthStep('none');
-              } else {
-                // Not connected → SourcePicker
-                setHealthStep('source');
-              }
-            }} onDisconnectWearable={() => { healthKit.setSource(null); setConfigOpen(false); }} onOpenPrivacy={() => { setConfigOpen(false); setLegalScreen('privacy'); }} onOpenTerms={() => { setConfigOpen(false); setLegalScreen('terms'); }} />
+              trackEvent('wearable_connect_started', 'config', { provider: healthKit.source || 'unknown' });
+              // Always go to source picker — user can change wearable or reconnect
+              setHealthStep('source');
+            }} onDisconnectWearable={() => { trackEvent('wearable_disconnected', 'config', { provider: healthKit.source || 'unknown' }); healthKit.setSource(null); healthKit.setBrand(null); setConfigOpen(false); }} onOpenPrivacy={() => { setConfigOpen(false); setLegalScreen('privacy'); }} onOpenTerms={() => { setConfigOpen(false); setLegalScreen('terms'); }} />
           </SafeAreaView>
         </View>
       </View>
@@ -998,7 +1336,7 @@ function AppInner() {
               <>
                 {activeTab === 'hoy'      && <HoyScreen onOpenRegistrar={(addFn, histFn, foods) => { registrarRef.current = { addFn, histFn, foods }; setSearchOpen(true); }} onOpenConfig={() => setConfigOpen(true)} onOpenProgreso={(section) => { setProgresoSection(section); setActiveTab('progreso'); }} onOpenPaywall={() => setShowPaywall(true)} />}
                 {activeTab === 'progreso' && <ProgresoScreen onOpenConfig={() => setConfigOpen(true)} initialSection={progresoSection} onSectionViewed={() => setProgresoSection(null)} />}
-                {activeTab === 'coach'    && <CoachScreen onOpenConfig={() => setConfigOpen(true)} />}
+                {activeTab === 'coach'    && <CoachScreen onOpenConfig={() => setConfigOpen(true)} onOpenPaywall={() => setShowPaywall(true)} />}
                 {activeTab === 'nutri'    && <NutriScreen onOpenConfig={() => setConfigOpen(true)} onLogout={signOut} />}
               </>
             )}
@@ -1008,13 +1346,15 @@ function AppInner() {
             setActiveTab(t as Tab);
           }} showNutri={profile?.isNutri} nutriOnly={profile?.isNutri && !profile?.wearableModel} />
 
-          <RegistrarSheet
-            visible={searchOpen}
-            onClose={() => setSearchOpen(false)}
-            onAddFood={(...args) => registrarRef.current?.addFn?.(...args)}
-            onAddToHistory={(...args) => registrarRef.current?.histFn?.(...args)}
-            userFoodsExt={registrarRef.current?.foods ?? []}
-          />
+          {searchOpen && (
+            <RegistrarSheet
+              visible={searchOpen}
+              onClose={() => setSearchOpen(false)}
+              onAddFood={(...args) => registrarRef.current?.addFn?.(...args)}
+              onAddToHistory={(...args) => registrarRef.current?.histFn?.(...args)}
+              userFoodsExt={registrarRef.current?.foods ?? []}
+            />
+          )}
         </SafeAreaView>
       </View>
     </View>
@@ -1120,31 +1460,13 @@ const auth = StyleSheet.create({
   switchText: { fontSize: 14, color: '#E2231A', fontWeight: '600', marginTop: 8 },
 });
 
-// ===== ERROR BOUNDARY (catch native crashes and display on screen) =====
-class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
-  render() {
-    if (this.state.error) {
-      return (
-        <View style={{ flex: 1, backgroundColor: '#0A0C10', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Text style={{ fontSize: 20, fontWeight: '700', color: '#E2231A', marginBottom: 12 }}>Crescen crasheó</Text>
-          <Text style={{ fontSize: 13, color: '#A8B0BD', textAlign: 'center', marginBottom: 16 }}>{this.state.error.message}</Text>
-          <ScrollView style={{ maxHeight: 300, width: '100%' }}><Text style={{ fontSize: 10, color: '#565E6E', fontFamily: 'monospace' }}>{this.state.error.stack}</Text></ScrollView>
-        </View>
-      );
-    }
-    return this.props.children;
-  }
-}
-
 export default function App() {
   // Si es un popup de callback OAuth, manejar sin renderizar la app completa
   if (Platform.OS === 'web' && isOAuthCallback()) {
     return <OAuthCallbackScreen />;
   }
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -1155,12 +1477,37 @@ export default function App() {
     JetBrainsMono_700Bold,
   });
 
+  // Font loading timeout: don't block render forever
+  const [fontTimedOut, setFontTimedOut] = React.useState(false);
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!fontsLoaded) {
+        setFontTimedOut(true);
+        captureError('Font loading timed out — rendering with system fonts', {
+          level: 'warning',
+          tags: { source: 'app_init', platform: Platform.OS },
+        });
+      }
+    }, 5000); // 5s max wait
+    return () => clearTimeout(timer);
+  }, [fontsLoaded]);
+
   // Patch @font-face rules for iOS WebKit once fonts are loaded
   React.useEffect(() => {
     if (fontsLoaded) patchFontFaceRules();
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) {
+  // Report font errors
+  React.useEffect(() => {
+    if (fontError) {
+      captureError(`Font loading error: ${fontError.message}`, {
+        level: 'warning',
+        tags: { source: 'app_init', platform: Platform.OS },
+      });
+    }
+  }, [fontError]);
+
+  if (!fontsLoaded && !fontTimedOut && !fontError) {
     return (
       <View style={{ flex: 1, backgroundColor: Colors.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={Colors.brand} size="large" />
@@ -1174,7 +1521,17 @@ export default function App() {
         <AuthProvider>
           <AppStorageProvider>
             <WhoopAuthProvider>
-              <AppInner />
+            <HealthKitProvider>
+              <WearableMetricsProvider>
+                <FoodLogProvider>
+                <SubscriptionProvider>
+                  <DayClosureProvider>
+                    <AppInner />
+                  </DayClosureProvider>
+                </SubscriptionProvider>
+                </FoodLogProvider>
+              </WearableMetricsProvider>
+            </HealthKitProvider>
             </WhoopAuthProvider>
           </AppStorageProvider>
         </AuthProvider>

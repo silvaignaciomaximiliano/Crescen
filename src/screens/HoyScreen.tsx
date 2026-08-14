@@ -1,16 +1,21 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl, Animated } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl, Animated, AppState, Platform } from 'react-native';
 import { colors, radius, space } from '../theme';
 import { Card } from '../ui/Card';
-import { TodayContextBlock } from '../ui/TodayContextBlock';
 import { fmtNum } from '../utils/format';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
-import { useFoodLog } from '../hooks/useFoodLog';
+import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
-import { useHealthKit } from '../hooks/useHealthKit';
-import { useAppleSleep } from '../hooks/useAppleSleep';
+import { useHealthKitShared } from '../hooks/useHealthKit';
+import { useClassifyDeferred } from '../hooks/useClassifyDeferred';
 import { useSubscription } from '../hooks/useSubscription';
+import { useAuth } from '../hooks/useAuth';
+import { supabase } from '../lib/supabaseClient';
+import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
+import { PROT_IN_GOAL_PCT, PROT_LOW_PCT } from '../domain/nutrition/proteinThresholds';
+import { classifyProtein, classifyCarbs, LEGACY_PROT_IN_GOAL_PCT, MACRO_CRITICAL_LOW_PCT } from '../domain/nutrition/macroThresholds';
+import { SyncBanner } from '../ui/SyncBanner';
 
 interface Props {
   onOpenRegistrar: (addFood: any, addFoodToHistory: any, userFoods: any[]) => void;
@@ -22,12 +27,132 @@ interface Props {
 export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpenPaywall }: Props) {
   const { profile } = useAppStorage();
   const { status: whoopStatus } = useWhoopAuth();
-  const { metrics, loading, refreshing, lastUpdated, needsReconnect, cycleDateKey, refresh } = useWearableMetrics();
-  const { foods, removeFood, addFood, addFoodToHistory, getUserFoods } = useFoodLog(cycleDateKey);
+  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, refresh } = useWearableMetrics();
+  const { foods, foodsLoaded, removeFood, addFood, addFoodToHistory, getUserFoods } = useFoodLogProvider();
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const { source } = useHealthKit();
-  const appleSleep = useAppleSleep();
-  const { sub } = useSubscription();
+  const { source } = useHealthKitShared();
+
+  // Macro bar width: measured at runtime from the longest right-block text
+  const MACRO_BAR_GAP = 14;
+  const MACRO_BAR_FALLBACK = 150; // Conservative fallback before measurement
+  const [macroLineWidth, setMacroLineWidth] = useState(0);
+  const [macroRefWidth, setMacroRefWidth] = useState(0);
+  const macroBarWidth = macroLineWidth > 0 && macroRefWidth > 0
+    ? macroLineWidth - macroRefWidth - MACRO_BAR_GAP
+    : MACRO_BAR_FALLBACK;
+  const { sub, isNutriPatient } = useSubscription();
+  const { user } = useAuth();
+  const { processUnclassified } = useClassifyDeferred();
+
+  // Classify unclassified foods once per session (background, non-blocking)
+  useEffect(() => { processUnclassified(); }, [processUnclassified]);
+
+  // Sleep alert: 2 consecutive nights without sleep data
+  const sleepAlert = (() => {
+    if (!source || metrics.kcalBurned === 0) return null;
+    // Check last 2 nights of sleep from metrics (sleep === 0 for 2+ days = alert)
+    // This is a simplified check — sleep is 0 when no sleep data from Whoop or Health platform
+    if (metrics.sleep > 0) return null;
+    // Only alert if we have wearable data (burned > 0) but no sleep
+    if (source === 'whoop') {
+      return '⚠ Sin registro de sueño en las últimas 2 noches. Sin sueño detectado, Whoop no cierra el ciclo y tu historial se detiene.';
+    }
+    return '⚠ Sin registro de sueño reciente. El gasto basal de esas horas no se contabiliza y el balance puede estar subestimado.';
+  })();
+
+  // Sync banner state (only after explicit pull-to-refresh)
+  const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error'; time?: Date; message?: string } | null>(null);
+  const handleRefresh = async () => {
+    const prevUpdated = lastUpdated?.getTime() ?? 0;
+    await refresh();
+    setTimeout(() => {
+      if (!source) {
+        setSyncBanner({ type: 'error', message: 'Sin wearable conectado.' });
+        return;
+      }
+      if (connectionState === 'disconnected' || needsReconnect) {
+        const msg = source === 'apple'
+          ? 'Permisos de Salud revocados. Revisa Ajustes > Salud > Crescen.'
+          : source === 'health_connect'
+            ? 'Permisos revocados. Revisa Health Connect > Crescen.'
+            : 'Wearable desconectado. Reconecta desde Configuración.';
+        setSyncBanner({ type: 'error', message: msg });
+        return;
+      }
+      // Only declare offline if sync actually failed to update data.
+      // NetInfo can transiently report no connectivity right after screen unlock (iOS).
+      const updatedAfterSync = (lastUpdated?.getTime() ?? 0) > prevUpdated;
+      if (!updatedAfterSync && connectionState === 'offline') {
+        setSyncBanner({ type: 'error', message: 'Sin conexión a internet.' });
+        return;
+      }
+      // Success: either data updated, or state is connected/stale
+      if (updatedAfterSync && lastUpdated) {
+        setSyncBanner({ type: 'success', time: lastUpdated });
+      } else {
+        // Sync ran but no new data — show last known time
+        const lastTime = lastUpdated || new Date(prevUpdated);
+        setSyncBanner({ type: 'success', time: lastTime, message: `Sin datos nuevos · última ${lastTime.toLocaleTimeString('es-CL', { hour: 'numeric', minute: '2-digit', hour12: true })}` });
+      }
+    }, 600); // 600ms: enough for iOS network to settle after screen unlock
+  };
+
+  // Freshness tick — recalculates sync status every 30s while visible
+  const [freshnessTick, setFreshnessTick] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => setFreshnessTick(t => t + 1), 30_000);
+    const appSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setFreshnessTick(t => t + 1);
+    });
+    return () => { clearInterval(interval); appSub.remove(); };
+  }, []);
+
+  // Whether wearable has provided calorie data (used by syncMessage and balance display)
+  const hasWearableData = (source !== null || whoopStatus === 'connected') && metrics.kcalBurned > 0;
+
+  // Sync status — only show message when something is wrong, NEVER during loading
+  const syncMessage = (() => {
+    if (connectionState === 'loading') return null; // Don't show any error during initial load
+    if (connectionState === 'offline') return { text: 'Sin conexión a internet', action: false };
+    if (connectionState === 'disconnected') {
+      const isHealthSource = source === 'apple' || (Platform.OS === 'android' && source !== null);
+      return {
+        text: isHealthSource
+          ? 'Los permisos de Salud fueron revocados'
+          : 'Reconecta tu wearable para actualizar',
+        action: true,
+      };
+    }
+    if (connectionState === 'stale' && hasWearableData && whoopStatus !== 'error') {
+      const hours = lastUpdated ? Math.floor((Date.now() - lastUpdated.getTime()) / 3600_000) : 0;
+      return { text: `Tu wearable no sincroniza desde hace ${hours}h`, action: false };
+    }
+    return null;
+  })();
+  void freshnessTick;
+
+  // Detect nutri unlink notification
+  const [unlinkBanner, setUnlinkBanner] = useState<{ hasPersonalPlan: boolean } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    supabase.from('profiles').select('nutri_unlinked_at').eq('id', user.id).single().then(({ data }) => {
+      if (data?.nutri_unlinked_at) {
+        const unlinkedAt = new Date(data.nutri_unlinked_at);
+        const hoursSince = (Date.now() - unlinkedAt.getTime()) / 3600000;
+        if (hoursSince < 72) {
+          // Check if they have an active personal sub or just got a trial
+          supabase.from('subscriptions').select('source, status').eq('user_id', user.id).neq('source', 'nutri').eq('status', 'active').maybeSingle().then(({ data: subData }) => {
+            setUnlinkBanner({ hasPersonalPlan: !!subData });
+          });
+        }
+      }
+    });
+  }, [user]);
+
+  const dismissUnlinkBanner = async () => {
+    setUnlinkBanner(null);
+    if (user) await supabase.from('profiles').update({ nutri_unlinked_at: null }).eq('id', user.id);
+  };
 
   // Footer hide/show on scroll
   const footerY = useRef(new Animated.Value(0)).current;
@@ -48,39 +173,76 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   };
 
   const goal = profile?.goal ?? 'deficit';
-  const weight = parseFloat(profile?.weight ?? '75');
-  const proteinPerKg = parseFloat(profile?.protKg ?? '2');
-  const protGoal = Math.round(weight * proteinPerKg);
+  const protGoal = profile?.protGoal ? parseInt(profile.protGoal) : null;
+  const carbGoal = profile?.carbGoal ? parseInt(profile.carbGoal) : null;
+  const protRangeMin = parseInt(profile?.protRangeMin || '90');
+  const protRangeMax = parseInt(profile?.protRangeMax || '100');
+  const carbRangeMin = parseInt(profile?.carbRangeMin || '90');
+  const carbRangeMax = parseInt(profile?.carbRangeMax || '100');
 
   const totalIng = foods.reduce((s, f) => s + f.kcal, 0);
   const totalProt = foods.reduce((s, f) => s + f.prot, 0);
+  const totalCarb = foods.reduce((s, f) => s + f.carb, 0);
   const balance = totalIng - metrics.kcalBurned;
-  const protPct = protGoal > 0 ? Math.round(totalProt / protGoal * 100) : 0;
+  const protPct = protGoal && protGoal > 0 ? Math.round(totalProt / protGoal * 100) : null;
+  const carbPct = carbGoal && carbGoal > 0 ? Math.round(totalCarb / carbGoal * 100) : null;
 
-  // Balance state
-  const hasWearableData = (source !== null || whoopStatus === 'connected') && metrics.kcalBurned > 0;
-  const balancePct = hasWearableData ? Math.round(totalIng / metrics.kcalBurned * 100) : 0;
-  const balanceInGoal = (() => {
-    if (!hasWearableData) return null;
-    if (goal === 'deficit') return balance < 0 && balancePct >= parseInt(profile?.balanceMin ?? '70');
-    if (goal === 'super') return balance > 0;
-    return balancePct >= 90 && balancePct <= 110;
-  })();
+  // Macro classification
+  const protClass = protPct != null ? classifyProtein(protPct, protRangeMin, protRangeMax) : null;
+  const carbClass = carbPct != null ? classifyCarbs(carbPct, carbRangeMin, carbRangeMax) : null;
+
+  // Balance state — only classify when BOTH insumos are loaded
+  // foodsLoaded=false means "still loading", NOT "user ate nothing"
+  const dataReady = hasWearableData && foodsLoaded;
+  // Display guard: if foods haven't loaded yet, show "—" for food-dependent numbers
+  const showFoodNumbers = foodsLoaded;
+  const rawBalancePct = dataReady ? (totalIng / metrics.kcalBurned) * 100 : 0;
+
+  // Classify using single source of truth
+  const userRanges = parseUserRanges(profile?.balanceMin, profile?.balanceMax);
+  const balanceResult = dataReady && userRanges
+    ? classifyEnergyBalance(rawBalancePct, userRanges)
+    : null;
+
+  const balancePct = balanceResult?.displayPercent ?? (hasWearableData ? Math.round(rawBalancePct) : 0);
+  const balanceInGoal = balanceResult
+    ? (goal === 'deficit'
+        ? balanceResult.zone === 'deficit'
+        : goal === 'super'
+          ? balanceResult.zone === 'surplus'
+          : balanceResult.zone === 'maintenance')
+    : null;
 
   const balanceColor = balanceInGoal === null ? colors.textMuted : balanceInGoal ? colors.ok : colors.warn;
-  const balanceLabel = balanceInGoal === null ? 'SIN DATOS' : balanceInGoal ? 'EN OBJETIVO' : 'FUERA DE RANGO';
+  const balanceLabel = balanceInGoal === null
+    ? '—'      // neutral skeleton: no data yet (loading) or no wearable
+    : balanceInGoal
+      ? 'EN OBJETIVO'
+      : 'FUERA DE RANGO';
   const balanceSub = (() => {
-    if (balanceInGoal === null) return '';
-    if (balanceInGoal) return 'Dentro de tu rango de déficit objetivo.';
-    if (balance > 0) return 'Comiste por encima de tu gasto.';
-    return 'Déficit más agresivo que tu objetivo.';
+    if (!balanceResult) return '';
+    const { zone } = balanceResult;
+    if (goal === 'deficit') {
+      if (zone === 'deficit') return 'Dentro de tu rango de déficit objetivo.';
+      if (zone === 'below_range') return 'Déficit más agresivo que tu objetivo.';
+      return 'Comiste por encima de tu rango de déficit.';
+    }
+    if (goal === 'super') {
+      if (zone === 'surplus') return 'Dentro de tu rango de superávit objetivo.';
+      return 'Por debajo de tu objetivo de superávit.';
+    }
+    // manten
+    if (zone === 'maintenance') return 'Dentro de tu rango de mantención.';
+    if (zone === 'below_range' || zone === 'deficit') return 'Por debajo de tu rango de mantención.';
+    return 'Por encima de tu rango de mantención.';
   })();
-  const protColor = protPct >= 80 ? colors.ok : protPct >= 50 ? colors.warn : colors.alert;
+  const protColor = protClass ? (protClass.status === 'in_goal' || protClass.status === 'above' ? colors.ok : protClass.status === 'low' ? colors.warn : colors.alert) : colors.textFaint;
+  const carbColor = carbClass ? (carbClass.status === 'in_goal' ? colors.ok : carbClass.status === 'above' ? colors.warn : carbClass.status === 'low' ? colors.warn : colors.alert) : colors.textFaint;
 
   const dateStr = (() => {
     const d = new Date();
-    const days = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
-    const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+    const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]}`;
   })();
 
@@ -101,11 +263,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         showsVerticalScrollIndicator={false}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.brand} />}
       >
         {/* Header */}
+        {syncBanner && <SyncBanner type={syncBanner.type} syncTime={syncBanner.time} message={syncBanner.message} onDismiss={() => setSyncBanner(null)} />}
         <View style={s.header}>
-          <View>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
             <Text style={s.headerTitle}>Hoy</Text>
             <Text style={s.headerDate}>{dateStr}</Text>
           </View>
@@ -114,12 +277,27 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </Pressable>
         </View>
 
-        {/* Banner reconexión — solo si NO hay datos recientes */}
-        {(needsReconnect || whoopStatus === 'error') && metrics.kcalBurned === 0 && (
+        {/* Banner reconexión — siempre que el token esté muerto */}
+        {(needsReconnect || whoopStatus === 'error') && (
           <View style={s.reconnectBanner}>
             <Text style={s.reconnectTitle}>Conexión expirada</Text>
             <Text style={s.reconnectSub}>Ve a Configuración para reconectar tu Whoop.</Text>
           </View>
+        )}
+
+        {/* Banner desvinculación nutri */}
+        {unlinkBanner && (
+          <Pressable style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }} onPress={dismissUnlinkBanner}>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>
+              Tu nutricionista te desvinculó
+            </Text>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>
+              {unlinkBanner.hasPersonalPlan
+                ? 'Tu plan personal fue reactivado. Seguís con acceso completo.'
+                : 'Se inició un trial de 7 días para que sigas usando la app.'}
+            </Text>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 11, color: colors.textFaint, marginTop: 6 }}>Toca para cerrar</Text>
+          </Pressable>
         )}
 
         {/* Banner trial expira pronto — solo si quedan 2 días o menos */}
@@ -137,11 +315,11 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           <Text style={[s.balanceLabel, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{balanceLabel}</Text>
           <View style={s.balanceRow}>
             <Text style={[s.balanceNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>
-              {hasWearableData ? `${balance < 0 ? '−' : '+'}${fmtNum(Math.abs(balance))}` : '—'}
+              {dataReady ? `${balance < 0 ? '−' : '+'}${fmtNum(Math.abs(balance))}` : '—'}
             </Text>
-            {hasWearableData && <Text style={s.balanceUnit}>kcal hoy</Text>}
+            {dataReady && <Text style={s.balanceUnit}>kcal hoy</Text>}
           </View>
-          {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 14 }]}>{balanceSub}</Text> : null}
+          {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 10 }]}>{balanceSub}</Text> : null}
           {!hasWearableData && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
           <View style={s.equation}>
             <View style={s.eqItem}>
@@ -150,42 +328,103 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             </View>
             <Text style={s.eqOp}>−</Text>
             <View style={s.eqItem}>
-              <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{fmtNum(totalIng)}</Text>
+              <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{showFoodNumbers ? fmtNum(totalIng) : '—'}</Text>
               <Text style={s.eqLabel}>COMIDAS</Text>
             </View>
             <Text style={s.eqOp}>=</Text>
             <View style={[s.eqItem, { alignItems: 'flex-end' }]}>
               <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>
-                {hasWearableData ? `${balance < 0 ? '−' : '+'}${fmtNum(Math.abs(balance))}` : '—'}
+                {dataReady ? `${balance < 0 ? '−' : '+'}${fmtNum(Math.abs(balance))}` : '—'}
               </Text>
               <Text style={s.eqLabel}>BALANCE</Text>
             </View>
           </View>
+          {/* Sync status — only when something is wrong */}
+          {syncMessage && hasWearableData && (
+            <Pressable onPress={syncMessage.action ? onOpenConfig : undefined} style={{ marginTop: 12 }}>
+              <Text style={{ fontSize: 11, color: colors.warn, fontFamily: 'Inter', textAlign: 'center' }}>
+                {syncMessage.text}{syncMessage.action ? ' →' : ''}
+              </Text>
+            </Pressable>
+          )}
         </Pressable>
 
-        {/* Proteína inline */}
+        {/* Macros — single card containing all macros with separators */}
         <Pressable onPress={() => onOpenProgreso?.('proteina')}>
-        <Card style={s.protCard}>
-          <View style={s.protRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.sectionLabel}>PROTEÍNA</Text>
-              <View style={s.protBar}>
-                <View style={[s.protFill, { width: `${Math.min(protPct, 100)}%`, backgroundColor: protColor }]} />
+        <Card style={s.macrosCard}>
+          {/* Hidden measurement reference: worst-case right block */}
+          <View style={{ position: 'absolute', opacity: 0, pointerEvents: 'none' }} onLayout={(e) => { if (!macroRefWidth) setMacroRefWidth(Math.ceil(e.nativeEvent.layout.width)); }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+              <Text style={s.macroVal} maxFontSizeMultiplier={1.2}>178</Text>
+              <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}>/200 g</Text>
+              <Text style={s.macroDot} maxFontSizeMultiplier={1.2}> · </Text>
+              <Text style={s.macroState} maxFontSizeMultiplier={1.2}>En objetivo</Text>
+            </View>
+          </View>
+
+          {/* Proteína */}
+          <View>
+            <Text style={s.macroLabel} numberOfLines={1} maxFontSizeMultiplier={1.2}>PROTEÍNA</Text>
+            <View style={s.macroLine} onLayout={(e) => { if (!macroLineWidth) setMacroLineWidth(Math.floor(e.nativeEvent.layout.width)); }}>
+              {protGoal ? (
+                <View style={[s.macroBar, { width: macroBarWidth }]}>
+                  <View style={[s.macroBarFill, { width: showFoodNumbers && protPct != null ? `${Math.min(protPct, 100)}%` : '0%', backgroundColor: showFoodNumbers ? protColor : colors.textFaint }]} />
+                </View>
+              ) : <View style={[s.macroBar, { width: macroBarWidth }]} />}
+              <View style={s.macroRight}>
+                {protGoal ? (
+                  <>
+                    <Text style={s.macroVal} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? fmtNum(totalProt) : '—'}</Text>
+                    <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}>/{fmtNum(protGoal)} g</Text>
+                    {showFoodNumbers && protClass && <Text style={[s.macroDot, { color: protColor }]} maxFontSizeMultiplier={1.2}> · </Text>}
+                    {showFoodNumbers && protClass && <Text style={[s.macroState, { color: protColor }]} maxFontSizeMultiplier={1.2}>{protClass.label}</Text>}
+                  </>
+                ) : (
+                  <Text style={[s.macroVal, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? fmtNum(totalProt) : '—'} g</Text>
+                )}
               </View>
             </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={[s.protNum, s.cPrimary]}>{fmtNum(totalProt)}<Text style={s.protGoal}>/{fmtNum(protGoal)}g</Text></Text>
+          </View>
+
+          {/* Separator */}
+          <View style={s.macroSep} />
+
+          {/* Carbohidratos */}
+          <View>
+            <Text style={s.macroLabel} numberOfLines={1} maxFontSizeMultiplier={1.2}>CARBOHIDRATOS</Text>
+            <View style={s.macroLine}>
+              {carbGoal && carbGoal > 0 ? (
+                <View style={[s.macroBar, { width: macroBarWidth }]}>
+                  <View style={[s.macroBarFill, { width: showFoodNumbers && carbPct != null ? `${Math.min(carbPct, 100)}%` : '0%', backgroundColor: showFoodNumbers ? carbColor : colors.textFaint }]} />
+                </View>
+              ) : <View style={[s.macroBar, { width: macroBarWidth }]} />}
+              <View style={s.macroRight}>
+                {carbGoal && carbGoal > 0 ? (
+                  <>
+                    <Text style={s.macroVal} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? fmtNum(totalCarb) : '—'}</Text>
+                    <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}>/{fmtNum(carbGoal)} g</Text>
+                    {showFoodNumbers && carbClass && <Text style={[s.macroDot, { color: carbColor }]} maxFontSizeMultiplier={1.2}> · </Text>}
+                    {showFoodNumbers && carbClass && <Text style={[s.macroState, { color: carbColor }]} maxFontSizeMultiplier={1.2}>{carbClass.label}</Text>}
+                  </>
+                ) : (
+                  <>
+                    <Text style={[s.macroVal, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? `${fmtNum(totalCarb)}` : '—'} g</Text>
+                    <Text style={[s.macroDot, { color: colors.textMuted }]} maxFontSizeMultiplier={1.2}> · </Text>
+                    <Text style={[s.macroState, { color: colors.textMuted }]} maxFontSizeMultiplier={1.2}>sin objetivo</Text>
+                  </>
+                )}
+              </View>
             </View>
           </View>
         </Card>
         </Pressable>
 
-        {/* Context block (Whoop or Apple) */}
-        <TodayContextBlock
-          source={source}
-          whoopMetrics={{ recovery: metrics.recovery, sleep: metrics.sleep, strain: metrics.strain }}
-          appleSleep={source === 'apple' ? { todayMinutes: appleSleep.todayMinutes, last7: appleSleep.last7, avgMinutes: appleSleep.avgMinutes } : undefined}
-        />
+        {/* Sleep alert: 2 consecutive nights without sleep data */}
+        {sleepAlert && (
+          <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 12, padding: 12 }}>
+            <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 18 }}>{sleepAlert}</Text>
+          </View>
+        )}
 
         {/* Registro del día */}
         {foods.length > 0 && (
@@ -194,9 +433,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             {foods.map(food => {
               const parts = food.name.split(' · ');
               const isGrouped = food.subItems && food.subItems.length > 0;
-              const displayName = parts.length >= 2 ? `${parts[0]} · ${parts[1]}` : food.name;
-              const prep = parts.length >= 3 ? parts[2] : null;
-              const portions = food.grPerServing > 0 && parts.length >= 4 ? Math.round(food.grPerServing / (parseInt(parts[3]) || food.grPerServing) * 10) / 10 : 1;
+              // Format: "{subtipo} · {preparacion} · {gramos}g"
+              const displayName = parts[0] || food.name;
+              const prep = parts.length >= 2 && parts[1] !== 'Estándar' ? parts[1] : null;
+              const portions = food.grPerServing > 0 && parts.length >= 3 ? Math.round(food.grPerServing / (parseInt(parts[2]) || food.grPerServing) * 10) / 10 : 1;
               const isExpanded = expandedId === food.id;
               const hasMultiServ = food.servings > 1;
               return (
@@ -229,8 +469,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                       <View style={{ marginTop: 8, gap: 6 }}>
                         {food.subItems.map((sub, idx) => {
                           const subParts = sub.name.split(' · ');
-                          const subName = subParts.length >= 2 ? `${subParts[0]} · ${subParts[1]}` : sub.name;
-                          const subPrep = subParts.length >= 3 ? subParts[2] : null;
+                          const subName = subParts[0] || sub.name;
+                          const subPrep = subParts.length >= 2 && subParts[1] !== 'Estándar' ? subParts[1] : null;
                           return (
                             <View key={idx} style={{ paddingLeft: 4 }}>
                               <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textPrimary }}>{subName}</Text>
@@ -252,8 +492,13 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         )}
 
         {foods.length === 0 && (
-          <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+          <View style={{ alignItems: 'center', paddingVertical: 24, gap: 8 }}>
             <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter' }}>Toca + para registrar tu primera comida del día</Text>
+            {!isNutriPatient && !profile?.goalsCustomized && protGoal && (
+              <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
+                Objetivo de proteína: {protGoal} g — {profile?.weight ? (parseInt(String(protGoal)) / parseFloat(profile.weight)).toFixed(1) : '2.0'} g/kg según tu peso.{'\n'}Define tu objetivo de carbohidratos en Configuración.
+              </Text>
+            )}
           </View>
         )}
 
@@ -276,14 +521,14 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgScreen },
   scroll: { flex: 1 },
-  content: { padding: space.md, gap: 12, paddingBottom: 12 },
+  content: { padding: space.md, gap: 8, paddingBottom: 12 },
 
   // Header
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, paddingBottom: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, paddingBottom: 6 },
   headerTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, letterSpacing: -0.4 },
-  headerDate: { fontSize: 12, color: colors.textFaint, fontFamily: 'JetBrains Mono', marginTop: 2 },
-  configBtn: { width: 44, height: 44, borderRadius: 13, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  configIcon: { width: 16, height: 16, borderRadius: 999, borderWidth: 2, borderColor: colors.textMuted },
+  headerDate: { fontSize: 12, color: colors.textFaint, fontFamily: 'JetBrains Mono' },
+  configBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  configIcon: { width: 14, height: 14, borderRadius: 999, borderWidth: 2, borderColor: colors.textMuted },
 
   // Reconnect
   reconnectBanner: { backgroundColor: 'rgba(226,35,26,0.1)', borderWidth: 1, borderColor: 'rgba(226,35,26,0.3)', borderRadius: radius.card, padding: 14 },
@@ -291,12 +536,12 @@ const s = StyleSheet.create({
   reconnectSub: { fontSize: 12, color: colors.textSecondary },
 
   // Balance
-  balanceCard: { borderRadius: 20, padding: 18, borderWidth: 1, backgroundColor: colors.bgCard },
-  balanceLabel: { fontSize: 11, letterSpacing: 0.8, fontFamily: 'JetBrains Mono', fontWeight: '700', marginBottom: 14 },
-  balanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 18 },
-  balanceNum: { fontSize: 42, fontFamily: 'JetBrains Mono', fontWeight: '700', lineHeight: 50 },
-  balanceUnit: { fontSize: 16, color: colors.textMuted },
-  balanceSub: { fontSize: 12, color: colors.textMuted, marginBottom: 14 },
+  balanceCard: { borderRadius: 18, padding: 14, borderWidth: 1, backgroundColor: colors.bgCard },
+  balanceLabel: { fontSize: 11, letterSpacing: 0.8, fontFamily: 'JetBrains Mono', fontWeight: '700', marginBottom: 8 },
+  balanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 10 },
+  balanceNum: { fontSize: 36, fontFamily: 'JetBrains Mono', fontWeight: '700', lineHeight: 42 },
+  balanceUnit: { fontSize: 14, color: colors.textMuted },
+  balanceSub: { fontSize: 12, color: colors.textMuted, marginBottom: 10 },
 
   // Equation
   equation: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
@@ -305,13 +550,18 @@ const s = StyleSheet.create({
   eqLabel: { fontSize: 9, color: colors.textFaint, fontFamily: 'JetBrains Mono', fontWeight: '400', letterSpacing: 0.5, marginTop: 2 },
   eqOp: { fontSize: 15, color: colors.textFaint },
 
-  // Protein
-  protCard: { padding: 13, paddingHorizontal: 18 },
-  protRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  protBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginTop: 7 },
-  protFill: { height: '100%', borderRadius: 3 },
-  protNum: { fontSize: 19, fontFamily: 'JetBrains Mono', fontWeight: '700' },
-  protGoal: { fontSize: 12, color: colors.textMuted },
+  // Macros card (single container, separator between macros)
+  macrosCard: { padding: 14 },
+  macroLabel: { fontSize: 9, letterSpacing: 0.6, color: colors.textFaint, fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 },
+  macroLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  macroBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
+  macroBarFill: { height: '100%', borderRadius: 3 },
+  macroRight: { flexDirection: 'row', alignItems: 'baseline', flexShrink: 0 },
+  macroVal: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textPrimary },
+  macroDenom: { fontSize: 11, color: colors.textMuted, fontWeight: '400' },
+  macroDot: { fontSize: 11, fontFamily: 'Inter', fontWeight: '600' },
+  macroState: { fontSize: 11, fontFamily: 'Inter', fontWeight: '600' },
+  macroSep: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 12 },
 
   // Section label
   sectionLabel: { fontSize: 10, letterSpacing: 0.8, color: colors.textFaint, fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase' },

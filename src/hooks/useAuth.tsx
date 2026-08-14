@@ -1,14 +1,19 @@
-import { useState, useEffect, useCallback, createContext, useContext } from 'react';
-import { Platform } from 'react-native';
+import { useState, useEffect, useCallback, createContext, useContext, useRef } from 'react';
+import { Platform, AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabaseClient';
 import type { Session, User } from '@supabase/supabase-js';
+
+const LOCK_THRESHOLD_MS = 2 * 60 * 1000; // 2 min
 
 interface AuthCtx {
   user:        User | null;
   session:     Session | null;
   loading:     boolean;
   recoveryMode: boolean;
+  locked:      boolean;
+  setLocked:   (v: boolean) => void;
   clearRecoveryMode: () => void;
   signUp:      (email: string, password: string) => Promise<string | null>;
   signIn:      (email: string, password: string) => Promise<string | null>;
@@ -21,6 +26,8 @@ interface AuthCtx {
 const AuthContext = createContext<AuthCtx>({
   user: null, session: null, loading: true,
   recoveryMode: false,
+  locked: false,
+  setLocked: () => {},
   clearRecoveryMode: () => {},
   signUp: async () => null,
   signIn: async () => null,
@@ -37,6 +44,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const backgroundTimestamp = useRef<number | null>(null);
+
+  // Background/foreground re-lock
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', async (next) => {
+      if (next === 'background') {
+        backgroundTimestamp.current = Date.now();
+      }
+      // Lock immediately on inactive (covers multitask preview snapshot)
+      if (next === 'inactive') {
+        const biometricEnabled = await SecureStore.getItemAsync('crescen_biometric_enabled');
+        if (biometricEnabled === 'true' && session) {
+          setLocked(true);
+        }
+      }
+      if (next === 'active') {
+        const biometricEnabled = await SecureStore.getItemAsync('crescen_biometric_enabled');
+        if (biometricEnabled === 'true' && session && backgroundTimestamp.current) {
+          if (Date.now() - backgroundTimestamp.current > LOCK_THRESHOLD_MS) {
+            setLocked(true);
+          } else {
+            // Came back within threshold — unlock (was locked by inactive)
+            setLocked(false);
+          }
+        }
+        backgroundTimestamp.current = null;
+      }
+    });
+    return () => sub.remove();
+  }, [session]);
 
   useEffect(() => {
     // Detectar type=recovery en la URL ANTES de que Supabase lo procese (web only)
@@ -51,7 +90,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Sesión inicial — validar que el usuario aún existe en el server
-    supabase.auth.getSession().then(async ({ data }) => {
+    // First: detect fresh install (AsyncStorage is wiped on uninstall, SecureStore is NOT)
+    (async () => {
+      if (Platform.OS !== 'web') {
+        try {
+          const installed = await AsyncStorage.getItem('crescen_installed');
+          if (!installed) {
+            // Fresh install — clear stale Keychain data from previous installation
+            const keysToClean = [
+              'crescen_biometric_enabled',
+              'crescen_wearable_source',
+              'crescen_wearable_brand',
+              'whoop_tokens',
+              'whoop_client_id',
+              'whoop_client_secret',
+            ];
+            for (const k of keysToClean) {
+              try { await SecureStore.deleteItemAsync(k); } catch {}
+            }
+            // Also sign out Supabase to clear its Keychain tokens
+            await supabase.auth.signOut();
+            // Mark as installed
+            await AsyncStorage.setItem('crescen_installed', 'true');
+          }
+        } catch {}
+      }
+
+      // Now check session
+      supabase.auth.getSession().then(async ({ data }) => {
       if (data.session) {
         // Verify the session is still valid server-side
         const { data: userData, error } = await supabase.auth.getUser(data.session.access_token);
@@ -63,6 +129,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else {
           setSession(data.session);
           setUser(data.session.user);
+          // Check biometric lock on cold start
+          if (Platform.OS !== 'web') {
+            try {
+              const biometricEnabled = await SecureStore.getItemAsync('crescen_biometric_enabled');
+              if (biometricEnabled === 'true') {
+                const LocalAuth = require('expo-local-authentication');
+                const hasHw = await LocalAuth.hasHardwareAsync();
+                const enrolled = await LocalAuth.isEnrolledAsync();
+                if (hasHw && enrolled) {
+                  setLocked(true);
+                }
+                // If no hardware/enrollment, don't lock (prevent lockout)
+              }
+            } catch {}
+          }
         }
       } else {
         setSession(null);
@@ -70,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setLoading(false);
     });
+    })(); // end fresh-install IIFE
 
     // Cambios de sesión (login, logout, refresh, recovery)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -147,6 +229,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Clear offline cache for current user before signing out
+    const currentUserId = user?.id;
+    if (currentUserId) {
+      const { clearUserCache } = await import('../lib/offlineCache');
+      await clearUserCache(currentUserId);
+    }
     await supabase.auth.signOut();
     // Limpiar todo el estado local
     if (Platform.OS === 'web') {
@@ -181,7 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, recoveryMode, clearRecoveryMode, signUp, signIn, signOut, resetPassword, updateEmail, updatePassword }}>
+    <AuthContext.Provider value={{ user, session, loading, recoveryMode, locked, setLocked, clearRecoveryMode, signUp, signIn, signOut, resetPassword, updateEmail, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );

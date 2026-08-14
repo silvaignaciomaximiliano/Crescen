@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Pressable, TextInput, Modal, StyleSheet, ActivityIndicator, Share, Platform } from 'react-native';
+import { View, Text, Pressable, TextInput, Modal, StyleSheet, ActivityIndicator, Share, Platform, KeyboardAvoidingView, ScrollView } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { colors } from '../theme';
 
@@ -59,7 +59,8 @@ export function InviteCodeModal({ visible, onClose, onGenerate, disabled }: Invi
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
-      <View style={s.backdrop}>
+      <KeyboardAvoidingView style={s.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled" bounces={false}>
         <View style={s.sheet}>
           {/* Close button */}
           <Pressable style={s.closeBtn} onPress={handleClose}>
@@ -137,7 +138,8 @@ export function InviteCodeModal({ visible, onClose, onGenerate, disabled }: Invi
             </View>
           )}
         </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -146,7 +148,6 @@ const s = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(6, 8, 11, 0.85)',
-    justifyContent: 'flex-end',
   },
   sheet: {
     backgroundColor: colors.bgCard,

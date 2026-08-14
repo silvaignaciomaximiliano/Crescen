@@ -1,6 +1,72 @@
 # Session Log — Hitos recientes
 
-## Sesión 2026-07-11 (Panel Nutricionista + IAP iOS)
+## Deuda técnica pendiente
+
+### PROGRESO: filtro `d.prot > 0` elimina días sin registro de la sección Proteína
+- **Archivo:** `src/screens/ProgresoScreen.tsx`, línea ~279 y ~411
+- **Problema:** `data.filter(d => d.prot > 0)` descarta días con 0g de proteína (sin registro o comida sin proteína). El denominador del porcentaje "días en objetivo" se reduce, inflando el resultado. Ej: 2/5 (40%) en vez de 2/7 (29%).
+- **Criterio correcto:** distinguir "sin dato" (null → no incluir) de "vale cero" (0 → incluir como día que no cumplió). Requiere que `prot` sea `number | null` en `DayMetric`, y que el filtro sea `d.prot !== null`.
+- **Aplica también a Calorías:** `daysWithBurn` filtra `d.kcalBurned > 0 && d.kcalIng > 0` — un día con 0 comidas registradas desaparece del denominador de calorías también.
+- **No corregir aún** — requiere cambiar el tipo de `DayMetric.prot` a `number | null` y ajustar todos los consumidores.
+
+## Sesión 2026-07-13 (Landing pages + Build iOS/Android)
+
+### Landing pages implementadas
+- **mibalance.html** — landing consumer, se sirve como `index.html` en producción (ruta `/`)
+- **nutricionistas.html** — landing B2B nutricionista (ruta `/nutricionistas`)
+- Ambas copiadas 1:1 desde `web/dev/` (archivos autocontenidos con CSS+JS inline)
+- Cross-links: mibalance → `/nutricionistas`, nutricionistas → `/`
+- Cloudflare Pages sirve `nutricionistas.html` automáticamente en `/nutricionistas` (sin regla explícita)
+
+### Fixes aplicados en las landing
+- Eliminadas todas las flechas `→` de botones en ambas páginas
+- Nav mobile: solo logo + "Iniciar sesión" (derecha). Link al otro rol movido al hero
+- Logo e "Iniciar sesión" en tamaños originales (sin overrides mobile)
+- `text-decoration: none` en `.nav-cta` (ambas)
+- mibalance: role link cambiado a "¿Eres nutricionista?"
+- nutricionistas: hero-role-note → "¿Buscas la app personal? Conocé Mi Balance"
+- Footer: links legales funcionales (`/terminos.html`, `/privacidad.html`, `mailto:contact@crescen.app`)
+- Footer: ícono Instagram circular → `https://www.instagram.com/crescen.app/`
+- Footer: botones App Store + Google Play (SVG + texto, `href="#"` pendiente de URLs reales)
+
+### Páginas legales nutricionista (nuevas)
+- `web/terminos-nutricionista.html` — términos específicos para rol nutricionista
+- `web/privacidad-nutricionista.html` — privacidad específica para rol nutricionista
+- `nutricionistas.html` footer apunta a versiones nutri
+- App: `TermsScreen.tsx` y `PrivacyScreen.tsx` reciben `isNutri` prop, abren URL correspondiente
+
+### Deploy script actualizado
+- `deploy.ps1` copia `mibalance.html` como `index.html`, `nutricionistas.html`, `terminos-nutricionista.html`, `privacidad-nutricionista.html`
+- Removida regla `/nutricionistas` de `_redirects` (Cloudflare lo resuelve solo)
+
+### Build iOS (v1.0.1, build 14)
+- `react-native-iap` bajado de v15.4.0 a v14.2.2 (v15 usaba APIs StoreKit iOS 26.4 beta incompatibles con Xcode actual)
+- Build exitoso, enviado a revisión en App Store Connect
+
+### Build Android (v1.0.1, versionCode 23)
+- Build exitoso, subido a prueba cerrada (12 testers, día 5/14 — no se reinicia con nueva versión)
+
+### Archivos nuevos
+- `web/dev/mibalance.html` (fuente de verdad)
+- `web/dev/nutricionistas.html` (fuente de verdad)
+- `web/mibalance.html` (producción, con links ajustados)
+- `web/nutricionistas.html` (producción, con links ajustados)
+- `web/terminos-nutricionista.html`
+- `web/privacidad-nutricionista.html`
+
+### Archivos modificados
+- `app.json` (buildNumber 14, versionCode 23)
+- `package.json` (react-native-iap 14.2.2)
+- `scripts/deploy.ps1` (nuevas páginas legales + mibalance como index)
+- `src/screens/TermsScreen.tsx` (prop isNutri + URL condicional)
+- `src/screens/PrivacyScreen.tsx` (prop isNutri + URL condicional)
+- `App.tsx` (pasa isNutri a TermsScreen y PrivacyScreen)
+
+### Pendientes
+- URLs reales de App Store y Google Play en botones del footer
+- Commit + push a GitHub (muchos cambios acumulados)
+
+---
 
 ### Panel Nutricionista (Tab 4) — implementación completa
 - **NutriScreen.tsx** — pantalla nativa como Tab 4 (listado pacientes + invitar + detalle + goals)

@@ -5,6 +5,7 @@ import { colors, radius } from '../theme';
 
 interface Props {
   onBack: () => void;
+  isNutri?: boolean;
 }
 
 const SECTIONS = [
@@ -15,13 +16,14 @@ const SECTIONS = [
   { num: '19', title: 'Ley aplicable · Chile' },
 ];
 
-export function TermsScreen({ onBack }: Props) {
+export function TermsScreen({ onBack, isNutri }: Props) {
+  const termsUrl = isNutri ? 'https://crescen.app/terminos-nutricionista' : 'https://crescen.app/terminos';
   return (
     <View style={st.container}>
       {/* Header */}
       <View style={st.header}>
         {Platform.OS !== 'android' && <Pressable onPress={onBack} style={{ flex: 1 }} hitSlop={12} accessibilityLabel="Volver">
-          <Text style={st.back}>‹ Volver</Text>
+          <Text style={st.back}>‹</Text>
         </Pressable>}
         {Platform.OS === 'android' && <View style={{ flex: 1 }} />}
         <Text style={st.headerTitle}>Términos de uso</Text>
@@ -54,7 +56,7 @@ export function TermsScreen({ onBack }: Props) {
             <Pressable
               key={s.num}
               style={[st.indexRow, i < SECTIONS.length - 1 && st.rowBorder]}
-              onPress={() => Linking.openURL('https://crescen.app/terminos')}
+              onPress={() => Linking.openURL(termsUrl)}
               accessibilityLabel={s.title}
             >
               <Text style={st.indexNum}>{s.num}</Text>
@@ -67,7 +69,7 @@ export function TermsScreen({ onBack }: Props) {
 
       {/* Footer button */}
       <View style={st.footer}>
-        <Pressable style={st.footerBtn} onPress={() => Linking.openURL('https://crescen.app/terminos')} accessibilityLabel="Ver versión completa">
+        <Pressable style={st.footerBtn} onPress={() => Linking.openURL(termsUrl)} accessibilityLabel="Ver versión completa">
           <Text style={st.footerBtnText}>Ver versión completa en crescen.app</Text>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M7 17L17 7M9 7h8v8" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </Pressable>

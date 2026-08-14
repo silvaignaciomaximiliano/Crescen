@@ -34,15 +34,26 @@ function computeNutriSubStatus(sub: NutriSubscription | null): {
     return { status: 'cancelled', daysLeft: 0, canAccess: false };
   }
 
-  if (expires <= now) {
-    return { status: 'expired', daysLeft: 0, canAccess: false };
+  // If DB says active, trust it (Apple handles renewals, expiry is just next billing date)
+  if (sub.status === 'active') {
+    // Safety: if expired more than 24h ago, treat as expired (webhook may have failed)
+    const msOverdue = now.getTime() - expires.getTime();
+    const GRACE_MS = 24 * 60 * 60 * 1000;
+    if (msOverdue > GRACE_MS) {
+      return { status: 'expired', daysLeft: 0, canAccess: false };
+    }
+    return { status: 'active', daysLeft, canAccess: true };
   }
 
   if (sub.status === 'trial') {
+    if (expires <= now) {
+      return { status: 'expired', daysLeft: 0, canAccess: false };
+    }
     return { status: 'trial', daysLeft, canAccess: true };
   }
 
-  return { status: 'active', daysLeft, canAccess: true };
+  // status === 'expired' in DB
+  return { status: 'expired', daysLeft: 0, canAccess: false };
 }
 
 export function useNutriSubscription() {

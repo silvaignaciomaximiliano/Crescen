@@ -2,49 +2,59 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, RefreshControl, StyleSheet, Alert, ActivityIndicator, TextInput, Platform, BackHandler } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../theme';
+import { useAppStorage } from '../hooks/useAppStorage';
 import { useNutriSubscription } from '../hooks/useNutriSubscription';
 import { useNutriInvite, NutriPatient, PatientDetail } from '../hooks/useNutriInvite';
 import { NutriCheckoutScreen } from './NutriCheckoutScreen';
 import { NutriPaywall } from './NutriPaywall';
 import { NutriPatientDetail } from './NutriPatientDetail';
 import { InviteCodeModal } from './InviteCodeModal';
+import { addBreadcrumb } from '../lib/sentry';
 
 type SubScreen = 'list' | 'detail' | 'checkout';
 
 interface NutriScreenProps {
   onOpenConfig?: () => void;
   onLogout?: () => void;
+  initialScreen?: SubScreen;
+  onCloseCheckout?: () => void;
 }
 
-export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
+export function NutriScreen({ onOpenConfig, onLogout, initialScreen, onCloseCheckout }: NutriScreenProps) {
+  const { profile } = useAppStorage();
   const { status, daysLeft, canAddPatient, maxPatients, patientCount, sub, startTrial, refresh: refreshSub, loading: subLoading } = useNutriSubscription();
-  const { patients, loading: patientsLoading, generate, unlinkPatient, fetchDashboard, fetchDetail, newControl, getControlHistory, refresh: refreshPatients } = useNutriInvite();
+  const { patients, loading: patientsLoading, generate, unlinkPatient, fetchDashboard, fetchDetail, newControl, getControlHistory, editControl, deleteControl, refresh: refreshPatients } = useNutriInvite();
 
-  const [subScreen, setSubScreen] = useState<SubScreen>('list');
+  const [subScreen, setSubScreen] = useState<SubScreen>(initialScreen || 'list');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [isNewControl, setIsNewControl] = useState(false);
   const [expandedPatientId, setExpandedPatientId] = useState<string | null>(null);
   const [expandedDetail, setExpandedDetail] = useState<(PatientDetail & { periods?: any[] }) | null>(null);
   const [expandedLoading, setExpandedLoading] = useState(false);
   const [expandedHistory, setExpandedHistory] = useState<any[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [networkError, setNetworkError] = useState(false);
 
-  // First-time goals form state
-  const [fichaMode, setFichaMode] = useState(false);
-  const [fichaCalGoal, setFichaCalGoal] = useState('');
-  const [fichaProtGoal, setFichaProtGoal] = useState('');
-  const [fichaCarbGoal, setFichaCarbGoal] = useState('');
-  const [fichaFatGoal, setFichaFatGoal] = useState('');
-  const [fichaDate, setFichaDate] = useState('');
-  const [fichaWeight, setFichaWeight] = useState('');
-  const [fichaGoal, setFichaGoal] = useState('');
-  const [fichaSaving, setFichaSaving] = useState(false);
+  // First-time goals — removed, use Nuevo control screen instead
 
   // Dashboard metrics
   const [dashboard, setDashboard] = useState<{ patients: { patient_id: string; patient_name: string; days_ok: number; days_total: number; score: number; control_date: string | null; days_since: number; control_number?: number }[] } | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
+
+  // DIAGNOSTIC: log render state to identify hooks violation source
+  const renderCountRef = React.useRef(0);
+  renderCountRef.current += 1;
+  // This useEffect should be hook #20 in the component — if it ever changes, we have the culprit
+  React.useEffect(() => {
+    addBreadcrumb({
+      category: 'nutri-hooks',
+      message: `NutriScreen render #${renderCountRef.current}: subScreen=${subScreen}, expandedPatientId=${expandedPatientId}, status=${status}, subLoading=${subLoading}, patientsLoading=${patientsLoading}`,
+      level: 'info',
+    });
+  });
 
   // Android hardware back button for sub-screens
   React.useEffect(() => {
@@ -72,11 +82,12 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
   React.useEffect(() => {
     if (status === 'trial' || status === 'active') {
       setDashboardLoading(true);
+      // Load dashboard in parallel — don't block patient list
       fetchDashboard().then(setDashboard).catch(() => { setNetworkError(true); setTimeout(() => setNetworkError(false), 3000); }).finally(() => setDashboardLoading(false));
     } else {
       setDashboardLoading(false);
     }
-  }, [status]);
+  }, [status, patientsLoading]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -89,24 +100,25 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
     setSubScreen('list');
   };
 
-  const handleUnlink = (patient: NutriPatient) => {
+  const handleUnlink = async (patient: NutriPatient) => {
     const name = patient.patient?.name || 'este paciente';
-    Alert.alert(
-      'Desvincular paciente',
-      `¿Desvincular a ${name}? Su suscripción Crescen quedará sin efecto.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Desvincular',
-          style: 'destructive',
-          onPress: async () => {
-            if (patient.patient?.id) {
-              await unlinkPatient(patient.patient.id);
-            }
-          },
-        },
-      ]
-    );
+    const doUnlink = Platform.OS === 'web'
+      ? confirm(`¿Desvincular a ${name}? Su suscripción Crescen quedará sin efecto.`)
+      : await new Promise<boolean>(resolve => Alert.alert(
+          'Desvincular paciente',
+          `¿Desvincular a ${name}? Su suscripción Crescen quedará sin efecto.`,
+          [
+            { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Desvincular', style: 'destructive', onPress: () => resolve(true) },
+          ]
+        ));
+    if (!doUnlink) return;
+    if (patient.patient?.id) {
+      await unlinkPatient(patient.patient.id);
+      refreshPatients();
+      refreshSub();
+      fetchDashboard().then(setDashboard).catch(() => {});
+    }
   };
 
   const handleToggleExpand = async (patientId: string) => {
@@ -115,12 +127,12 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
       setExpandedDetail(null);
       setExpandedHistory([]);
       setShowHistory(false);
-      setFichaMode(false);
+      setMenuOpen(false);
       return;
     }
     setExpandedPatientId(patientId);
     setShowHistory(false);
-    setFichaMode(false);
+    setMenuOpen(false);
 
     // Try to build detail from cached list data (instant, no HTTP)
     const cached = patients.find(p => p.patient?.id === patientId);
@@ -132,7 +144,6 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
           height: cached.patient.height,
           age: cached.patient.age,
           goal: cached.patient.goal,
-          prot_kg: cached.patient.prot_kg,
         },
         goals: {
           calorie_goal: cached.calorie_goal,
@@ -150,12 +161,6 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
       setExpandedDetail(localDetail);
       setExpandedLoading(false);
 
-      // If no goals, open ficha form
-      if (!cached.calorie_goal && !cached.protein_goal) {
-        setFichaMode(true);
-        setFichaDate(new Date().toISOString().split('T')[0]);
-      }
-
       // Load history in background (non-blocking)
       getControlHistory(patientId).then(h => setExpandedHistory(h)).catch(() => {});
       return;
@@ -169,37 +174,12 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
       const data = await fetchDetail(patientId, 7, true);
       setExpandedDetail(data);
       setExpandedHistory(data.periods || []);
-      if (!data.goals.calorie_goal && !data.goals.protein_goal) {
-        setFichaMode(true);
-        setFichaDate(new Date().toISOString().split('T')[0]);
-      }
     } catch (e) {
       setExpandedDetail(null);
     }
     setExpandedLoading(false);
   };
 
-  const handleSaveFicha = async (patientId: string) => {
-    if (!fichaDate) return;
-    setFichaSaving(true);
-    try {
-      await newControl(patientId, {
-        control_date: fichaDate,
-        calorie_goal: fichaCalGoal ? parseInt(fichaCalGoal) : undefined,
-        protein_goal: fichaProtGoal ? parseInt(fichaProtGoal) : undefined,
-        carb_goal: fichaCarbGoal ? parseInt(fichaCarbGoal) : undefined,
-        fat_goal: fichaFatGoal ? parseInt(fichaFatGoal) : undefined,
-        weight: fichaWeight || undefined,
-        goal: fichaGoal || undefined,
-      });
-      // Reload detail + history (single call)
-      const data = await fetchDetail(patientId, 7, true);
-      setExpandedDetail(data);
-      setExpandedHistory(data.periods || []);
-      setFichaMode(false);
-    } catch (e) {}
-    setFichaSaving(false);
-  };
 
   const handleLoadHistory = async (patientId: string) => {
     if (showHistory) { setShowHistory(false); return; }
@@ -215,175 +195,174 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
 
   // ─── Shared expanded inline content renderer ───
   const renderExpandedContent = (patientId: string) => {
-    // Get periods with weight data (regardless of closed_at) — sorted desc
-    const periodsWithWeight = expandedHistory.filter((h: any) => h.weight != null);
-    const currentControlNum = expandedHistory.length;
-    // Most recent period with weight = the last measurement
-    const lastMeasurement = periodsWithWeight.length > 0 ? periodsWithWeight[0] : null;
-    const prevMeasurement = periodsWithWeight.length > 1 ? periodsWithWeight[1] : null;
-    const measurementNum = periodsWithWeight.length > 0 ? expandedHistory.indexOf(periodsWithWeight[0]) + 1 : 0;
-    const lastWeight = lastMeasurement?.weight;
-    const prevWeight = prevMeasurement?.weight;
-
-    // Weight trend
-    let trendArrow = '';
-    let trendText = '';
-    let trendColor = colors.textFaint;
-    if (lastWeight && prevWeight) {
-      const diff = lastWeight - prevWeight;
-      const absDiff = Math.abs(diff).toFixed(1);
-      const goal = expandedDetail?.profile?.goal;
-      if (diff > 0.05) {
-        trendArrow = '▲';
-        trendText = `${absDiff} kg`;
-        trendColor = goal === 'deficit' ? colors.brand : goal === 'super' ? colors.ok : colors.textMuted;
-      } else if (diff < -0.05) {
-        trendArrow = '▼';
-        trendText = `${absDiff} kg`;
-        trendColor = goal === 'deficit' ? colors.ok : goal === 'super' ? colors.brand : colors.textMuted;
-      } else {
-        trendArrow = '–';
-        trendText = '';
-        trendColor = colors.textFaint;
-      }
-    }
-
+    const dashPatient = dashboard?.patients.find(p => p.patient_id === patientId);
     const goalLabel = expandedDetail?.profile?.goal === 'deficit' ? 'DÉFICIT' : expandedDetail?.profile?.goal === 'super' ? 'SUPERÁVIT' : 'MANTENCIÓN';
+    const historyCount = expandedHistory.length;
+    const currentPeriod = expandedHistory.find((h: any) => h.closed_at == null);
+
+    const handleMenuAction = async (action: 'edit' | 'delete' | 'unlink') => {
+      setMenuOpen(false);
+      if (action === 'edit') { setSelectedPatientId(patientId); setIsNewControl(false); setSubScreen('detail'); return; }
+      if (action === 'delete') {
+        let cp = expandedHistory.find((h: any) => h.closed_at == null);
+        if (!cp) { const periods = await getControlHistory(patientId); setExpandedHistory(periods); cp = periods.find((h: any) => h.closed_at == null); }
+        if (!cp) return;
+        const doDelete = Platform.OS === 'web' ? confirm('¿Eliminar el control en curso?') : await new Promise<boolean>(resolve => Alert.alert('Eliminar control', '¿Eliminar el control en curso?', [{ text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) }, { text: 'Eliminar', style: 'destructive', onPress: () => resolve(true) }]));
+        if (!doDelete) return;
+        await deleteControl(patientId, cp.id);
+        const updated = await getControlHistory(patientId); setExpandedHistory(updated);
+        const data = await fetchDetail(patientId, 7, true); setExpandedDetail(data);
+        refreshPatients(); fetchDashboard().then(setDashboard).catch(() => {});
+      }
+      if (action === 'unlink') {
+        const name = expandedDetail?.profile?.name || 'este paciente';
+        const doUnlink = Platform.OS === 'web' ? confirm(`¿Desvincular a ${name}?`) : await new Promise<boolean>(resolve => Alert.alert('Desvincular', `¿Desvincular a ${name}? Su plan quedará sin efecto.`, [{ text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) }, { text: 'Desvincular', style: 'destructive', onPress: () => resolve(true) }]));
+        if (!doUnlink) return;
+        await unlinkPatient(patientId); setExpandedPatientId(null); setExpandedDetail(null);
+        refreshPatients(); refreshSub(); fetchDashboard().then(setDashboard).catch(() => {});
+      }
+    };
 
     return (
-      <View style={s.expandedSection}>
+      <View style={[s.expandedSection, { position: 'relative' as any, zIndex: 1 }]}>
         {expandedLoading ? (
           <ActivityIndicator color={colors.textMuted} size="small" style={{ paddingVertical: 12 }} />
         ) : expandedDetail ? (
           <>
-            {/* 1. Metas actuales (accionable, va primero) */}
-            {fichaMode ? (
-              <View style={s.fichaForm}>
-                <Text style={s.expandedGoalsTitle}>CREAR FICHA — OBJETIVOS</Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                  <View style={{ flex: 2 }}>
-                    <Text style={s.fichaLabel}>Fecha</Text>
-                    <TextInput style={s.fichaInput} value={fichaDate} onChangeText={setFichaDate} placeholder="YYYY-MM-DD" placeholderTextColor={colors.textFaint} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.fichaLabel}>Peso</Text>
-                    <TextInput style={s.fichaInput} value={fichaWeight} onChangeText={setFichaWeight} placeholder="kg" placeholderTextColor={colors.textFaint} keyboardType="decimal-pad" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.fichaLabel}>Obj.</Text>
-                    <TextInput style={s.fichaInput} value={fichaGoal} onChangeText={setFichaGoal} placeholder="déf" placeholderTextColor={colors.textFaint} />
-                  </View>
+            {/* ─── ADHERENCIA ─── */}
+            <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 11, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>ADHERENCIA</Text>
+            {dashPatient ? (
+              <View style={{ marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                  <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 34, color: colors.textMuted }}>
+                    {dashPatient.days_ok}/{dashPatient.days_total}
+                  </Text>
+                  <Text style={{ fontFamily: 'Inter', fontWeight: '700', fontSize: 15, color: colors.textPrimary }}>
+                    días en objetivo
+                  </Text>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.fichaLabel}>Kcal</Text>
-                    <TextInput style={s.fichaInput} value={fichaCalGoal} onChangeText={setFichaCalGoal} placeholder="kcal" placeholderTextColor={colors.textFaint} keyboardType="numeric" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.fichaLabel}>Prot (g)</Text>
-                    <TextInput style={s.fichaInput} value={fichaProtGoal} onChangeText={setFichaProtGoal} placeholder="g" placeholderTextColor={colors.textFaint} keyboardType="numeric" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.fichaLabel}>Carb (g)</Text>
-                    <TextInput style={s.fichaInput} value={fichaCarbGoal} onChangeText={setFichaCarbGoal} placeholder="g" placeholderTextColor={colors.textFaint} keyboardType="numeric" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.fichaLabel}>Fat (g)</Text>
-                    <TextInput style={s.fichaInput} value={fichaFatGoal} onChangeText={setFichaFatGoal} placeholder="g" placeholderTextColor={colors.textFaint} keyboardType="numeric" />
-                  </View>
+                {dashPatient.days_total < 3 && (
+                  <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 13, color: colors.textMuted, marginTop: 4, lineHeight: 18 }}>
+                    Datos insuficientes: se calcula a partir de 3 días registrados.
+                  </Text>
+                )}
+              </View>
+            ) : null}
+
+            {/* ─── SEPARADOR ─── */}
+            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)', marginVertical: 14 }} />
+
+            {/* ─── PLAN VIGENTE ─── */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 11, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.8 }}>PLAN VIGENTE</Text>
+              <Pressable onPress={() => setMenuOpen(!menuOpen)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' }} hitSlop={6}>
+                <Text style={{ fontFamily: 'Inter', fontSize: 16, color: colors.textMuted, marginTop: -2 }}>···</Text>
+              </Pressable>
+            </View>
+
+            {(expandedDetail.goals.protein_goal || expandedDetail.goals.control_date) ? (
+              <View style={{ marginBottom: 14 }}>
+                {/* Zona + rango — dominante */}
+                <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '800', fontSize: 22, color: colors.textPrimary, marginBottom: 4 }}>
+                  {goalLabel}{currentPeriod?.balance_min && currentPeriod?.balance_max ? ` ${currentPeriod.balance_min}–${currentPeriod.balance_max}%` : ''}
+                </Text>
+
+                {/* Referencia calórica (solo si existe) */}
+                {currentPeriod?.calorie_goal ? (
+                  <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '500', fontSize: 13, color: colors.brandBlue, marginBottom: 10 }}>
+                    Ref. {currentPeriod.calorie_goal.toLocaleString()} kcal / día
+                  </Text>
+                ) : null}
+
+                {/* Macros en cajas */}
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  {[
+                    { label: 'PROT', value: expandedDetail.goals.protein_goal },
+                    { label: 'CARB', value: expandedDetail.goals.carb_goal },
+                    { label: 'GRASA', value: expandedDetail.goals.fat_goal },
+                  ].filter(m => m.value).map(m => (
+                    <View key={m.label} style={{ flex: 1, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 }}>
+                      <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 10, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 }}>{m.label}</Text>
+                      <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 16, color: colors.textPrimary }}>{m.value} g</Text>
+                    </View>
+                  ))}
                 </View>
-                <Pressable style={[s.newControlBtnBrand, fichaSaving && { opacity: 0.6 }]} onPress={() => handleSaveFicha(patientId)} disabled={fichaSaving}>
-                  <Text style={s.newControlBtnText}>{fichaSaving ? 'Guardando...' : 'Guardar ficha'}</Text>
-                </Pressable>
+
+                {/* Línea de contexto: fecha + g/kg derivado + cambio de peso */}
+                {expandedDetail.goals.control_date && (() => {
+                  const d = new Date(expandedDetail.goals.control_date + 'T12:00:00');
+                  const dateStr = `${d.getDate()} ${['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'][d.getMonth()]}`;
+                  const currentWeight = expandedDetail.profile?.weight;
+                  const protG = expandedDetail.goals.protein_goal;
+                  const derivedGKg = protG && currentWeight ? (protG / currentWeight).toFixed(1) : null;
+                  const controlWeight = currentPeriod?.weight;
+                  const weightChanged = controlWeight && currentWeight && Math.abs(currentWeight - controlWeight) >= 0.5;
+                  const parts = [`DEFINIDO ${dateStr}`];
+                  if (derivedGKg) parts.push(`${derivedGKg} G/KG`);
+                  parts.push(weightChanged ? `PESO ACTUAL ${currentWeight} KG` : 'SIN CAMBIOS');
+                  return (
+                    <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 10, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                      {parts.join(' · ')}
+                    </Text>
+                  );
+                })()}
               </View>
             ) : (
-              <>
-                {(expandedDetail.goals.calorie_goal || expandedDetail.goals.protein_goal) && (
-                  <View style={s.expandedGoals}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <Text style={[s.expandedGoalsTitle, { marginBottom: 0 }]}>METAS ACTUALES</Text>
-                      <View style={s.goalPill}>
-                        <Text style={s.goalPillText}>{goalLabel}</Text>
-                      </View>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-                      {expandedDetail.goals.calorie_goal && <Text style={s.expandedGoalChip}>{expandedDetail.goals.calorie_goal} kcal</Text>}
-                      {expandedDetail.goals.protein_goal && <Text style={s.expandedGoalChip}>{expandedDetail.goals.protein_goal}g prot</Text>}
-                      {expandedDetail.goals.carb_goal && <Text style={s.expandedGoalChip}>{expandedDetail.goals.carb_goal}g carb</Text>}
-                      {expandedDetail.goals.fat_goal && <Text style={s.expandedGoalChip}>{expandedDetail.goals.fat_goal}g fat</Text>}
-                    </View>
-                  </View>
-                )}
+              <View style={{ marginBottom: 14 }}>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 13, color: colors.textMuted }}>Sin control activo — creá uno para prescribir zona y metas.</Text>
+              </View>
+            )}
 
-                {/* 2. Última medición — #N with weight + trend arrow */}
-                {(lastWeight || expandedDetail.profile.weight) && periodsWithWeight.length > 0 && (
-                  <View style={{ marginBottom: 12 }}>
-                    <Text style={s.expandedGoalsTitle}>ÚLTIMA MEDICIÓN · #{expandedHistory.length > 0 ? expandedHistory.length : 1}</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-                      <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 15, color: colors.textPrimary }}>{lastWeight || expandedDetail.profile.weight} kg</Text>
-                      {trendArrow && trendArrow !== '–' && (
-                        <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 13, color: trendColor }}>
-                          {trendArrow} {trendText}
-                        </Text>
-                      )}
-                      {trendArrow === '–' && prevWeight && (
-                        <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '500', fontSize: 13, color: colors.textFaint }}>– sin cambio</Text>
-                      )}
-                    </View>
-                  </View>
-                )}
+            {/* ─── ACCIÓN PRINCIPAL ─── */}
+            <Pressable style={s.newControlBtnBrand} onPress={() => { setSelectedPatientId(patientId); setIsNewControl(true); setSubScreen('detail'); }}>
+              <Text style={s.newControlBtnText}>Nuevo control</Text>
+            </Pressable>
 
-                {/* 3. Perfil — only stable data */}
-                <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
-                  <Text style={s.expandedChip}>{expandedDetail.profile.age || '—'} años</Text>
-                  <Text style={s.expandedChip}>{expandedDetail.profile.height || '—'} cm</Text>
+            {/* ─── HISTORIAL (fila tocable) ─── */}
+            {historyCount > 0 && (
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, marginTop: 6 }} onPress={() => handleLoadHistory(patientId)}>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 15, color: colors.textPrimary }}>Historial de controles</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 13, color: colors.textMuted }}>{historyCount}</Text>
+                  <Text style={{ fontFamily: 'Inter', fontSize: 16, color: colors.textFaint }}>{showHistory ? '∨' : '›'}</Text>
                 </View>
-
-                {/* CTA: Nuevo control (brand/red) */}
-                <Pressable style={s.newControlBtnBrand} onPress={() => { setSelectedPatientId(patientId); setSubScreen('detail'); }}>
-                  <Text style={s.newControlBtnText}>Nuevo control →</Text>
-                </Pressable>
-
-                {/* Historial disclosure (low hierarchy) */}
-                <Pressable style={{ alignItems: 'center', paddingVertical: 10 }} onPress={() => handleLoadHistory(patientId)}>
-                  <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 15, color: colors.textMuted }}>
-                    {showHistory ? '▲ Historial' : '▼ Historial'}
-                  </Text>
-                </Pressable>
-
-                {/* Inline history */}
-                {showHistory && expandedHistory.length > 0 && (
-                  <View style={{ marginTop: 4 }}>
-                    <View style={s.histRow}>
-                      <Text style={[s.histCell, { flex: 0.5, fontSize: 9, color: colors.textFaint }]}>#</Text>
-                      <Text style={[s.histCell, { flex: 2, fontSize: 9, color: colors.textFaint }]}>FECHA</Text>
-                      <Text style={[s.histCell, { fontSize: 9, color: colors.textFaint }]}>PESO</Text>
-                      <Text style={[s.histCell, { fontSize: 9, color: colors.textFaint }]}>KCAL</Text>
-                      <Text style={[s.histCell, { fontSize: 9, color: colors.textFaint }]}>PROT</Text>
-                      <Text style={[s.histCell, { fontSize: 9, color: colors.textFaint }]}>ADHER.</Text>
-                    </View>
-                    {expandedHistory.map((h, idx) => (
-                      <View key={h.id} style={[s.histRow, { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.04)' }]}>
-                        <Text style={[s.histCell, { flex: 0.5, color: colors.textFaint }]}>#{idx + 1}</Text>
-                        <Text style={[s.histCell, { flex: 2, color: colors.textMuted }]}>{h.control_date}</Text>
-                        <Text style={s.histCell}>{h.weight || '—'}</Text>
-                        <Text style={s.histCell}>{h.calorie_goal || '—'}</Text>
-                        <Text style={s.histCell}>{h.protein_goal || '—'}</Text>
-                        <Text style={[s.histCell, { color: h.score !== null ? (h.score >= 70 ? colors.ok : h.score >= 40 ? '#F5A524' : colors.brand) : colors.textFaint }]}>
-                          {h.score !== null ? `${h.score}%` : '—'}
-                        </Text>
-                      </View>
-                    ))}
+              </Pressable>
+            )}
+            {showHistory && expandedHistory.length > 0 && (
+              <View style={{ marginTop: 2 }}>
+                {expandedHistory.map((h: any, idx: number) => (
+                  <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5, borderTopWidth: idx > 0 ? 1 : 0, borderTopColor: 'rgba(255,255,255,0.04)' }}>
+                    <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 11, color: colors.textFaint, width: 24 }}>#{idx + 1}</Text>
+                    <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 13, color: colors.textMuted, flex: 1 }}>{(() => { const d = new Date(h.control_date + 'T12:00:00'); return `${d.getDate()} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()]}`; })()}</Text>
+                    <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 13, color: h.closed_at ? (h.score !== null ? (h.score >= 70 ? colors.ok : h.score >= 40 ? '#F5A524' : colors.textFaint) : colors.textFaint) : colors.brandBlue, width: 60, textAlign: 'right' }}>
+                      {h.closed_at ? (h.score !== null ? `${h.score}%` : '—') : 'En curso'}
+                    </Text>
                   </View>
-                )}
-                {showHistory && expandedHistory.length === 0 && (
-                  <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 4, textAlign: 'center' }}>Sin controles anteriores</Text>
-                )}
-              </>
+                ))}
+              </View>
             )}
           </>
         ) : (
-          <Text style={{ fontSize: 12, color: colors.textFaint, paddingVertical: 8 }}>Error al cargar detalle</Text>
+          <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 13, color: colors.textFaint, paddingVertical: 8 }}>Error al cargar detalle</Text>
+        )}
+
+        {/* ─── MENU OVERLAY ─── */}
+        {menuOpen && (
+          <>
+            <Pressable onPress={() => setMenuOpen(false)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 500, elevation: 50 }} />
+            <View style={{ position: 'absolute', top: 60, right: 4, zIndex: 501, elevation: 51, backgroundColor: '#14181F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', borderRadius: 12, paddingVertical: 4, minWidth: 200, shadowColor: '#000', shadowOpacity: 0.8, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } }}>
+              <Pressable style={{ paddingVertical: 11, paddingHorizontal: 16 }} onPress={() => handleMenuAction('edit')}>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 15, color: colors.textPrimary }}>Editar control</Text>
+              </Pressable>
+              <Pressable style={{ paddingVertical: 11, paddingHorizontal: 16 }} onPress={() => handleMenuAction('delete')}>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 15, color: colors.textMuted }}>Eliminar control</Text>
+              </Pressable>
+              <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.08)', marginHorizontal: 12, marginVertical: 4 }} />
+              <Pressable style={{ paddingVertical: 11, paddingHorizontal: 16 }} onPress={() => handleMenuAction('unlink')}>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 15, color: colors.brand }}>Desvincular</Text>
+              </Pressable>
+            </View>
+          </>
         )}
       </View>
     );
@@ -405,6 +384,7 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
         onTrialStarted={handleTrialStarted}
         onStartTrial={startTrial}
         trialUsed={false}
+        onPurchaseSuccess={async () => { await refreshSub(); setSubScreen('list'); }}
       />
     );
   }
@@ -413,11 +393,12 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
   if (subScreen === 'checkout') {
     return (
       <NutriCheckoutScreen
-        onBack={() => setSubScreen('list')}
+        onBack={() => { if (onCloseCheckout) onCloseCheckout(); else setSubScreen('list'); }}
         onTrialStarted={handleTrialStarted}
         onStartTrial={startTrial}
-        currentPlan={sub?.plan}
+        currentPlan={status === 'active' ? sub?.plan : null}
         trialUsed={true}
+        onPurchaseSuccess={() => { if (onCloseCheckout) onCloseCheckout(); else setSubScreen('list'); refreshSub(); }}
       />
     );
   }
@@ -427,6 +408,7 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
     return (
       <NutriPatientDetail
         patientId={selectedPatientId}
+        isNew={isNewControl}
         onBack={() => {
           setSubScreen('list');
           setSelectedPatientId(null);
@@ -471,11 +453,8 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
               {status === 'trial' ? ` · Trial ${daysLeft}d` : ''}
             </Text>
             {onOpenConfig && (
-              <Pressable onPress={onOpenConfig} style={{ padding: 6 }}>
-                <Svg width={20} height={20} viewBox="0 0 24 24">
-                  <Path d="M12 15a3 3 0 100-6 3 3 0 000 6z" fill="none" stroke={colors.textMuted} strokeWidth={2} />
-                  <Path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" fill="none" stroke={colors.textMuted} strokeWidth={2} />
-                </Svg>
+              <Pressable onPress={onOpenConfig} style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 16, height: 16, borderRadius: 999, borderWidth: 2, borderColor: colors.textMuted }} />
               </Pressable>
             )}
           </View>
@@ -487,12 +466,13 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
         )}
 
         {/* Dashboard metrics */}
-        {dashboardLoading && (
+        {(dashboardLoading || patientsLoading) && (
           <View style={[s.dashCard, { alignItems: 'center', paddingVertical: 20 }]}>
             <ActivityIndicator color={colors.textMuted} size="small" />
+            <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.textFaint, marginTop: 10 }}>Cargando pacientes...</Text>
           </View>
         )}
-        {!dashboardLoading && dashboard && dashboard.patients.length > 0 && (
+        {!dashboardLoading && !patientsLoading && dashboard && dashboard.patients.length > 0 && (
           <View style={s.dashCard}>
             {/* Column headers */}
             <View style={[s.dashRow, { paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)', marginBottom: 4 }]}>
@@ -506,8 +486,11 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
                   handleToggleExpand(p.patient_id);
                 }}>
                   <Text style={s.dashPatient}>{p.patient_name || 'Paciente'}</Text>
-                  <Text style={[s.dashPct, { width: 80, color: colors.textMuted, fontSize: 11 }]} numberOfLines={1}>#{p.control_number || 1} · {p.control_date ? p.control_date.slice(5) : '—'}</Text>
-                  <Text style={[s.dashPct, { width: 60, color: p.score >= 70 ? colors.ok : p.score >= 40 ? '#F5A524' : colors.brand, fontSize: 11 }]} numberOfLines={1}>{p.days_ok}/{p.days_total} · {p.score}%</Text>
+                  <Text style={[s.dashPct, { width: 80, color: colors.textMuted, fontSize: 11 }]} numberOfLines={1}>#{p.control_number || 1} · {p.control_date ? (() => { const d = new Date(p.control_date + 'T12:00:00'); return `${d.getDate()} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.getMonth()]}`; })() : '—'}</Text>
+                  {/* Hide adherence column when this patient is expanded (avoids duplication) */}
+                  {expandedPatientId !== p.patient_id && (
+                    <Text style={[s.dashPct, { width: 60, color: p.days_total < 3 ? colors.textMuted : p.score >= 70 ? colors.ok : p.score >= 40 ? '#F5A524' : colors.brand, fontSize: 11 }]} numberOfLines={1}>{p.days_ok}/{p.days_total}{p.days_total >= 3 ? ` · ${p.score}%` : ''}</Text>
+                  )}
                 </Pressable>
                 {/* Inline expand from dashboard row */}
                 {expandedPatientId === p.patient_id && renderExpandedContent(p.patient_id)}
@@ -516,16 +499,19 @@ export function NutriScreen({ onOpenConfig, onLogout }: NutriScreenProps) {
           </View>
         )}
 
-        {/* Empty state — only show after patients loaded (dashboard can load in background) */}
-        {patientsLoading ? (
-          <View style={s.emptyState}>
-            <ActivityIndicator color={colors.textMuted} size="small" />
-            <Text style={[s.emptySubtitle, { marginTop: 12 }]}>Cargando pacientes...</Text>
-          </View>
-        ) : activePatients.length === 0 && !dashboardLoading && !dashboard?.patients?.length ? (
+        {/* Empty state — only show after patients loaded */}
+        {!patientsLoading && !dashboardLoading && activePatients.length === 0 && !dashboard?.patients?.length ? (
           <View style={s.emptyState}>
             <Text style={s.emptyTitle}>Sin pacientes</Text>
             <Text style={s.emptySubtitle}>Invita a tu primer paciente para empezar</Text>
+            <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.textFaint, marginTop: 16, textAlign: 'center', lineHeight: 17, paddingHorizontal: 20 }}>
+              El objetivo y el rango se definen para cada paciente, desde su ficha.
+            </Text>
+            {!profile?.wearableModel && (
+              <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.textFaint, marginTop: 12, textAlign: 'center', lineHeight: 17, paddingHorizontal: 20 }}>
+                No estás visualizando tus propias métricas de balance. Para hacerlo, conecta un wearable desde Configuración.
+              </Text>
+            )}
           </View>
         ) : null}
 
@@ -716,36 +702,6 @@ const s = StyleSheet.create({
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.06)',
-  },
-  expandedGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
-  expandedItem: { width: '45%' },
-  expandedLabel: { fontFamily: 'Inter', fontWeight: '400', fontSize: 11, color: colors.textMuted },
-  expandedValue: { fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 13, color: colors.textPrimary, marginTop: 2 },
-  expandedChip: { fontFamily: 'JetBrains Mono', fontWeight: '500', fontSize: 11, color: colors.textSecondary },
-  expandedGoals: { marginBottom: 12 },
-  expandedGoalsTitle: { fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 9, color: colors.textFaint, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
-  expandedGoalChip: { fontFamily: 'JetBrains Mono', fontWeight: '500', fontSize: 11, color: colors.textSecondary },
-  goalPill: {
-    backgroundColor: colors.bgCard,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  goalPillText: {
-    fontFamily: 'JetBrains Mono',
-    fontWeight: '700',
-    fontSize: 10,
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  newControlBtn: {
-    backgroundColor: colors.ok,
-    borderRadius: 11,
-    paddingVertical: 10,
-    alignItems: 'center',
   },
   newControlBtnBrand: {
     backgroundColor: colors.brand,

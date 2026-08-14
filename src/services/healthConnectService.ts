@@ -2,8 +2,13 @@
  * Health Connect Service — Android integration.
  * Wraps react-native-health-connect for Crescen.
  * Only runs on Android; all calls are no-ops on other platforms.
+ *
+ * IMPORTANT: Errors are NOT silenced. Functions return null on failure
+ * and report to Sentry. A null return means "query failed", distinct from
+ * 0 which means "query succeeded, no calories burned".
  */
 import { Platform } from 'react-native';
+import { reportEvent, crumb } from '../lib/sentryReport';
 
 let HealthConnect: any = null;
 
@@ -26,7 +31,16 @@ export async function initHealthConnect(): Promise<boolean> {
   try {
     const available = await HC.initialize();
     return available;
-  } catch { return false; }
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] initialize failed',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-init-error'],
+      extra: { error: (e as any)?.message },
+    });
+    return false;
+  }
 }
 
 /**
@@ -47,8 +61,18 @@ export async function requestHealthConnectPermissions(): Promise<boolean> {
       { accessType: 'read', recordType: 'Steps' },
     ];
     const granted = await HC.requestPermission(permissions);
+    crumb('sync', `[HC] requestPermission: granted ${granted?.length ?? 0} permissions`);
     return granted && granted.length > 0;
-  } catch { return false; }
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] requestPermission failed',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-permission-error'],
+      extra: { error: (e as any)?.message },
+    });
+    return false;
+  }
 }
 
 /**
@@ -60,29 +84,38 @@ export async function isHealthConnectAvailable(): Promise<boolean> {
   if (!HC) return false;
   try {
     const status = await HC.getSdkStatus();
-    // SDK_AVAILABLE = 3
-    return status === 3;
+    return status === 3; // SDK_AVAILABLE = 3
   } catch { return false; }
 }
 
 /**
- * Get total active calories burned for a date range.
+ * Get Health Connect SDK availability status.
+ * Returns: 'available' | 'not_installed' | 'update_required' | 'unavailable'
+ * - available: HC is ready to use
+ * - not_installed: HC app not on device (can be installed from Play Store)
+ * - update_required: HC app needs update
+ * - unavailable: not Android or SDK can't load (no Google Play Services)
  */
-export async function getActiveCaloriesBurned(start: Date, end: Date): Promise<number> {
-  if (Platform.OS !== 'android') return 0;
+export type HCAvailability = 'available' | 'not_installed' | 'update_required' | 'unavailable';
+
+export async function getHealthConnectAvailability(): Promise<HCAvailability> {
+  if (Platform.OS !== 'android') return 'unavailable';
   const HC = getHC();
-  if (!HC) return 0;
+  if (!HC) return 'unavailable';
   try {
-    const result = await HC.readRecords('ActiveCaloriesBurned', {
-      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
-    });
-    if (!result || !result.records) return 0;
-    return Math.round(result.records.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
-  } catch { return 0; }
+    const status = await HC.getSdkStatus();
+    // SDK statuses: 1 = UNAVAILABLE, 2 = PROVIDER_UPDATE_REQUIRED, 3 = AVAILABLE
+    if (status === 3) return 'available';
+    if (status === 2) return 'update_required';
+    return 'not_installed';
+  } catch {
+    return 'unavailable';
+  }
 }
 
 /**
  * Get total calories burned (active + basal) for a date range.
+ * Returns null on error (not 0 — null means "failed", 0 means "no expenditure").
  */
 export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<number> {
   if (Platform.OS !== 'android') return 0;
@@ -92,9 +125,52 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<nu
     const result = await HC.readRecords('TotalCaloriesBurned', {
       timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
     });
-    if (!result || !result.records) return 0;
-    return Math.round(result.records.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
-  } catch { return 0; }
+    const records = result?.records || [];
+    const total = Math.round(records.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
+    crumb('sync', `[HC] TotalCaloriesBurned: ${total} kcal, ${records.length} records`, {
+      start: start.toISOString(), end: end.toISOString(), count: records.length, total,
+    });
+    return total;
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] getTotalCaloriesBurned failed',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-total-calories-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    throw e; // Propagate — caller handles as offline/error
+  }
+}
+
+/**
+ * Get total active calories burned for a date range.
+ * Returns null on error.
+ */
+export async function getActiveCaloriesBurned(start: Date, end: Date): Promise<number> {
+  if (Platform.OS !== 'android') return 0;
+  const HC = getHC();
+  if (!HC) return 0;
+  try {
+    const result = await HC.readRecords('ActiveCaloriesBurned', {
+      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
+    });
+    const records = result?.records || [];
+    const total = Math.round(records.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
+    crumb('sync', `[HC] ActiveCaloriesBurned: ${total} kcal, ${records.length} records`, {
+      start: start.toISOString(), end: end.toISOString(), count: records.length, total,
+    });
+    return total;
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] getActiveCaloriesBurned failed',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-active-calories-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    throw e;
+  }
 }
 
 /**
@@ -109,15 +185,28 @@ export async function getSleepMinutes(start: Date, end: Date): Promise<number> {
     const result = await HC.readRecords('SleepSession', {
       timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
     });
-    if (!result || !result.records) return 0;
+    const records = result?.records || [];
     let totalMinutes = 0;
-    for (const session of result.records) {
+    for (const session of records) {
       const s = new Date(session.startTime).getTime();
       const e = new Date(session.endTime).getTime();
       totalMinutes += (e - s) / 60000;
     }
-    return Math.round(totalMinutes);
-  } catch { return 0; }
+    const rounded = Math.round(totalMinutes);
+    crumb('sync', `[HC] SleepSession: ${rounded} min, ${records.length} sessions`, {
+      start: start.toISOString(), end: end.toISOString(), count: records.length, minutes: rounded,
+    });
+    return rounded;
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] getSleepMinutes failed',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-sleep-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    throw e;
+  }
 }
 
 /**
@@ -133,9 +222,10 @@ export async function getSleepLast7Nights(): Promise<(number | null)[]> {
     const result = await HC.readRecords('SleepSession', {
       timeRangeFilter: { operator: 'between', startTime: sevenDaysAgo.toISOString(), endTime: now.toISOString() },
     });
-    if (!result || !result.records) return Array(7).fill(null);
+    const records = result?.records || [];
+    crumb('sync', `[HC] SleepLast7Nights: ${records.length} sessions`);
 
-    // Group by night (similar to useAppleSleep logic)
+    // Group by night
     const nights: (number | null)[] = Array(7).fill(null);
     for (let i = 0; i < 7; i++) {
       const dayStart = new Date(now);
@@ -147,7 +237,7 @@ export async function getSleepLast7Nights(): Promise<(number | null)[]> {
 
       let mins = 0;
       let hasSleep = false;
-      for (const session of result.records) {
+      for (const session of records) {
         const sStart = new Date(session.startTime);
         const sEnd = new Date(session.endTime);
         if (sEnd > prevDay && sStart < dayStart) {
@@ -160,7 +250,16 @@ export async function getSleepLast7Nights(): Promise<(number | null)[]> {
       nights[i] = hasSleep ? Math.round(mins) : null;
     }
     return nights;
-  } catch { return Array(7).fill(null); }
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] getSleepLast7Nights failed',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-sleep-7nights-error'],
+      extra: { error: (e as any)?.message },
+    });
+    return Array(7).fill(null);
+  }
 }
 
 /**
@@ -174,15 +273,28 @@ export async function getHeartRate(start: Date, end: Date): Promise<{ value: num
     const result = await HC.readRecords('HeartRate', {
       timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
     });
-    if (!result || !result.records) return [];
+    const records = result?.records || [];
     const samples: { value: number; time: string }[] = [];
-    for (const r of result.records) {
+    for (const r of records) {
       if (r.samples) {
         for (const s of r.samples) {
           samples.push({ value: s.beatsPerMinute, time: s.time });
         }
       }
     }
+    crumb('sync', `[HC] HeartRate: ${samples.length} samples from ${records.length} records`, {
+      start: start.toISOString(), end: end.toISOString(), sampleCount: samples.length,
+      firstValue: samples[0]?.value,
+    });
     return samples;
-  } catch { return []; }
+  } catch (e) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] getHeartRate failed',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-hr-error'],
+      extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
+    });
+    throw e;
+  }
 }

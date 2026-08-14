@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback, useContext, createContext } from 'react';
+import React, { useState, useEffect, useCallback, useContext, createContext, useRef } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { Platform, AppState } from 'react-native';
 import { supabase } from '../lib/supabaseClient';
+import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
 import { useAuth } from './useAuth';
 import { aesEncrypt as encrypt, aesDecrypt as decrypt } from '../lib/crypto';
 
@@ -11,11 +12,19 @@ export interface AppProfile {
   height:   string;
   age:      string;
   goal:     'deficit' | 'manten' | 'super';
-  protKg:   string;
+  protGoal: string;            // Total grams (e.g. "148"). Source of truth.
+  carbGoal?: string;           // Total grams carbohydrates (e.g. "200"). Optional.
+  protRangeMin?: string;       // Percentage min for protein (e.g. "90")
+  protRangeMax?: string;       // Percentage max for protein (e.g. "100")
+  carbRangeMin?: string;       // Percentage min for carbs (e.g. "90")
+  carbRangeMax?: string;       // Percentage max for carbs (e.g. "100")
+  goalsCustomized?: boolean;   // True once user edits prot/carb goals. Explicit flag, never inferred.
   balanceMin?: string;
   balanceMax?: string;
   wearableModel?: string;
   isNutri?: boolean;
+  nutriCaloricRef?: number;       // Referencia calórica del nutricionista (informativa)
+  nutriCaloricRefDate?: string;   // Fecha de la referencia (YYYY-MM-DD)
 }
 
 // — SecureStore helpers —
@@ -61,7 +70,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     async function load() {
       const { data, error } = await supabase
         .from('profiles')
-        .select('name, weight, height, age, goal, prot_kg, balance_min, balance_max, wearable_model, is_nutri, whoop_client_id, whoop_tokens_enc, whoop_secret_enc')
+        .select('name, weight, height, age, goal, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, goals_customized, balance_min, balance_max, wearable_model, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed')
         .eq('id', user!.id)
         .single();
 
@@ -70,12 +79,18 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         return;
       }
 
-      // Nutri without wearable only needs name + is_nutri to be onboarded
-      const isNutriNoWearable = data.is_nutri && !data.wearable_model;
-      if (!isNutriNoWearable && (!data.weight || !data.height || !data.age || !data.goal)) {
+      // Onboarded = profile exists with explicit onboarding_completed flag.
+      // PRINCIPLE: onboarding completes once and never re-triggers for existing users.
+      // Fallback for legacy users: if no flag but has weight (completed old onboarding), consider onboarded.
+      if (!data.onboarding_completed && !data.weight) {
         setOnboarded(false);
         return;
       }
+
+      // Protein goal: prefer prot_goal (new, total grams), fallback to prot_kg * weight (legacy)
+      const protGoalValue = data.prot_goal
+        ? String(data.prot_goal)
+        : (data.prot_kg && data.weight ? String(Math.round(data.prot_kg * data.weight)) : '0');
 
       setProfile({
         name:       data.name || '',
@@ -83,22 +98,41 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         height:     String(data.height),
         age:        String(data.age),
         goal:       data.goal as AppProfile['goal'],
-        protKg:     String(data.prot_kg),
+        protGoal:   protGoalValue,
+        carbGoal:   data.carb_goal ? String(data.carb_goal) : undefined,
+        protRangeMin: data.prot_range_min ? String(data.prot_range_min) : undefined,
+        protRangeMax: data.prot_range_max ? String(data.prot_range_max) : undefined,
+        carbRangeMin: data.carb_range_min ? String(data.carb_range_min) : undefined,
+        carbRangeMax: data.carb_range_max ? String(data.carb_range_max) : undefined,
+        goalsCustomized: data.goals_customized || false,
         balanceMin: data.balance_min ? String(data.balance_min) : undefined,
         balanceMax: data.balance_max ? String(data.balance_max) : undefined,
         wearableModel: data.wearable_model || undefined,
         isNutri: data.is_nutri || false,
+        nutriCaloricRef: data.nutri_caloric_ref || undefined,
+        nutriCaloricRefDate: data.nutri_caloric_ref_date || undefined,
       });
 
       // Restaurar credenciales Whoop desde Supabase → localStorage
       if (data.whoop_client_id) {
         await secureSet('whoop_client_id', data.whoop_client_id);
       }
+      if (__DEV__) console.log(`[appStorage] whoop_tokens_enc present: ${!!data.whoop_tokens_enc}, length: ${data.whoop_tokens_enc?.length ?? 0}`);
       if (data.whoop_tokens_enc) {
         try {
+          if (__DEV__) console.log(`[appStorage] decrypting whoop_tokens_enc (${data.whoop_tokens_enc.length} chars) with key=${user!.id.slice(0,8)}...`);
           const tokens = await decrypt(data.whoop_tokens_enc, user!.id);
+          if (__DEV__) console.log(`[appStorage] decrypt SUCCESS, writing to localStorage (${tokens.length} chars)`);
           await secureSet('whoop_tokens', tokens);
-        } catch { /* tokens corruptos, ignorar */ }
+          if (__DEV__) {
+            const verify = localStorage.getItem('whoop_tokens');
+            console.log(`[appStorage] localStorage verify: whoop_tokens=${verify ? 'EXISTS (' + verify.length + ' chars)' : 'NULL'}`);
+          }
+        } catch (e) {
+          if (__DEV__) console.error(`[appStorage] decrypt FAILED:`, e);
+        }
+      } else {
+        if (__DEV__) console.log(`[appStorage] whoop_tokens_enc is NULL/empty — no tokens to restore`);
       }
       if (data.whoop_secret_enc) {
         try {
@@ -112,6 +146,45 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
 
     load();
   }, [user]);
+
+  // Task 5: Revalidate profile when app returns to foreground.
+  // Picks up changes made by the nutricionista from their panel while the patient had the app in background.
+  const profileLoadedRef = useRef(false);
+  useEffect(() => {
+    if (!user) return;
+    profileLoadedRef.current = !!profile;
+
+    const sub = AppState.addEventListener('change', async (state) => {
+      if (state !== 'active' || !profileLoadedRef.current) return;
+      try {
+        const { data } = await supabase
+          .from('profiles')
+          .select('goal, balance_min, balance_max, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, weight, nutri_caloric_ref, nutri_caloric_ref_date')
+          .eq('id', user.id)
+          .single();
+        if (!data) return;
+        const protGoalValue = data.prot_goal
+          ? String(data.prot_goal)
+          : (data.prot_kg && data.weight ? String(Math.round(data.prot_kg * data.weight)) : prev?.protGoal || '0');
+        setProfile(prev => prev ? {
+          ...prev,
+          goal: data.goal as AppProfile['goal'] || prev.goal,
+          balanceMin: data.balance_min ? String(data.balance_min) : prev.balanceMin,
+          balanceMax: data.balance_max ? String(data.balance_max) : prev.balanceMax,
+          protGoal: protGoalValue,
+          carbGoal: data.carb_goal ? String(data.carb_goal) : prev.carbGoal,
+          protRangeMin: data.prot_range_min ? String(data.prot_range_min) : prev.protRangeMin,
+          protRangeMax: data.prot_range_max ? String(data.prot_range_max) : prev.protRangeMax,
+          carbRangeMin: data.carb_range_min ? String(data.carb_range_min) : prev.carbRangeMin,
+          carbRangeMax: data.carb_range_max ? String(data.carb_range_max) : prev.carbRangeMax,
+          weight: data.weight ? String(data.weight) : prev.weight,
+          nutriCaloricRef: data.nutri_caloric_ref || undefined,
+          nutriCaloricRefDate: data.nutri_caloric_ref_date || undefined,
+        } : prev);
+      } catch { /* offline — keep current values */ }
+    });
+    return () => sub.remove();
+  }, [user, profile?.goal]);
 
   const completeOnboarding = useCallback(async (
     prof: AppProfile, cid: string, cs: string, tokens: string, isNutri?: boolean, specialties?: string[]
@@ -141,38 +214,33 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
       // crypto.subtle not available on native — skip encryption, tokens stay in SecureStore only
     }
 
-    const { error: upsertError } = await supabase.from('profiles').upsert({
+    const payload: Record<string, any> = {
       id:               user.id,
-      name:             prof.name || null,
-      weight:           parseFloat(prof.weight) || null,
-      height:           parseFloat(prof.height) || null,
-      age:              parseInt(prof.age) || null,
-      goal:             prof.goal || null,
-      prot_kg:          parseFloat(prof.protKg) || null,
-      wearable_model:   prof.wearableModel || null,
       is_nutri:         isNutri || false,
-      specialties:      specialties && specialties.length ? specialties : null,
-      whoop_client_id:  cid,
-      whoop_tokens_enc: tokensEnc,
-      whoop_secret_enc: secretEnc,
+      onboarding_completed: true,
       updated_at:       new Date().toISOString(),
-    });
+      balance_min:      prof.balanceMin ? parseInt(prof.balanceMin) : (RANGE_PRESETS_BY_GOAL[prof.goal]?.deficitMin ?? 70),
+      balance_max:      prof.balanceMax ? parseInt(prof.balanceMax) : (RANGE_PRESETS_BY_GOAL[prof.goal]?.deficitMax ?? 90),
+    };
+    // Only include fields with real values — never overwrite existing data with null
+    if (prof.name) payload.name = prof.name;
+    if (prof.weight && parseFloat(prof.weight)) payload.weight = parseFloat(prof.weight);
+    if (prof.height && parseFloat(prof.height)) payload.height = parseFloat(prof.height);
+    if (prof.age && parseInt(prof.age)) payload.age = parseInt(prof.age);
+    if (prof.goal) payload.goal = prof.goal;
+    if (prof.protGoal && parseInt(prof.protGoal)) payload.prot_goal = parseInt(prof.protGoal);
+    if (prof.wearableModel) payload.wearable_model = prof.wearableModel;
+    if (specialties && specialties.length) payload.specialties = specialties;
+    if (cid) payload.whoop_client_id = cid;
+    if (tokensEnc) payload.whoop_tokens_enc = tokensEnc;
+    if (secretEnc) payload.whoop_secret_enc = secretEnc;
+
+    const { error: upsertError } = await supabase.from('profiles').upsert(payload);
 
     if (upsertError) {
-      // Retry without wearable_model (column might not exist yet)
-      await supabase.from('profiles').upsert({
-        id:               user.id,
-        name:             prof.name || null,
-        weight:           parseFloat(prof.weight),
-        height:           parseFloat(prof.height),
-        age:              parseInt(prof.age),
-        goal:             prof.goal,
-        prot_kg:          parseFloat(prof.protKg),
-        whoop_client_id:  cid,
-        whoop_tokens_enc: tokensEnc,
-        whoop_secret_enc: secretEnc,
-        updated_at:       new Date().toISOString(),
-      });
+      // Retry without wearable_model (column might not exist yet in older DBs)
+      delete payload.wearable_model;
+      await supabase.from('profiles').upsert(payload);
     }
 
     // También en SecureStore/localStorage para acceso inmediato (solo si hay valor)
@@ -182,24 +250,39 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
       actualTokens ? secureSet('whoop_tokens',        actualTokens) : Promise.resolve(),
     ]);
 
-    setProfile({ ...prof, isNutri: isNutri || false });
+    const preset = RANGE_PRESETS_BY_GOAL[prof.goal];
+    setProfile({
+      ...prof,
+      isNutri: isNutri || false,
+      balanceMin: prof.balanceMin ?? String(preset?.deficitMin ?? 70),
+      balanceMax: prof.balanceMax ?? String(preset?.deficitMax ?? 90),
+    });
     setOnboarded(true);
   }, [user]);
 
   const saveProfile = useCallback(async (prof: AppProfile) => {
     if (!user) return;
-    await supabase.from('profiles').upsert({
-      id:          user.id,
-      name:        prof.name || null,
-      weight:      parseFloat(prof.weight) || null,
-      height:      parseFloat(prof.height) || null,
-      age:         parseInt(prof.age) || null,
-      goal:        prof.goal,
-      prot_kg:     parseFloat(prof.protKg) || null,
-      balance_min: prof.balanceMin ? parseInt(prof.balanceMin) : null,
-      balance_max: prof.balanceMax ? parseInt(prof.balanceMax) : null,
-      updated_at:  new Date().toISOString(),
-    });
+    const payload: Record<string, any> = {
+      id:              user.id,
+      updated_at:      new Date().toISOString(),
+    };
+    // Only include fields that have real values — never overwrite with null
+    if (prof.name) payload.name = prof.name;
+    if (prof.weight && parseFloat(prof.weight)) payload.weight = parseFloat(prof.weight);
+    if (prof.height && parseFloat(prof.height)) payload.height = parseFloat(prof.height);
+    if (prof.age && parseInt(prof.age)) payload.age = parseInt(prof.age);
+    if (prof.goal) payload.goal = prof.goal;
+    if (prof.protGoal && parseInt(prof.protGoal)) payload.prot_goal = parseInt(prof.protGoal);
+    if (prof.carbGoal !== undefined) payload.carb_goal = prof.carbGoal ? parseInt(prof.carbGoal) : null;
+    if (prof.protRangeMin) payload.prot_range_min = parseInt(prof.protRangeMin);
+    if (prof.protRangeMax) payload.prot_range_max = parseInt(prof.protRangeMax);
+    if (prof.carbRangeMin) payload.carb_range_min = parseInt(prof.carbRangeMin);
+    if (prof.carbRangeMax) payload.carb_range_max = parseInt(prof.carbRangeMax);
+    if (prof.goalsCustomized) payload.goals_customized = true;
+    if (prof.wearableModel !== undefined) payload.wearable_model = prof.wearableModel || null;
+    if (prof.balanceMin) payload.balance_min = parseInt(prof.balanceMin);
+    if (prof.balanceMax) payload.balance_max = parseInt(prof.balanceMax);
+    await supabase.from('profiles').upsert(payload);
     setProfile(prof);
   }, [user]);
 

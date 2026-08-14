@@ -1,14 +1,20 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Platform } from 'react-native';
+import { useState, useEffect, useCallback, useRef, createContext, useContext } from 'react';
+import { Platform, AppState } from 'react-native';
+import React from 'react';
+import NetInfo from '@react-native-community/netinfo';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
 import { useWhoopAuth } from './useWhoopAuth';
-import { useHealthKit } from './useHealthKit';
-import { getLatestCycle, getLatestRecovery, getLatestSleep, buildWhoopMetrics, WhoopAuthError, WhoopCycle } from '../data/whoopApi';
+import { useHealthKitShared } from './useHealthKit';
+import { getLatestCycle, getLatestRecovery, getLatestSleep, getRecentCycles, buildWhoopMetrics, WhoopAuthError, WhoopServerError, WhoopCycle } from '../data/whoopApi';
 import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
 import { getTotalCaloriesBurned as getHCTotalCalories } from '../services/healthConnectService';
 import { WhoopData } from '../types';
-import { cycleToDateKey } from './useFoodLog';
+import { cycleToDateKey } from '../utils/dateKeys';
+import { MIN_RESYNC_MS, HEALTH_ZERO_READS_THRESHOLD, STALE_THRESHOLD_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
+import { captureError, addBreadcrumb, Sentry } from '../lib/sentry';
+import { reportEvent, crumb } from '../lib/sentryReport';
+import { readCachedMetrics, writeCachedMetrics, todayDateKey } from '../lib/offlineCache';
 
 function todayKey(): string {
   const d = new Date();
@@ -17,12 +23,21 @@ function todayKey(): string {
   return local.toISOString().split('T')[0];
 }
 
+export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected';
+
 export interface WearableMetricsState {
   metrics: WhoopData;
   loading: boolean;
   lastUpdated: Date | null;
   needsReconnect: boolean;
+  connectionState: WearableConnectionState;
   cycleDateKey: string | undefined;
+  /** True ONLY after the Whoop/Health API has confirmed the active cycle. Never from cache/DB. */
+  cycleDateKeyConfirmed: boolean;
+  /** Real cycle start (Whoop) or day start (Apple/HC). Used for summary window_start. */
+  cycleStart: string | null;
+  /** Real cycle end (Whoop, null if active) or day end. Used for summary window_end. */
+  cycleEnd: string | null;
   refresh: () => void;
   refreshing: boolean;
 }
@@ -33,95 +48,257 @@ export interface WearableMetricsState {
  * - Sincroniza desde la API del provider en background
  * - Persiste nuevos datos en wearable_daily_metrics
  * - Soporta Whoop y Apple Health
+ *
+ * State principle: while any insumo is unknown, state is 'loading' (neutral).
+ * Never assume disconnected from absence of data during initial load.
  */
-export function useWearableMetrics(): WearableMetricsState {
+// ─── Internal hook (use via Provider) ────────────────────────────────────────
+function useWearableMetricsInternal(): WearableMetricsState {
   const { user } = useAuth();
   const { getValidToken, status: whoopStatus } = useWhoopAuth();
-  const { source } = useHealthKit();
+  const { source } = useHealthKitShared();
 
   const [metrics, setMetrics] = useState<WhoopData>({ recovery: 0, sleep: 0, strain: 0, kcalBurned: 0, hrv: 0, restingHr: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
   const [cycleDateKey, setCycleDateKey] = useState<string | undefined>(undefined);
+  const [cycleStart, setCycleStart] = useState<string | null>(null);
+  const [cycleEnd, setCycleEnd] = useState<string | null>(null);
+  const [cycleDateKeyConfirmed, setCycleDateKeyConfirmed] = useState(false);
 
-  // 1. Leer de DB al montar (último ciclo persistido = instantáneo)
+  // Track whether initial data load has completed (DB + first sync)
+  const initialLoadDoneRef = useRef(false);
+
+  // ─── Mutex: prevent concurrent sync executions ──────────────────────────────
+  const syncInProgressRef = useRef(false);
+
+  // Network connectivity — ref to trigger resync on reconnection (set up later)
+  const wasOfflineRef = useRef(false);
+  const syncOnReconnectRef = useRef<(() => void) | null>(null);
+
+  // Track consecutive zero-calorie reads for health platform permission detection
+  const healthZeroReadsRef = useRef(0);
+  const hadDataBeforeRef = useRef(false);
+
+  // 1. Load metrics: AsyncStorage cache first, then Supabase revalidation
   useEffect(() => {
     if (!user) return;
 
-    async function loadFromDB() {
-      // Buscar el registro más reciente (el ciclo activo puede no ser "hoy" calendario)
-      const { data } = await supabase
-        .from('wearable_daily_metrics')
-        .select('*')
-        .eq('user_id', user!.id)
-        .order('metric_date', { ascending: false })
-        .limit(1)
-        .single();
-
-      if (data) {
+    async function loadCacheFirst() {
+      // Step 1: Read from local cache (instant, works offline)
+      const cached = await readCachedMetrics(user!.id);
+      const today = todayDateKey();
+      if (__DEV__) console.log(`[wearable-sync] loadCacheFirst: cached?.dateKey=${cached?.dateKey}, today=${today}, match=${cached?.dateKey === today}`);
+      if (cached && cached.dateKey === today) {
         setMetrics({
-          recovery: Math.round(data.recovery_value ?? 0),
-          sleep: Math.round(data.sleep_value ?? 0),
-          strain: Math.round((data.strain_value ?? 0) * 10) / 10,
-          kcalBurned: Math.round(data.calories_burned ?? 0),
+          recovery: cached.recovery,
+          sleep: cached.sleep,
+          strain: cached.strain,
+          kcalBurned: cached.kcalBurned,
           hrv: 0,
           restingHr: 0,
         });
-        setLastUpdated(new Date(data.updated_at));
-        setCycleDateKey(data.metric_date);
+        setLastUpdated(new Date(cached.lastUpdated));
+        setCycleDateKey(cached.dateKey);
+        // Restore cycleStart/End from cache (prevents currentDay null between cache load and API sync)
+        if (cached.cycleStart) setCycleStart(cached.cycleStart);
+        if (cached.cycleEnd !== undefined) setCycleEnd(cached.cycleEnd);
+        if (cached.kcalBurned > 0) hadDataBeforeRef.current = true;
+        initialLoadDoneRef.current = true;
+      }
+
+      // Step 2: Revalidate from Supabase (background, may fail offline)
+      // Skip network attempt if offline to avoid timeout delay
+      const netState = await NetInfo.fetch();
+      if (!(netState.isConnected && netState.isInternetReachable !== false)) return;
+
+      try {
+        const { data } = await supabase
+          .from('wearable_daily_metrics')
+          .select('*')
+          .eq('user_id', user!.id)
+          .order('metric_date', { ascending: false })
+          .limit(1)
+          .single();
+
+        if (data) {
+          const m = {
+            recovery: Math.round(data.recovery_value ?? 0),
+            sleep: Math.round(data.sleep_value ?? 0),
+            strain: Math.round((data.strain_value ?? 0) * 10) / 10,
+            kcalBurned: Math.round(data.calories_burned ?? 0),
+            hrv: 0,
+            restingHr: 0,
+          };
+          setMetrics(m);
+          setLastUpdated(new Date(data.updated_at));
+          setCycleDateKey(data.metric_date);
+          if (data.calories_burned > 0) hadDataBeforeRef.current = true;
+          initialLoadDoneRef.current = true;
+
+          // Persist to cache
+          writeCachedMetrics(user!.id, {
+            kcalBurned: m.kcalBurned,
+            recovery: m.recovery,
+            sleep: m.sleep,
+            strain: m.strain,
+            lastUpdated: data.updated_at,
+            dateKey: data.metric_date,
+          });
+        }
+      } catch {
+        // Offline or network error — cache already loaded above
       }
     }
 
-    loadFromDB();
+    loadCacheFirst();
   }, [user]);
 
   // 2a. Sincronizar desde Whoop API en background
   const syncFromWhoop = useCallback(async (isRefresh = false) => {
-    if (!user) return;
-    // Allow sync when connected, idle, OR error (to retry after transient failures)
-    if (whoopStatus === 'loading') return;
+    if (!user) { crumb('sync', 'syncFromWhoop: no user, returning'); return; }
+    if (whoopStatus === 'loading') {
+      crumb('sync', 'syncFromWhoop SKIPPED: whoopStatus=loading');
+      return;
+    }
+    if (syncInProgressRef.current) {
+      crumb('sync', 'syncFromWhoop SKIPPED: sync already in progress (mutex)');
+      return;
+    }
+    syncInProgressRef.current = true;
 
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    const prevKcal = metrics.kcalBurned;
+    let syncOutcome: 'ok' | 'no_change' | 'no_data' | 'failed' = 'ok';
+    let cyclesProcessed = 0;
+    let activeWrote = false;
+    let finalKcal = 0;
+
+    crumb('sync', `syncFromWhoop STARTING`, { whoopStatus, isRefresh, initialLoadDone: initialLoadDoneRef.current });
+
+    // First load: show loading spinner. Revalidation: silent background refresh.
+    if (!initialLoadDoneRef.current) setLoading(true);
+    else setRefreshing(true);
 
     try {
       const token = await getValidToken();
       if (!token) {
+        crumb('sync', 'syncFromWhoop ABORT: no valid token');
+        syncOutcome = 'failed';
         setLoading(false);
         setRefreshing(false);
+        reportEvent({
+          flow: 'sync', level: 'error',
+          title: '[SYNC FAIL] No valid token',
+          provider: 'whoop', outcome: 'failed',
+          fingerprint: ['sync-no-token', 'whoop'],
+          extra: { whoopStatus, isRefresh },
+        });
         return;
       }
 
-      const [cycle, recovery, sleep] = await Promise.all([
-        getLatestCycle(token),
+      crumb('sync', 'syncFromWhoop: got token, fetching cycles...');
+      const cycles = await getRecentCycles(token, 10);
+      cyclesProcessed = cycles.length;
+      crumb('sync', `syncFromWhoop: got ${cycles.length} cycles`);
+
+      if (cycles.length === 0) {
+        syncOutcome = 'no_data';
+        setLoading(false);
+        setRefreshing(false);
+        reportEvent({
+          flow: 'sync', level: 'warning',
+          title: '[SYNC WARN] No cycles from API',
+          provider: 'whoop', outcome: 'no_data',
+          fingerprint: ['sync-no-cycles', 'whoop'],
+          extra: { isRefresh },
+        });
+        return;
+      }
+
+      // Fetch recovery and sleep for the ACTIVE cycle
+      const activeCycle = cycles.find(c => c.end === null) || cycles[0];
+      const [recovery, sleep] = await Promise.all([
         getLatestRecovery(token),
         getLatestSleep(token),
       ]);
 
-      const builtMetrics = buildWhoopMetrics(cycle, recovery, sleep);
+      // Build metrics for live display
+      const builtMetrics = buildWhoopMetrics(activeCycle, recovery, sleep);
+      finalKcal = builtMetrics.kcalBurned;
       setMetrics(builtMetrics);
       setLastUpdated(new Date());
       setNeedsReconnect(false);
+      setIsOffline(false);
+      initialLoadDoneRef.current = true;
 
-      // Calcular dateKey del ciclo — solo persistir si hay ciclo real
-      if (cycle?.start) {
-        const dateKey = cycleToDateKey(cycle.start);
+      if (activeCycle?.start) {
+        const dateKey = cycleToDateKey(activeCycle.start);
         setCycleDateKey(dateKey);
-        // Persistir en wearable_daily_metrics
-        await persistMetrics(user.id, 'whoop', dateKey, builtMetrics, { cycle, recovery, sleep });
-
-        // Limpiar registros con fecha posterior al ciclo actual (datos erróneos de syncs previos)
-        await supabase
-          .from('wearable_daily_metrics')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('provider', 'whoop')
-          .gt('metric_date', dateKey);
+        setCycleStart(activeCycle.start);
+        setCycleEnd(activeCycle.end ?? null);
+        setCycleDateKeyConfirmed(true);
+        crumb('sync', `Active cycle confirmed: dateKey=${dateKey}, kcal=${builtMetrics.kcalBurned}, cycleId=${activeCycle.id}`);
+        writeCachedMetrics(user.id, {
+          kcalBurned: builtMetrics.kcalBurned,
+          recovery: builtMetrics.recovery,
+          sleep: builtMetrics.sleep,
+          strain: builtMetrics.strain,
+          lastUpdated: new Date().toISOString(),
+          dateKey,
+          cycleStart: activeCycle.start,
+          cycleEnd: activeCycle.end ?? null,
+        });
       }
 
-      // Actualizar user_wearable_connections.last_sync_at
+      // Process ALL cycles
+      for (const cycle of cycles) {
+        if (!cycle.start) continue;
+
+        const dateKey = cycleToDateKey(cycle.start);
+        const kcalBurned = cycle.score?.kilojoule
+          ? Math.round(cycle.score.kilojoule / 4.184)
+          : 0;
+        const isClosed = cycle.end !== null;
+
+        if (isClosed) {
+          let accountStart = '2026-07-29';
+          if (user.created_at) {
+            const createdLocal = new Date(user.created_at);
+            const offset = createdLocal.getTimezoneOffset();
+            const localDate = new Date(createdLocal.getTime() - offset * 60 * 1000);
+            accountStart = localDate.toISOString().split('T')[0];
+          }
+          crumb('sync', `Closed cycle ${dateKey}: kcal=${kcalBurned}`);
+          await persistClosedCycle(user.id, dateKey, kcalBurned, cycle, accountStart);
+        } else {
+          crumb('sync', `Active cycle ${dateKey}: kcal=${builtMetrics.kcalBurned}, calling persistActiveCycle`);
+          const wrote = await persistActiveCycle(user.id, dateKey, builtMetrics, cycle);
+          activeWrote = wrote;
+          if (!wrote) {
+            reportEvent({
+              flow: 'sync', level: 'warning',
+              title: '[SYNC WARN] persistActiveCycle skipped',
+              provider: 'whoop', outcome: 'blocked',
+              fingerprint: ['persist-active-skipped', 'whoop'],
+              extra: { dateKey, kcalBurned: builtMetrics.kcalBurned, cycleId: cycle.id },
+            });
+          }
+        }
+      }
+
+      // Clean up future dates
+      const latestDate = cycleToDateKey(activeCycle.start);
+      await supabase
+        .from('wearable_daily_metrics')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('provider', 'whoop')
+        .gt('metric_date', latestDate);
+
+      // Update connection status
       await supabase
         .from('user_wearable_connections')
         .upsert({
@@ -132,24 +309,81 @@ export function useWearableMetrics(): WearableMetricsState {
           connected_at: new Date().toISOString(),
         }, { onConflict: 'user_id,provider' });
 
+      // Determine outcome
+      if (finalKcal === prevKcal) {
+        syncOutcome = 'no_change';
+      } else {
+        syncOutcome = 'ok';
+      }
+
     } catch (e) {
+      syncOutcome = 'failed';
       if (e instanceof WhoopAuthError) {
-        // Only mark as needing reconnect if we have NO data at all
-        // If we have recent data from DB, the user doesn't need to know about a transient refresh failure
+        reportEvent({
+          flow: 'sync', level: 'error',
+          title: '[SYNC FAIL] Whoop auth error',
+          provider: 'whoop', outcome: 'failed',
+          fingerprint: ['sync-auth-error', 'whoop'],
+        });
         if (metrics.kcalBurned === 0 && metrics.recovery === 0) {
           setNeedsReconnect(true);
           await supabase
             .from('user_wearable_connections')
-            .upsert({
-              user_id: user.id,
-              provider: 'whoop',
-              status: 'expired',
-            }, { onConflict: 'user_id,provider' });
+            .upsert({ user_id: user.id, provider: 'whoop', status: 'expired' }, { onConflict: 'user_id,provider' });
+        }
+      } else if (e instanceof WhoopServerError) {
+        reportEvent({
+          flow: 'sync', level: 'error',
+          title: `[SYNC FAIL] Whoop API ${e.status}`,
+          provider: 'whoop', outcome: 'failed',
+          fingerprint: ['sync-server-error', 'whoop'],
+          extra: { status: e.status, body: e.body },
+        });
+      } else {
+        const isNetworkError = e instanceof TypeError || (e as any)?.message?.includes('Network') || (e as any)?.message?.includes('network');
+        if (isNetworkError) {
+          setIsOffline(true);
+          crumb('sync', `syncFromWhoop network error: ${(e as any)?.message}`);
+        } else {
+          reportEvent({
+            flow: 'sync', level: 'error',
+            title: '[SYNC FAIL] Unexpected error',
+            provider: 'whoop', outcome: 'failed',
+            fingerprint: ['sync-unexpected-error', 'whoop'],
+            extra: { error: (e as any)?.message?.slice(0, 200) },
+          });
         }
       }
+      initialLoadDoneRef.current = true;
     } finally {
       setLoading(false);
       setRefreshing(false);
+      syncInProgressRef.current = false;
+
+      // ═══ CLOSING EVENT — always sent, carries all breadcrumbs ═══
+      const title = syncOutcome === 'ok' ? `[SYNC OK] Whoop sync complete — ${finalKcal}kcal`
+        : syncOutcome === 'no_change' ? `[SYNC WARN] No change in value — ${finalKcal}kcal`
+        : syncOutcome === 'no_data' ? '[SYNC WARN] No data from API'
+        : '[SYNC FAIL] Sync did not complete';
+      const level: 'info' | 'warning' | 'error' = syncOutcome === 'ok' ? 'info' : syncOutcome === 'failed' ? 'error' : 'warning';
+
+      reportEvent({
+        flow: 'sync', level,
+        title,
+        provider: 'whoop',
+        outcome: syncOutcome === 'no_change' ? 'no_change' : syncOutcome,
+        fingerprint: syncOutcome === 'ok' ? ['sync-complete', 'whoop']
+          : syncOutcome === 'no_change' ? ['sync-no-change', 'whoop']
+          : ['sync-failed', 'whoop'],
+        extra: {
+          cycles_processed: cyclesProcessed,
+          active_wrote: activeWrote,
+          prev_kcal: prevKcal,
+          final_kcal: finalKcal,
+          value_changed: finalKcal !== prevKcal,
+          is_refresh: isRefresh,
+        },
+      });
     }
   }, [user, whoopStatus, getValidToken]);
 
@@ -157,11 +391,49 @@ export function useWearableMetrics(): WearableMetricsState {
   const syncFromHealthPlatform = useCallback(async (isRefresh = false) => {
     if (!user) return;
     if (Platform.OS !== 'ios' && Platform.OS !== 'android') { setLoading(false); return; }
+    if (syncInProgressRef.current) {
+      crumb('sync', 'syncFromHealthPlatform SKIPPED: sync already in progress (mutex)');
+      return;
+    }
+    syncInProgressRef.current = true;
 
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+    // First load: show loading spinner. Revalidation: silent background refresh.
+    if (!initialLoadDoneRef.current) setLoading(true);
+    else setRefreshing(true);
 
     try {
+      // Android: check granted permissions before reading
+      if (Platform.OS === 'android') {
+        try {
+          const HC = require('react-native-health-connect');
+          const granted: { accessType: string; recordType: string }[] = await HC.getGrantedPermissions();
+          const hasCaloriesPerm = granted.some(
+            (p: any) => p.recordType === 'TotalCaloriesBurned' && p.accessType === 'read'
+          );
+          if (!hasCaloriesPerm) {
+            // Permissions revoked — mark disconnected
+            captureError('Health Connect permissions revoked', {
+              level: 'warning',
+              tags: { source: 'wearable_sync', provider: 'health_connect', reason: 'permissions_revoked' },
+            });
+            setNeedsReconnect(true);
+            healthZeroReadsRef.current = 0;
+            await supabase
+              .from('user_wearable_connections')
+              .upsert({
+                user_id: user.id,
+                provider: 'health_connect',
+                status: 'expired',
+              }, { onConflict: 'user_id,provider' });
+            setLoading(false);
+            setRefreshing(false);
+            return;
+          }
+        } catch {
+          // HC not available (Expo Go or not linked) — skip permission check
+        }
+      }
+
       const now = new Date();
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
       let totalBurned = 0;
@@ -179,6 +451,10 @@ export function useWearableMetrics(): WearableMetricsState {
       }
       const dateKey = todayKey();
       setCycleDateKey(dateKey);
+      setCycleDateKeyConfirmed(true); // Confirmed by Health API read, not cache/DB
+      // Apple/HC: window is today's calendar day in LOCAL timezone
+      setCycleStart(todayStart.toISOString());
+      setCycleEnd(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString());
 
       const appleMetrics: WhoopData = {
         recovery: 0, // Apple no provee recovery
@@ -190,15 +466,20 @@ export function useWearableMetrics(): WearableMetricsState {
       };
 
       setMetrics(appleMetrics);
-      setLastUpdated(new Date());
-      setNeedsReconnect(false);
 
-      // Persistir en wearable_daily_metrics
       const provider = Platform.OS === 'ios' ? 'apple' : 'health_connect';
+
       if (totalBurned > 0) {
+        // Got real data — update freshness, reset zero counter, mark connected
+        setLastUpdated(new Date());
+        setNeedsReconnect(false);
+        setIsOffline(false);
+        initialLoadDoneRef.current = true;
+        healthZeroReadsRef.current = 0;
+        hadDataBeforeRef.current = true;
+
         await persistMetrics(user.id, provider, dateKey, appleMetrics, { totalBurned });
 
-        // Actualizar user_wearable_connections
         await supabase
           .from('user_wearable_connections')
           .upsert({
@@ -208,49 +489,440 @@ export function useWearableMetrics(): WearableMetricsState {
             last_sync_at: new Date().toISOString(),
             connected_at: new Date().toISOString(),
           }, { onConflict: 'user_id,provider' });
+      } else {
+        // Zero calories — could be start-of-day or revoked permissions
+        // Only count towards disconnection if user previously had data
+        // NEVER count zeros when offline — that's a network issue, not permissions
+        if (hadDataBeforeRef.current && !isOffline) {
+          healthZeroReadsRef.current += 1;
+          if (healthZeroReadsRef.current >= HEALTH_ZERO_READS_THRESHOLD) {
+            // Sustained zero reads with prior history → likely permissions revoked
+            captureError('Health platform likely permissions lost (consecutive zero reads)', {
+              level: 'warning',
+              tags: { source: 'wearable_sync', provider, reason: 'consecutive_zeros' },
+              extra: { consecutiveZeros: healthZeroReadsRef.current },
+            });
+            setNeedsReconnect(true);
+            await supabase
+              .from('user_wearable_connections')
+              .upsert({
+                user_id: user.id,
+                provider,
+                status: 'expired',
+              }, { onConflict: 'user_id,provider' });
+          }
+        }
+        initialLoadDoneRef.current = true;
+        // Do NOT update lastUpdated — it must reflect last successful data read
       }
     } catch (e) {
+      // Detect network errors — don't attribute to permissions
+      const isNetworkError = e instanceof TypeError || (e as any)?.message?.includes('Network');
+      if (isNetworkError) {
+        setIsOffline(true);
+      }
       console.error('Health platform sync error:', e);
+      captureError(e instanceof Error ? e : new Error(String(e)), {
+        level: 'warning',
+        tags: { source: 'wearable_sync', provider: Platform.OS === 'ios' ? 'apple' : 'health_connect' },
+      });
+      initialLoadDoneRef.current = true;
     } finally {
       setLoading(false);
       setRefreshing(false);
+      syncInProgressRef.current = false;
     }
   }, [user]);
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {
+    if (__DEV__) console.log(`[wearable-sync] Trigger effect ENTRY: user=${!!user}, source=${source}, whoopStatus=${whoopStatus}`);
     if (!user) return;
-    if (source === 'apple') {
+    if (source === 'apple' || source === 'health_connect') {
       syncFromHealthPlatform(false);
-    } else {
+    } else if (source === 'whoop') {
       // Whoop: sync unless actively loading (allow retry on error)
-      if (whoopStatus === 'loading') return;
+      if (whoopStatus === 'loading') {
+        if (__DEV__) console.log(`[wearable-sync] Trigger: source=whoop but whoopStatus=loading, skipping`);
+        return;
+      }
+      if (__DEV__) console.log(`[wearable-sync] Trigger: calling syncFromWhoop, whoopStatus=${whoopStatus}`);
       syncFromWhoop(false);
+    } else {
+      // source is null — no wearable connected, resolve loading immediately
+      if (__DEV__) console.log(`[wearable-sync] Trigger: source=null, no wearable — resolving loading`);
+      setLoading(false);
+      initialLoadDoneRef.current = true;
     }
   }, [user, source, whoopStatus]);
 
   // Auto-refresh every 5 minutes
   useEffect(() => {
     if (!user) return;
-    const syncFn = source === 'apple' ? syncFromHealthPlatform : syncFromWhoop;
+    const syncFn = (source === 'apple' || source === 'health_connect') ? syncFromHealthPlatform : syncFromWhoop;
     const interval = setInterval(() => syncFn(false), 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, [user, source, syncFromWhoop, syncFromHealthPlatform]);
 
+  // Sync when app returns to foreground (if >2 min since last sync)
+  const lastSyncTimeRef = useRef<number>(Date.now());
+  useEffect(() => {
+    // Update ref whenever lastUpdated changes (successful sync)
+    if (lastUpdated) lastSyncTimeRef.current = lastUpdated.getTime();
+  }, [lastUpdated]);
+
+  useEffect(() => {
+    if (!user) return;
+    const handler = (state: string) => {
+      if (state === 'active') {
+        const elapsed = Date.now() - lastSyncTimeRef.current;
+        if (elapsed >= MIN_RESYNC_MS) {
+          const syncFn = (source === 'apple' || source === 'health_connect') ? syncFromHealthPlatform : syncFromWhoop;
+          syncFn(false);
+        }
+      }
+    };
+    const sub = AppState.addEventListener('change', handler);
+    return () => sub.remove();
+  }, [user, source, syncFromWhoop, syncFromHealthPlatform]);
+
   const refresh = useCallback(() => {
-    if (source === 'apple') syncFromHealthPlatform(true);
+    if (source === 'apple' || source === 'health_connect') syncFromHealthPlatform(true);
     else syncFromWhoop(true);
   }, [source, syncFromWhoop, syncFromHealthPlatform]);
 
-  return { metrics, loading, lastUpdated, needsReconnect, cycleDateKey, refresh, refreshing };
+  // Network connectivity detection via NetInfo — debounce offline to avoid false positives on iOS screen unlock
+  syncOnReconnectRef.current = refresh;
+  const offlineTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener(state => {
+      const offline = !(state.isConnected && state.isInternetReachable !== false);
+
+      if (offline) {
+        // Debounce: only declare offline after 2s of sustained no-connectivity
+        if (!offlineTimerRef.current) {
+          offlineTimerRef.current = setTimeout(() => {
+            setIsOffline(true);
+            offlineTimerRef.current = null;
+          }, 2000);
+        }
+      } else {
+        // Back online: clear debounce timer and update immediately
+        if (offlineTimerRef.current) {
+          clearTimeout(offlineTimerRef.current);
+          offlineTimerRef.current = null;
+        }
+        if (wasOfflineRef.current && syncOnReconnectRef.current) {
+          syncOnReconnectRef.current();
+        }
+        setIsOffline(false);
+      }
+      wasOfflineRef.current = offline;
+    });
+    return () => { unsubscribe(); if (offlineTimerRef.current) clearTimeout(offlineTimerRef.current); };
+  }, []);
+
+  // Derive connection state — single source of truth for ConfigScreen and Dashboard
+  const connectionState: WearableConnectionState = (() => {
+    if (!initialLoadDoneRef.current) return 'loading';
+    if (needsReconnect) return 'disconnected';
+    if (isOffline) return 'offline';
+    if (!lastUpdated) return 'loading';
+    const elapsed = Date.now() - lastUpdated.getTime();
+    if (elapsed > STALE_THRESHOLD_MS) return 'stale';
+    return 'connected';
+  })();
+
+  // ═══ HEARTBEAT — independent timer to detect when sync stops running ═══
+  const lastSyncAttemptRef = useRef<number>(Date.now());
+  const lastForegroundRef = useRef<number>(Date.now());
+  // Mark every sync attempt (update at the START of syncFromWhoop/syncFromHealthPlatform)
+  // We piggyback on the refreshing/loading state transitions
+  useEffect(() => {
+    if (refreshing || loading) lastSyncAttemptRef.current = Date.now();
+  }, [refreshing, loading]);
+
+  // Track when app returns to foreground (to discount suspended time)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') lastForegroundRef.current = Date.now();
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const HEARTBEAT_MS = 10 * 60 * 1000; // 10 minutes
+    const STALE_ATTEMPT_MS = 15 * 60 * 1000; // 15 min without attempt = warning
+
+    const heartbeat = setInterval(() => {
+      const now = Date.now();
+      const sinceLast = lastUpdated ? Math.round((now - lastUpdated.getTime()) / 60_000) : -1;
+      const sinceAttempt = Math.round((now - lastSyncAttemptRef.current) / 60_000);
+
+      // Only alert if the time without sync attempt exceeds threshold
+      // AND the app has been in foreground long enough for a sync to have run.
+      // If we just came back from background, the gap is expected (iOS suspended the app).
+      const timeSinceForeground = now - lastForegroundRef.current;
+      const isStaleAttempt = (now - lastSyncAttemptRef.current) > STALE_ATTEMPT_MS
+        && timeSinceForeground > STALE_ATTEMPT_MS; // Only warn if app was active long enough
+
+      reportEvent({
+        flow: 'sync',
+        level: isStaleAttempt ? 'warning' : 'info',
+        title: `[SYNC HEARTBEAT] Último sync hace ${sinceLast}min`,
+        provider: (source === 'apple' ? 'apple' : source === 'health_connect' ? 'health_connect' : source === 'whoop' ? 'whoop' : 'none') as any,
+        outcome: isStaleAttempt ? 'blocked' : 'ok',
+        fingerprint: ['sync-heartbeat'],
+        extra: {
+          minutes_since_last_success: sinceLast,
+          minutes_since_last_attempt: sinceAttempt,
+          minutes_since_foreground: Math.round(timeSinceForeground / 60_000),
+          is_offline: isOffline,
+          connection_state: connectionState,
+          source,
+          interval_active: true,
+        },
+      });
+    }, HEARTBEAT_MS);
+
+    return () => clearInterval(heartbeat);
+  }, [user, source, isOffline]);
+
+  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, refresh, refreshing };
+}
+
+// ─── Context + Provider + Public hook ────────────────────────────────────────
+
+const defaultState: WearableMetricsState = {
+  metrics: { recovery: 0, sleep: 0, strain: 0, kcalBurned: 0, hrv: 0, restingHr: 0 },
+  loading: true, lastUpdated: null, needsReconnect: false,
+  connectionState: 'loading', cycleDateKey: undefined,
+  cycleDateKeyConfirmed: false,
+  cycleStart: null, cycleEnd: null,
+  refresh: () => {}, refreshing: false,
+};
+
+const WearableMetricsContext = createContext<WearableMetricsState>(defaultState);
+
+export function WearableMetricsProvider({ children }: { children: React.ReactNode }) {
+  const value = useWearableMetricsInternal();
+  return React.createElement(WearableMetricsContext.Provider, { value }, children);
+}
+
+export function useWearableMetrics(): WearableMetricsState {
+  return useContext(WearableMetricsContext);
 }
 
 /**
- * Persiste métricas en wearable_daily_metrics (soporta cualquier provider)
+ * Persist a CLOSED Whoop cycle.
+ * - If row exists and is already closed: do nothing.
+ * - If row exists but not closed: update with final value and mark closed.
+ * - If row does NOT exist: create it (recovers days when app wasn't opened).
+ *   Only creates rows with metric_date >= user's account creation date.
+ */
+async function persistClosedCycle(
+  userId: string,
+  dateKey: string,
+  kcalBurned: number,
+  cycle: WhoopCycle,
+  accountStartDate: string,
+) {
+  // Don't create rows for dates before the user's account was created
+  if (dateKey < accountStartDate) return;
+
+  // Check if row exists and its closed state
+  const { data: existing } = await supabase
+    .from('wearable_daily_metrics')
+    .select('cycle_ended_at, whoop_cycle_id, frozen_at, calories_burned')
+    .eq('user_id', userId)
+    .eq('provider', 'whoop')
+    .eq('metric_date', dateKey)
+    .maybeSingle();
+
+  if (existing?.cycle_ended_at) {
+    // Already has cycle_ended_at — check if still in consolidation window (updatable)
+    if (existing.frozen_at) {
+      // Frozen: fully immutable, skip
+      return;
+    }
+    // In consolidation window: update calories_burned with latest value from API
+    const cycleEndedTime = new Date(existing.cycle_ended_at).getTime();
+    const elapsed = Date.now() - cycleEndedTime;
+    if (elapsed < WHOOP_CONSOLIDATION_GRACE_MS) {
+      // Still within grace window — update value
+      const prevKcal = existing.calories_burned ? Math.round(Number(existing.calories_burned)) : 0;
+      const { error: updateErr } = await supabase
+        .from('wearable_daily_metrics')
+        .update({ calories_burned: kcalBurned || null, updated_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('provider', 'whoop')
+        .eq('metric_date', dateKey);
+      if (!updateErr && kcalBurned !== prevKcal) {
+        crumb('sync', `[consolidation] Updated ${dateKey}: ${prevKcal} → ${kcalBurned} (${Math.round(elapsed / 60000)}min post-close)`);
+      }
+    } else {
+      // Grace window expired — freeze the row
+      await supabase
+        .from('wearable_daily_metrics')
+        .update({ frozen_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('provider', 'whoop')
+        .eq('metric_date', dateKey);
+      crumb('sync', `[consolidation] Frozen ${dateKey}: ${kcalBurned} kcal (${Math.round(elapsed / 60000)}min post-close)`);
+    }
+    return;
+  }
+
+  // Don't overwrite a different active cycle's data (prevents date-key collision between cycles)
+  if (existing && existing.whoop_cycle_id && existing.whoop_cycle_id !== cycle.id) {
+    return;
+  }
+
+  const payload = {
+    user_id: userId,
+    provider: 'whoop',
+    metric_date: dateKey,
+    calories_burned: kcalBurned || null,
+    calories_source: kcalBurned ? 'official' : null,
+    calories_available: kcalBurned > 0,
+    strain_value: cycle.score?.strain ? Math.round(cycle.score.strain * 10) / 10 : null,
+    strain_source: cycle.score?.strain ? 'official' : null,
+    strain_available: (cycle.score?.strain ?? 0) > 0,
+    cycle_ended_at: cycle.end,
+    whoop_cycle_id: cycle.id,
+    raw_payload: { cycle_id: cycle.id, start: cycle.start, end: cycle.end, kilojoule: cycle.score?.kilojoule },
+    updated_at: new Date().toISOString(),
+  };
+
+  if (existing) {
+    // Row exists but not closed — update with final value
+    const { error: updateErr } = await supabase
+      .from('wearable_daily_metrics')
+      .update(payload)
+      .eq('user_id', userId)
+      .eq('provider', 'whoop')
+      .eq('metric_date', dateKey);
+    if (updateErr) {
+      if (__DEV__) console.error(`[wearable-sync] persistClosedCycle UPDATE FAILED:`, updateErr);
+      captureError(new Error(`persistClosedCycle update failed: ${updateErr.message}`), {
+        level: 'error',
+        tags: { source: 'wearable_sync', provider: 'whoop', action: 'persist_closed_update' },
+        extra: { dateKey, code: updateErr.code },
+      });
+    }
+  } else {
+    // No row — create it (day recovered from API)
+    const { error: insertErr } = await supabase
+      .from('wearable_daily_metrics')
+      .insert(payload);
+    if (insertErr) {
+      if (__DEV__) console.error(`[wearable-sync] persistClosedCycle INSERT FAILED:`, insertErr);
+      captureError(new Error(`persistClosedCycle insert failed: ${insertErr.message}`), {
+        level: 'error',
+        tags: { source: 'wearable_sync', provider: 'whoop', action: 'persist_closed_insert' },
+        extra: { dateKey, code: insertErr.code },
+      });
+    }
+  }
+}
+
+/**
+ * Persist an ACTIVE Whoop cycle (provisional value, updates freely).
+ * Does NOT write if the row is already closed (prevents overwriting final value).
+ */
+async function persistActiveCycle(
+  userId: string,
+  dateKey: string,
+  metrics: WhoopData,
+  cycle: WhoopCycle,
+): Promise<boolean> { // returns true if data was written
+  const { data: existing } = await supabase
+    .from('wearable_daily_metrics')
+    .select('cycle_ended_at')
+    .eq('user_id', userId)
+    .eq('provider', 'whoop')
+    .eq('metric_date', dateKey)
+    .maybeSingle();
+
+  if (existing?.cycle_ended_at) {
+    if (__DEV__) console.log(`[wearable-sync] persistActiveCycle SKIPPED: ${dateKey} already closed (cycle_ended_at=${existing.cycle_ended_at})`);
+    addBreadcrumb({ category: 'wearable-sync', message: `persistActiveCycle SKIPPED: ${dateKey} already has cycle_ended_at=${existing.cycle_ended_at}`, level: 'warning' });
+    captureError(`persistActiveCycle: skipping write for ${dateKey} — cycle_ended_at already set but cycle is active`, {
+      level: 'warning',
+      tags: { source: 'wearable_sync', action: 'persist_active_skipped' },
+      extra: { dateKey, cycle_ended_at: existing.cycle_ended_at, cycle_id: cycle.id },
+    });
+    return false;
+  }
+
+  const payload = {
+    user_id: userId,
+    provider: 'whoop',
+    metric_date: dateKey,
+    recovery_value: metrics.recovery || null,
+    recovery_source: metrics.recovery ? 'official' : null,
+    recovery_available: metrics.recovery > 0,
+    sleep_value: metrics.sleep || null,
+    sleep_source: metrics.sleep ? 'official' : null,
+    sleep_available: metrics.sleep > 0,
+    strain_value: metrics.strain || null,
+    strain_source: metrics.strain ? 'official' : null,
+    strain_available: metrics.strain > 0,
+    calories_burned: metrics.kcalBurned || null,
+    calories_source: metrics.kcalBurned ? 'official' : null,
+    calories_available: metrics.kcalBurned > 0,
+    cycle_ended_at: null,              // Still active
+    whoop_cycle_id: cycle.id,
+    raw_payload: { cycle_id: cycle.id, start: cycle.start, end: cycle.end, kilojoule: cycle.score?.kilojoule },
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error: upsertErr } = await supabase
+    .from('wearable_daily_metrics')
+    .upsert(payload, { onConflict: 'user_id,provider,metric_date' });
+
+  if (upsertErr) {
+    // Network errors right after foreground return: retry once after 1.5s
+    const isNetworkErr = upsertErr.message?.includes('fetch failed') || upsertErr.message?.includes('network') || upsertErr.message?.includes('Network');
+    if (isNetworkErr) {
+      crumb('sync', `persistActiveCycle: network error, retrying in 1.5s...`);
+      await new Promise(r => setTimeout(r, 1500));
+      const { error: retryErr } = await supabase
+        .from('wearable_daily_metrics')
+        .upsert(payload, { onConflict: 'user_id,provider,metric_date' });
+      if (!retryErr) {
+        if (__DEV__) console.log(`[wearable-sync] persistActiveCycle OK (retry): ${dateKey}`);
+        return true;
+      }
+      // Retry also failed — report as error
+      captureError(new Error(`persistActiveCycle upsert failed after retry: ${retryErr.message}`), {
+        level: 'error',
+        tags: { source: 'wearable_sync', provider: 'whoop', action: 'persist_active' },
+        extra: { dateKey, kcalBurned: metrics.kcalBurned, code: retryErr.code, retried: true },
+      });
+      return false;
+    }
+
+    if (__DEV__) console.error(`[wearable-sync] persistActiveCycle FAILED:`, upsertErr);
+    captureError(new Error(`persistActiveCycle upsert failed: ${upsertErr.message}`), {
+      level: 'error',
+      tags: { source: 'wearable_sync', provider: 'whoop', action: 'persist_active' },
+      extra: { dateKey, kcalBurned: metrics.kcalBurned, code: upsertErr.code },
+    });
+    return false;
+  } else {
+    if (__DEV__) console.log(`[wearable-sync] persistActiveCycle OK: ${dateKey}, kcal=${metrics.kcalBurned}`);
+    return true;
+  }
+}
+
+/**
+ * Persiste métricas en wearable_daily_metrics (Apple Health / Health Connect only)
  */
 async function persistMetrics(
   userId: string,
-  provider: 'whoop' | 'apple',
+  provider: 'whoop' | 'apple' | 'health_connect',
   dateKey: string,
   metrics: WhoopData,
   rawPayload: any,
@@ -275,7 +947,17 @@ async function persistMetrics(
     updated_at: new Date().toISOString(),
   };
 
-  await supabase
+  const { error: upsertErr } = await supabase
     .from('wearable_daily_metrics')
     .upsert(payload, { onConflict: 'user_id,provider,metric_date' });
+
+  if (upsertErr) {
+    reportEvent({
+      flow: 'sync', level: 'error',
+      title: '[SYNC FAIL] persistMetrics upsert error',
+      provider, outcome: 'failed',
+      fingerprint: ['persist-metrics-failed', provider],
+      extra: { dateKey, kcalBurned: metrics.kcalBurned, code: upsertErr.code, message: upsertErr.message },
+    });
+  }
 }

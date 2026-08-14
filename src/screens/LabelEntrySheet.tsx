@@ -1,0 +1,284 @@
+/**
+ * LabelEntrySheet — Form to enter nutrition data from a real product label.
+ * Validates coherence (kcal vs macros) and plausible ranges.
+ * Saves as a structured user_food with origen='label'.
+ */
+import React, { useState, useCallback } from 'react';
+import {
+  View, Text, TextInput, ScrollView, Pressable, StyleSheet, Modal, KeyboardAvoidingView, Platform,
+} from 'react-native';
+import { colors, radius } from '../theme';
+import { validateCalorieCoherence, validatePlausibleRanges } from '../utils/validateNutrition';
+
+export interface LabelEntryData {
+  tipo: string;
+  subtipo: string;
+  preparacion: string;
+  marca: string | null;
+}
+
+interface Props {
+  visible: boolean;
+  onClose: () => void;
+  /** Pre-filled from AI estimate (editable) */
+  prefill: LabelEntryData;
+  /** Called with final validated values per 100g + grams consumed */
+  onSave: (data: {
+    tipo: string;
+    subtipo: string;
+    preparacion: string;
+    marca: string | null;
+    kcal100: number;
+    prot100: number;
+    carb100: number;
+    fat100: number;
+    porcion_default_g: number;
+    gramos: number;
+    gtin?: string;
+  }) => void;
+  /** Optional GTIN to persist with the food (from barcode scan) */
+  gtin?: string;
+  /** Optional brand prefill (from OFF) */
+  brandPrefill?: string;
+  /** Nutrition base: changes labels from "por 100g" to "por 100ml" */
+  nutritionBase?: '100g' | '100ml';
+  /** Offline message to display as banner */
+  offlineMessage?: string;
+  /** Optional title override (default: "Datos de la etiqueta") */
+  title?: string;
+  /** Optional search function for autocomplete suggestions */
+  onSearch?: (query: string) => { subtipo: string; marca: string | null; preparacion: string; kcal100: number; prot100: number; carb100: number; fat100: number; porcion_default_g: number }[];
+}
+
+type Base = 'per100' | 'perPorcion';
+
+export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brandPrefill, nutritionBase, offlineMessage, title, onSearch }: Props) {
+  // Editable meta fields (pre-filled from AI or OFF)
+  const [tipo] = useState(prefill.tipo);
+  const [subtipo, setSubtipo] = useState(prefill.subtipo);
+  const [preparacion, setPreparacion] = useState(prefill.preparacion);
+  const [marca, setMarca] = useState(brandPrefill || prefill.marca || '');
+
+  // Base selector
+  const [base, setBase] = useState<Base>(nutritionBase === '100ml' ? 'per100' : 'per100');
+  const [porcionSize, setPorcionSize] = useState('');
+
+  // Nutrition values (as entered by user — empty until they type)
+  const [kcal, setKcal] = useState('');
+  const [prot, setProt] = useState('');
+  const [carb, setCarb] = useState('');
+  const [fat, setFat] = useState('');
+
+  // How much they ate
+  const [gramos, setGramos] = useState('100');
+
+  // Validation
+  const [warning, setWarning] = useState<string | null>(null);
+  const [forceAllowed, setForceAllowed] = useState(false);
+
+  const handleSave = useCallback(() => {
+    const kcalNum = parseFloat(kcal) || 0;
+    const protNum = parseFloat(prot) || 0;
+    const carbNum = parseFloat(carb) || 0;
+    const fatNum = parseFloat(fat) || 0;
+    const gramosNum = parseInt(gramos) || 100;
+
+    // Convert to per-100g if entered per portion
+    let kcal100: number, prot100: number, carb100: number, fat100: number;
+    let porcionG = 100;
+
+    if (base === 'perPorcion') {
+      porcionG = parseInt(porcionSize) || 100;
+      const factor = 100 / porcionG;
+      kcal100 = Math.round(kcalNum * factor);
+      prot100 = Math.round(protNum * factor * 10) / 10;
+      carb100 = Math.round(carbNum * factor * 10) / 10;
+      fat100 = Math.round(fatNum * factor * 10) / 10;
+    } else {
+      kcal100 = kcalNum;
+      prot100 = protNum;
+      carb100 = carbNum;
+      fat100 = fatNum;
+    }
+
+    // Validate plausible ranges
+    const rangeErr = validatePlausibleRanges(kcal100, prot100, carb100, fat100);
+    if (rangeErr && !forceAllowed) {
+      setWarning(rangeErr);
+      return;
+    }
+
+    // Validate coherence
+    const coherence = validateCalorieCoherence(kcal100, prot100, carb100, fat100);
+    if (!coherence.valid && !forceAllowed) {
+      setWarning(coherence.message);
+      return;
+    }
+
+    onSave({
+      tipo,
+      subtipo: subtipo.trim(),
+      preparacion: preparacion.trim() || 'Estándar',
+      marca: marca.trim() || null,
+      kcal100,
+      prot100,
+      carb100,
+      fat100,
+      porcion_default_g: porcionG,
+      gramos: gramosNum,
+      gtin: gtin || undefined,
+    });
+  }, [kcal, prot, carb, fat, gramos, base, porcionSize, tipo, subtipo, preparacion, marca, forceAllowed, onSave, gtin]);
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent>
+      <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={s.sheet}>
+          {/* Header */}
+          <View style={s.header}>
+            <Pressable onPress={onClose}><Text style={s.cancel}>Cancelar</Text></Pressable>
+            <Text style={s.title}>{title || 'Datos de la etiqueta'}</Text>
+            <View style={{ width: 60 }} />
+          </View>
+
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {/* Offline banner */}
+            {offlineMessage && (
+              <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 12, marginBottom: 14 }}>
+                <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter' }}>{offlineMessage}</Text>
+              </View>
+            )}
+            {/* Meta fields */}
+            <Text style={s.label}>PRODUCTO</Text>
+            <TextInput style={s.input} value={subtipo} onChangeText={setSubtipo} placeholder="Nombre del producto" placeholderTextColor={colors.textFaint} />
+            {/* Autocomplete suggestions */}
+            {onSearch && subtipo.length >= 2 && (() => {
+              const suggestions = onSearch(subtipo);
+              if (suggestions.length === 0) return null;
+              return (
+                <View style={{ marginTop: 4, borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' }}>
+                  {suggestions.slice(0, 3).map((sg, idx) => (
+                    <Pressable
+                      key={`${sg.subtipo}-${sg.marca}-${idx}`}
+                      style={{ paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: idx < Math.min(suggestions.length, 3) - 1 ? 1 : 0, borderBottomColor: colors.border }}
+                      onPress={() => {
+                        setSubtipo(sg.subtipo);
+                        setMarca(sg.marca || '');
+                        setPreparacion(sg.preparacion || 'Estándar');
+                        setKcal(String(sg.kcal100));
+                        setProt(String(sg.prot100));
+                        setCarb(String(sg.carb100));
+                        setFat(String(sg.fat100));
+                        setPorcionSize(String(sg.porcion_default_g));
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, color: colors.textPrimary, fontFamily: 'Inter' }}>{sg.subtipo}{sg.marca ? ` (${sg.marca})` : ''}</Text>
+                      <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'Inter', marginTop: 2 }}>{sg.kcal100} kcal · {sg.prot100}g prot / 100g</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              );
+            })()}
+            <TextInput style={[s.input, { marginTop: 8 }]} value={marca} onChangeText={setMarca} placeholder="Marca (opcional)" placeholderTextColor={colors.textFaint} />
+            <Text style={[s.sublabel, { marginTop: 12 }]}>PREPARACIÓN</Text>
+            <TextInput style={s.input} value={preparacion} onChangeText={setPreparacion} placeholder="Estándar" placeholderTextColor={colors.textFaint} />
+
+            {/* Base selector */}
+            <Text style={[s.label, { marginTop: 20 }]}>BASE DE LOS VALORES</Text>
+            <View style={s.segmented}>
+              <Pressable style={[s.seg, base === 'per100' && s.segActive]} onPress={() => setBase('per100')}>
+                <Text style={[s.segText, base === 'per100' && s.segTextActive]}>Por {nutritionBase || '100g'}</Text>
+              </Pressable>
+              <Pressable style={[s.seg, base === 'perPorcion' && s.segActive]} onPress={() => setBase('perPorcion')}>
+                <Text style={[s.segText, base === 'perPorcion' && s.segTextActive]}>Por porción</Text>
+              </Pressable>
+            </View>
+
+            {base === 'perPorcion' && (
+              <View style={{ marginTop: 10 }}>
+                <Text style={s.sublabel}>Tamaño de la porción (g)</Text>
+                <TextInput style={s.input} value={porcionSize} onChangeText={setPorcionSize} keyboardType="numeric" placeholder="ej. 170" placeholderTextColor={colors.textFaint} />
+              </View>
+            )}
+
+            {/* Nutrition inputs */}
+            <Text style={[s.label, { marginTop: 20 }]}>VALORES NUTRICIONALES</Text>
+            <View style={s.macroGrid}>
+              <View style={s.macroInput}>
+                <Text style={s.macroLabel}>Calorías</Text>
+                <TextInput style={s.macroField} value={kcal} onChangeText={setKcal} keyboardType="numeric" placeholder="—" placeholderTextColor={colors.textFaint} />
+                <Text style={s.macroUnit}>kcal</Text>
+              </View>
+              <View style={s.macroInput}>
+                <Text style={s.macroLabel}>Proteína</Text>
+                <TextInput style={s.macroField} value={prot} onChangeText={setProt} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={colors.textFaint} />
+                <Text style={s.macroUnit}>g</Text>
+              </View>
+              <View style={s.macroInput}>
+                <Text style={s.macroLabel}>Carbohidratos</Text>
+                <TextInput style={s.macroField} value={carb} onChangeText={setCarb} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={colors.textFaint} />
+                <Text style={s.macroUnit}>g</Text>
+              </View>
+              <View style={s.macroInput}>
+                <Text style={s.macroLabel}>Grasas</Text>
+                <TextInput style={s.macroField} value={fat} onChangeText={setFat} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={colors.textFaint} />
+                <Text style={s.macroUnit}>g</Text>
+              </View>
+            </View>
+
+            {/* How much consumed */}
+            <Text style={[s.label, { marginTop: 20 }]}>¿CUÁNTO COMISTE?</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TextInput style={[s.input, { flex: 1 }]} value={gramos} onChangeText={setGramos} keyboardType="numeric" placeholder="100" placeholderTextColor={colors.textFaint} />
+              <Text style={s.macroUnit}>g</Text>
+            </View>
+
+            {/* Warning */}
+            {warning && (
+              <View style={s.warningBox}>
+                <Text style={s.warningText}>{warning}</Text>
+                <Pressable onPress={() => { setForceAllowed(true); setWarning(null); }}>
+                  <Text style={s.warningAction}>Guardar de todas formas</Text>
+                </Pressable>
+              </View>
+            )}
+
+            {/* Save button */}
+            <Pressable style={s.saveBtn} onPress={handleSave}>
+              <Text style={s.saveBtnText}>Guardar</Text>
+            </Pressable>
+
+            <View style={{ height: 40 }} />
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: { backgroundColor: colors.bgCard, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '92%', flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
+  cancel: { fontSize: 14, color: colors.brand, fontFamily: 'Inter', fontWeight: '600' },
+  title: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' },
+  content: { padding: 20 },
+  label: { fontSize: 10, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.8, color: colors.textFaint, marginBottom: 8 },
+  sublabel: { fontSize: 12, color: colors.textMuted, fontFamily: 'Inter', marginBottom: 6 },
+  input: { backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 13, height: 48, paddingHorizontal: 14, color: colors.textPrimary, fontSize: 15, fontFamily: 'Inter' },
+  segmented: { flexDirection: 'row', backgroundColor: colors.bgScreen, borderRadius: 13, padding: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
+  seg: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 10 },
+  segActive: { backgroundColor: colors.brand },
+  segText: { fontSize: 13, fontWeight: '600', color: colors.textMuted, fontFamily: 'Inter' },
+  segTextActive: { color: '#fff' },
+  macroGrid: { gap: 10 },
+  macroInput: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  macroLabel: { width: 100, fontSize: 13, color: colors.textSecondary, fontFamily: 'Inter' },
+  macroField: { flex: 1, backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 13, height: 46, paddingHorizontal: 14, color: colors.textPrimary, fontSize: 16, fontFamily: 'JetBrains Mono', fontWeight: '700', textAlign: 'right' },
+  macroUnit: { fontSize: 12, color: colors.textFaint, fontFamily: 'JetBrains Mono', width: 30 },
+  warningBox: { marginTop: 16, backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.2)', borderRadius: 12, padding: 14 },
+  warningText: { fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 18 },
+  warningAction: { fontSize: 13, fontWeight: '600', color: colors.warn, fontFamily: 'Inter', marginTop: 8 },
+  saveBtn: { marginTop: 24, backgroundColor: colors.brand, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  saveBtnText: { fontSize: 16, fontWeight: '700', color: '#fff', fontFamily: 'Inter' },
+});

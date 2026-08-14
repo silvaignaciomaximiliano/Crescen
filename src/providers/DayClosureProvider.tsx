@@ -1,0 +1,577 @@
+/**
+ * DayClosureProvider — singleton context that runs the Day Closure Engine.
+ *
+ * Responsibilities:
+ * - Maintains the current (open) day as a live DailyEnergySummary in context.
+ * - Runs closure sweeps on: mount, foreground, sync completion, config change.
+ * - Closes eligible past days with their stored config (immutable after closure).
+ * - Exposes runClosureSweep() for config-change integration.
+ *
+ * IMPORTANT — WINDOW USAGE NOTE:
+ * Today, window_start and window_end are persisted for future use but do NOT
+ * drive aggregation. The actual aggregation uses:
+ *   - Gasto: wearable_daily_metrics.calories_burned matched by metric_date
+ *   - Consumo: food_logs.date matched by derived_date
+ * The window will become the aggregation source when food_logs gets a
+ * consumed_at TIMESTAMPTZ column (tech debt documented in Fase 1 design).
+ * Until then, the window is informational/auditable but not functional.
+ *
+ * Placement: inside WearableMetricsProvider and SubscriptionProvider, above AppInner.
+ */
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { AppState } from 'react-native';
+import { useAuth } from '../hooks/useAuth';
+import { useAppStorage } from '../hooks/useAppStorage';
+import { useWearableMetrics } from '../hooks/useWearableMetrics';
+import { useFoodLogProvider } from './FoodLogProvider';
+import { todayKey } from '../utils/dateKeys';
+import { useSummaryService } from '../hooks/useSummaryService';
+import { useHealthKitShared } from '../hooks/useHealthKit';
+import { calculateDerivedDate } from '../domain/energySummary/derivedDate';
+import { resolveProvider } from '../domain/energySummary/resolveProvider';
+import { CLOSURE_GRACE_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
+import { supabase } from '../lib/supabaseClient';
+import { Sentry, addBreadcrumb, captureError } from '../lib/sentry';
+import type { DailyEnergySummary, DailyEnergySummaryRow } from '../domain/energySummary/types';
+import { rowToSummary } from '../domain/energySummary/types';
+
+// ─── Context ─────────────────────────────────────────────────────────────────
+
+export interface DayClosureContextValue {
+  /** The current open day (live values, rebuilt from hooks each render) */
+  currentDay: DailyEnergySummary | null;
+  /** Whether a closure sweep is in progress */
+  isClosing: boolean;
+  /** Force a closure sweep (e.g., before config change) */
+  runClosureSweep: () => Promise<void>;
+  /** Last sweep timestamp */
+  lastSweepAt: Date | null;
+}
+
+const DayClosureContext = createContext<DayClosureContextValue>({
+  currentDay: null,
+  isClosing: false,
+  runClosureSweep: async () => {},
+  lastSweepAt: null,
+});
+
+export function useDayClosure(): DayClosureContextValue {
+  return useContext(DayClosureContext);
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * Re-aggregate food totals from food_logs for a given day.
+ * Used by closure paths to get the definitive values at close time.
+ *
+ * Returns:
+ * - { kcal: number, prot: number, carb: number } on success (may be 0 if no logs)
+ * - { kcal: null, prot: null, carb: null } if the day has zero food_logs (legitimate empty)
+ * - { kcal: undefined, prot: undefined, carb: undefined } on network/query failure
+ *   → callers pass undefined to closeDay → closeDay omits those fields → DB retains previous value
+ */
+async function fetchFinalFoodTotals(userId: string, date: string): Promise<{
+  kcal: number | null | undefined;
+  prot: number | null | undefined;
+  carb: number | null | undefined;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from('food_logs')
+      .select('kcal, prot, carb')
+      .eq('user_id', userId)
+      .eq('date', date);
+
+    if (error) return { kcal: undefined, prot: undefined, carb: undefined };
+    if (!data || data.length === 0) return { kcal: null, prot: null, carb: null };
+
+    return {
+      kcal: data.reduce((s: number, f: any) => s + (f.kcal || 0), 0),
+      prot: data.reduce((s: number, f: any) => s + (f.prot || 0), 0),
+      carb: data.reduce((s: number, f: any) => s + (f.carb || 0), 0),
+    };
+  } catch {
+    return { kcal: undefined, prot: undefined, carb: undefined };
+  }
+}
+
+// ─── Provider ────────────────────────────────────────────────────────────────
+
+export function DayClosureProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const { profile } = useAppStorage();
+  const { metrics, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd } = useWearableMetrics();
+  const { foods, foodsLoaded, foodsLoadFailed, dateKey: foodDateKey } = useFoodLogProvider();
+  const { source } = useHealthKitShared();
+  const summaryService = useSummaryService();
+
+  const [isClosing, setIsClosing] = useState(false);
+  const [lastSweepAt, setLastSweepAt] = useState<Date | null>(null);
+  const closureLockRef = useRef(false);
+
+  // Fallback: if cycleStart is null but the day's row exists in DB, use its window_start
+  const [fallbackWindowStart, setFallbackWindowStart] = useState<string | null>(null);
+  useEffect(() => {
+    if (cycleStart || !user || !cycleDateKey) {
+      setFallbackWindowStart(null); // Not needed or can't fetch
+      return;
+    }
+    // cycleStart is null — try to recover from the existing summary row
+    supabase
+      .from('daily_energy_summaries')
+      .select('window_start')
+      .eq('user_id', user.id)
+      .eq('derived_date', cycleDateKey)
+      .eq('is_closed', false)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.window_start) setFallbackWindowStart(data.window_start);
+      });
+  }, [cycleStart, user, cycleDateKey]);
+
+  // ─── Derive current day from live hooks (memoized for stable identity) ───────
+  const currentDay: DailyEnergySummary | null = useMemo(() => {
+    if (!user || !profile || !cycleDateKey) return null;
+
+    const provider = resolveProvider(source);
+    if (!provider) return null; // Source not resolved yet — don't expose incomplete data
+
+    // Require real window and complete profile — no defaults
+    // cycleStart preferred; fallbackWindowStart from DB if cycleStart not yet available
+    const effectiveCycleStart = cycleStart || fallbackWindowStart;
+    if (!effectiveCycleStart) return null;
+    if (!profile.goal || profile.balanceMin == null || profile.balanceMax == null) return null;
+
+    const foodReady = foodsLoaded && !foodsLoadFailed;
+    const totalIngested = foodReady ? foods.reduce((s, f) => s + f.kcal, 0) : null;
+    const totalProt = foodReady ? foods.reduce((s, f) => s + f.prot, 0) : null;
+    const totalCarb = foodReady ? foods.reduce((s, f) => s + f.carb, 0) : null;
+    const protGoal = profile.protGoal ? parseInt(profile.protGoal) : null;
+    const carbGoal = profile.carbGoal ? parseInt(profile.carbGoal) : null;
+
+    const windowStart = new Date(effectiveCycleStart);
+    const windowEnd = provider === 'whoop'
+      ? (cycleEnd ? new Date(cycleEnd) : null)  // null = active Whoop cycle
+      : (cycleEnd ? new Date(cycleEnd) : endOfDay(new Date()));
+
+    return {
+      id: 'current',
+      userId: user.id,
+      provider,
+      windowStart,
+      windowEnd,
+      isClosed: false,
+      derivedDate: cycleDateKey,
+      kcalBurned: metrics.kcalBurned > 0 ? metrics.kcalBurned : null,
+      kcalIngested: totalIngested,
+      protIngested: totalProt,
+      carbIngested: totalCarb,
+      protGoal,
+      carbGoal,
+      protRangeMin: parseInt(profile.protRangeMin || '90'),
+      protRangeMax: parseInt(profile.protRangeMax || '100'),
+      carbRangeMin: parseInt(profile.carbRangeMin || '90'),
+      carbRangeMax: parseInt(profile.carbRangeMax || '100'),
+      goal: profile.goal as DailyEnergySummary['goal'],
+      balanceMin: parseFloat(profile.balanceMin),
+      balanceMax: parseFloat(profile.balanceMax),
+      caloricTarget: profile.nutriCaloricRef ?? null,
+      closedAt: null,
+      origin: 'live' as const,
+      createdAt: windowStart,
+      updatedAt: new Date(),
+    };
+  }, [
+    user?.id, profile?.goal, profile?.balanceMin, profile?.balanceMax,
+    profile?.protGoal, profile?.carbGoal,
+    cycleDateKey, cycleStart, cycleEnd, source, fallbackWindowStart,
+    metrics.kcalBurned, foodsLoaded, foodsLoadFailed, foods.length,
+  ]);
+
+  // Visibility: log when currentDay is null so the failure isn't silent
+  useEffect(() => {
+    if (user && profile && cycleDateKey && !currentDay) {
+      const effectiveCycleStart = cycleStart || fallbackWindowStart;
+      const failedGuard = !resolveProvider(source) ? `source=${source}`
+        : !effectiveCycleStart ? 'cycleStart=null+noFallback'
+        : !profile.goal ? 'goal=null'
+        : profile.balanceMin == null ? 'balanceMin=null'
+        : profile.balanceMax == null ? 'balanceMax=null'
+        : 'unknown';
+      addBreadcrumb({ category: 'day-closure', message: `currentDay is NULL. Failed guard: ${failedGuard}`, level: 'warning' });
+    }
+  }, [currentDay, user, profile, cycleDateKey, cycleStart, fallbackWindowStart, source]);
+
+  // ─── Closure sweep logic ────────────────────────────────────────────────────
+
+  const runClosureSweep = useCallback(async () => {
+    if (!user || !profile || closureLockRef.current) {
+      addBreadcrumb({ category: 'day-closure', message: `runClosureSweep SKIPPED: user=${!!user}, profile=${!!profile}, locked=${closureLockRef.current}`, level: 'info' });
+      return;
+    }
+    closureLockRef.current = true;
+    setIsClosing(true);
+    addBreadcrumb({ category: 'day-closure', message: `runClosureSweep STARTED: cycleDateKey=${cycleDateKey}, cycleDateKeyConfirmed=${cycleDateKeyConfirmed}, cycleStart=${cycleStart}, source=${source}`, level: 'info' });
+
+    try {
+      // 1. Fetch all unclosed rows for this user, oldest first
+      const { data: openRows } = await supabase
+        .from('daily_energy_summaries')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('is_closed', false)
+        .order('derived_date', { ascending: true });
+
+      if (!openRows || openRows.length === 0) {
+        // No open rows — ensure current day exists
+        await ensureCurrentDayRow();
+        setLastSweepAt(new Date());
+        return;
+      }
+
+      const today = todayKey();
+
+      // 2. Process each open row chronologically
+      for (const row of openRows as DailyEnergySummaryRow[]) {
+        if (row.derived_date >= today) continue; // Current day — don't close
+
+        let eligible = false;
+
+        if (row.provider === 'whoop') {
+          // Whoop: PRIMARY check — has the cycle been confirmed closed AND consolidated?
+          const { data: wMetric } = await supabase
+            .from('wearable_daily_metrics')
+            .select('cycle_ended_at, frozen_at')
+            .eq('user_id', user.id)
+            .eq('provider', 'whoop')
+            .eq('metric_date', row.derived_date)
+            .maybeSingle();
+
+          if (wMetric?.frozen_at) {
+            // Fully consolidated and frozen — eligible for closure
+            eligible = true;
+          } else if (wMetric?.cycle_ended_at) {
+            // Cycle ended but not yet frozen — check if grace window expired
+            const elapsed = Date.now() - new Date(wMetric.cycle_ended_at).getTime();
+            eligible = elapsed > WHOOP_CONSOLIDATION_GRACE_MS;
+          } else {
+            // FALLBACK: force-close after 36h if API hasn't confirmed (offline, app not opened)
+            const dayAgeMs = Date.now() - new Date(row.window_start).getTime();
+            eligible = dayAgeMs > 36 * 60 * 60 * 1000;
+          }
+        } else {
+          eligible = isEligibleForClosure(row, Date.now());
+        }
+
+        if (eligible) {
+          // Get final food totals (kcal, prot, carb) from food_logs
+          const foodTotals = await fetchFinalFoodTotals(user.id, row.derived_date);
+
+          // Get final kcal_burned from wearable_daily_metrics
+          const { data: wearableData } = await supabase
+            .from('wearable_daily_metrics')
+            .select('calories_burned')
+            .eq('user_id', user.id)
+            .eq('metric_date', row.derived_date)
+            .maybeSingle();
+
+          const finalBurned = wearableData?.calories_burned ?? row.kcal_burned;
+
+          await summaryService.closeDay(row.derived_date, {
+            kcalBurned: finalBurned != null ? Math.round(finalBurned) : null,
+            kcalIngested: foodTotals.kcal,
+            protIngested: foodTotals.prot,
+            carbIngested: foodTotals.carb,
+            windowEnd: row.window_end ? new Date(row.window_end) : new Date(),
+          });
+        }
+      }
+
+      // 3. Ensure current day has a row
+      await ensureCurrentDayRow();
+      setLastSweepAt(new Date());
+    } catch (e) {
+      // Sweep failed (likely offline) — skip silently, will retry on next trigger
+    } finally {
+      closureLockRef.current = false;
+      setIsClosing(false);
+    }
+  }, [user, profile, source, cycleDateKey, cycleDateKeyConfirmed, summaryService]);
+
+  /** Check if a row is eligible for closure based on provider rules.
+   * NOTE: Whoop is handled inline in the sweep loop (checks cycle_ended_at first).
+   * This function is used for Apple Health, Health Connect, and other providers. */
+  function isEligibleForClosure(row: DailyEnergySummaryRow, nowMs: number): boolean {
+    switch (row.provider) {
+      case 'whoop':
+        // Fallback only — primary Whoop closure uses cycle_ended_at check in the sweep loop
+        const dayAgeMs = nowMs - new Date(row.window_start).getTime();
+        return dayAgeMs > 36 * 60 * 60 * 1000;
+
+      case 'apple':
+      case 'health_connect':
+        // Eligible after window_end + CLOSURE_GRACE_MS
+        if (!row.window_end) return false;
+        return nowMs > new Date(row.window_end).getTime() + CLOSURE_GRACE_MS;
+
+      case 'manual':
+        return true;
+
+      default:
+        addBreadcrumb({ category: 'day-closure', message: `isEligibleForClosure: UNKNOWN provider '${row.provider}' for user=${row.user_id}, date=${row.derived_date}. Day will NOT be closed.`, level: 'warning' });
+        captureError(`Unknown provider in isEligibleForClosure: '${row.provider}'`, {
+          level: 'warning',
+          tags: { source: 'day_closure', provider: row.provider },
+          extra: { user_id: row.user_id, derived_date: row.derived_date, window_start: row.window_start },
+        });
+        return false;
+    }
+  }
+
+  /** Ensure the current day has an open summary row.
+   * GUARDS (all must pass before writing):
+   * 1. cycleDateKey confirmed — either by API sync OR by existing open row in DB (fallbackWindowStart)
+   * 2. provider resolved — source maps to an explicit provider
+   * 3. cycleStart available — real window, never fabricated
+   * 4. profile complete — goal/ranges/protGoal are real values
+   * If any guard fails: breadcrumb + abort. Retry on next trigger. */
+  async function ensureCurrentDayRow() {
+    if (!user || !profile || !cycleDateKey) {
+      addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow EARLY EXIT: user=${!!user}, profile=${!!profile}, cycleDateKey=${cycleDateKey}`, level: 'info' });
+      return;
+    }
+
+    // Guard 0: don't create summaries for dates before the user's account was created
+    // Convert created_at (UTC) to local date for correct comparison with cycleDateKey (local)
+    let accountStart: string | null = null;
+    if (user.created_at) {
+      const createdLocal = new Date(user.created_at);
+      const offset = createdLocal.getTimezoneOffset();
+      const localDate = new Date(createdLocal.getTime() - offset * 60 * 1000);
+      accountStart = localDate.toISOString().split('T')[0];
+    }
+    // DIAGNOSTIC: log the guard values regardless of result
+    addBreadcrumb({
+      category: 'day-closure',
+      message: `ensureCurrentDayRow Guard0: created_at_raw=${user.created_at}, accountStart=${accountStart}, cycleDateKey=${cycleDateKey}, comparison=${accountStart ? (cycleDateKey < accountStart ? 'BLOCKED' : 'PASS') : 'NO_CREATED_AT'}`,
+      level: 'info',
+    });
+    if (accountStart && cycleDateKey < accountStart) {
+      if (__DEV__) console.warn(`[day-closure] BLOCKED by Guard0: cycleDateKey=${cycleDateKey} < accountStart=${accountStart} (created_at=${user.created_at})`);
+      Sentry.captureMessage(`ensureCurrentDayRow BLOCKED by Guard0: cycleDateKey=${cycleDateKey} < accountStart=${accountStart} (created_at=${user.created_at})`, 'warning');
+      return;
+    }
+
+    // Guard 1: cycleDateKey confirmed by API OR by existing open row in DB
+    // If fallbackWindowStart resolved, it means there's an open row in DB with this exact
+    // derived_date — the date was already confirmed by a previous sync. No need to wait.
+    if (!cycleDateKeyConfirmed && !fallbackWindowStart) {
+      addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow BLOCKED by Guard1: cycleDateKey=${cycleDateKey} not confirmed by API and no fallback row in DB`, level: 'warning' });
+      return;
+    }
+
+    // Guard 2: provider resolved
+    const provider = resolveProvider(source);
+    if (!provider) {
+      addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow BLOCKED by Guard2: source=${source} does not resolve to a valid provider`, level: 'warning' });
+      return;
+    }
+
+    // Guard 3: cycleStart available (real window, never new Date())
+    // Fallback: use window_start from existing DB row if cycleStart not available
+    const effectiveStart = cycleStart || fallbackWindowStart;
+    if (!effectiveStart) {
+      addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow BLOCKED by Guard3: cycleStart=${cycleStart}, fallbackWindowStart=${fallbackWindowStart}`, level: 'warning' });
+      return;
+    }
+
+    // Guard 4: profile has required fields (no defaults that would freeze forever)
+    if (!profile.goal || profile.balanceMin == null || profile.balanceMax == null) {
+      addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow BLOCKED by Guard4: profile incomplete (goal=${profile.goal}, min=${profile.balanceMin}, max=${profile.balanceMax})`, level: 'warning' });
+      return;
+    }
+
+    // DIAGNOSTIC: all guards passed
+    addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow ALL GUARDS PASSED: cycleDateKey=${cycleDateKey}, provider=${provider}, effectiveStart=${effectiveStart}, goal=${profile.goal}, min=${profile.balanceMin}, max=${profile.balanceMax}`, level: 'info' });
+
+    // Validate: check for conflicting open row with different derived_date
+    const { data: existingOpen } = await supabase
+      .from('daily_energy_summaries')
+      .select('id, derived_date, kcal_burned, kcal_ingested, window_end')
+      .eq('user_id', user.id)
+      .eq('is_closed', false)
+      .neq('derived_date', cycleDateKey)
+      .limit(1);
+
+    if (existingOpen && existingOpen.length > 0) {
+      // Anomaly: a previous day is still open. Check if it's safe to close.
+      const stale = existingOpen[0];
+
+      // For Whoop: respect consolidation window — don't force-close if still consolidating
+      let canForceClose = true;
+      if (source === 'whoop') {
+        const { data: wMetric } = await supabase
+          .from('wearable_daily_metrics')
+          .select('cycle_ended_at, frozen_at')
+          .eq('user_id', user.id)
+          .eq('provider', 'whoop')
+          .eq('metric_date', stale.derived_date)
+          .maybeSingle();
+
+        if (wMetric?.cycle_ended_at && !wMetric?.frozen_at) {
+          const elapsed = Date.now() - new Date(wMetric.cycle_ended_at).getTime();
+          if (elapsed < WHOOP_CONSOLIDATION_GRACE_MS) {
+            // Still in consolidation window — don't force-close yet
+            canForceClose = false;
+            addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: NOT force-closing ${stale.derived_date} — still in consolidation window (${Math.round(elapsed / 60000)}min of ${Math.round(WHOOP_CONSOLIDATION_GRACE_MS / 60000)}min)`, level: 'info' });
+          }
+        }
+      }
+
+      if (canForceClose) {
+        if (__DEV__) console.warn(`[day-closure] Force-closing stale open row: ${stale.derived_date} (today=${cycleDateKey})`);
+        captureError(`ensureCurrentDayRow: force-closing stale open day ${stale.derived_date} to unblock ${cycleDateKey}`, {
+          level: 'warning',
+          tags: { source: 'day_closure', action: 'force_close_stale' },
+          extra: { stale_date: stale.derived_date, today: cycleDateKey, kcal_burned: stale.kcal_burned },
+        });
+
+        // Read the latest value from wearable_daily_metrics (may have been updated during consolidation)
+        const { data: freshMetric } = await supabase
+          .from('wearable_daily_metrics')
+          .select('calories_burned')
+          .eq('user_id', user.id)
+          .eq('metric_date', stale.derived_date)
+          .maybeSingle();
+        const finalBurned = freshMetric?.calories_burned != null ? Math.round(Number(freshMetric.calories_burned)) : (stale.kcal_burned != null ? Math.round(stale.kcal_burned) : null);
+
+        // Re-aggregate food totals from food_logs (same as sweep normal)
+        const foodTotals = await fetchFinalFoodTotals(user.id, stale.derived_date);
+
+        await summaryService.closeDay(stale.derived_date, {
+          kcalBurned: finalBurned,
+          kcalIngested: foodTotals.kcal,
+          protIngested: foodTotals.prot,
+          carbIngested: foodTotals.carb,
+          windowEnd: stale.window_end ? new Date(stale.window_end) : new Date(),
+        });
+      }
+    }
+
+    // All guards passed — compute values
+    const foodReady = foodsLoaded && !foodsLoadFailed;
+    if (!foodReady) {
+      addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: foodReady=false, SKIPPING food fields. foodsLoaded=${foodsLoaded}, foodsLoadFailed=${foodsLoadFailed}, derivedDate=${cycleDateKey}`, level: 'warning' });
+    }
+    const totalIngested = foodReady ? foods.reduce((s, f) => s + f.kcal, 0) : null;
+    const totalProt = foodReady ? foods.reduce((s, f) => s + f.prot, 0) : null;
+    const totalCarb = foodReady ? foods.reduce((s, f) => s + f.carb, 0) : null;
+    const protGoal = profile.protGoal ? parseInt(profile.protGoal) : null;
+    const carbGoal = profile.carbGoal ? parseInt(profile.carbGoal) : null;
+
+    const windowStart = new Date(effectiveStart);
+    const windowEnd = provider === 'whoop'
+      ? (cycleEnd ? new Date(cycleEnd) : null)
+      : endOfDay(new Date());
+
+    await summaryService.upsertCurrentDay({
+      provider,
+      windowStart,
+      windowEnd,
+      derivedDate: cycleDateKey,
+      kcalBurned: metrics.kcalBurned > 0 ? metrics.kcalBurned : null,
+      kcalIngested: totalIngested,
+      protIngested: totalProt,
+      carbIngested: totalCarb,
+      protGoal,
+      carbGoal,
+      protRangeMin: parseInt(profile.protRangeMin || '90'),
+      protRangeMax: parseInt(profile.protRangeMax || '100'),
+      carbRangeMin: parseInt(profile.carbRangeMin || '90'),
+      carbRangeMax: parseInt(profile.carbRangeMax || '100'),
+      goal: profile.goal,
+      balanceMin: parseFloat(profile.balanceMin),
+      balanceMax: parseFloat(profile.balanceMax),
+      caloricTarget: profile.nutriCaloricRef ?? null,
+    });
+  }
+
+  // ─── Triggers ──────────────────────────────────────────────────────────────
+
+  // Cooldown: prevent ensureCurrentDayRow from running more than once per 10 seconds
+  const lastEnsureRef = useRef(0);
+  const ensureWithCooldown = useCallback(async () => {
+    const now = Date.now();
+    if (now - lastEnsureRef.current < 10_000) return;
+    lastEnsureRef.current = now;
+    await ensureCurrentDayRow();
+  }, [user, profile, cycleDateKey, cycleDateKeyConfirmed, fallbackWindowStart, source, cycleStart, cycleEnd, metrics.kcalBurned, foodsLoaded, foodsLoadFailed, foods.length]);
+
+  // On mount and foreground
+  useEffect(() => {
+    if (!user || !profile) return;
+    runClosureSweep();
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') runClosureSweep();
+    });
+    return () => sub.remove();
+  }, [user?.id, profile?.goal]);
+
+  // On cycleDateKeyConfirmed becoming true — critical trigger for day creation
+  // This fires AFTER the sync completes and unblocks Guard 1
+  const prevConfirmedRef = useRef(cycleDateKeyConfirmed);
+  useEffect(() => {
+    if (cycleDateKeyConfirmed && !prevConfirmedRef.current) {
+      // Just became confirmed — bypass cooldown and ensure the day row exists
+      lastEnsureRef.current = 0; // Reset cooldown
+      ensureCurrentDayRow();
+    }
+    prevConfirmedRef.current = cycleDateKeyConfirmed;
+  }, [cycleDateKeyConfirmed]);
+
+  // On wearable sync completion (metrics updated)
+  const lastBurnedRef = useRef(metrics.kcalBurned);
+  useEffect(() => {
+    if (metrics.kcalBurned !== lastBurnedRef.current && metrics.kcalBurned > 0) {
+      lastBurnedRef.current = metrics.kcalBurned;
+      ensureWithCooldown();
+    }
+  }, [metrics.kcalBurned]);
+
+  // On food change (kcal_ingested needs updating)
+  const lastFoodCountRef = useRef(foods.length);
+  useEffect(() => {
+    if (foods.length !== lastFoodCountRef.current && foodsLoaded) {
+      lastFoodCountRef.current = foods.length;
+      ensureWithCooldown();
+    }
+  }, [foods.length, foodsLoaded]);
+
+  // ─── Monitoring: dateKey divergence (paso 5 en espera) ─────────────────────
+  useEffect(() => {
+    if (foodDateKey && cycleDateKey && foodDateKey !== cycleDateKey) {
+      addBreadcrumb({ category: 'day-closure', message: `dateKey DIVERGENCE: foodDateKey=${foodDateKey}, cycleDateKey=${cycleDateKey}, time=${new Date().toISOString()}`, level: 'warning' });
+    }
+  }, [foodDateKey, cycleDateKey]);
+
+  // ─── Render ─────────────────────────────────────────────────────────────────
+
+  const value: DayClosureContextValue = {
+    currentDay,
+    isClosing,
+    runClosureSweep,
+    lastSweepAt,
+  };
+
+  return React.createElement(DayClosureContext.Provider, { value }, children);
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function endOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}

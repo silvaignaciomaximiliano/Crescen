@@ -13,7 +13,6 @@ export interface NutriPatient {
     height: number;
     age: number;
     goal: string;
-    prot_kg: number;
   } | null;
   calorie_goal: number | null;
   protein_goal: number | null;
@@ -49,7 +48,6 @@ export interface PatientDetail {
     height: number;
     age: number;
     goal: string;
-    prot_kg: number;
   };
   goals: {
     calorie_goal: number | null;
@@ -127,6 +125,18 @@ export function useNutriInvite() {
     await callNutriInvite('update_goals', { patient_id: patientId, ...goals });
   }, []);
 
+  /** Update patient's zone + range (calls atomic close_and_update_patient_ranges) */
+  const updatePatientRanges = useCallback(async (patientId: string, params: {
+    goal: string;
+    balance_min: number;
+    balance_max: number;
+    caloric_ref?: number | null;
+    caloric_ref_date?: string | null;
+  }): Promise<{ ok: boolean; closed_count: number }> => {
+    const result = await callNutriInvite('update_patient_ranges', { patient_id: patientId, ...params });
+    return result as { ok: boolean; closed_count: number };
+  }, []);
+
   const unlinkPatient = useCallback(async (patientId: string) => {
     await callNutriInvite('unlink', { patient_id: patientId });
     await refresh();
@@ -139,7 +149,7 @@ export function useNutriInvite() {
     return { patients: data.patients || [] };
   }, []);
 
-  const newControl = useCallback(async (patientId: string, opts: { control_date: string; calorie_goal?: number; protein_goal?: number; carb_goal?: number; fat_goal?: number; weight?: string; goal?: string }) => {
+  const newControl = useCallback(async (patientId: string, opts: { control_date: string; calorie_goal?: number; protein_goal?: number; carb_goal?: number; fat_goal?: number; weight?: string; goal?: string; balance_min?: number; balance_max?: number; prot_range_min?: number; prot_range_max?: number; carb_range_min?: number; carb_range_max?: number }) => {
     await callNutriInvite('new_control', { patient_id: patientId, ...opts });
   }, []);
 
@@ -148,5 +158,18 @@ export function useNutriInvite() {
     return data.periods || [];
   }, []);
 
-  return { patients, loading, generate, fetchDetail, updateGoals, unlinkPatient, fetchDashboard, newControl, getControlHistory, refresh };
+  const editControl = useCallback(async (patientId: string, periodId: string, opts: { calorie_goal?: number; protein_goal?: number; carb_goal?: number; fat_goal?: number; control_date?: string; weight?: string }) => {
+    await callNutriInvite('edit_control', { patient_id: patientId, period_id: periodId, ...opts });
+  }, []);
+
+  const deleteControl = useCallback(async (patientId: string, periodId: string) => {
+    await callNutriInvite('delete_control', { patient_id: patientId, period_id: periodId });
+  }, []);
+
+  /** Write prot_goal directly to patient's profile (source of truth for daily evaluation) */
+  const updatePatientProtGoal = useCallback(async (patientId: string, protGoal: number) => {
+    await supabase.from('profiles').update({ prot_goal: protGoal, updated_at: new Date().toISOString() }).eq('id', patientId);
+  }, []);
+
+  return { patients, loading, generate, fetchDetail, updateGoals, updatePatientRanges, unlinkPatient, fetchDashboard, newControl, getControlHistory, editControl, deleteControl, updatePatientProtGoal, refresh };
 }

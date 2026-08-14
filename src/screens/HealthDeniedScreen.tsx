@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import Svg, { Polygon, Path } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -8,12 +8,27 @@ interface Props {
   onOpenSettings: () => void;
   onUseWhoop: () => void;
   onRetry: () => void;
+  onBack?: () => void;
+  onSkip?: () => void;
+  noDevice?: boolean;
 }
 
-export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry }: Props) {
+export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack, onSkip, noDevice }: Props) {
+  const isAndroid = Platform.OS === 'android';
+
+  const title = noDevice
+    ? 'Sin datos de wearable'
+    : isAndroid
+      ? 'Sin acceso a Health Connect'
+      : 'Sin acceso a Apple Salud';
+
   return (
     <View style={st.container}>
-      {/* Tile amber */}
+      {onBack && (
+        <Pressable onPress={onBack} style={{ position: 'absolute', top: 56, left: 20 }} hitSlop={12}>
+          <Text style={{ fontSize: 22, color: '#8A93A2' }}>‹</Text>
+        </Pressable>
+      )}
       <View style={st.tile}>
         <Svg width={28} height={28} viewBox="0 0 24 24">
           <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.warn} strokeWidth={2} strokeLinejoin="round" />
@@ -21,29 +36,53 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry }: Prop
         <Text style={st.tileExcl}>!</Text>
       </View>
 
-      <Text style={st.title}>Sin acceso a Apple Salud</Text>
-      <Text style={st.subtitle}>
-        Crescen no puede leer tu actividad. El balance del día (gasto - comidas) no se va a calcular.
-      </Text>
+      <Text style={st.title}>{title}</Text>
 
-      {/* How to enable card */}
       <View style={st.card}>
-        <Text style={st.cardLabel}>CÓMO ACTIVARLO</Text>
-        <Text style={st.cardBody}>
-          iOS recuerda tu elección, así que el popup no vuelve a aparecer. Actívalo en:
-        </Text>
-        <Text style={st.cardPath}>Ajustes › Salud › Acceso de apps › Crescen</Text>
+        <Text style={st.cardLabel}>{noDevice ? 'QUÉ NECESITAS' : 'CÓMO ACTIVARLO'}</Text>
+        {noDevice ? (
+          <>
+            <Text style={st.cardBody}>
+              Crescen necesita al menos <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Sueño, Calorías activas y Calorías basales</Text> para calcular tu balance diario.
+            </Text>
+            <Text style={[st.cardBody, { marginTop: 8 }]}>
+              {isAndroid
+                ? 'Tu wearable no reportó esas métricas a Health Connect. Verifica que esté sincronizando correctamente, o vuelve atrás para conectar otro wearable.'
+                : 'Tu Apple Watch no reportó esas métricas. Verifica que esté correctamente configurado, o vuelve atrás para conectar otro wearable.'}
+            </Text>
+          </>
+        ) : isAndroid ? (
+          <>
+            <Text style={st.cardBody}>
+              Health Connect denegó el acceso. Puede que hayas rechazado los permisos. Actívalos en:
+            </Text>
+            <Text style={st.cardPath}>Ajustes › Apps › Health Connect › Permisos › Crescen</Text>
+          </>
+        ) : (
+          <>
+            <Text style={st.cardBody}>
+              iOS recuerda tu elección, así que el popup no vuelve a aparecer. Actívalo en:
+            </Text>
+            <Text style={st.cardPath}>Ajustes › Salud › Acceso de apps › Crescen</Text>
+          </>
+        )}
       </View>
 
-      {/* Actions */}
       <View style={st.actions}>
-        <PrimaryButton label="Abrir Ajustes de Salud" onPress={onOpenSettings} />
+        {!noDevice && (
+          <PrimaryButton
+            label={isAndroid ? 'Abrir Ajustes' : 'Abrir Ajustes de Salud'}
+            onPress={onOpenSettings}
+          />
+        )}
         <Pressable style={st.retryBtn} onPress={onRetry}>
           <Text style={st.retryText}>Reintentar</Text>
         </Pressable>
-        <Pressable style={st.secondaryBtn} onPress={onUseWhoop}>
-          <Text style={st.secondaryText}>Usar Whoop en su lugar</Text>
-        </Pressable>
+        {onSkip && (
+          <Pressable style={st.secondaryBtn} onPress={onSkip}>
+            <Text style={st.secondaryText}>Continuar sin wearable</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );

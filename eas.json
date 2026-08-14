@@ -4,6 +4,11 @@
   },
   "build": {
     "production": {
+      "env": {
+        "SENTRY_ORG": "crescen",
+        "SENTRY_PROJECT": "crescen-app",
+        "EXPO_PUBLIC_SENTRY_DSN": "$EXPO_PUBLIC_SENTRY_DSN"
+      },
       "android": {
         "buildType": "app-bundle"
       },
@@ -12,7 +17,23 @@
         "autoIncrement": false
       }
     },
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "SENTRY_ORG": "crescen",
+        "SENTRY_PROJECT": "crescen-app"
+      },
+      "ios": {
+        "buildConfiguration": "Debug"
+      }
+    },
     "preview": {
+      "env": {
+        "SENTRY_ORG": "crescen",
+        "SENTRY_PROJECT": "crescen-app",
+        "EXPO_PUBLIC_SENTRY_DSN": "$EXPO_PUBLIC_SENTRY_DSN"
+      },
       "android": {
         "buildType": "apk",
         "distribution": "internal"

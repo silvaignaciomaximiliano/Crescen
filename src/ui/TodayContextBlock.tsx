@@ -13,6 +13,11 @@ interface Props {
     last7: (number | null)[];
     avgMinutes: number | null;
   };
+  healthConnectSleep?: {
+    todayMinutes: number | null;
+    last7: (number | null)[];
+    avgMinutes: number | null;
+  };
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -127,12 +132,60 @@ function WhoopStrip({ metrics }: { metrics: { recovery: number; sleep: number; s
   );
 }
 
+// ─── Health Connect Sleep Card ───────────────────────────────────────────────
+function HealthConnectSleepCard({ todayMinutes, last7, avgMinutes }: {
+  todayMinutes: number | null;
+  last7: (number | null)[];
+  avgMinutes: number | null;
+}) {
+  const hasData = todayMinutes !== null && todayMinutes > 0;
+  const dur = hasData ? formatDuration(todayMinutes) : null;
+
+  return (
+    <View style={st.card}>
+      <Text style={st.label}>SUEÑO · HEALTH CONNECT</Text>
+
+      {hasData && dur ? (
+        <>
+          <View style={st.durationRow}>
+            <Text style={st.durationNum}>{dur.hours}{dur.mins}</Text>
+            <Text style={st.durationSuffix}>dormido</Text>
+          </View>
+          <View style={st.sparkWrap}>
+            <SleepSparkline data={last7} />
+          </View>
+          <Text style={st.footer}>
+            ÚLTIMAS 7 NOCHES · media {formatDurationShort(avgMinutes)}
+          </Text>
+        </>
+      ) : (
+        <View style={st.emptyWrap}>
+          <Text style={st.emptyText}>sin datos aún</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 // ─── Main Component ──────────────────────────────────────────────────────────
-export function TodayContextBlock({ source, whoopMetrics, appleSleep }: Props) {
+export function TodayContextBlock({ source, whoopMetrics, appleSleep, healthConnectSleep }: Props) {
+  // No wearable connected → no context block
+  if (source === null) return null;
+
   if (source === 'apple' && appleSleep) {
     return <AppleSleepCard todayMinutes={appleSleep.todayMinutes} last7={appleSleep.last7} avgMinutes={appleSleep.avgMinutes} />;
   }
-  return <WhoopStrip metrics={whoopMetrics} />;
+
+  if (source === 'health_connect' && healthConnectSleep) {
+    return <HealthConnectSleepCard todayMinutes={healthConnectSleep.todayMinutes} last7={healthConnectSleep.last7} avgMinutes={healthConnectSleep.avgMinutes} />;
+  }
+
+  if (source === 'whoop') {
+    return <WhoopStrip metrics={whoopMetrics} />;
+  }
+
+  // Fallback (shouldn't happen): nothing
+  return null;
 }
 
 // ─── Styles ──────────────────────────────────────────────────────────────────

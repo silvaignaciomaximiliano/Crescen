@@ -3,15 +3,18 @@
     "name": "Crescen",
     "slug": "crescen",
     "scheme": "crescen",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "app.crescen.ios",
-      "buildNumber": "13",
+      "buildNumber": "92",
       "infoPlist": {
+        "CFBundleDevelopmentRegion": "es",
+        "CFBundleLocalizations": ["es"],
+        "NSFaceIDUsageDescription": "Usa Face ID para acceder a Crescen de forma rápida y segura.",
         "NSHealthShareUsageDescription": "Crescen lee tu actividad desde Apple Watch para calcular tu balance energético diario (gasto vs comidas). Solo lectura.",
         "NSHealthUpdateUsageDescription": "Crescen no escribe datos en Apple Salud. Este permiso es requerido por el sistema pero no se utiliza.",
         "ITSAppUsesNonExemptEncryption": false
@@ -22,7 +25,7 @@
     },
     "android": {
       "package": "app.crescen.android",
-      "versionCode": 22,
+      "versionCode": 37,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -38,8 +41,14 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-localization",
+      "@kingstinct/react-native-healthkit",
       ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
-      "./plugins/withHealthConnect"
+      "./plugins/withHealthConnect",
+      "./plugins/withIAPPlayStore",
+      "@sentry/react-native/expo",
+      ["expo-camera", {
+        "cameraPermission": "Crescen usa la cámara para escanear códigos de barras de productos alimenticios y obtener su información nutricional."
+      }]
     ],
     "extra": {
       "eas": {

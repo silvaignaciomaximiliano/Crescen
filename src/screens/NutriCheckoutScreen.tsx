@@ -13,6 +13,7 @@ interface NutriCheckoutScreenProps {
   onStartTrial: () => Promise<void>;
   currentPlan?: NutriPlan | null;
   trialUsed?: boolean;
+  onPurchaseSuccess?: () => void;
 }
 
 interface PlanInfo {
@@ -34,12 +35,12 @@ function fmtPrice(n: number): string {
   return '$' + n.toLocaleString('es-CL');
 }
 
-export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, currentPlan, trialUsed }: NutriCheckoutScreenProps) {
+export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, currentPlan, trialUsed, onPurchaseSuccess }: NutriCheckoutScreenProps) {
   const [loadingPlan, setLoadingPlan] = useState<NutriPlan | null>(null);
   const [trialLoading, setTrialLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<NutriPlan | null>(null);
-  const iap = useIAP('nutritionist');
+  const iap = useIAP('nutritionist', onPurchaseSuccess);
 
   // IAP product ID map
   const planToIAPId: Record<NutriPlan, string> = {
@@ -61,6 +62,9 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
   };
 
   const handleCheckout = async (plan: NutriPlan) => {
+    // iOS: all purchases go through IAP, never external checkout
+    if (Platform.OS === 'ios') return;
+
     if (Platform.OS !== 'web') {
       Linking.openURL('https://crescen.app/app');
       return;
@@ -103,7 +107,7 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
     <ScrollView style={s.container} contentContainerStyle={s.content}>
       {onBack && (
         <Pressable onPress={onBack} style={s.backBtn}>
-          <Text style={s.backText}>← Volver</Text>
+          <Text style={s.backText}>‹</Text>
         </Pressable>
       )}
 
@@ -128,22 +132,37 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
       {PLANS.map((p) => {
         const isCurrentPlan = currentPlan === p.plan;
         const isLoading = loadingPlan === p.plan;
+        const isSelected = selectedPlan === p.plan;
+        const hasSelection = selectedPlan !== null;
+        // On iOS: use StoreKit price if available, never hardcode
+        const iapProduct = Platform.OS === 'ios' ? iap.products.find(ip => ip.productId === planToIAPId[p.plan]) : null;
+        const displayPrice = iapProduct ? iapProduct.localizedPrice : fmtPrice(p.price);
 
         return (
           <Pressable
             key={p.plan}
-            style={[s.planCard, isCurrentPlan && s.planCardActive, p.popular && s.planCardPopular, selectedPlan === p.plan && { borderColor: colors.brand, borderWidth: 2 }]}
+            style={[
+              s.planCard,
+              // When nothing selected: show current (green) and popular (brand) borders
+              !hasSelection && isCurrentPlan && s.planCardActive,
+              !hasSelection && p.popular && !isCurrentPlan && s.planCardPopular,
+              // When something is selected: only the selected gets brand border, rest go default
+              hasSelection && isSelected && { borderColor: colors.brand, borderWidth: 2 },
+              hasSelection && !isSelected && { borderColor: colors.border, borderWidth: 1 },
+            ]}
             onPress={() => {
               if (!isCurrentPlan) setSelectedPlan(p.plan);
             }}
             disabled={isCurrentPlan || isLoading}
           >
-            {p.popular && <Text style={s.popularBadge}>Más popular</Text>}
+            {p.popular && !hasSelection && <Text style={s.popularBadge}>Más popular</Text>}
             {isCurrentPlan && <Text style={s.currentBadge}>Plan actual</Text>}
+            {hasSelection && isSelected && !isCurrentPlan && <Text style={[s.popularBadge, { color: colors.brand }]}>SELECCIONADO</Text>}
 
             <Text style={s.planName}>{p.name}</Text>
+            <Text style={{ fontFamily: 'Inter', fontSize: 11, color: colors.textMuted, marginBottom: 4 }}>Suscripción mensual</Text>
             <Text style={[s.planPrice, isCurrentPlan && { color: colors.ok }]}>
-              {fmtPrice(p.price)}
+              {displayPrice}
               <Text style={s.planPricePeriod}> /mes</Text>
             </Text>
             <Text style={s.planDetail}>Hasta {p.patients} pacientes</Text>
@@ -158,16 +177,33 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
 
       {/* Payment buttons — shown when a plan is selected */}
       {selectedPlan && (
-        Platform.OS === 'ios' && iap.available ? (
-          <IAPPaywallButtons
-            iapAvailable={iap.available}
-            iapLoading={iap.purchasing}
-            mpLoading={loadingPlan === selectedPlan}
-            iapPrice={iap.products.find(p => p.productId === planToIAPId[selectedPlan])?.localizedPrice}
-            mpPrice={fmtPrice(PLANS.find(p => p.plan === selectedPlan)?.price || 0)}
-            onIAPPurchase={() => iap.purchase(planToIAPId[selectedPlan])}
-            onMercadoPago={() => handleCheckout(selectedPlan)}
-          />
+        Platform.OS === 'ios' ? (
+          <View style={{ width: '100%', paddingHorizontal: 20 }}>
+            <Pressable
+              style={[{ height: 52, backgroundColor: '#E2231A', borderRadius: 15, alignItems: 'center', justifyContent: 'center', shadowColor: '#E2231A', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }, (iap.purchasing || iap.products.length === 0) && { opacity: 0.5 }]}
+              onPress={() => iap.purchase(planToIAPId[selectedPlan])}
+              disabled={iap.purchasing || iap.products.length === 0}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>
+                {iap.purchasing ? 'Procesando...' : `Suscribirse · ${iap.products.find(p => p.productId === planToIAPId[selectedPlan])?.localizedPrice || ''}/mes`}
+              </Text>
+            </Pressable>
+            <Text style={{ fontSize: 11, color: '#565E6E', textAlign: 'center', marginTop: 10, fontFamily: 'Inter', lineHeight: 16 }}>
+              {Platform.OS === 'ios'
+                ? 'El pago se cargará a tu Apple ID al confirmar. Se renueva automáticamente salvo que canceles 24h antes del fin del período. Gestiona en Ajustes de tu Apple ID.'
+                : 'Se renueva automáticamente. Cancela cuando quieras.'}
+            </Text>
+            {Platform.OS === 'ios' && (
+              <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 8 }}>
+                <Pressable onPress={() => Linking.openURL('https://crescen.app/terminos.html')}>
+                  <Text style={{ fontSize: 11, color: '#A8B0BD', textDecorationLine: 'underline', fontFamily: 'Inter' }}>Términos de uso</Text>
+                </Pressable>
+                <Pressable onPress={() => Linking.openURL('https://crescen.app/privacidad.html')}>
+                  <Text style={{ fontSize: 11, color: '#A8B0BD', textDecorationLine: 'underline', fontFamily: 'Inter' }}>Política de privacidad</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
         ) : (
           <Pressable
             style={[s.trialBtn, loadingPlan === selectedPlan && { opacity: 0.6 }]}
@@ -185,6 +221,16 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
       <Text style={s.disclaimer}>
         Todos los planes incluyen acceso completo al panel de pacientes, métricas de wearable y registro nutricional.
       </Text>
+
+      {/* ON-SCREEN DIAGNOSTIC — Build 41 (remove after fixing IAP) */}
+      {Platform.OS === 'ios' && iap.diagnostic && iap.products.length === 0 && (
+        <View style={{ backgroundColor: 'rgba(62,120,214,0.08)', borderWidth: 1, borderColor: 'rgba(62,120,214,0.3)', borderRadius: 12, padding: 12, marginTop: 16 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#3E78D6', marginBottom: 6, fontFamily: 'JetBrains Mono' }}>DIAGNÓSTICO IAP NUTRI (build 41)</Text>
+          <Text style={{ fontSize: 10, color: colors.textSecondary, fontFamily: 'JetBrains Mono', lineHeight: 16 }}>
+            {`init: ${iap.diagnostic.initResult}\nSKUs (${iap.diagnostic.requestedSKUs.length}): ${iap.diagnostic.requestedSKUs.join(', ')}\nProductos: ${iap.diagnostic.productsFound}\n${iap.diagnostic.productDetails || '(vacío)'}\nFallback: ${iap.diagnostic.fallbackResult || 'n/a'}\nAll: ${iap.diagnostic.allIdsResult || 'n/a'}\nError: ${iap.diagnostic.error || 'ninguno'}`}
+          </Text>
+        </View>
+      )}
     </ScrollView>
   );
 }

@@ -9,6 +9,17 @@ export class WhoopAuthError extends Error {
   }
 }
 
+export class WhoopServerError extends Error {
+  status: number;
+  body: string;
+  constructor(status: number, body: string, path: string) {
+    super(`Whoop API ${status}: ${path}`);
+    this.name = 'WhoopServerError';
+    this.status = status;
+    this.body = body;
+  }
+}
+
 async function whoopGet(path: string, token: string) {
   const res = await fetch(`${PROXY}?action=api&path=${encodeURIComponent(path)}`, {
     headers: { 'x-whoop-token': token },
@@ -16,7 +27,11 @@ async function whoopGet(path: string, token: string) {
   if (res.status === 401 || res.status === 403) {
     throw new WhoopAuthError(`Whoop auth invalid (${res.status})`);
   }
-  if (!res.ok) throw new Error(`Whoop API ${res.status}: ${path}`);
+  if (!res.ok) {
+    let body = '';
+    try { body = await res.text(); } catch {}
+    throw new WhoopServerError(res.status, body.slice(0, 200), path);
+  }
   return res.json();
 }
 
@@ -60,6 +75,22 @@ export async function getLatestCycle(token: string): Promise<WhoopCycle | null> 
   } catch (e) {
     if (e instanceof WhoopAuthError) throw e;
     return null;
+  }
+}
+
+/**
+ * Fetch multiple recent cycles (up to 10) to enable:
+ * - Closing days with final values when cycles end
+ * - Recovering missed days when app wasn't opened
+ */
+export async function getRecentCycles(token: string, limit = 10): Promise<WhoopCycle[]> {
+  try {
+    const data = await whoopGet(`/cycle?limit=${limit}`, token);
+    return data.records ?? [];
+  } catch (e) {
+    if (e instanceof WhoopAuthError) throw e;
+    if (e instanceof WhoopServerError) throw e; // Server errors must propagate — not the same as empty
+    return [];
   }
 }
 

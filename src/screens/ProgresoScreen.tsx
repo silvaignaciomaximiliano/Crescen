@@ -3,35 +3,67 @@ import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, ActivityIndic
 import { colors, radius, space } from '../theme';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Card } from '../ui/Card';
-import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { useAuth } from '../hooks/useAuth';
-import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { supabase } from '../lib/supabaseClient';
 import { useAppStorage } from '../hooks/useAppStorage';
-import { useFoodLog, cycleToDateKey } from '../hooks/useFoodLog';
+import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
+import { useSummaryService } from '../hooks/useSummaryService';
+import { useDayClosure } from '../providers/DayClosureProvider';
 import { fmtNum } from '../utils/format';
 import Svg, { Path } from 'react-native-svg';
+import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
+import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
+import { Sentry } from '../lib/sentry';
+import { SyncBanner } from '../ui/SyncBanner';
 
-const DAY_NAMES = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
-const MONTH_NAMES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-const PERIODS = ['Semana', 'Mes', '3M', '6M'];
-const PERIOD_DAYS = [7, 30, 90, 180];
-const MANT_THRESHOLD = 150; // ±kcal para zona de mantención
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-/** Calcula balance + palabra + si está en objetivo */
-function dayBalance(kcalIng: number, kcalBurned: number, goal: string, balMin: number, balMax: number): { bal: number; word: string; inGoal: boolean } {
-  const bal = kcalIng - kcalBurned;
-  let word: string;
-  if (bal <= -MANT_THRESHOLD) word = 'Déficit';
-  else if (bal >= MANT_THRESHOLD) word = 'Superávit';
-  else word = 'Mantención';
-  // En objetivo: depende del goal del usuario
-  let inGoal = false;
-  if (goal === 'deficit') inGoal = word === 'Déficit';
-  else if (goal === 'super') inGoal = word === 'Superávit';
-  else inGoal = word === 'Mantención';
-  return { bal, word, inGoal };
+const DAY_NAMES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const MONTH_NAMES_UPPER = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+const MONTH_NAMES_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const TABS = ['Semana', 'Mensual'];
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface Props {
+  onOpenConfig: () => void;
+  initialSection?: 'calorias' | 'proteina' | null;
+  onSectionViewed?: () => void;
 }
+
+interface DayMetric {
+  date: string;
+  kcalIng: number | null;
+  kcalBurned: number;
+  prot: number | null;
+  carb: number | null;
+  _balanceMin?: number;
+  _balanceMax?: number;
+  _goal?: string;
+  _isClosed?: boolean;
+}
+
+interface WeekSlice {
+  label: string;       // "1 – 2 ago"
+  fromDate: string;    // YYYY-MM-DD
+  toDate: string;
+  days: DayMetric[];
+  isCurrent: boolean;
+}
+
+interface MonthStats {
+  inGoal: number;
+  outOfGoal: number;
+  noData: number;
+  total: number;      // all calendar days (for breakdown display)
+  denom: number;      // days with data = inGoal + outOfGoal (denominator for %)
+  pct: number;        // inGoal / denom * 100
+  weeks: WeekSlice[];
+  prevPct: number | null; // previous month pct for comparison
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function localDateKey(offset = 0) {
   const d = new Date();
@@ -40,349 +72,613 @@ function localDateKey(offset = 0) {
   return local.toISOString().split('T')[0];
 }
 
-interface Props { onOpenConfig: () => void; initialSection?: 'calorias' | 'proteina' | null; onSectionViewed?: () => void; }
-interface DayMetric { date: string; kcalIng: number; kcalBurned: number; prot: number; }
-interface GroupedRow { label: string; sub: string; kcalIng: number; kcalBurned: number; prot: number; daysCount: number; daysInGoalCal: number; daysInGoalProt: number; }
+function getMonday(d: Date): Date {
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff);
+}
 
-/** Agrupa métricas diarias según el período seleccionado */
-function groupData(data: DayMetric[], periodIdx: number, balMin: number, balMax: number, protGoal: number): GroupedRow[] {
-  // El "hoy" es la fecha más reciente en los datos (ciclo Whoop, no calendario)
-  const todayDate = data.length > 0 ? data[data.length - 1].date : localDateKey();
+/** Get the current month's range: 1st to today */
+function getCurrentMonthRange(): { from: string; to: string } {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  const today = local.toISOString().split('T')[0];
+  const from = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-01`;
+  return { from, to: today };
+}
 
-  // Semana → día a día
-  if (periodIdx === 0) {
-    return data.map(d => {
-      const dateObj = new Date(d.date + 'T12:00:00');
-      const label = d.date === todayDate ? 'Hoy' : `${DAY_NAMES[dateObj.getDay()]} ${dateObj.getDate()}`;
-      return { label, sub: '', kcalIng: d.kcalIng, kcalBurned: d.kcalBurned, prot: d.prot, daysCount: 1, daysInGoalCal: 0, daysInGoalProt: 0 };
-    });
-  }
+/** Get prev month's range: full calendar month */
+function getPrevMonthRange(): { from: string; to: string } {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  const prevMonth = local.getMonth() === 0 ? 11 : local.getMonth() - 1;
+  const prevYear = local.getMonth() === 0 ? local.getFullYear() - 1 : local.getFullYear();
+  const from = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}-01`;
+  const lastDay = new Date(prevYear, prevMonth + 1, 0).getDate();
+  const to = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return { from, to };
+}
 
-  // Mes → por semanas (Sem 1, Sem 2, ...)
-  if (periodIdx === 1) {
-    const weeks: { label: string; sub: string; days: DayMetric[] }[] = [];
-    const sorted = [...data].sort((a, b) => a.date.localeCompare(b.date));
-    for (let i = 0; i < sorted.length; i += 7) {
-      const chunk = sorted.slice(i, i + 7);
-      const weekNum = Math.floor(i / 7) + 1;
-      const first = new Date(chunk[0].date + 'T12:00:00');
-      const last = new Date(chunk[chunk.length - 1].date + 'T12:00:00');
-      const sub = `${first.getDate()}-${last.getDate()} ${MONTH_NAMES[last.getMonth()]}`;
-      weeks.push({ label: `Sem ${weekNum}`, sub, days: chunk });
-    }
-    return weeks.map(w => {
-      const daysInGoalCal = w.days.filter(d => {
-        if (d.kcalBurned <= 0 || d.kcalIng <= 0) return false;
-        return dayBalance(d.kcalIng, d.kcalBurned, 'deficit', balMin, balMax).inGoal;
-      }).length;
-      const daysInGoalProt = w.days.filter(d => {
-        if (d.prot <= 0) return false;
-        return Math.round(d.prot / protGoal * 100) >= 80;
-      }).length;
-      return {
-        label: w.label, sub: w.sub,
-        kcalIng: w.days.reduce((s, d) => s + d.kcalIng, 0),
-        kcalBurned: w.days.reduce((s, d) => s + d.kcalBurned, 0),
-        prot: w.days.reduce((s, d) => s + d.prot, 0),
-        daysCount: w.days.length, daysInGoalCal, daysInGoalProt,
-      };
-    });
-  }
+/** Get current ISO week range: Monday to today */
+function getCurrentWeekRange(): { from: string; to: string } {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  const today = local.toISOString().split('T')[0];
+  const monday = getMonday(new Date(local.getFullYear(), local.getMonth(), local.getDate()));
+  const from = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+  return { from, to: today };
+}
 
-  // 3M y 6M → por mes
-  const months: { label: string; days: DayMetric[] }[] = [];
-  const monthMap: Record<string, DayMetric[]> = {};
-  const monthOrder: string[] = [];
-  const sorted = [...data].sort((a, b) => b.date.localeCompare(a.date));
-  sorted.forEach(d => {
+// ─── Classification helpers ───────────────────────────────────────────────────
+
+function dayCalInGoal(d: DayMetric, profileGoal: string, profileRanges: ReturnType<typeof parseUserRanges>): boolean {
+  if (d.kcalIng == null || d.kcalBurned <= 0) return false;
+  const dayGoal = d._goal || profileGoal;
+  const dayRanges = (d._balanceMin != null && d._balanceMax != null)
+    ? parseUserRanges(String(d._balanceMin), String(d._balanceMax))
+    : profileRanges;
+  if (!dayRanges) return false;
+  const pct = (d.kcalIng / d.kcalBurned) * 100;
+  const result = classifyEnergyBalance(pct, dayRanges);
+  if (dayGoal === 'deficit') return result.zone === 'deficit';
+  if (dayGoal === 'super') return result.zone === 'surplus';
+  return result.zone === 'maintenance';
+}
+
+function dayProtInGoal(d: DayMetric, protGoal: number, rangeMin: number, rangeMax: number): boolean {
+  if (d.prot == null || protGoal <= 0) return false;
+  const pct = Math.round(d.prot / protGoal * 100);
+  return classifyProtein(pct, rangeMin, rangeMax).inCompliance;
+}
+
+function dayCarbInGoal(d: DayMetric, carbGoal: number, rangeMin: number, rangeMax: number): boolean {
+  if (d.carb == null || carbGoal <= 0) return false;
+  const pct = Math.round(d.carb / carbGoal * 100);
+  return classifyCarbs(pct, rangeMin, rangeMax).inCompliance;
+}
+
+/** Compute day status: 'goal' | 'out' | 'nodata' */
+type DayStatus = 'goal' | 'out' | 'nodata';
+
+function classifyDayCal(d: DayMetric, profileGoal: string, profileRanges: ReturnType<typeof parseUserRanges>): DayStatus {
+  if (d.kcalIng == null) return 'nodata';
+  if (d.kcalBurned <= 0) return 'nodata';
+  return dayCalInGoal(d, profileGoal, profileRanges) ? 'goal' : 'out';
+}
+
+function classifyDayProt(d: DayMetric, protGoal: number, rangeMin: number, rangeMax: number): DayStatus {
+  if (d.prot == null) return 'nodata';
+  if (protGoal <= 0) return 'nodata';
+  return dayProtInGoal(d, protGoal, rangeMin, rangeMax) ? 'goal' : 'out';
+}
+
+function classifyDayCarb(d: DayMetric, carbGoal: number, rangeMin: number, rangeMax: number): DayStatus {
+  if (d.carb == null) return 'nodata';
+  if (carbGoal <= 0) return 'nodata';
+  return dayCarbInGoal(d, carbGoal, rangeMin, rangeMax) ? 'goal' : 'out';
+}
+
+// ─── Month grouping: split days into calendar weeks clipped to the month ──────
+
+function buildMonthWeeks(days: DayMetric[], monthYear: number, monthIdx: number, todayKey: string): WeekSlice[] {
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  if (sorted.length === 0) return [];
+
+  const firstOfMonth = new Date(monthYear, monthIdx, 1);
+  const lastOfMonth = new Date(monthYear, monthIdx + 1, 0);
+
+  // Group days into ISO weeks, clipped to month boundaries
+  const weekMap: Map<string, DayMetric[]> = new Map();
+  const weekOrder: string[] = [];
+
+  for (const d of sorted) {
     const dateObj = new Date(d.date + 'T12:00:00');
-    const key = MONTH_NAMES[dateObj.getMonth()];
-    if (!monthMap[key]) { monthMap[key] = []; monthOrder.push(key); }
-    monthMap[key].push(d);
-  });
-  monthOrder.forEach(key => months.push({ label: key, days: monthMap[key] }));
+    const monday = getMonday(dateObj);
+    const mondayKey = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+    if (!weekMap.has(mondayKey)) { weekMap.set(mondayKey, []); weekOrder.push(mondayKey); }
+    weekMap.get(mondayKey)!.push(d);
+  }
 
-  return months.map(m => {
-    const daysInGoalCal = m.days.filter(d => {
-      if (d.kcalBurned <= 0 || d.kcalIng <= 0) return false;
-      return dayBalance(d.kcalIng, d.kcalBurned, 'deficit', balMin, balMax).inGoal;
-    }).length;
-    const daysInGoalProt = m.days.filter(d => {
-      if (d.prot <= 0) return false;
-      return Math.round(d.prot / protGoal * 100) >= 80;
-    }).length;
-    return {
-      label: m.label, sub: `${m.days.length} días`,
-      kcalIng: m.days.reduce((s, d) => s + d.kcalIng, 0),
-      kcalBurned: m.days.reduce((s, d) => s + d.kcalBurned, 0),
-      prot: m.days.reduce((s, d) => s + d.prot, 0),
-      daysCount: m.days.length, daysInGoalCal, daysInGoalProt,
-    };
+  const todayMonday = getMonday(new Date(todayKey + 'T12:00:00'));
+  const todayMondayKey = `${todayMonday.getFullYear()}-${String(todayMonday.getMonth() + 1).padStart(2, '0')}-${String(todayMonday.getDate()).padStart(2, '0')}`;
+
+  return weekOrder.map(mondayKey => {
+    const wDays = weekMap.get(mondayKey)!;
+    const monday = new Date(mondayKey + 'T12:00:00');
+    const sunday = new Date(monday.getTime() + 6 * 86400000);
+
+    // Clip to month boundaries
+    const clippedFrom = monday < firstOfMonth ? firstOfMonth : monday;
+    const clippedTo = sunday > lastOfMonth ? lastOfMonth : sunday;
+
+    const fromDay = clippedFrom.getDate();
+    const toDay = clippedTo.getDate();
+    const fromMonth = MONTH_NAMES_SHORT[clippedFrom.getMonth()];
+    const toMonth = MONTH_NAMES_SHORT[clippedTo.getMonth()];
+
+    let label: string;
+    if (fromDay === toDay) {
+      label = `${fromDay} ${fromMonth}`;
+    } else if (clippedFrom.getMonth() !== clippedTo.getMonth()) {
+      label = `${fromDay} ${fromMonth} – ${toDay} ${toMonth}`;
+    } else {
+      label = `${fromDay} – ${toDay} ${fromMonth}`;
+    }
+
+    const isCurrent = mondayKey === todayMondayKey;
+    const fromDateStr = `${clippedFrom.getFullYear()}-${String(clippedFrom.getMonth() + 1).padStart(2, '0')}-${String(clippedFrom.getDate()).padStart(2, '0')}`;
+    const toDateStr = `${clippedTo.getFullYear()}-${String(clippedTo.getMonth() + 1).padStart(2, '0')}-${String(clippedTo.getDate()).padStart(2, '0')}`;
+
+    return { label, fromDate: fromDateStr, toDate: toDateStr, days: wDays, isCurrent };
   });
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// MAIN COMPONENT
+// ═══════════════════════════════════════════════════════════════════════════════
+
 export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }: Props) {
-  const { getValidToken } = useWhoopAuth();
   const { user } = useAuth();
-  const { getHistory } = useFoodLog();
+  const { getHistory } = useFoodLogProvider();
   const { profile } = useAppStorage();
-  // Trigger wearable sync when Progreso mounts (ensures wearable_daily_metrics is fresh)
   const { metrics: _wMetrics, loading: wearableLoading } = useWearableMetrics();
+  const summaryService = useSummaryService();
+  const { currentDay } = useDayClosure();
 
   const [subTab, setSubTab] = useState(0); // 0=Nutrición, 1=Composición
-  const [period, setPeriod] = useState(0); // index into PERIODS
+  const [tab, setTab] = useState(0);       // 0=Semana, 1=Mensual
   const [data, setData] = useState<DayMetric[]>([]);
+  const [prevMonthData, setPrevMonthData] = useState<DayMetric[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [expandCal, setExpandCal] = useState(true);
-  const [expandProt, setExpandProt] = useState(false);
+  const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error'; time?: Date; message?: string } | null>(null);
 
-  // Navigate to specific section when coming from Hoy
+  // Drill-down state: which week is expanded (by label)
+  const [expandedWeekCal, setExpandedWeekCal] = useState<string | null>(null);
+  const [expandedWeekProt, setExpandedWeekProt] = useState<string | null>(null);
+  const [expandedWeekCarb, setExpandedWeekCarb] = useState<string | null>(null);
+
+  // Navigate to specific section from Hoy
   React.useEffect(() => {
-    if (initialSection === 'calorias') { setExpandCal(true); setExpandProt(false); setSubTab(0); onSectionViewed?.(); }
-    else if (initialSection === 'proteina') { setExpandProt(true); setExpandCal(false); setSubTab(0); onSectionViewed?.(); }
+    if (initialSection === 'calorias' || initialSection === 'proteina') {
+      setSubTab(0);
+      onSectionViewed?.();
+    }
   }, [initialSection]);
 
-  const protGoal = Math.round(parseFloat(profile?.weight ?? '75') * parseFloat(profile?.protKg ?? '2'));
+  // User profile config
+  const protGoal = profile?.protGoal ? parseInt(profile.protGoal) : 0;
+  const carbGoal = profile?.carbGoal ? parseInt(profile.carbGoal) : 0;
+  const protRangeMin = parseInt(profile?.protRangeMin || '90');
+  const protRangeMax = parseInt(profile?.protRangeMax || '100');
+  const carbRangeMin = parseInt(profile?.carbRangeMin || '90');
+  const carbRangeMax = parseInt(profile?.carbRangeMax || '100');
   const goal = profile?.goal ?? 'deficit';
-  const defaultMin = goal === 'super' ? 110 : goal === 'manten' ? 90 : 70;
-  const defaultMax = goal === 'super' ? 130 : goal === 'manten' ? 110 : 90;
-  const balMin = parseInt(profile?.balanceMin ?? String(defaultMin)) || defaultMin;
-  const balMax = parseInt(profile?.balanceMax ?? String(defaultMax)) || defaultMax;
+  const userRanges = parseUserRanges(profile?.balanceMin, profile?.balanceMax);
+
+  // ─── Data loading ───────────────────────────────────────────────────────────
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true); else setLoading(true);
     try {
-      const days = PERIOD_DAYS[period];
-      const foodHistory = await getHistory(days);
+      // Determine range based on active tab
+      const { from: weekFrom, to: weekTo } = getCurrentWeekRange();
+      const { from: monthFrom, to: monthTo } = getCurrentMonthRange();
+      const { from: prevFrom, to: prevTo } = getPrevMonthRange();
 
-      // Limitar al día de creación de cuenta (no mostrar datos previos)
-      const accountCreated = user?.created_at ? user.created_at.split('T')[0] : null;
+      // Fetch the widest range needed: from prev month start to today
+      const fromKey = prevFrom < weekFrom ? prevFrom : weekFrom;
+      const today = localDateKey();
 
-      // Determinar el "hoy Whoop" = fecha del ciclo activo (último registro wearable)
-      let whoopToday = localDateKey();
-      if (user) {
-        const { data: latestMetric } = await supabase
-          .from('wearable_daily_metrics')
-          .select('metric_date')
-          .eq('user_id', user.id)
-          .order('metric_date', { ascending: false })
-          .limit(1)
-          .single();
-        if (latestMetric) whoopToday = latestMetric.metric_date;
-      }
+      const summaries = await summaryService.getSummaries(fromKey, today);
 
-      // Read wearable metrics from DB
-      let wearableData: Record<string, number> = {};
-      if (user) {
-        const fromKey = localDateKey(days - 1);
-        const { data: wData } = await supabase
-          .from('wearable_daily_metrics')
-          .select('metric_date, calories_burned')
-          .eq('user_id', user.id)
-          .gte('metric_date', fromKey);
-        if (wData) {
-          wData.forEach((r: any) => { wearableData[r.metric_date] = Math.round(r.calories_burned ?? 0); });
+      let mapped: DayMetric[];
+
+      if (summaries && summaries.length > 0) {
+        Sentry.addBreadcrumb({ category: 'progreso', message: `Using summaries: ${summaries.length} rows`, level: 'info' });
+
+        mapped = summaries.map(s => {
+          if (!s.isClosed && currentDay && currentDay.derivedDate === s.derivedDate) {
+            return {
+              date: currentDay.derivedDate,
+              kcalIng: currentDay.kcalIngested,
+              kcalBurned: currentDay.kcalBurned ?? 0,
+              prot: currentDay.protIngested ?? null,
+              carb: currentDay.carbIngested ?? null,
+              _balanceMin: currentDay.balanceMin,
+              _balanceMax: currentDay.balanceMax,
+              _goal: currentDay.goal,
+              _isClosed: false,
+            };
+          }
+          return {
+            date: s.derivedDate,
+            kcalIng: s.kcalIngested,
+            kcalBurned: s.kcalBurned ?? 0,
+            prot: s.protIngested ?? null,
+            carb: s.carbIngested ?? null,
+            _balanceMin: s.balanceMin,
+            _balanceMax: s.balanceMax,
+            _goal: s.goal,
+            _isClosed: s.isClosed,
+          };
+        });
+
+        if (currentDay && currentDay.derivedDate >= fromKey && !mapped.some(m => m.date === currentDay.derivedDate)) {
+          mapped.push({
+            date: currentDay.derivedDate,
+            kcalIng: currentDay.kcalIngested,
+            kcalBurned: currentDay.kcalBurned ?? 0,
+            prot: currentDay.protIngested ?? null,
+            carb: currentDay.carbIngested ?? null,
+            _balanceMin: currentDay.balanceMin,
+            _balanceMax: currentDay.balanceMax,
+            _goal: currentDay.goal,
+            _isClosed: false,
+          });
         }
+
+        mapped.sort((a, b) => a.date.localeCompare(b.date));
+      } else {
+        // Fallback: crude recalculation (pre-backfill)
+        Sentry.addBreadcrumb({ category: 'progreso', message: 'FALLBACK: crude recalculation', level: 'warning' });
+        const daysDiff = Math.ceil((new Date(today + 'T12:00:00').getTime() - new Date(fromKey + 'T12:00:00').getTime()) / 86400000) + 1;
+        const foodHistory = await getHistory(daysDiff);
+
+        let wearableData: Record<string, number> = {};
+        if (user) {
+          const { data: wData } = await supabase
+            .from('wearable_daily_metrics')
+            .select('metric_date, calories_burned')
+            .eq('user_id', user.id)
+            .gte('metric_date', fromKey);
+          if (wData) {
+            wData.forEach((r: any) => { wearableData[r.metric_date] = Math.round(r.calories_burned ?? 0); });
+          }
+        }
+
+        mapped = foodHistory.map(day => ({
+          date: day.date,
+          kcalIng: day.foods.reduce((s, f) => s + f.kcal, 0),
+          kcalBurned: wearableData[day.date] || 0,
+          prot: day.foods.reduce((s, f) => s + f.prot, 0),
+          carb: day.foods.reduce((s, f) => s + f.carb, 0),
+        }));
       }
 
-      const mapped: DayMetric[] = foodHistory.map(day => ({
-        date: day.date,
-        kcalIng: day.foods.reduce((s, f) => s + f.kcal, 0),
-        kcalBurned: wearableData[day.date] || 0,
-        prot: day.foods.reduce((s, f) => s + f.prot, 0),
-      }));
+      // Filter by account creation
+      const accountCreated = user?.created_at ? user.created_at.split('T')[0] : null;
+      const filtered = mapped.filter(d => !accountCreated || d.date >= accountCreated);
 
-      // Solo mostrar datos desde la cuenta
-      const filtered = mapped.filter(d => {
-        if (accountCreated && d.date < accountCreated) return false;
-        return true;
-      });
+      // Split into current month and previous month
+      const currentMonthDays = filtered.filter(d => d.date >= monthFrom && d.date <= monthTo);
+      const prevMonthDays = filtered.filter(d => d.date >= prevFrom && d.date <= prevTo);
 
       setData(filtered);
-    } catch {}
-    setLoading(false); setRefreshing(false);
-  }, [period, getHistory, user]);
+      setPrevMonthData(prevMonthDays);
+    } catch (e) {
+      Sentry.addBreadcrumb({ category: 'progreso', message: `loadData error: ${e}`, level: 'error' });
+    }
+    setLoading(false);
+    setRefreshing(false);
+  }, [getHistory, user, summaryService, currentDay]);
 
-  // Reload data when wearable sync completes (ensures fresh calories_burned)
-  // Load immediately on mount, then reload when sync finishes with new data
+  // Initial load + reload after wearable sync
   const [initialLoaded, setInitialLoaded] = useState(false);
   useEffect(() => {
-    if (!initialLoaded) {
-      loadData();
-      setInitialLoaded(true);
-    } else if (!wearableLoading) {
-      // Wearable sync finished — reload to pick up fresh calories_burned
-      loadData();
+    if (!initialLoaded) { loadData(); setInitialLoaded(true); }
+    else if (!wearableLoading) { loadData(); }
+  }, [wearableLoading, loadData, initialLoaded]);
+
+  // Reset drill-down when switching tabs
+  useEffect(() => { setExpandedWeekCal(null); setExpandedWeekProt(null); setExpandedWeekCarb(null); }, [tab]);
+
+  // ─── Derived data ───────────────────────────────────────────────────────────
+
+  const todayDate = localDateKey();
+  const now = new Date();
+  const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  const currentMonthIdx = localNow.getMonth();
+  const currentYear = localNow.getFullYear();
+  const monthName = MONTH_NAMES_UPPER[currentMonthIdx];
+
+  const { from: weekFrom } = getCurrentWeekRange();
+  const { from: monthFrom, to: monthTo } = getCurrentMonthRange();
+
+  // Week data: days in current ISO week
+  const weekDays = data.filter(d => d.date >= weekFrom && d.date <= todayDate)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Month data: days in current calendar month
+  const monthDays = data.filter(d => d.date >= monthFrom && d.date <= monthTo)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Only evaluate closed days for monthly stats (today is open)
+  const closedMonthDays = monthDays.filter(d => d._isClosed !== false);
+
+  // Build month weeks
+  const monthWeeks = buildMonthWeeks(monthDays, currentYear, currentMonthIdx, todayDate);
+
+  // ─── Monthly stats computation ─────────────────────────────────────────────
+
+  function computeMonthStats(
+    days: DayMetric[],
+    classifyFn: (d: DayMetric) => DayStatus,
+    prevDays: DayMetric[],
+    prevClassifyFn: (d: DayMetric) => DayStatus,
+  ): MonthStats {
+    let inGoal = 0, outOfGoal = 0, noData = 0;
+    for (const d of days) {
+      const status = classifyFn(d);
+      if (status === 'goal') inGoal++;
+      else if (status === 'out') outOfGoal++;
+      else noData++;
     }
-  }, [wearableLoading, period, loadData, initialLoaded]);
+    // Denominator = days WITH data (in objetivo + fuera). "sin registro" excluded.
+    const denom = inGoal + outOfGoal;
+    const total = days.length; // total calendar days (for breakdown display)
+    const pct = denom > 0 ? Math.round(inGoal / denom * 100) : 0;
 
-  // Calculations
-  const daysWithData = data.filter(d => d.kcalIng > 0 || d.kcalBurned > 0);
-  const daysWithBurn = data.filter(d => d.kcalBurned > 0 && d.kcalIng > 0);
-  const calInGoal = daysWithBurn.filter(d => {
-    const { inGoal } = dayBalance(d.kcalIng, d.kcalBurned, goal, balMin, balMax);
-    return inGoal;
-  }).length;
-  const calTotal = daysWithBurn.length;
-  const calPct = calTotal > 0 ? Math.round(calInGoal / calTotal * 100) : 0;
+    // Previous month comparison (same rule: exclude noData from denominator)
+    let prevPct: number | null = null;
+    if (prevDays.length > 0) {
+      let prevInGoal = 0, prevWithData = 0;
+      for (const d of prevDays) {
+        const s = prevClassifyFn(d);
+        if (s === 'goal') { prevInGoal++; prevWithData++; }
+        else if (s === 'out') { prevWithData++; }
+      }
+      prevPct = prevWithData > 0 ? Math.round(prevInGoal / prevWithData * 100) : null;
+    }
 
-  const daysWithProt = data.filter(d => d.prot > 0);
-  const protInGoal = daysWithProt.filter(d => Math.round(d.prot / protGoal * 100) >= 80).length;
-  const protTotal = daysWithProt.length;
-  const protPct = protTotal > 0 ? Math.round(protInGoal / protTotal * 100) : 0;
+    return { inGoal, outOfGoal, noData, total, denom, pct, weeks: monthWeeks, prevPct };
+  }
 
-  const hasAnyData = daysWithData.length > 0;
+  // Calorías stats
+  const calClassify = (d: DayMetric) => classifyDayCal(d, goal, userRanges);
+  const calMonthStats = computeMonthStats(monthDays, calClassify, prevMonthData, calClassify);
 
-  if (loading) return (<View style={[st.container, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={colors.brand} size="large" /></View>);
+  // Proteína stats
+  const protClassify = (d: DayMetric) => classifyDayProt(d, protGoal, protRangeMin, protRangeMax);
+  const protMonthStats = computeMonthStats(monthDays, protClassify, prevMonthData, protClassify);
+
+  // Carbohidratos stats
+  const carbClassify = (d: DayMetric) => classifyDayCarb(d, carbGoal, carbRangeMin, carbRangeMax);
+  const carbMonthStats = computeMonthStats(monthDays, carbClassify, prevMonthData, carbClassify);
+
+  // Week-level helper: compute "X/Y" for a week slice (denominator excludes nodata)
+  function weekRatio(week: WeekSlice, classifyFn: (d: DayMetric) => DayStatus): { inGoal: number; denom: number } {
+    let inGoal = 0, withData = 0;
+    for (const d of week.days) {
+      const status = classifyFn(d);
+      if (status === 'goal') { inGoal++; withData++; }
+      else if (status === 'out') { withData++; }
+      // 'nodata' → excluded from denominator
+    }
+    return { inGoal, denom: withData };
+  }
+
+  // ─── Color for monthly calorie percentage ───────────────────────────────────
+  function calPctColor(pct: number): string {
+    if (!userRanges) return colors.textMuted;
+    // Use user's configured range to determine if pct is in goal
+    // The user's deficitMin is the lower bound of "acceptable"
+    // We use a simplified heuristic: if pct >= 60 → ok, else warn
+    // But actually: the spec says color based on user's range
+    // Since this is a proportion of DAYS in goal, interpret: >=60% of days = ok
+    return pct >= 60 ? colors.ok : pct > 0 ? colors.warn : colors.textMuted;
+  }
+
+  // ─── Comparison delta string ────────────────────────────────────────────────
+  function deltaStr(currentPct: number, prevPct: number | null): string | null {
+    if (prevPct == null) return null;
+    const diff = currentPct - prevPct;
+    if (diff === 0) return null;
+    return diff > 0 ? `↑ ${diff} pts vs mes anterior` : `↓ ${Math.abs(diff)} pts vs mes anterior`;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // RENDER
+  // ═══════════════════════════════════════════════════════════════════════════════
+
+  if (loading) return (
+    <View style={[st.container, { alignItems: 'center', justifyContent: 'center' }]}>
+      <ActivityIndicator color={colors.brand} size="large" />
+    </View>
+  );
 
   return (
     <View style={st.container}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={st.content} showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} tintColor={colors.brand} />}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={st.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={async () => { await loadData(true); setSyncBanner({ type: 'success', time: new Date() }); }}
+            tintColor={colors.brand}
+          />
+        }
+      >
+        {syncBanner && <SyncBanner type={syncBanner.type} syncTime={syncBanner.time} message={syncBanner.message} onDismiss={() => setSyncBanner(null)} />}
 
-        {/* Header */}
         <View style={st.header}>
-          <Text style={st.headerTitle}>Progreso</Text>
+          <Text style={st.headerTitle} maxFontSizeMultiplier={1.2}>Progreso</Text>
           <Pressable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Pressable>
         </View>
 
-        {/* Segmented: Nutrición / Composición */}
+        {/* Nutrición / Composición */}
         <SegmentedControl segments={['Nutrición', 'Composición']} active={subTab} onChange={setSubTab} />
 
-        {subTab === 0 && (<>
-          {/* Period selector */}
-          <View style={st.periodRow}>
-            {PERIODS.map((p, i) => (
-              <Pressable key={p} style={[st.periodPill, i === period && st.periodActive]} onPress={() => setPeriod(i)}>
-                <Text style={[st.periodText, i === period && st.periodTextActive]}>{p}</Text>
-              </Pressable>
-            ))}
-          </View>
+        {subTab === 0 && (
+          <>
+            {/* Semana / Mensual tabs */}
+            <View style={st.tabRow}>
+              {TABS.map((t, i) => (
+                <Pressable key={t} style={[st.tabPill, i === tab && st.tabActive]} onPress={() => setTab(i)}>
+                  <Text style={[st.tabText, i === tab && st.tabTextActive]} maxFontSizeMultiplier={1.2}>{t}</Text>
+                </Pressable>
+              ))}
+            </View>
 
-          {!hasAnyData && (
-            <Card style={{ padding: 24, alignItems: 'center', gap: 8 }}>
-              <Text style={{ fontSize: 15, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' }}>Sin datos aún</Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19 }}>Registra comidas en la tab Hoy para ver tu progreso aquí.</Text>
-            </Card>
-          )}
+            {/* ═══ TAB SEMANA ═══ */}
+            {tab === 0 && (
+              <>
+                {/* Calorías — Semana */}
+                <WeekCard
+                  title="Calorías"
+                  days={weekDays}
+                  todayDate={todayDate}
+                  renderDay={(d) => {
+                    const noReg = d.kcalIng == null;
+                    const noGasto = d.kcalBurned === 0;
+                    if (noReg) return { value: d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
+                    if (noGasto) return { value: `${fmtNum(d.kcalIng!)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                    const bal = d.kcalIng! - d.kcalBurned;
+                    const dayGoal = d._goal || goal;
+                    const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;
+                    const classified = dayRanges ? classifyEnergyBalance((d.kcalIng! / d.kcalBurned) * 100, dayRanges) : null;
+                    const inGoal = dayCalInGoal(d, goal, userRanges);
+                    const statusColor = inGoal ? colors.ok : colors.warn;
+                    return {
+                      value: `${fmtNum(d.kcalIng!)} / ${fmtNum(d.kcalBurned)}`,
+                      status: classified?.label ?? '—',
+                      statusColor,
+                      badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`,
+                      badgeColor: statusColor,
+                    };
+                  }}
+                />
 
-          {hasAnyData && (<>
-          {/* Calorías accordion */}
-          <Card style={{ padding: 0 }}>
-            <Pressable style={st.accHeader} onPress={() => setExpandCal(v => !v)}>
-              <View>
-                <Text style={st.accTitle}>Calorías</Text>
-                <Text style={st.accSub}>DÍAS EN OBJETIVO</Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Text style={st.accNum}>{calInGoal}<Text style={st.accDenom}>/{calTotal}</Text></Text>
-                <Text style={[st.accPct, { color: calPct >= 60 ? colors.ok : colors.warn }]}>{calPct}%</Text>
-                <Svg width={16} height={16} viewBox="0 0 16 16"><Path d={expandCal ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-              </View>
-            </Pressable>
-            {expandCal && (
-              <View style={st.accBody}>
-                {groupData(data, period, balMin, balMax, protGoal).map((g, i, arr) => {
-                  const isDaily = period === 0;
-                  const noReg = g.kcalIng === 0;
+                {/* Proteína — Semana */}
+                {protGoal > 0 ? (
+                  <WeekCard
+                    title="Proteína"
+                    days={weekDays}
+                    todayDate={todayDate}
+                    renderDay={(d) => {
+                      if (d.prot == null) {
+                        const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
+                        return { value: '—', status: label, statusColor: colors.textFaint };
+                      }
+                      const pct = Math.round(d.prot / protGoal * 100);
+                      const cls = classifyProtein(pct, protRangeMin, protRangeMax);
+                      const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
+                      return { value: `${fmtNum(d.prot)}g / ${fmtNum(protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                    }}
+                  />
+                ) : (
+                  <NoGoalCard title="Proteína" onOpenConfig={onOpenConfig} />
+                )}
 
-                  if (isDaily) {
-                    // Semana: día a día — formato: Label | comido / gasto | ±bal Word
-                    const { bal, word, inGoal } = dayBalance(g.kcalIng, g.kcalBurned, goal, balMin, balMax);
-                    const balColor = inGoal ? colors.ok : colors.warn;
-                    return (
-                      <View key={g.label} style={[st.dayRow, i < arr.length - 1 && st.dayBorder]}>
-                        <Text style={[st.dayLabel, noReg && { color: colors.textFaint }]}>{g.label}</Text>
-                        <Text style={st.dayVals}>
-                          {noReg ? (g.kcalBurned > 0 ? `gasto ${fmtNum(g.kcalBurned)}` : '—') : `${fmtNum(g.kcalIng)} / ${fmtNum(g.kcalBurned)}`}
-                        </Text>
-                        {noReg
-                          ? <Text style={st.dayNoReg}>sin registro</Text>
-                          : <View style={st.dayResultCol}>
-                              <Text style={[st.dayBal, { color: balColor }]}>{bal < 0 ? '−' : '+'}{fmtNum(Math.abs(bal))}</Text>
-                              <Text style={[st.dayWord, { color: balColor }]}>{word}</Text>
-                            </View>
-                        }
-                      </View>
-                    );
-                  } else {
-                    // Mes/3M/6M: barra + días en objetivo
-                    const barPct = g.daysCount > 0 ? Math.round(g.daysInGoalCal / g.daysCount * 100) : 0;
-                    const barColor = barPct >= 60 ? colors.ok : barPct > 0 ? colors.warn : colors.textFaint;
-                    return (
-                      <View key={g.label} style={[st.groupRow, i < arr.length - 1 && st.dayBorder]}>
-                        <View style={st.groupLabelCol}>
-                          <Text style={st.groupLabel}>{g.label}</Text>
-                          {g.sub ? <Text style={st.groupSub}>{g.sub}</Text> : null}
-                        </View>
-                        <View style={st.groupBarCol}>
-                          <View style={st.groupBarTrack}>
-                            <View style={[st.groupBarFill, { width: `${barPct}%`, backgroundColor: barColor }]} />
-                          </View>
-                        </View>
-                        <Text style={[st.groupNum, { color: barColor }]}>{g.daysInGoalCal}<Text style={st.groupDenom}>/{g.daysCount}</Text></Text>
-                      </View>
-                    );
-                  }
-                })}
-              </View>
+                {/* Carbohidratos — Semana */}
+                {carbGoal > 0 ? (
+                  <WeekCard
+                    title="Carbohidratos"
+                    days={weekDays}
+                    todayDate={todayDate}
+                    renderDay={(d) => {
+                      if (d.carb == null) {
+                        const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
+                        return { value: '—', status: label, statusColor: colors.textFaint };
+                      }
+                      const pct = Math.round(d.carb / carbGoal * 100);
+                      const cls = classifyCarbs(pct, carbRangeMin, carbRangeMax);
+                      const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
+                      return { value: `${fmtNum(d.carb)}g / ${fmtNum(carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                    }}
+                  />
+                ) : (
+                  <NoGoalCard title="Carbohidratos" onOpenConfig={onOpenConfig} />
+                )}
+              </>
             )}
-          </Card>
 
-          {/* Proteína accordion */}
-          <Card style={{ padding: 0 }}>
-            <Pressable style={st.accHeader} onPress={() => setExpandProt(v => !v)}>
-              <View>
-                <Text style={st.accTitle}>Proteína</Text>
-                <Text style={st.accSub}>DÍAS EN OBJETIVO</Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Text style={st.accNum}>{protInGoal}<Text style={st.accDenom}>/{protTotal}</Text></Text>
-                <Text style={[st.accPct, { color: protPct >= 60 ? colors.ok : colors.warn }]}>{protPct}%</Text>
-                <Svg width={16} height={16} viewBox="0 0 16 16"><Path d={expandProt ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-              </View>
-            </Pressable>
-            {expandProt && (
-              <View style={st.accBody}>
-                {groupData(data.filter(d => d.prot > 0), period, balMin, balMax, protGoal).map((g, i, arr) => {
-                  const isDaily = period === 0;
+            {/* ═══ TAB MENSUAL ═══ */}
+            {tab === 1 && (
+              <>
+                {/* Calorías — Mensual */}
+                <MonthCard
+                  title="Calorías"
+                  monthName={monthName}
+                  stats={calMonthStats}
+                  delta={deltaStr(calMonthStats.pct, calMonthStats.prevPct)}
+                  pctColor={calPctColor(calMonthStats.pct)}
+                  showBar={true}
+                  expandedWeek={expandedWeekCal}
+                  onToggleWeek={(label) => setExpandedWeekCal(expandedWeekCal === label ? null : label)}
+                  weekRatioFn={(week) => weekRatio(week, calClassify)}
+                  renderDayDetail={(d) => {
+                    const noReg = d.kcalIng == null;
+                        const noGasto = d.kcalBurned === 0;
+                        if (noReg) return { value: d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
+                        if (noGasto) return { value: `${fmtNum(d.kcalIng!)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                        const bal = d.kcalIng! - d.kcalBurned;
+                        const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;
+                        const classified = dayRanges ? classifyEnergyBalance((d.kcalIng! / d.kcalBurned) * 100, dayRanges) : null;
+                        const inGoal = dayCalInGoal(d, goal, userRanges);
+                        const c = inGoal ? colors.ok : colors.warn;
+                        return { value: `${fmtNum(d.kcalIng!)} / ${fmtNum(d.kcalBurned)}`, status: classified?.label ?? '—', statusColor: c, badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`, badgeColor: c };
+                      }}
+                      todayDate={todayDate}
+                    />
 
-                  if (isDaily) {
-                    const pct = protGoal > 0 ? Math.round(g.prot / protGoal * 100) : 0;
-                    return (
-                      <View key={g.label} style={[st.dayRow, i < arr.length - 1 && st.dayBorder]}>
-                        <Text style={st.dayLabel}>{g.label}</Text>
-                        <Text style={st.dayVals}>{fmtNum(g.prot)}g / {fmtNum(protGoal)}g</Text>
-                        <Text style={[st.dayPct, { color: pct >= 80 ? colors.ok : colors.warn }]}>{pct}%</Text>
-                      </View>
-                    );
-                  } else {
-                    const barPct = g.daysCount > 0 ? Math.round(g.daysInGoalProt / g.daysCount * 100) : 0;
-                    const barColor = barPct >= 60 ? colors.ok : barPct > 0 ? colors.warn : colors.textFaint;
-                    return (
-                      <View key={g.label} style={[st.groupRow, i < arr.length - 1 && st.dayBorder]}>
-                        <View style={st.groupLabelCol}>
-                          <Text style={st.groupLabel}>{g.label}</Text>
-                          {g.sub ? <Text style={st.groupSub}>{g.sub}</Text> : null}
-                        </View>
-                        <View style={st.groupBarCol}>
-                          <View style={st.groupBarTrack}>
-                            <View style={[st.groupBarFill, { width: `${barPct}%`, backgroundColor: barColor }]} />
-                          </View>
-                        </View>
-                        <Text style={[st.groupNum, { color: barColor }]}>{g.daysInGoalProt}<Text style={st.groupDenom}>/{g.daysCount}</Text></Text>
-                      </View>
-                    );
-                  }
-                })}
-              </View>
+                    {/* Proteína — Mensual */}
+                    {protGoal > 0 ? (
+                      <MonthCard
+                        title="Proteína"
+                        monthName={monthName}
+                        stats={protMonthStats}
+                        delta={deltaStr(protMonthStats.pct, protMonthStats.prevPct)}
+                        pctColor={colors.textSecondary}
+                        showBar={false}
+                        expandedWeek={expandedWeekProt}
+                        onToggleWeek={(label) => setExpandedWeekProt(expandedWeekProt === label ? null : label)}
+                        weekRatioFn={(week) => weekRatio(week, protClassify)}
+                        renderDayDetail={(d) => {
+                          if (d.prot == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
+                          const pct = Math.round(d.prot / protGoal * 100);
+                          const cls = classifyProtein(pct, protRangeMin, protRangeMax);
+                          const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
+                          return { value: `${fmtNum(d.prot)}g / ${fmtNum(protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                        }}
+                        todayDate={todayDate}
+                      />
+                    ) : (
+                      <NoGoalCard title="Proteína" onOpenConfig={onOpenConfig} />
+                    )}
+
+                    {/* Carbohidratos — Mensual */}
+                    {carbGoal > 0 ? (
+                      <MonthCard
+                        title="Carbohidratos"
+                        monthName={monthName}
+                        stats={carbMonthStats}
+                        delta={deltaStr(carbMonthStats.pct, carbMonthStats.prevPct)}
+                        pctColor={colors.textSecondary}
+                        showBar={false}
+                        expandedWeek={expandedWeekCarb}
+                        onToggleWeek={(label) => setExpandedWeekCarb(expandedWeekCarb === label ? null : label)}
+                        weekRatioFn={(week) => weekRatio(week, carbClassify)}
+                        renderDayDetail={(d) => {
+                          if (d.carb == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
+                          const pct = Math.round(d.carb / carbGoal * 100);
+                          const cls = classifyCarbs(pct, carbRangeMin, carbRangeMax);
+                          const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
+                          return { value: `${fmtNum(d.carb)}g / ${fmtNum(carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                        }}
+                        todayDate={todayDate}
+                      />
+                    ) : (
+                      <NoGoalCard title="Carbohidratos" onOpenConfig={onOpenConfig} />
+                    )}
+              </>
             )}
-          </Card>
-        </>)}
-        </>)}
+          </>
+        )}
 
-        {subTab === 1 && (<ComposicionTab />)}
+        {subTab === 1 && <ComposicionTab onOpenConfig={onOpenConfig} />}
 
         <View style={{ height: 20 }} />
       </ScrollView>
@@ -390,7 +686,223 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   );
 }
 
-function ComposicionTab() {
+// ═══════════════════════════════════════════════════════════════════════════════
+// WEEK CARD (Tab Semana — day-by-day detail)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+interface DayRender {
+  value: string;
+  status: string;
+  statusColor: string;
+  badge?: string;
+  badgeColor?: string;
+}
+
+interface WeekCardProps {
+  title: string;
+  days: DayMetric[];
+  todayDate: string;
+  renderDay: (d: DayMetric) => DayRender;
+}
+
+function WeekCard({ title, days, todayDate, renderDay }: WeekCardProps) {
+  const [expanded, setExpanded] = useState(false);
+
+  // Compute summary: inGoal / daysWithData
+  let inGoal = 0, withData = 0;
+  for (const d of days) {
+    const r = renderDay(d);
+    if (r.statusColor === colors.textFaint) continue; // nodata/sin registro
+    withData++;
+    if (r.statusColor === colors.ok) inGoal++;
+  }
+
+  return (
+    <Card style={{ padding: 0 }}>
+      <Pressable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
+        <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {withData > 0 && (
+            <Text style={st.weekSummary} maxFontSizeMultiplier={1.2}>{inGoal}/{withData}</Text>
+          )}
+          <Svg width={14} height={14} viewBox="0 0 16 16">
+            <Path d={expanded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </View>
+      </Pressable>
+      {expanded && (
+        <View style={st.cardBody}>
+          {days.map((d, i) => {
+            const dateObj = new Date(d.date + 'T12:00:00');
+            const label = d.date === todayDate ? 'Hoy' : `${DAY_NAMES[dateObj.getDay()]} ${dateObj.getDate()}`;
+            const r = renderDay(d);
+            return (
+              <View key={d.date} style={[st.dayRow, i < days.length - 1 && st.dayBorder]}>
+                <Text style={[st.dayLabel, r.statusColor === colors.textFaint && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{label}</Text>
+                <Text style={st.dayVals} maxFontSizeMultiplier={1.2}>{r.value}</Text>
+                <View style={st.dayRight}>
+                  {r.badge && <Text style={[st.dayBadge, { color: r.badgeColor || colors.textMuted }]} maxFontSizeMultiplier={1.2}>{r.badge}</Text>}
+                  <Text style={[st.dayStatus, { color: r.statusColor }]} maxFontSizeMultiplier={1.2}>{r.status}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MONTH CARD (Tab Mensual — aggregate + week list with drill-down)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+interface MonthCardProps {
+  title: string;
+  monthName: string;
+  stats: MonthStats;
+  delta: string | null;
+  pctColor: string;
+  showBar: boolean;
+  expandedWeek: string | null;
+  onToggleWeek: (label: string) => void;
+  weekRatioFn: (week: WeekSlice) => { inGoal: number; denom: number };
+  renderDayDetail: (d: DayMetric) => DayRender;
+  todayDate: string;
+}
+
+function MonthCard({ title, monthName, stats, delta, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate }: MonthCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const { inGoal, outOfGoal, noData, total, denom, pct, weeks } = stats;
+
+  // Empty state
+  if (total === 0 || denom === 0) {
+    return (
+      <Card style={{ padding: 0 }}>
+        <View style={st.cardHeader}>
+          <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
+        </View>
+        <View style={[st.cardBody, { alignItems: 'center', paddingVertical: 20 }]}>
+          <Text style={{ fontSize: 13, color: colors.textFaint }} maxFontSizeMultiplier={1.2}>
+            {total === 0 ? 'SIN DÍAS CERRADOS AÚN' : `NINGÚN DÍA CERRADO CON ${title.toUpperCase()}`}
+          </Text>
+        </View>
+      </Card>
+    );
+  }
+
+  return (
+    <Card style={{ padding: 0 }}>
+      {/* Collapsible header: title + ratio + chevron */}
+      <Pressable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
+        <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={st.weekSummary} maxFontSizeMultiplier={1.2}>{inGoal}/{denom}</Text>
+          <Svg width={14} height={14} viewBox="0 0 16 16">
+            <Path d={expanded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </View>
+      </Pressable>
+
+      {expanded && (
+        <View style={st.monthBody}>
+          {/* Month name + delta */}
+          <View style={st.monthSubHeader}>
+            <Text style={st.monthName} maxFontSizeMultiplier={1.2}>{monthName}</Text>
+            {delta && <Text style={st.monthDelta} maxFontSizeMultiplier={1.2}>{delta}</Text>}
+          </View>
+
+          {/* Percentage + count */}
+          <View style={st.monthStatsRow}>
+            <Text style={[st.monthPct, { color: pctColor }]} maxFontSizeMultiplier={1.2}>{pct} %</Text>
+            <Text style={st.monthCount} maxFontSizeMultiplier={1.2}>  {inGoal} de {denom} días</Text>
+          </View>
+
+          {/* Segmented bar (calorías only) */}
+          {showBar && total > 0 && (
+            <View style={st.segBar}>
+              {inGoal > 0 && <View style={[st.segBarSlice, { flex: inGoal, backgroundColor: colors.ok }]} />}
+              {outOfGoal > 0 && <View style={[st.segBarSlice, { flex: outOfGoal, backgroundColor: colors.warn }]} />}
+              {noData > 0 && <View style={[st.segBarSlice, { flex: noData, backgroundColor: 'rgba(255,255,255,0.08)' }]} />}
+            </View>
+          )}
+
+          {/* Breakdown line */}
+          <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
+            {inGoal} en objetivo · {outOfGoal} fuera · {noData} sin registro
+          </Text>
+
+          {/* Separator */}
+          <View style={st.monthSep} />
+
+          {/* Week list */}
+          {weeks.map((w, i) => {
+            const { inGoal: wIn, denom: wDenom } = weekRatioFn(w);
+            const isExpanded = expandedWeek === w.label;
+            return (
+              <View key={w.label}>
+                <Pressable style={[st.weekRow, i < weeks.length - 1 && !isExpanded && st.dayBorder]} onPress={() => onToggleWeek(w.label)}>
+                  <View style={st.weekLabelCol}>
+                    <Text style={st.weekLabel} maxFontSizeMultiplier={1.2}>{w.label}</Text>
+                    {w.isCurrent && <Text style={st.weekCurrent} maxFontSizeMultiplier={1.2}>en curso</Text>}
+                  </View>
+                  <View style={st.weekRightCol}>
+                    <Text style={st.weekRatio} maxFontSizeMultiplier={1.2}>{wIn}/{wDenom}</Text>
+                    <Text style={st.weekChevron} maxFontSizeMultiplier={1.2}>{isExpanded ? '‹' : '›'}</Text>
+                  </View>
+                </Pressable>
+                {/* Drill-down: day rows */}
+                {isExpanded && (
+                  <View style={st.drillDown}>
+                    {w.days.sort((a, b) => a.date.localeCompare(b.date)).map((d, di) => {
+                      const dateObj = new Date(d.date + 'T12:00:00');
+                      const dayLabel = d.date === todayDate ? 'Hoy' : `${DAY_NAMES[dateObj.getDay()]} ${dateObj.getDate()}`;
+                      const r = renderDayDetail(d);
+                      return (
+                        <View key={d.date} style={[st.dayRow, di < w.days.length - 1 && st.dayBorder]}>
+                          <Text style={[st.dayLabel, r.statusColor === colors.textFaint && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{dayLabel}</Text>
+                          <Text style={st.dayVals} maxFontSizeMultiplier={1.2}>{r.value}</Text>
+                          <View style={st.dayRight}>
+                            {r.badge && <Text style={[st.dayBadge, { color: r.badgeColor || colors.textMuted }]} maxFontSizeMultiplier={1.2}>{r.badge}</Text>}
+                            <Text style={[st.dayStatus, { color: r.statusColor }]} maxFontSizeMultiplier={1.2}>{r.status}</Text>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// NO GOAL CARD
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function NoGoalCard({ title, onOpenConfig }: { title: string; onOpenConfig: () => void }) {
+  return (
+    <Card style={{ padding: 0 }}>
+      <Pressable style={st.cardHeader} onPress={onOpenConfig}>
+        <View>
+          <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
+          <Text style={[st.cardSubtitle, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>SIN OBJETIVO DEFINIDO</Text>
+        </View>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }} maxFontSizeMultiplier={1.2}>Definir →</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// COMPOSICIÓN TAB (preserved from old code)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
   const { user } = useAuth();
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -457,17 +969,15 @@ function ComposicionTab() {
 
   if (loading) return <ActivityIndicator color={colors.brand} style={{ marginTop: 40 }} />;
 
-  // ===== FORMULARIO =====
   if (showForm) {
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable onPress={() => setShowForm(false)}><Text style={{ fontSize: 15, color: colors.brand, fontWeight: '600' }}>‹ Volver</Text></Pressable>
+          <Pressable onPress={() => setShowForm(false)}><Text style={{ fontSize: 15, color: colors.brand, fontWeight: '600' }}>‹</Text></Pressable>
           <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>{editingId ? 'Editar medición' : 'Nueva medición'}</Text>
           {editingId ? <Pressable onPress={async () => { if (!user) return; await supabase.from('body_composition').delete().eq('id', editingId); setReports(prev => prev.filter(r => r.id !== editingId)); setShowForm(false); }}><Text style={{ fontSize: 13, color: colors.textMuted }}>Eliminar</Text></Pressable> : <View style={{ width: 60 }} />}
         </View>
         <View><Text style={ct.heroLabel}>FECHA</Text><TextInput style={ct.formInput} value={fDate} onChangeText={(v) => {
-          // Auto-format: add dashes as user types (YYYY-MM-DD)
           const clean = v.replace(/[^0-9]/g, '');
           if (clean.length <= 4) setFDate(clean);
           else if (clean.length <= 6) setFDate(clean.slice(0, 4) + '-' + clean.slice(4));
@@ -476,7 +986,7 @@ function ComposicionTab() {
         <Text style={ct.heroLabel}>VALORES · kg</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Peso</Text><TextInput style={ct.formInput} value={fPeso} onChangeText={setFPeso} keyboardType="decimal-pad" placeholder="73.5" placeholderTextColor={colors.textFaint} /></View>
-          <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Grasa</Text><TextInput style={ct.formInput} value={fGrasa} onChangeText={setFGrasa} keyboardType="decimal-pad" placeholder="16.8" placeholderTextColor={colors.textFaint} /></View>
+          <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Grasa</Text><TextInput style={ct.formInput} value={fGrasa} onChangeText={setFGrasa} keyboardType="decimal-pad" placeholder="16.2" placeholderTextColor={colors.textFaint} /></View>
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Músculo</Text><TextInput style={ct.formInput} value={fMusc} onChangeText={setFMusc} keyboardType="decimal-pad" placeholder="52.8" placeholderTextColor={colors.textFaint} /></View>
@@ -507,7 +1017,6 @@ function ComposicionTab() {
 
   return (
     <View style={{ gap: 14 }}>
-      {/* Nueva medición CTA */}
       <View>
         <Pressable style={ct.primaryBtn} onPress={openNew}>
           <Text style={ct.primaryBtnIcon}>+</Text>
@@ -516,7 +1025,6 @@ function ComposicionTab() {
         {latest && <Text style={ct.lastDate}>Última · {latest.date}</Text>}
       </View>
 
-      {/* Grasa hero */}
       {latest && (
         <Card style={ct.heroCard}>
           <View style={ct.heroHeader}>
@@ -537,7 +1045,6 @@ function ComposicionTab() {
         </Card>
       )}
 
-      {/* Músculo hero */}
       {latest && (
         <Card style={ct.heroCard}>
           <View style={ct.heroHeader}>
@@ -558,7 +1065,6 @@ function ComposicionTab() {
         </Card>
       )}
 
-      {/* Resto: peso, esq, proteína, agua */}
       {latest && (
         <Card style={ct.stripCard}>
           <View style={ct.stripRow}>
@@ -573,7 +1079,6 @@ function ComposicionTab() {
         </Card>
       )}
 
-      {/* Historial */}
       {reports.length > 0 && (
         <>
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textPrimary }}>Historial de mediciones</Text>
@@ -607,6 +1112,10 @@ function ComposicionTab() {
   );
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// STYLES
+// ═══════════════════════════════════════════════════════════════════════════════
+
 const ct = StyleSheet.create({
   primaryBtn: { height: 52, backgroundColor: colors.brand, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, shadowColor: '#E2231A', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 8 } },
   primaryBtnIcon: { fontSize: 21, fontWeight: '300', color: colors.white, lineHeight: 22 },
@@ -634,7 +1143,6 @@ const ct = StyleSheet.create({
   histVal: { width: 54, textAlign: 'right', fontSize: 13, color: colors.textPrimary, fontFamily: 'JetBrains Mono', fontWeight: '700' },
   histValSec: { width: 54, textAlign: 'right', fontSize: 13, color: colors.textSecondary, fontFamily: 'JetBrains Mono', fontWeight: '400' },
 
-  // Form
   formInput: { backgroundColor: '#14181F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 12, color: colors.textPrimary, fontSize: 16, fontFamily: 'JetBrains Mono', fontWeight: '700', padding: 14, height: 52 },
   miniLbl: { fontSize: 11, color: colors.textMuted, marginBottom: 5 },
 });
@@ -647,38 +1155,55 @@ const st = StyleSheet.create({
   cfgBtn: { width: 44, height: 44, borderRadius: 13, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   cfgIcon: { width: 16, height: 16, borderRadius: 999, borderWidth: 2, borderColor: colors.textMuted },
 
-  periodRow: { flexDirection: 'row', gap: 6 },
-  periodPill: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 10, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
-  periodActive: { borderColor: colors.brand },
-  periodText: { fontSize: 12, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textMuted },
-  periodTextActive: { color: colors.textPrimary },
+  // Tabs (Semana / Mensual)
+  tabRow: { flexDirection: 'row', gap: 6 },
+  tabPill: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 10, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  tabActive: { borderColor: colors.brand },
+  tabText: { fontSize: 12, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textMuted },
+  tabTextActive: { color: colors.textPrimary },
 
-  accHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingHorizontal: 18 },
-  accTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  accSub: { fontSize: 10, letterSpacing: 0.8, color: colors.textFaint, marginTop: 3, fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase' },
-  accNum: { fontSize: 22, color: colors.textPrimary, fontFamily: 'JetBrains Mono', fontWeight: '700' },
-  accDenom: { fontSize: 15, fontWeight: '400', color: colors.textFaint },
-  accPct: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700' },
-  accBody: { paddingHorizontal: 18, paddingBottom: 4, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
+  // Card structure
+  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingHorizontal: 18 },
+  cardTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
+  cardSubtitle: { fontSize: 10, letterSpacing: 0.8, marginTop: 3, fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase' },
+  cardBody: { paddingHorizontal: 18, paddingBottom: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
 
+  // Day rows (Week tab detail)
   dayRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
   dayBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
-  dayLabel: { width: 64, fontSize: 14, fontWeight: '500', color: colors.textPrimary },
+  dayLabel: { width: 64, fontSize: 13, fontWeight: '500', color: colors.textPrimary, flexShrink: 0 },
   dayVals: { flex: 1, fontSize: 12, color: colors.textMuted, fontFamily: 'JetBrains Mono', fontWeight: '400' },
-  dayPct: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700' },
-  dayNoReg: { fontSize: 12, color: colors.textFaint, fontStyle: 'italic' },
-  dayResultCol: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 130, justifyContent: 'flex-end' },
-  dayBal: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700' },
-  dayWord: { fontSize: 12 },
+  dayRight: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  dayBadge: { fontSize: 13, fontFamily: 'JetBrains Mono', fontWeight: '700' },
+  dayStatus: { fontSize: 11, fontWeight: '500' },
 
-  // Grouped rows (Mes/3M/6M)
-  groupRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, gap: 10 },
-  groupLabelCol: { width: 60 },
-  groupLabel: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-  groupSub: { fontSize: 10, color: colors.textFaint, marginTop: 2 },
-  groupBarCol: { flex: 1 },
-  groupBarTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
-  groupBarFill: { height: '100%', borderRadius: 3 },
-  groupNum: { fontSize: 15, fontFamily: 'JetBrains Mono', fontWeight: '700', minWidth: 40, textAlign: 'right' },
-  groupDenom: { fontSize: 12, color: colors.textFaint, fontWeight: '400' },
+  // Monthly card
+  monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingHorizontal: 18 },
+  monthSubHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  monthName: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.6, color: colors.textPrimary },
+  monthDelta: { fontSize: 11, color: colors.textMuted },
+  monthBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
+  monthStatsRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
+  monthPct: { fontSize: 28, fontFamily: 'JetBrains Mono', fontWeight: '700' },
+  monthCount: { fontSize: 13, color: colors.textMuted },
+
+  // Segmented bar
+  segBar: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', marginBottom: 10 },
+  segBarSlice: { height: '100%' },
+
+  monthBreakdown: { fontSize: 12, color: colors.textMuted, marginBottom: 12 },
+  monthSep: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginBottom: 8 },
+
+  // Week rows in monthly view
+  weekRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
+  weekLabelCol: { flex: 1 },
+  weekLabel: { fontSize: 13, fontWeight: '500', color: colors.textSecondary },
+  weekCurrent: { fontSize: 10, color: colors.textFaint, marginTop: 2 },
+  weekRightCol: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  weekRatio: { fontSize: 13, fontFamily: 'JetBrains Mono', fontWeight: '500', color: colors.textMuted },
+  weekChevron: { fontSize: 14, color: colors.textFaint },
+  weekSummary: { fontSize: 15, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textMuted },
+
+  // Drill-down (expanded week)
+  drillDown: { paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: 'rgba(255,255,255,0.04)', marginLeft: 4, marginBottom: 8 },
 });

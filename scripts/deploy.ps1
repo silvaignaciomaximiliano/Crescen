@@ -37,13 +37,23 @@ Write-Host "[3/5] Assembling site structure..." -ForegroundColor Yellow
 $webDir = Join-Path $ROOT "web"
 $distDir = Join-Path $ROOT "dist"
 
-# Landing page (/) - el HTML estatico de marketing
-Copy-Item (Join-Path $webDir "index.html") (Join-Path $DEPLOY_DIR "index.html")
+# Landing page (/) - mibalance.html se copia como index.html para servir en raíz
+Copy-Item (Join-Path $webDir "mibalance.html") (Join-Path $DEPLOY_DIR "index.html")
+# Landing nutricionistas (/nutricionistas)
+$nutriPath = Join-Path $webDir "nutricionistas.html"
+if (Test-Path $nutriPath) { Copy-Item $nutriPath (Join-Path $DEPLOY_DIR "nutricionistas.html") }
+# Shared CSS
+$cssPath = Join-Path $webDir "landing.css"
+if (Test-Path $cssPath) { Copy-Item $cssPath (Join-Path $DEPLOY_DIR "landing.css") }
 # Legal pages
 $privacyPath = Join-Path $webDir "privacidad.html"
 if (Test-Path $privacyPath) { Copy-Item $privacyPath (Join-Path $DEPLOY_DIR "privacidad.html") }
 $termsPath = Join-Path $webDir "terminos.html"
 if (Test-Path $termsPath) { Copy-Item $termsPath (Join-Path $DEPLOY_DIR "terminos.html") }
+$termsNutriPath = Join-Path $webDir "terminos-nutricionista.html"
+if (Test-Path $termsNutriPath) { Copy-Item $termsNutriPath (Join-Path $DEPLOY_DIR "terminos-nutricionista.html") }
+$privNutriPath = Join-Path $webDir "privacidad-nutricionista.html"
+if (Test-Path $privNutriPath) { Copy-Item $privNutriPath (Join-Path $DEPLOY_DIR "privacidad-nutricionista.html") }
 $logoPath = Join-Path $webDir "logo.png"
 if (Test-Path $logoPath) {
     Copy-Item $logoPath (Join-Path $DEPLOY_DIR "logo.png")
@@ -59,25 +69,52 @@ New-Item -ItemType Directory -Path $APP_DIR | Out-Null
 
 # Copiar el build de Expo
 Copy-Item (Join-Path $distDir "index.html") (Join-Path $APP_DIR "index.html")
+# Patch favicon into app/index.html
+$appIndexPath = Join-Path $APP_DIR "index.html"
+$appIndexContent = Get-Content $appIndexPath -Raw
+if ($appIndexContent -notmatch 'rel="icon"') {
+    $appIndexContent = $appIndexContent -replace '<title>Crescen</title>', '<title>Crescen</title>' + "`n    " + '<link rel="icon" type="image/x-icon" href="/favicon.ico" />'
+    Set-Content $appIndexPath $appIndexContent
+}
 $faviconPath = Join-Path $distDir "favicon.ico"
 if (Test-Path $faviconPath) {
     Copy-Item $faviconPath (Join-Path $APP_DIR "favicon.ico")
     Copy-Item $faviconPath (Join-Path $DEPLOY_DIR "favicon.ico")
 }
 
-# Copiar _expo (JS bundles)
+# Copiar _expo (JS bundles) — renamed to 'expo' because Wrangler Pages
+# excludes directories starting with _ from static uploads (reserved for functions)
 $expoDir = Join-Path $distDir "_expo"
 if (Test-Path $expoDir) {
-    Copy-Item -Recurse $expoDir (Join-Path $DEPLOY_DIR "_expo")
+    Copy-Item -Recurse $expoDir (Join-Path $DEPLOY_DIR "expo")
 }
 
-# Copiar assets
+# Copiar assets — rename node_modules subdirectory to 'fonts' because
+# Wrangler excludes 'node_modules' from uploads by default
 $assetsDir = Join-Path $distDir "assets"
 if (Test-Path $assetsDir) {
     Copy-Item -Recurse $assetsDir (Join-Path $DEPLOY_DIR "assets")
+    # Rename node_modules → fonts to avoid Wrangler exclusion
+    $nmDir = Join-Path (Join-Path $DEPLOY_DIR "assets") "node_modules"
+    $fontsDir = Join-Path (Join-Path $DEPLOY_DIR "assets") "fonts"
+    if (Test-Path $nmDir) {
+        Rename-Item $nmDir $fontsDir
+    }
 }
 
+# Patch index.html: update asset paths to match renamed directories
+$appIndexPath = Join-Path $APP_DIR "index.html"
+$appIndexContent = Get-Content $appIndexPath -Raw
+$appIndexContent = $appIndexContent -replace '/_expo/', '/expo/'
+Set-Content $appIndexPath $appIndexContent
+
+# Also patch the JS bundle: references to /assets/node_modules/ → /assets/fonts/
+# The bundle is too large to patch directly; instead create a _redirects rule
+# No: we'll handle this by adding a redirect for the old path
+
 Write-Host "  OK - Landing -> /" -ForegroundColor Green
+Write-Host "  OK - Nutricionistas -> /nutricionistas" -ForegroundColor Green
+Write-Host "  OK - CSS -> /landing.css" -ForegroundColor Green
 Write-Host "  OK - App SPA -> /app" -ForegroundColor Green
 
 # 4. Crear _redirects para SPA routing
@@ -86,6 +123,7 @@ Write-Host "[4/5] Creating routing rules..." -ForegroundColor Yellow
 
 $redirectsFile = Join-Path $DEPLOY_DIR "_redirects"
 $lines = @(
+    "/assets/node_modules/*  /assets/fonts/:splat  200",
     "/app/*  /app/index.html  200",
     "/app/   /app/index.html  200",
     "/app    /app/  301"

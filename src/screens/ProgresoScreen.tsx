@@ -380,7 +380,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             .eq('user_id', user.id)
             .gte('metric_date', fromKey);
           if (wData) {
-            wData.forEach((r: any) => { wearableData[r.metric_date] = Math.round(r.calories_burned ?? 0); });
+            wData.forEach((r: any) => { wearableData[r.metric_date] = r.calories_burned != null ? Math.round(r.calories_burned) : null; });
           }
         }
 

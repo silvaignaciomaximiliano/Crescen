@@ -140,19 +140,6 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [savedOk, setSavedOk] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
 
-  // Nutri patient goals (carbs, fat) — read from nutri_patients when linked
-  const [nutriGoals, setNutriGoals] = useState<{ carb_goal?: number; fat_goal?: number } | null>(null);
-  useEffect(() => {
-    if (!isNutriPatient || !user) return;
-    supabase
-      .from('nutri_patients')
-      .select('carb_goal, fat_goal')
-      .eq('patient_id', user.id)
-      .eq('status', 'active')
-      .maybeSingle()
-      .then(({ data }) => { if (data) setNutriGoals(data); });
-  }, [isNutriPatient, user]);
-
   // Use connectionState from hook — single source of truth (shared with Dashboard)
   const wearableState = connectionState;
   const staleHours = lastUpdated ? Math.floor((Date.now() - lastUpdated.getTime()) / 3600_000) : 0;
@@ -536,22 +523,16 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     <Text style={s.rowLabel}>Rango proteína</Text>
                     <Text style={s.valDisplay}>{profile?.protRangeMin || '90'}–{profile?.protRangeMax || '100'} <Text style={s.unit}>%</Text></Text>
                   </View>
-                  {nutriGoals?.carb_goal && (
+                  {carbGoal && parseInt(carbGoal) > 0 && (
                     <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
                       <Text style={s.rowLabel}>Carbohidratos</Text>
-                      <Text style={s.valDisplay}>{nutriGoals.carb_goal} <Text style={s.unit}>g</Text></Text>
+                      <Text style={s.valDisplay}>{carbGoal} <Text style={s.unit}>g</Text></Text>
                     </View>
                   )}
-                  {nutriGoals?.carb_goal && (
+                  {carbGoal && parseInt(carbGoal) > 0 && (
                     <View style={[s.dataRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
                       <Text style={s.rowLabel}>Rango carbohidratos</Text>
                       <Text style={s.valDisplay}>{profile?.carbRangeMin || '90'}–{profile?.carbRangeMax || '100'} <Text style={s.unit}>%</Text></Text>
-                    </View>
-                  )}
-                  {nutriGoals?.fat_goal && (
-                    <View style={[s.dataRow, { borderBottomWidth: profile?.nutriCaloricRef ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
-                      <Text style={s.rowLabel}>Grasas</Text>
-                      <Text style={s.valDisplay}>{nutriGoals.fat_goal} <Text style={s.unit}>g</Text></Text>
                     </View>
                   )}
                   {profile?.nutriCaloricRef && (

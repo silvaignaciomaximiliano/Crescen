@@ -38,6 +38,37 @@ function checkRateLimit(userId: string, limit = 30): boolean {
   return true;
 }
 
+/**
+ * Propagate nutri-defined goals to the patient's profile.
+ * Called from new_control, update_goals, and edit_control.
+ * Only writes fields that are explicitly provided (undefined = don't touch).
+ * The patient's profile is the single source of truth for classification.
+ */
+async function propagateGoalsToProfile(
+  supabase: any,
+  patientId: string,
+  goals: {
+    goal?: string;
+    weight?: number;
+    prot_goal?: number | null;
+    carb_goal?: number | null;
+    prot_month_threshold?: number | null;
+    carb_month_threshold?: number | null;
+  }
+) {
+  const payload: Record<string, any> = { updated_at: new Date().toISOString() };
+  if (goals.goal) payload.goal = goals.goal;
+  if (goals.weight) payload.weight = goals.weight;
+  if (goals.prot_goal !== undefined) payload.prot_goal = goals.prot_goal;
+  if (goals.carb_goal !== undefined) payload.carb_goal = goals.carb_goal;
+  if (goals.prot_month_threshold !== undefined) payload.prot_month_threshold = goals.prot_month_threshold;
+  if (goals.carb_month_threshold !== undefined) payload.carb_month_threshold = goals.carb_month_threshold;
+  // Only write if there's something beyond updated_at
+  if (Object.keys(payload).length > 1) {
+    await supabase.from('profiles').update(payload).eq('id', patientId);
+  }
+}
+
 serve(async (req) => {
   const CORS = getCorsHeaders(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -621,13 +652,15 @@ serve(async (req) => {
         updated_at: new Date().toISOString(),
       }).eq('id', rel.id);
 
-      // If weight or goal changed, update the patient's profile
-      if (weight || goal) {
-        const profileUpdate: Record<string, any> = { updated_at: new Date().toISOString() };
-        if (weight) profileUpdate.weight = parseFloat(weight);
-        if (goal) profileUpdate.goal = goal;
-        await supabase.from('profiles').update(profileUpdate).eq('id', patient_id);
-      }
+      // Propagate goals to patient's profile (single source of truth for classification)
+      await propagateGoalsToProfile(supabase, patient_id, {
+        goal: goal || undefined,
+        weight: weight ? parseFloat(weight) : undefined,
+        prot_goal: protein_goal !== undefined ? (protein_goal || null) : undefined,
+        carb_goal: carb_goal !== undefined ? (carb_goal || null) : undefined,
+        prot_month_threshold: body.prot_month_threshold !== undefined ? (body.prot_month_threshold || null) : undefined,
+        carb_month_threshold: body.carb_month_threshold !== undefined ? (body.carb_month_threshold || null) : undefined,
+      });
 
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...CORS, 'Content-Type': 'application/json' },
@@ -793,6 +826,12 @@ serve(async (req) => {
         });
       }
 
+      // Propagate goals to patient's profile
+      await propagateGoalsToProfile(supabase, patient_id, {
+        prot_goal: protein_goal !== undefined ? (protein_goal || null) : undefined,
+        carb_goal: carb_goal !== undefined ? (carb_goal || null) : undefined,
+      });
+
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...CORS, 'Content-Type': 'application/json' },
       });
@@ -863,6 +902,13 @@ serve(async (req) => {
         if (fat_goal !== undefined) goalsUpdate.fat_goal = fat_goal;
         if (control_date) goalsUpdate.control_date = control_date;
         await supabase.from('nutri_patients').update(goalsUpdate).eq('id', rel.id);
+
+        // Propagate to patient's profile (only for open/current period)
+        await propagateGoalsToProfile(supabase, patient_id, {
+          weight: weight ? parseFloat(weight) : undefined,
+          prot_goal: protein_goal !== undefined ? (protein_goal || null) : undefined,
+          carb_goal: carb_goal !== undefined ? (carb_goal || null) : undefined,
+        });
       }
 
       return new Response(JSON.stringify({ ok: true }), {

@@ -70,6 +70,18 @@ export function normalizeProductName(rawName: string, brand: string | null, maxW
 }
 
 /**
+ * Minimal normalization for user-written names (manual entry).
+ * Only applies Title Case + collapse spaces + trim.
+ * Does NOT remove packaging words, brand, or limit word count.
+ * The user wrote exactly what they meant.
+ */
+export function normalizeManualName(rawName: string): string {
+  if (!rawName.trim()) return 'Producto';
+  const collapsed = rawName.replace(/\s+/g, ' ').trim();
+  return toTitleCase(collapsed);
+}
+
+/**
  * Build a search index string: lowercase, no accents.
  * Used for accent-insensitive local search.
  */

@@ -32,14 +32,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { source } = useHealthKitShared();
 
-  // Macro bar width: measured at runtime from the longest right-block text
-  const MACRO_BAR_GAP = 14;
-  const MACRO_BAR_FALLBACK = 150; // Conservative fallback before measurement
-  const [macroLineWidth, setMacroLineWidth] = useState(0);
-  const [macroRefWidth, setMacroRefWidth] = useState(0);
-  const macroBarWidth = macroLineWidth > 0 && macroRefWidth > 0
-    ? macroLineWidth - macroRefWidth - MACRO_BAR_GAP
-    : MACRO_BAR_FALLBACK;
+
   const { sub, isNutriPatient } = useSubscription();
   const { user } = useAuth();
   const { processUnclassified } = useClassifyDeferred();
@@ -352,25 +345,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         {/* Macros — single card containing all macros with separators */}
         <Pressable onPress={() => onOpenProgreso?.('proteina')}>
         <Card style={s.macrosCard}>
-          {/* Hidden measurement reference: worst-case right block */}
-          <View style={{ position: 'absolute', opacity: 0, pointerEvents: 'none' }} onLayout={(e) => { if (!macroRefWidth) setMacroRefWidth(Math.ceil(e.nativeEvent.layout.width)); }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-              <Text style={s.macroVal} maxFontSizeMultiplier={1.2}>178</Text>
-              <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}>/200 g</Text>
-              <Text style={s.macroDot} maxFontSizeMultiplier={1.2}> · </Text>
-              <Text style={s.macroState} maxFontSizeMultiplier={1.2}>En objetivo</Text>
-            </View>
-          </View>
-
           {/* Proteína */}
           <View>
-            <Text style={s.macroLabel} numberOfLines={1} maxFontSizeMultiplier={1.2}>PROTEÍNA</Text>
-            <View style={s.macroLine} onLayout={(e) => { if (!macroLineWidth) setMacroLineWidth(Math.floor(e.nativeEvent.layout.width)); }}>
-              {protGoal ? (
-                <View style={[s.macroBar, { width: macroBarWidth }]}>
-                  <View style={[s.macroBarFill, { width: showFoodNumbers && protPct != null ? `${Math.min(protPct, 100)}%` : '0%', backgroundColor: showFoodNumbers ? protColor : colors.textFaint }]} />
-                </View>
-              ) : <View style={[s.macroBar, { width: macroBarWidth }]} />}
+            <View style={s.macroTopRow}>
+              <Text style={s.macroLabel} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.2}>PROTEÍNA</Text>
               <View style={s.macroRight}>
                 {protGoal ? (
                   <>
@@ -384,6 +362,9 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                 )}
               </View>
             </View>
+            <View style={s.macroBar}>
+              <View style={[s.macroBarFill, { width: protGoal && showFoodNumbers && protPct != null ? `${Math.min(protPct, 100)}%` : '0%', backgroundColor: showFoodNumbers ? protColor : colors.textFaint }]} />
+            </View>
           </View>
 
           {/* Separator */}
@@ -391,13 +372,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
 
           {/* Carbohidratos */}
           <View>
-            <Text style={s.macroLabel} numberOfLines={1} maxFontSizeMultiplier={1.2}>CARBOHIDRATOS</Text>
-            <View style={s.macroLine}>
-              {carbGoal && carbGoal > 0 ? (
-                <View style={[s.macroBar, { width: macroBarWidth }]}>
-                  <View style={[s.macroBarFill, { width: showFoodNumbers && carbPct != null ? `${Math.min(carbPct, 100)}%` : '0%', backgroundColor: showFoodNumbers ? carbColor : colors.textFaint }]} />
-                </View>
-              ) : <View style={[s.macroBar, { width: macroBarWidth }]} />}
+            <View style={s.macroTopRow}>
+              <Text style={s.macroLabel} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.2}>CARBOHIDRATOS</Text>
               <View style={s.macroRight}>
                 {carbGoal && carbGoal > 0 ? (
                   <>
@@ -414,6 +390,9 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                   </>
                 )}
               </View>
+            </View>
+            <View style={s.macroBar}>
+              <View style={[s.macroBarFill, { width: carbGoal && carbGoal > 0 && showFoodNumbers && carbPct != null ? `${Math.min(carbPct, 100)}%` : '0%', backgroundColor: showFoodNumbers ? carbColor : colors.textFaint }]} />
             </View>
           </View>
         </Card>
@@ -433,9 +412,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             {foods.map(food => {
               const parts = food.name.split(' · ');
               const isGrouped = food.subItems && food.subItems.length > 0;
-              // Format: "{subtipo} · {preparacion} · {gramos}g"
+              // Format: "{subtipo} · {preparacion} · {gramos}g" or "{subtipo} · {gramos}g"
               const displayName = parts[0] || food.name;
-              const prep = parts.length >= 2 && parts[1] !== 'Estándar' ? parts[1] : null;
+              // Detect prep vs grams: a segment matching /^\d+\s*g$/i is grams, not a preparation
+              const prep = parts.length >= 2 && parts[1] !== 'Estándar' && !/^\d+\s*g$/i.test(parts[1]) ? parts[1] : null;
               const portions = food.grPerServing > 0 && parts.length >= 3 ? Math.round(food.grPerServing / (parseInt(parts[2]) || food.grPerServing) * 10) / 10 : 1;
               const isExpanded = expandedId === food.id;
               const hasMultiServ = food.servings > 1;
@@ -447,12 +427,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                       <Text style={s.foodName}>{displayName}</Text>
                       <Text style={{ fontSize: 12, color: '#565E6E' }}>{isExpanded ? '▾' : '▸'}</Text>
                     </View>
-                    {/* Collapsed info */}
-                    {isGrouped ? (
+                    {/* Collapsed info — hidden when expanded to avoid duplicating protein */}
+                    {!isExpanded && (isGrouped ? (
                       <Text style={s.foodMeta}>{food.subItems!.length} alimentos · {fmtNum(food.kcal)} kcal · {fmtNum(food.prot)}g prot</Text>
                     ) : (
                       <Text style={s.foodMeta}>{hasMultiServ ? `${food.servings} porc · ` : ''}{fmtNum(food.kcal)} kcal · {fmtNum(food.prot)}g prot</Text>
-                    )}
+                    ))}
                     {/* Expanded detail */}
                     {isExpanded && hasMultiServ && !isGrouped && (
                       <View style={{ marginTop: 6 }}>
@@ -552,9 +532,9 @@ const s = StyleSheet.create({
 
   // Macros card (single container, separator between macros)
   macrosCard: { padding: 14 },
-  macroLabel: { fontSize: 9, letterSpacing: 0.6, color: colors.textFaint, fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 },
-  macroLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  macroBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
+  macroTopRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 },
+  macroLabel: { fontSize: 9, letterSpacing: 0.6, color: colors.textFaint, fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase' },
+  macroBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', width: '100%' },
   macroBarFill: { height: '100%', borderRadius: 3 },
   macroRight: { flexDirection: 'row', alignItems: 'baseline', flexShrink: 0 },
   macroVal: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textPrimary },

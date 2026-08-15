@@ -15,13 +15,12 @@ import { searchFoods, getPreparaciones, calcMacros, FoodSearchResult, FoodPrepar
 import { SUPABASE_ANON, supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { trackEvent } from '../lib/analytics';
 import { LabelEntrySheet, LabelEntryData } from './LabelEntrySheet';
-import { validateCalorieCoherence } from '../utils/validateNutrition';
 import NetInfo from '@react-native-community/netinfo';
 import { BarcodeScannerView, isScannerAvailable } from './BarcodeScannerView';
 import { ManualGtinEntry } from './ManualGtinEntry';
 import { ProductFoundCard } from './ProductFoundCard';
 import { fetchProductByBarcode, hasCompleteMacros, getProductDisplayName, getProductBrand, extractMacros } from '../lib/openFoodFacts';
-import { normalizeProductName } from '../utils/normalizeProductName';
+import { normalizeProductName, normalizeManualName } from '../utils/normalizeProductName';
 import { getQualityMessage } from '../utils/qualitySignals';
 import { Sentry } from '../lib/sentry';
 
@@ -134,7 +133,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const { favorites, addFavorite, removeFavorite } = useFoodFavorites();
   const { search: searchShared } = useSharedFoods();
   const { get: getCached, set: setCached } = useAiCache();
-  const { search: searchUserFoods, upsertFood, upsertFoodByGtin, findByGtin } = useUserFoods();
+  const { search: searchUserFoods, upsertFood, upsertFoodByGtin, findByGtin, deleteFood } = useUserFoods();
 
   // ─── Label entry state ───────────────────────────────────────────────────────
   const [labelSheetVisible, setLabelSheetVisible] = useState(false);
@@ -178,6 +177,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   // Toast
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Delete user food confirmation
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // Explicit origin flag: set when paso 2c is opened from a user food
+  const [userFoodOriginId, setUserFoodOriginId] = useState<string | null>(null);
 
   // ─── Barcode flow state ────────────────────────────────────────────────────
   type BarcodeStep = 'idle' | 'scanning' | 'manual_gtin' | 'product_found' | 'loading';
@@ -282,7 +288,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     setQuery(''); setExpandedIdx(null); setCustomGrams(''); resetAI();
     setShowTrayView(false);
     setTrayMode(false);
-    setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount('');
+    setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);
     setPendingFavAction(null); // Discard uncommitted favorite action
     // Reset barcode flow state
     setBarcodeStep('idle');
@@ -362,8 +368,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     const fat = Math.round(fat100 * factor * 10) / 10;
 
     // 1. Register in food_logs (today's record)
-    // Brand is part of the display name (position 0), not position 1 which the parser shows as "Preparación"
-    const displayName = brand ? `${name} (${brand})` : name;
+    // Format: {subtipo} · {preparacion} · {g}g (NOMENCLATURA.md)
+    const displayName = `${name} · Estándar · ${gramos}g`;
     onAddFood(displayName, kcal, prot, carb, fat, gramos);
 
     // 2. Persist in user_foods (with GTIN for future cache hits)
@@ -978,6 +984,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                       const preps = getPreparaciones(item.tipo, item.subtipo);
                       setSelectedTipoSubtipo({ tipo: item.tipo, subtipo: item.subtipo });
                       setPreparaciones(preps);
+                      setUserFoodOriginId(null);
                       if (preps.length === 1) {
                         // Only one prep → skip step 2, go to register
                         setSelectedPrep(preps[0]);
@@ -1004,8 +1011,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                       <Pressable key={uf.id} style={st.row} onPress={() => {
                         // Open paso 2c (quantity selector) with this user food's data
                         Keyboard.dismiss();
-                        const displayName = uf.marca ? `${uf.subtipo} (${uf.marca})` : uf.subtipo;
-                        setSelectedTipoSubtipo({ tipo: uf.tipo || 'Preparación', subtipo: displayName });
+                        setSelectedTipoSubtipo({ tipo: uf.tipo || 'Preparación', subtipo: uf.subtipo });
                         setPreparaciones([]);
                         setSelectedPrep({
                           id: uf.id,
@@ -1018,6 +1024,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                           ingredientes: '',
                         });
                         setRegAmount(String(uf.porcion_default_g));
+                        setUserFoodOriginId(uf.id);
                       }}>
                         <View style={st.rowContent}>
                           <Text style={st.rowName}>{uf.subtipo}{uf.marca ? ` (${uf.marca})` : ''}</Text>
@@ -1066,7 +1073,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           {/* ═══ CAMINO 2c: REGISTRO (cantidad + macros) ═══ */}
           {barcodeStep === 'idle' && showRegister && selectedPrep && selectedTipoSubtipo && (
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Pressable onPress={() => { setSelectedPrep(null); setRegAmount(''); if (preparaciones.length === 0) setSelectedTipoSubtipo(null); }} style={{ marginBottom: 14 }}>
+              <Pressable onPress={() => { setSelectedPrep(null); setRegAmount(''); if (preparaciones.length === 0) setSelectedTipoSubtipo(null); setUserFoodOriginId(null); }} style={{ marginBottom: 14 }}>
                 <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', fontFamily: 'Inter' }}>‹</Text>
               </Pressable>
               <Text style={{ fontSize: 20, fontWeight: '700', color: '#EEF1F5', marginBottom: 4, fontFamily: 'Inter' }}>{selectedTipoSubtipo.subtipo}</Text>
@@ -1139,7 +1146,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   const name = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}g`;
                   addItem(name, m.kcal, Math.round(m.prot), Math.round(m.carb), Math.round(m.fat), g);
                   // Reset
-                  setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount('');
+                  setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);
                 }}>
                   <Text style={st.primaryBtnText}>Agregar</Text>
                 </Pressable>
@@ -1161,6 +1168,15 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   </Pressable>
                 );
               })()}
+
+              {/* Delete from MIS ALIMENTOS — only for user foods */}
+              {userFoodOriginId && selectedPrep && (
+                <Pressable style={{ paddingVertical: 14, alignItems: 'center' }} onPress={() => {
+                  setDeleteTarget({ id: userFoodOriginId, name: selectedTipoSubtipo!.subtipo });
+                }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Eliminar de mis alimentos</Text>
+                </Pressable>
+              )}
               <View style={{ height: Math.max(60, kbHeight) }} />
             </ScrollView>
           )}
@@ -1239,12 +1255,6 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                           <Text style={{ fontSize: 11, color: colors.textFaint }}>g</Text>
                         </View>
                       </View>
-                      {/* Coherence warning */}
-                      {(() => {
-                        const v = validateCalorieCoherence(aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat);
-                        if (v.valid) return null;
-                        return <Text style={{ fontSize: 11, color: colors.warn, fontFamily: 'Inter', marginTop: 8 }}>{v.message}</Text>;
-                      })()}
                     </View>
                   )}
                   {/* Macro card — all 4 values, editable */}
@@ -1350,6 +1360,36 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               <Text style={st.toastText}>{toast}</Text>
             </Pressable>
           )}
+
+          {/* Delete user food confirmation dialog */}
+          {deleteTarget && (
+            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', zIndex: 50, paddingHorizontal: 30 }}>
+              <View style={{ backgroundColor: '#1A1F27', borderRadius: 16, padding: 20, width: '100%', maxWidth: 320 }}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter', marginBottom: 8 }}>¿Eliminar {deleteTarget.name}?</Text>
+                <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19, marginBottom: 20 }}>Los registros anteriores no se verán afectados.</Text>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Pressable style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center' }} onPress={() => setDeleteTarget(null)}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textSecondary, fontFamily: 'Inter' }}>Cancelar</Text>
+                  </Pressable>
+                  <Pressable style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', opacity: deleteLoading ? 0.5 : 1 }} disabled={deleteLoading} onPress={async () => {
+                    setDeleteLoading(true);
+                    const ok = await deleteFood(deleteTarget.id);
+                    setDeleteLoading(false);
+                    if (ok) {
+                      setDeleteTarget(null);
+                      // Return to search results (close paso 2c)
+                      setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);
+                      showToast('Alimento eliminado', 2000);
+                    } else {
+                      showToast('No se pudo eliminar. Intenta de nuevo.');
+                    }
+                  }}>
+                    {deleteLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>Eliminar</Text>}
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          )}
         </Animated.View>
         {/* Barcode scanner — absolute fullscreen layer OVER the sheet (not a nested Modal) */}
         {barcodeStep === 'scanning' && (
@@ -1437,8 +1477,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         const prot = Math.round(data.prot100 * factor);
         const carb = Math.round(data.carb100 * factor);
         const fat = Math.round(data.fat100 * factor);
-        // Normalize name using same function as barcode path
-        const normalizedName = normalizeProductName(data.subtipo, data.marca);
+        // Normalize name: only Title Case + collapse (no word removal for user-written names)
+        const normalizedName = normalizeManualName(data.subtipo);
         const name = data.preparacion && data.preparacion !== 'Estándar'
           ? `${normalizedName} · ${data.preparacion} · ${data.gramos}g`
           : `${normalizedName} · ${data.gramos}g`;

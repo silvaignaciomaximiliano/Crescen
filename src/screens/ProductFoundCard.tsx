@@ -11,7 +11,6 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, Platform } from 'react-native';
 import { colors, radius } from '../theme';
 import { fmtNum } from '../utils/format';
-import { validateCalorieCoherence } from '../utils/validateNutrition';
 
 let Haptics: any = null;
 try { Haptics = require('expo-haptics'); } catch {}
@@ -70,13 +69,10 @@ export function ProductFoundCard({
   const gramos = parseInt(cantidad) || porcionDefaultG;
   const factor = gramos / 100;
 
-  // Coherence validation (live)
-  const coherence = validateCalorieCoherence(kcalNum, protNum, carbNum, fatNum);
-  const qualityMessage = !coherence.valid
-    ? '⚠ Calorías no coinciden con macros — verificar'
-    : userAdjusted
-      ? 'Valores ajustados por ti'
-      : initialQualityMessage;
+  // Quality message
+  const qualityMessage = userAdjusted
+    ? 'Valores ajustados por ti'
+    : initialQualityMessage;
 
   const handleFieldEdit = useCallback((field: 'kcal' | 'prot' | 'carb' | 'fat') => {
     setEditingField(field);

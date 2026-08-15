@@ -8,7 +8,7 @@ import {
   View, Text, TextInput, ScrollView, Pressable, StyleSheet, Modal, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { colors, radius } from '../theme';
-import { validateCalorieCoherence, validatePlausibleRanges } from '../utils/validateNutrition';
+import { validatePlausibleRanges } from '../utils/validateNutrition';
 
 export interface LabelEntryData {
   tipo: string;
@@ -105,13 +105,6 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
     const rangeErr = validatePlausibleRanges(kcal100, prot100, carb100, fat100);
     if (rangeErr && !forceAllowed) {
       setWarning(rangeErr);
-      return;
-    }
-
-    // Validate coherence
-    const coherence = validateCalorieCoherence(kcal100, prot100, carb100, fat100);
-    if (!coherence.valid && !forceAllowed) {
-      setWarning(coherence.message);
       return;
     }
 

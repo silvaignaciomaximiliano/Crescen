@@ -69,17 +69,38 @@ New-Item -ItemType Directory -Path $APP_DIR | Out-Null
 
 # Copiar el build de Expo
 Copy-Item (Join-Path $distDir "index.html") (Join-Path $APP_DIR "index.html")
-# Patch favicon into app/index.html
+# Derive build number from app.json for cache busting
+$appJson = Get-Content (Join-Path $ROOT "app.json") -Raw | ConvertFrom-Json
+$buildNum = $appJson.expo.ios.buildNumber
+# Patch favicon into app/index.html (with cache bust)
 $appIndexPath = Join-Path $APP_DIR "index.html"
 $appIndexContent = Get-Content $appIndexPath -Raw
 if ($appIndexContent -notmatch 'rel="icon"') {
-    $appIndexContent = $appIndexContent -replace '<title>Crescen</title>', '<title>Crescen</title>' + "`n    " + '<link rel="icon" type="image/x-icon" href="/favicon.ico" />'
+    $appIndexContent = $appIndexContent -replace '<title>Crescen</title>', '<title>Crescen</title>' + "`n    " + "<link rel=`"icon`" type=`"image/x-icon`" href=`"/favicon.ico?v=$buildNum`" />"
+    Set-Content $appIndexPath $appIndexContent
+} else {
+    # Update existing favicon link with current build number
+    $appIndexContent = $appIndexContent -replace 'href="/favicon\.ico[^"]*"', "href=`"/favicon.ico?v=$buildNum`""
     Set-Content $appIndexPath $appIndexContent
 }
+# Inject apple-touch-icon and manifest if missing
+$appIndexContent = Get-Content $appIndexPath -Raw
+if ($appIndexContent -notmatch 'apple-touch-icon') {
+    $appIndexContent = $appIndexContent -replace '(<link rel="icon"[^>]+>)', "`$1`n    <link rel=`"apple-touch-icon`" href=`"/apple-touch-icon.png?v=$buildNum`" />`n    <link rel=`"manifest`" href=`"/manifest.json`" />"
+    Set-Content $appIndexPath $appIndexContent
+}
+
+# Copy favicon + web icons
 $faviconPath = Join-Path $distDir "favicon.ico"
 if (Test-Path $faviconPath) {
     Copy-Item $faviconPath (Join-Path $APP_DIR "favicon.ico")
     Copy-Item $faviconPath (Join-Path $DEPLOY_DIR "favicon.ico")
+}
+# Apple touch icon, manifest, PWA icons
+$webIconFiles = @("apple-touch-icon.png", "icon-192.png", "icon-512.png", "manifest.json")
+foreach ($f in $webIconFiles) {
+    $srcPath = Join-Path $webDir $f
+    if (Test-Path $srcPath) { Copy-Item $srcPath (Join-Path $DEPLOY_DIR $f) }
 }
 
 # Copiar _expo (JS bundles) — renamed to 'expo' because Wrangler Pages

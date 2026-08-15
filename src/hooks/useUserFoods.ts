@@ -106,10 +106,10 @@ function buildNormalizedKey(tipo: string | null, subtipo: string, preparacion: s
 }
 
 /** Normalize subtipo: trim, collapse spaces, Title Case respecting connectors */
-/** Normalize subtipo: gramaje removal + Title Case with connectors. No word limit (user-written). */
+/** Normalize subtipo: Title Case + collapse spaces. No word removal (already cleaned by source). */
 function normalizeSubtipo(s: string): string {
-  const { normalizeProductName } = require('../utils/normalizeProductName');
-  return normalizeProductName(s, null, Infinity);
+  const { normalizeManualName } = require('../utils/normalizeProductName');
+  return normalizeManualName(s);
 }
 
 /** Normalize preparacion */
@@ -327,5 +327,30 @@ export function useUserFoods() {
     return newFood;
   }, [user]);
 
-  return { foods, loaded, upsertFood, upsertFoodByGtin, findByGtin, search };
+  /**
+   * Delete a user food by ID. Returns true on success, false on failure.
+   */
+  const deleteFood = useCallback(async (foodId: string): Promise<boolean> => {
+    if (!user) return false;
+
+    const { error } = await supabase
+      .from('user_foods')
+      .delete()
+      .eq('id', foodId)
+      .eq('user_id', user.id);
+
+    if (error) {
+      captureError(`deleteFood failed: ${error.message}`, {
+        level: 'error',
+        tags: { source: 'user_foods', action: 'delete' },
+        extra: { foodId, errorCode: error.code },
+      });
+      return false;
+    }
+
+    setFoods(prev => prev.filter(f => f.id !== foodId));
+    return true;
+  }, [user]);
+
+  return { foods, loaded, upsertFood, upsertFoodByGtin, findByGtin, search, deleteFood };
 }

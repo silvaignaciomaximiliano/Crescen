@@ -131,6 +131,19 @@ function dayCalInGoal(d: DayMetric, profileGoal: string, profileRanges: ReturnTy
   return result.zone === 'maintenance';
 }
 
+/** Resolve goal and range for a day, using snapshot if available, profile as fallback.
+ *  Rule: closed days use snapshot; open/current day falls through to profile. */
+function resolveDayGoals(d: DayMetric, pProtGoal: number, pProtMin: number, pProtMax: number, pCarbGoal: number, pCarbMin: number, pCarbMax: number) {
+  return {
+    protGoal: d._protGoal ?? pProtGoal,
+    protMin: d._protRangeMin ?? pProtMin,
+    protMax: d._protRangeMax ?? pProtMax,
+    carbGoal: d._carbGoal ?? pCarbGoal,
+    carbMin: d._carbRangeMin ?? pCarbMin,
+    carbMax: d._carbRangeMax ?? pCarbMax,
+  };
+}
+
 function dayProtInGoal(d: DayMetric, profileProtGoal: number, profileRangeMin: number, profileRangeMax: number): boolean {
   if (d.prot == null) return false;
   const dayProtGoal = d._protGoal ?? profileProtGoal;
@@ -596,10 +609,11 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
                         return { value: '—', status: label, statusColor: colors.textFaint };
                       }
-                      const pct = Math.round(d.prot / protGoal * 100);
-                      const cls = classifyProtein(pct, protRangeMin, protRangeMax);
+                      const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
+                      const pct = Math.round(d.prot / g.protGoal * 100);
+                      const cls = classifyProtein(pct, g.protMin, g.protMax);
                       const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
-                      return { value: `${fmtNum(d.prot)}g / ${fmtNum(protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                      return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                     }}
                   />
                 ) : (
@@ -617,10 +631,11 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
                         return { value: '—', status: label, statusColor: colors.textFaint };
                       }
-                      const pct = Math.round(d.carb / carbGoal * 100);
-                      const cls = classifyCarbs(pct, carbRangeMin, carbRangeMax);
+                      const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
+                      const pct = Math.round(d.carb / g.carbGoal * 100);
+                      const cls = classifyCarbs(pct, g.carbMin, g.carbMax);
                       const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
-                      return { value: `${fmtNum(d.carb)}g / ${fmtNum(carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                      return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                     }}
                   />
                 ) : (
@@ -672,10 +687,11 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         weekRatioFn={(week) => weekRatio(week, protClassify)}
                         renderDayDetail={(d) => {
                           if (d.prot == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
-                          const pct = Math.round(d.prot / protGoal * 100);
-                          const cls = classifyProtein(pct, protRangeMin, protRangeMax);
+                          const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
+                          const pct = Math.round(d.prot / g.protGoal * 100);
+                          const cls = classifyProtein(pct, g.protMin, g.protMax);
                           const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
-                          return { value: `${fmtNum(d.prot)}g / ${fmtNum(protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                          return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}
                         todayDate={todayDate}
                       />
@@ -697,10 +713,11 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         weekRatioFn={(week) => weekRatio(week, carbClassify)}
                         renderDayDetail={(d) => {
                           if (d.carb == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
-                          const pct = Math.round(d.carb / carbGoal * 100);
-                          const cls = classifyCarbs(pct, carbRangeMin, carbRangeMax);
+                          const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
+                          const pct = Math.round(d.carb / g.carbGoal * 100);
+                          const cls = classifyCarbs(pct, g.carbMin, g.carbMax);
                           const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
-                          return { value: `${fmtNum(d.carb)}g / ${fmtNum(carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                          return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}
                         todayDate={todayDate}
                       />

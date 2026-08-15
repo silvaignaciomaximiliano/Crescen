@@ -223,10 +223,11 @@ describe('classifyCarbs — all states', () => {
 describe('classifyProtein — NaN and edge values', () => {
   const min = 90, max = 100;
 
-  // NaN: pct >= rangeMin → NaN >= 90 = false → pct >= 50 → NaN >= 50 = false → critical_low
-  test('NaN pct → critical_low (all comparisons false, falls to else)', () => {
+  // NaN pct: guard catches non-finite → critical_low with 'Sin dato'
+  test('NaN pct → critical_low (guarded: non-finite input)', () => {
     const r = classifyProtein(NaN, min, max);
     expect(r.status).toBe('critical_low');
+    expect(r.label).toBe('Sin dato');
     expect(r.inCompliance).toBe(false);
   });
 
@@ -240,35 +241,35 @@ describe('classifyProtein — NaN and edge values', () => {
     expect(r.status).toBe('critical_low');
   });
 
-  test('Infinity pct → above (Infinity >= 90 is true, Infinity > 100 is true)', () => {
+  test('Infinity pct → critical_low (guarded: non-finite input)', () => {
     const r = classifyProtein(Infinity, min, max);
-    expect(r.status).toBe('above');
-    expect(r.inCompliance).toBe(true);
+    expect(r.status).toBe('critical_low');
+    expect(r.label).toBe('Sin dato');
+    expect(r.inCompliance).toBe(false);
   });
 
-  // rangeMin = NaN: pct >= NaN = false → pct >= 50 → follows normal low/critical path
-  test('rangeMin NaN, pct 95 → low (95 >= NaN = false, 95 >= 50 = true)', () => {
+  // rangeMin = NaN: guard catches non-finite range → critical_low
+  test('rangeMin NaN, pct 95 → critical_low (guarded: non-finite range)', () => {
     const r = classifyProtein(95, NaN, max);
-    expect(r.status).toBe('low');
+    expect(r.status).toBe('critical_low');
+    expect(r.label).toBe('Sin dato');
   });
 
-  // rangeMax = NaN: pct >= rangeMin → true, then pct > NaN → false → in_goal
-  test('rangeMax NaN, pct 95 → in_goal (95 >= 90 = true, 95 > NaN = false → not above)', () => {
+  // rangeMax = NaN: guard catches non-finite range → critical_low
+  test('rangeMax NaN, pct 95 → critical_low (guarded: non-finite range)', () => {
     const r = classifyProtein(95, min, NaN);
-    expect(r.status).toBe('in_goal');
+    expect(r.status).toBe('critical_low');
+    expect(r.label).toBe('Sin dato');
   });
 });
-
 describe('classifyCarbs — NaN and edge values', () => {
   const min = 90, max = 100;
 
-  // NaN: pct >= rangeMin && pct <= rangeMax → NaN >= 90 = false → first condition fails
-  // pct > rangeMax → NaN > 100 = false
-  // pct >= 50 → NaN >= 50 = false
-  // else → critical_low
-  test('NaN pct → critical_low (all comparisons false)', () => {
+  // NaN pct: guard catches non-finite → critical_low with 'Sin dato'
+  test('NaN pct → critical_low (guarded: non-finite input)', () => {
     const r = classifyCarbs(NaN, min, max);
     expect(r.status).toBe('critical_low');
+    expect(r.label).toBe('Sin dato');
     expect(r.inCompliance).toBe(false);
   });
 
@@ -282,9 +283,10 @@ describe('classifyCarbs — NaN and edge values', () => {
     expect(r.status).toBe('critical_low');
   });
 
-  test('Infinity pct → above (Infinity >= 90 && Infinity <= 100 = false, Infinity > 100 = true)', () => {
+  test('Infinity pct → critical_low (guarded: non-finite input)', () => {
     const r = classifyCarbs(Infinity, min, max);
-    expect(r.status).toBe('above');
+    expect(r.status).toBe('critical_low');
+    expect(r.label).toBe('Sin dato');
     expect(r.inCompliance).toBe(false);
   });
 });
@@ -421,14 +423,16 @@ describe('Boundary consistency across classifiers', () => {
     expect(classifyCarbs(100, 90, 100).status).toBe('in_goal');
   });
 
-  // Divergence from classifyEnergyBalance:
-  // - energyBalance NaN → 'surplus' (falls to else after all false)
-  // - protein NaN → 'critical_low' (falls to else after all false)
-  // - carbs NaN → 'critical_low' (falls to else after all false)
-  // This is a DIVERGENCE: same input pattern, different behavior.
-  test('NaN divergence: energy→surplus, macros→critical_low', () => {
+  // NaN handling now CONSISTENT across all classifiers:
+  // All three return an absence/error state when input is non-finite.
+  // - energyBalance NaN → 'below_range' (displayPercent: 0)
+  // - protein NaN → 'critical_low' (label: 'Sin dato')
+  // - carbs NaN → 'critical_low' (label: 'Sin dato')
+  test('NaN consistency: all classifiers return absence state', () => {
     expect(classifyProtein(NaN, 90, 100).status).toBe('critical_low');
+    expect(classifyProtein(NaN, 90, 100).label).toBe('Sin dato');
     expect(classifyCarbs(NaN, 90, 100).status).toBe('critical_low');
-    // For reference: classifyEnergyBalance(NaN, ranges) → 'surplus'
+    expect(classifyCarbs(NaN, 90, 100).label).toBe('Sin dato');
+    // classifyEnergyBalance(NaN, ranges) → 'below_range' with displayPercent 0
   });
 });

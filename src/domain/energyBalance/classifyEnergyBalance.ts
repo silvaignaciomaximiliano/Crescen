@@ -49,6 +49,10 @@ export function classifyEnergyBalance(
   ranges: UserRanges,
 ): BalanceResult {
   const { deficitMin, deficitMax, maintenanceMax } = ranges;
+  // Guard: NaN, Infinity, or non-finite input → below_range (no usable data)
+  if (!isFinite(percentOfTarget)) {
+    return { zone: 'below_range', label: ZONE_LABELS.below_range, displayPercent: 0 };
+  }
   // Single rounding point — displayPercent is what the user sees AND what we classify
   const p = Math.round(percentOfTarget);
 

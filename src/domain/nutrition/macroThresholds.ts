@@ -66,6 +66,10 @@ export interface MacroClassification {
  * PROTEIN RULE: max does NOT invalidate. Above max is still compliant.
  */
 export function classifyProtein(pct: number, rangeMin: number, rangeMax: number): MacroClassification {
+  // Guard: NaN/non-finite pct or invalid ranges → treat as no usable data
+  if (!isFinite(pct) || !isFinite(rangeMin) || !isFinite(rangeMax)) {
+    return { status: 'critical_low', label: 'Sin dato', inCompliance: false };
+  }
   if (pct >= rangeMin) {
     // In goal or above — both count as compliant for protein
     const isAbove = pct > rangeMax;
@@ -87,6 +91,10 @@ export function classifyProtein(pct: number, rangeMin: number, rangeMax: number)
  * CARB RULE: max DOES invalidate. Outside range = non-compliant.
  */
 export function classifyCarbs(pct: number, rangeMin: number, rangeMax: number): MacroClassification {
+  // Guard: NaN/non-finite pct or invalid ranges → treat as no usable data
+  if (!isFinite(pct) || !isFinite(rangeMin) || !isFinite(rangeMax)) {
+    return { status: 'critical_low', label: 'Sin dato', inCompliance: false };
+  }
   if (pct >= rangeMin && pct <= rangeMax) {
     return { status: 'in_goal', label: 'En objetivo', inCompliance: true };
   }

@@ -118,7 +118,7 @@ function getCurrentWeekRange(): { from: string; to: string } {
 // ─── Classification helpers ───────────────────────────────────────────────────
 
 function dayCalInGoal(d: DayMetric, profileGoal: string, profileRanges: ReturnType<typeof parseUserRanges>): boolean {
-  if (d.kcalIng == null || d.kcalBurned <= 0) return false;
+  if (d.kcalIng == null || !d.kcalBurned || d.kcalBurned <= 0) return false;
   const dayGoal = d._goal || profileGoal;
   const dayRanges = (d._balanceMin != null && d._balanceMax != null)
     ? parseUserRanges(String(d._balanceMin), String(d._balanceMax))
@@ -147,7 +147,7 @@ function resolveDayGoals(d: DayMetric, pProtGoal: number, pProtMin: number, pPro
 function dayProtInGoal(d: DayMetric, profileProtGoal: number, profileRangeMin: number, profileRangeMax: number): boolean {
   if (d.prot == null) return false;
   const dayProtGoal = d._protGoal ?? profileProtGoal;
-  if (dayProtGoal <= 0) return false;
+  if (!dayProtGoal || dayProtGoal <= 0) return false;
   const dayRangeMin = d._protRangeMin ?? profileRangeMin;
   const dayRangeMax = d._protRangeMax ?? profileRangeMax;
   const pct = Math.round(d.prot / dayProtGoal * 100);
@@ -157,7 +157,7 @@ function dayProtInGoal(d: DayMetric, profileProtGoal: number, profileRangeMin: n
 function dayCarbInGoal(d: DayMetric, profileCarbGoal: number, profileRangeMin: number, profileRangeMax: number): boolean {
   if (d.carb == null) return false;
   const dayCarbGoal = d._carbGoal ?? profileCarbGoal;
-  if (dayCarbGoal <= 0) return false;
+  if (!dayCarbGoal || dayCarbGoal <= 0) return false;
   const dayRangeMin = d._carbRangeMin ?? profileRangeMin;
   const dayRangeMax = d._carbRangeMax ?? profileRangeMax;
   const pct = Math.round(d.carb / dayCarbGoal * 100);
@@ -169,21 +169,21 @@ type DayStatus = 'goal' | 'out' | 'nodata';
 
 function classifyDayCal(d: DayMetric, profileGoal: string, profileRanges: ReturnType<typeof parseUserRanges>): DayStatus {
   if (d.kcalIng == null) return 'nodata';
-  if (d.kcalBurned <= 0) return 'nodata';
+  if (!d.kcalBurned || d.kcalBurned <= 0) return 'nodata';
   return dayCalInGoal(d, profileGoal, profileRanges) ? 'goal' : 'out';
 }
 
 function classifyDayProt(d: DayMetric, profileProtGoal: number, profileRangeMin: number, profileRangeMax: number): DayStatus {
   if (d.prot == null) return 'nodata';
   const dayProtGoal = d._protGoal ?? profileProtGoal;
-  if (dayProtGoal <= 0) return 'nodata';
+  if (!dayProtGoal || dayProtGoal <= 0) return 'nodata';
   return dayProtInGoal(d, profileProtGoal, profileRangeMin, profileRangeMax) ? 'goal' : 'out';
 }
 
 function classifyDayCarb(d: DayMetric, profileCarbGoal: number, profileRangeMin: number, profileRangeMax: number): DayStatus {
   if (d.carb == null) return 'nodata';
   const dayCarbGoal = d._carbGoal ?? profileCarbGoal;
-  if (dayCarbGoal <= 0) return 'nodata';
+  if (!dayCarbGoal || dayCarbGoal <= 0) return 'nodata';
   return dayCarbInGoal(d, profileCarbGoal, profileRangeMin, profileRangeMax) ? 'goal' : 'out';
 }
 

@@ -203,18 +203,17 @@ describe('classifyEnergyBalance — edge numeric values', () => {
   });
 
   // NaN (what happens if caller passes bad data — division by zero upstream)
-  test('NaN → below_range (Math.round(NaN) = NaN, NaN < 70 = false, NaN <= 90 = false, etc)', () => {
+  test('NaN → below_range (guarded: non-finite input returns below_range with displayPercent 0)', () => {
     const r = classifyEnergyBalance(NaN, RANGES_70_90_110);
-    // NaN comparisons: NaN < x = false, NaN <= x = false, NaN > x = false
-    // So: p < 70 = false, p <= 90 = false, p <= 110 = false, else → surplus
-    expect(r.zone).toBe('surplus');
-    expect(r.displayPercent).toBe(NaN);
+    expect(r.zone).toBe('below_range');
+    expect(r.displayPercent).toBe(0);
   });
 
   // Infinity (edge case if kcalBurned approaches 0)
-  test('Infinity → surplus', () => {
+  test('Infinity → below_range (guarded: non-finite input)', () => {
     const r = classifyEnergyBalance(Infinity, RANGES_70_90_110);
-    expect(r.zone).toBe('surplus');
+    expect(r.zone).toBe('below_range');
+    expect(r.displayPercent).toBe(0);
   });
 });
 

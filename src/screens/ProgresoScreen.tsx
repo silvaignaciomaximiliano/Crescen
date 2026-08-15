@@ -35,7 +35,7 @@ interface Props {
 interface DayMetric {
   date: string;
   kcalIng: number | null;
-  kcalBurned: number;
+  kcalBurned: number | null;
   prot: number | null;
   carb: number | null;
   _balanceMin?: number;
@@ -311,7 +311,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             return {
               date: currentDay.derivedDate,
               kcalIng: currentDay.kcalIngested,
-              kcalBurned: currentDay.kcalBurned ?? 0,
+              kcalBurned: currentDay.kcalBurned ?? null,
               prot: currentDay.protIngested ?? null,
               carb: currentDay.carbIngested ?? null,
               _balanceMin: currentDay.balanceMin,
@@ -329,7 +329,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
           return {
             date: s.derivedDate,
             kcalIng: s.kcalIngested,
-            kcalBurned: s.kcalBurned ?? 0,
+            kcalBurned: s.kcalBurned ?? null,
             prot: s.protIngested ?? null,
             carb: s.carbIngested ?? null,
             _balanceMin: s.balanceMin,
@@ -349,7 +349,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
           mapped.push({
             date: currentDay.derivedDate,
             kcalIng: currentDay.kcalIngested,
-            kcalBurned: currentDay.kcalBurned ?? 0,
+            kcalBurned: currentDay.kcalBurned ?? null,
             prot: currentDay.protIngested ?? null,
             carb: currentDay.carbIngested ?? null,
             _balanceMin: currentDay.balanceMin,
@@ -387,7 +387,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
         mapped = foodHistory.map(day => ({
           date: day.date,
           kcalIng: day.foods.reduce((s, f) => s + f.kcal, 0),
-          kcalBurned: wearableData[day.date] || 0,
+          kcalBurned: wearableData[day.date] || null,
           prot: day.foods.reduce((s, f) => s + f.prot, 0),
           carb: day.foods.reduce((s, f) => s + f.carb, 0),
         }));
@@ -579,8 +579,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   todayDate={todayDate}
                   renderDay={(d) => {
                     const noReg = d.kcalIng == null;
-                    const noGasto = d.kcalBurned === 0;
-                    if (noReg) return { value: d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
+                    const noGasto = !d.kcalBurned || d.kcalBurned <= 0;
+                    if (noReg) return { value: d.kcalBurned && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                     if (noGasto) return { value: `${fmtNum(d.kcalIng!)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
                     const bal = d.kcalIng! - d.kcalBurned;
                     const dayGoal = d._goal || goal;
@@ -660,8 +660,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   weekRatioFn={(week) => weekRatio(week, calClassify)}
                   renderDayDetail={(d) => {
                     const noReg = d.kcalIng == null;
-                        const noGasto = d.kcalBurned === 0;
-                        if (noReg) return { value: d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
+                        const noGasto = !d.kcalBurned || d.kcalBurned <= 0;
+                        if (noReg) return { value: d.kcalBurned && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                         if (noGasto) return { value: `${fmtNum(d.kcalIng!)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
                         const bal = d.kcalIng! - d.kcalBurned;
                         const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;

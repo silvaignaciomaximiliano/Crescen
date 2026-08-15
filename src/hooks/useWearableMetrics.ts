@@ -626,6 +626,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
   const connectionState: WearableConnectionState = (() => {
     if (!initialLoadDoneRef.current) return 'loading';
     if (needsReconnect) return 'disconnected';
+    if (source === 'whoop' && whoopStatus === 'error') return 'disconnected';
     if (isOffline) return 'offline';
     if (!lastUpdated) return 'loading';
     const elapsed = Date.now() - lastUpdated.getTime();

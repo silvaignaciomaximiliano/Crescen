@@ -117,7 +117,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgScreen },
-  content: { padding: space.xl, paddingBottom: 160 },
+  content: { padding: space.xl, paddingBottom: 200 },
   tile: { width: 62, height: 62, borderRadius: 18, backgroundColor: 'rgba(245,165,36,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   tileExcl: { position: 'absolute', fontSize: 18, fontWeight: '800', color: colors.warn },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 10, fontFamily: 'Inter' },

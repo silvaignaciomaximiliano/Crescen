@@ -111,12 +111,64 @@ export function useHealthKit() {
   }, []);
 
   /**
-   * Request HealthKit permissions (shows native iOS sheet).
+   * Request/verify health permissions.
+   * iOS: Shows native HealthKit sheet (only first time), then probes data.
+   * Android: Uses getGrantedPermissions() (never shows dialog), then probes data.
    * Returns 'granted_all' | 'granted_some' | 'denied' | 'unavailable'
    */
   const requestPerms = useCallback(async (): Promise<'granted_all' | 'granted_some' | 'denied' | 'unavailable'> => {
+    if (Platform.OS === 'android') {
+      // ─── Android: Health Connect — check via getGrantedPermissions (no dialog) ───
+      try {
+        const HC = require('react-native-health-connect');
+        const granted: { accessType: string; recordType: string }[] = await HC.getGrantedPermissions();
+
+        // Map HC record types to our metric IDs
+        // EQUIVALENCE NOTE: Health Connect provides TotalCaloriesBurned which combines
+        // active + basal energy. When TotalCaloriesBurned is granted and has data,
+        // we mark BOTH 'active' and 'basal' as active because that's what the sync
+        // reads (single combined value). The HealthPartialScreen shows them as two
+        // separate items for clarity, but they come from one HC permission.
+        const hasTotal = granted.some(p => p.recordType === 'TotalCaloriesBurned' && p.accessType === 'read');
+        const hasActive = granted.some(p => p.recordType === 'ActiveCaloriesBurned' && p.accessType === 'read');
+        const hasSleep = granted.some(p => p.recordType === 'SleepSession' && p.accessType === 'read');
+        const hasHR = granted.some(p => p.recordType === 'HeartRate' && p.accessType === 'read');
+
+        // Probe for data (last 7 days) — same criterion as iOS
+        const now = new Date();
+        const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000);
+        const results: HealthPerms = { ...DEFAULT_PERMS };
+
+        const { getTotalCaloriesBurned, getSleepMinutes, getHeartRate: getHCHeartRate } = require('../services/healthConnectService');
+
+        const [totalCal, sleepMin, hrData] = await Promise.all([
+          (hasTotal || hasActive) ? getTotalCaloriesBurned(sevenDaysAgo, now) : Promise.resolve(0),
+          hasSleep ? getSleepMinutes(sevenDaysAgo, now) : Promise.resolve(0),
+          hasHR ? getHCHeartRate(sevenDaysAgo, now) : Promise.resolve([]),
+        ]);
+
+        // TotalCaloriesBurned > 0 means both active and basal are working
+        results.active = totalCal > 0 ? 'active' : (hasTotal || hasActive) ? 'no_data' : 'off';
+        results.basal = results.active; // Same source — TotalCaloriesBurned is the combined value
+        results.sleep = sleepMin > 0 ? 'active' : hasSleep ? 'no_data' : 'off';
+        results.hr = (hrData as any[]).length > 0 ? 'active' : hasHR ? 'no_data' : 'off';
+        results.hrv = 'no_data'; // HC doesn't expose HRV directly
+        results.spo2 = 'no_data'; // HC doesn't expose SpO2 directly
+
+        setPerms(results);
+
+        const activeCount = Object.values(results).filter(v => v === 'active').length;
+        if (activeCount === 0) return 'denied';
+        if (activeCount === 6) return 'granted_all';
+        return 'granted_some';
+      } catch {
+        return 'denied'; // getGrantedPermissions failed — real error, not 'unavailable'
+      }
+    }
+
     if (Platform.OS !== 'ios') return 'unavailable';
 
+    // ─── iOS: HealthKit ───────────────────────────────────────────────────────
     const ok = await requestAuthorization();
     if (!ok) return 'denied';
 

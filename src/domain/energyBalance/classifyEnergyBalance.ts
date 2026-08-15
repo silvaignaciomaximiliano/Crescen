@@ -36,6 +36,7 @@ export interface BalanceResult {
   zone: BalanceZone;
   label: string;           // Human-readable, in Spanish
   displayPercent: number;  // Rounded integer — SAME value used for classification
+  isValid: boolean;        // false when input was NaN/Infinity (no usable data)
 }
 
 /**
@@ -51,7 +52,7 @@ export function classifyEnergyBalance(
   const { deficitMin, deficitMax, maintenanceMax } = ranges;
   // Guard: NaN, Infinity, or non-finite input → below_range (no usable data)
   if (!isFinite(percentOfTarget)) {
-    return { zone: 'below_range', label: ZONE_LABELS.below_range, displayPercent: 0 };
+    return { zone: 'below_range', label: ZONE_LABELS.below_range, displayPercent: 0, isValid: false };
   }
   // Single rounding point — displayPercent is what the user sees AND what we classify
   const p = Math.round(percentOfTarget);
@@ -69,7 +70,7 @@ export function classifyEnergyBalance(
 
   const label = ZONE_LABELS[zone];
 
-  return { zone, label, displayPercent: p };
+  return { zone, label, displayPercent: p, isValid: true };
 }
 
 export const ZONE_LABELS: Record<BalanceZone, string> = {

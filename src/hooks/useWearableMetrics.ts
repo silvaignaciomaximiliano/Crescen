@@ -196,6 +196,21 @@ function useWearableMetricsInternal(): WearableMetricsState {
           fingerprint: ['sync-no-token', 'whoop'],
           extra: { whoopStatus, isRefresh },
         });
+
+        // FALLBACK: Confirm cycleDateKey as today so DayClosureProvider can create
+        // the day row with kcal_burned = null. Without this, Guard1 blocks
+        // indefinitely when the token is dead. The day row will be filled when/if
+        // the user reconnects. If the day closes without data, the caloric
+        // classifier treats it as 'nodata' (guard: kcalBurned <= 0).
+        if (!cycleDateKeyConfirmed) {
+          const fallbackDateKey = todayKey();
+          setCycleDateKey(fallbackDateKey);
+          setCycleDateKeyConfirmed(true);
+          setCycleStart(new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 0, 0, 0).toISOString());
+          setCycleEnd(null);
+          crumb('sync', `cycleDateKey confirmed via no-token fallback: ${fallbackDateKey}`);
+        }
+
         return;
       }
 

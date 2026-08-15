@@ -125,6 +125,7 @@ describe('classifyEnergyBalance — all zones representative', () => {
     const r = classifyEnergyBalance(80, RANGES_70_90_110);
     expect(r.zone).toBe('deficit');
     expect(r.label).toBe('Déficit');
+    expect(r.isValid).toBe(true);
   });
 
   test('maintenance: 100%', () => {
@@ -207,6 +208,7 @@ describe('classifyEnergyBalance — edge numeric values', () => {
     const r = classifyEnergyBalance(NaN, RANGES_70_90_110);
     expect(r.zone).toBe('below_range');
     expect(r.displayPercent).toBe(0);
+    expect(r.isValid).toBe(false);
   });
 
   // Infinity (edge case if kcalBurned approaches 0)
@@ -214,6 +216,7 @@ describe('classifyEnergyBalance — edge numeric values', () => {
     const r = classifyEnergyBalance(Infinity, RANGES_70_90_110);
     expect(r.zone).toBe('below_range');
     expect(r.displayPercent).toBe(0);
+    expect(r.isValid).toBe(false);
   });
 });
 

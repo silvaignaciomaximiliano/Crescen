@@ -14,6 +14,7 @@ import { fmtNum } from '../utils/format';
 import Svg, { Path } from 'react-native-svg';
 import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
+import { classifyMonthPct } from '../domain/nutrition/monthThreshold';
 import { Sentry } from '../lib/sentry';
 import { SyncBanner } from '../ui/SyncBanner';
 
@@ -282,6 +283,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const protRangeMax = parseInt(profile?.protRangeMax || '100');
   const carbRangeMin = parseInt(profile?.carbRangeMin || '90');
   const carbRangeMax = parseInt(profile?.carbRangeMax || '100');
+  const protMonthThreshold = profile?.protMonthThreshold ? parseInt(profile.protMonthThreshold) : null;
+  const carbMonthThreshold = profile?.carbMonthThreshold ? parseInt(profile.carbMonthThreshold) : null;
   const goal = profile?.goal ?? 'deficit';
   const userRanges = parseUserRanges(profile?.balanceMin, profile?.balanceMax);
 
@@ -680,7 +683,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         monthName={monthName}
                         stats={protMonthStats}
                         delta={deltaStr(protMonthStats.pct, protMonthStats.prevPct)}
-                        pctColor={colors.textSecondary}
+                        pctColor={(() => { const r = classifyMonthPct(protMonthStats.pct, protMonthThreshold, protMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
                         showBar={false}
                         expandedWeek={expandedWeekProt}
                         onToggleWeek={(label) => setExpandedWeekProt(expandedWeekProt === label ? null : label)}
@@ -706,7 +709,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         monthName={monthName}
                         stats={carbMonthStats}
                         delta={deltaStr(carbMonthStats.pct, carbMonthStats.prevPct)}
-                        pctColor={colors.textSecondary}
+                        pctColor={(() => { const r = classifyMonthPct(carbMonthStats.pct, carbMonthThreshold, carbMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
                         showBar={false}
                         expandedWeek={expandedWeekCarb}
                         onToggleWeek={(label) => setExpandedWeekCarb(expandedWeekCarb === label ? null : label)}

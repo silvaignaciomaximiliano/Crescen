@@ -182,6 +182,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [protRangeMax, setProtRangeMax] = useState(profile?.protRangeMax ?? '100');
   const [carbRangeMin, setCarbRangeMin] = useState(profile?.carbRangeMin ?? '90');
   const [carbRangeMax, setCarbRangeMax] = useState(profile?.carbRangeMax ?? '100');
+  const [protMonthThreshold, setProtMonthThreshold] = useState(profile?.protMonthThreshold ?? '90');
+  const [carbMonthThreshold, setCarbMonthThreshold] = useState(profile?.carbMonthThreshold ?? '90');
   const _goalPreset = RANGE_PRESETS_BY_GOAL[(profile?.goal as Goal) ?? 'deficit'];
   const [balanceMin, setBalanceMin] = useState(profile?.balanceMin ?? String(_goalPreset.deficitMin));
   const [balanceMax, setBalanceMax] = useState(profile?.balanceMax ?? String(_goalPreset.deficitMax));
@@ -216,7 +218,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     const today = new Date().toISOString().split('T')[0];
     await runClosureSweep();
     await summaryService.updateOpenDayConfig(today, { goal, balanceMin: parseFloat(balanceMin), balanceMax: parseFloat(balanceMax) });
-    saveProfile({ weight, height, age, goal, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, balanceMin, balanceMax, goalsCustomized: true });
+    saveProfile({ weight, height, age, goal, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, protMonthThreshold, carbMonthThreshold, balanceMin, balanceMax, goalsCustomized: true });
     setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
   };
 
@@ -460,6 +462,15 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                         </View>
                       )} />
                     </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter' }} maxFontSizeMultiplier={1.2}>Mes cumplido</Text>
+                      <PillEdit value={protMonthThreshold || '—'} unit="% días" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <TextInput style={[s.pillInput, { width: 44 }]} value={protMonthThreshold} onChangeText={setProtMonthThreshold} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} autoFocus placeholder="90" placeholderTextColor={colors.textFaint} />
+                          <Text style={s.unit}>% días</Text>
+                        </View>
+                      )} />
+                    </View>
                   </View>
 
                   {/* Separator */}
@@ -487,6 +498,17 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                             <Text style={s.unit}>–</Text>
                             <TextInput style={[s.pillInput, { width: 44 }]} value={carbRangeMax} onChangeText={setCarbRangeMax} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} />
                             <Text style={s.unit}>%</Text>
+                          </View>
+                        )} />
+                      </View>
+                    )}
+                    {parseInt(carbGoal) > 0 && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter' }} maxFontSizeMultiplier={1.2}>Mes cumplido</Text>
+                        <PillEdit value={carbMonthThreshold || '—'} unit="% días" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <TextInput style={[s.pillInput, { width: 44 }]} value={carbMonthThreshold} onChangeText={setCarbMonthThreshold} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} autoFocus placeholder="90" placeholderTextColor={colors.textFaint} />
+                            <Text style={s.unit}>% días</Text>
                           </View>
                         )} />
                       </View>

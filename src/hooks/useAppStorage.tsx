@@ -18,6 +18,8 @@ export interface AppProfile {
   protRangeMax?: string;       // Percentage max for protein (e.g. "100")
   carbRangeMin?: string;       // Percentage min for carbs (e.g. "90")
   carbRangeMax?: string;       // Percentage max for carbs (e.g. "100")
+  protMonthThreshold?: string; // Monthly threshold: % of days in goal to consider month "cumplido" (e.g. "90")
+  carbMonthThreshold?: string; // Monthly threshold for carbs (e.g. "90")
   goalsCustomized?: boolean;   // True once user edits prot/carb goals. Explicit flag, never inferred.
   balanceMin?: string;
   balanceMax?: string;
@@ -70,7 +72,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     async function load() {
       const { data, error } = await supabase
         .from('profiles')
-        .select('name, weight, height, age, goal, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, goals_customized, balance_min, balance_max, wearable_model, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed')
+        .select('name, weight, height, age, goal, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, goals_customized, balance_min, balance_max, wearable_model, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed')
         .eq('id', user!.id)
         .single();
 
@@ -104,6 +106,8 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         protRangeMax: data.prot_range_max ? String(data.prot_range_max) : undefined,
         carbRangeMin: data.carb_range_min ? String(data.carb_range_min) : undefined,
         carbRangeMax: data.carb_range_max ? String(data.carb_range_max) : undefined,
+        protMonthThreshold: data.prot_month_threshold != null ? String(data.prot_month_threshold) : undefined,
+        carbMonthThreshold: data.carb_month_threshold != null ? String(data.carb_month_threshold) : undefined,
         goalsCustomized: data.goals_customized || false,
         balanceMin: data.balance_min ? String(data.balance_min) : undefined,
         balanceMax: data.balance_max ? String(data.balance_max) : undefined,
@@ -159,7 +163,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
       try {
         const { data } = await supabase
           .from('profiles')
-          .select('goal, balance_min, balance_max, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, weight, nutri_caloric_ref, nutri_caloric_ref_date')
+          .select('goal, balance_min, balance_max, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, weight, nutri_caloric_ref, nutri_caloric_ref_date')
           .eq('id', user.id)
           .single();
         if (!data) return;
@@ -177,6 +181,8 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
           protRangeMax: data.prot_range_max ? String(data.prot_range_max) : prev.protRangeMax,
           carbRangeMin: data.carb_range_min ? String(data.carb_range_min) : prev.carbRangeMin,
           carbRangeMax: data.carb_range_max ? String(data.carb_range_max) : prev.carbRangeMax,
+          protMonthThreshold: data.prot_month_threshold != null ? String(data.prot_month_threshold) : prev.protMonthThreshold,
+          carbMonthThreshold: data.carb_month_threshold != null ? String(data.carb_month_threshold) : prev.carbMonthThreshold,
           weight: data.weight ? String(data.weight) : prev.weight,
           nutriCaloricRef: data.nutri_caloric_ref || undefined,
           nutriCaloricRefDate: data.nutri_caloric_ref_date || undefined,
@@ -278,6 +284,8 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     if (prof.protRangeMax) payload.prot_range_max = parseInt(prof.protRangeMax);
     if (prof.carbRangeMin) payload.carb_range_min = parseInt(prof.carbRangeMin);
     if (prof.carbRangeMax) payload.carb_range_max = parseInt(prof.carbRangeMax);
+    if (prof.protMonthThreshold !== undefined) payload.prot_month_threshold = prof.protMonthThreshold ? parseInt(prof.protMonthThreshold) : null;
+    if (prof.carbMonthThreshold !== undefined) payload.carb_month_threshold = prof.carbMonthThreshold ? parseInt(prof.carbMonthThreshold) : null;
     if (prof.goalsCustomized) payload.goals_customized = true;
     if (prof.wearableModel !== undefined) payload.wearable_model = prof.wearableModel || null;
     if (prof.balanceMin) payload.balance_min = parseInt(prof.balanceMin);

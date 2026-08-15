@@ -19,7 +19,7 @@ type MetricRow = { id: keyof HealthPerms; label: string; core?: boolean };
 const METRICS: MetricRow[] = [
   { id: 'hr', label: 'Frecuencia cardíaca' },
   { id: 'hrv', label: 'Variabilidad (HRV)' },
-  { id: 'sleep', label: 'Sueño', core: true },
+  { id: 'sleep', label: 'Sueño' },
   { id: 'active', label: 'Calorías activas', core: true },
   { id: 'basal', label: 'Calorías basales', core: true },
   { id: 'spo2', label: 'Oxígeno en sangre' },
@@ -27,8 +27,7 @@ const METRICS: MetricRow[] = [
 
 export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onContinue, onChangeWearable, onSkip }: Props) {
   const coreMetricsMissing = (
-    perms.sleep !== 'active' &&
-    perms.active !== 'active' &&
+    perms.active !== 'active' ||
     perms.basal !== 'active'
   );
 
@@ -46,7 +45,10 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
 
         <Text style={st.title}>Acceso parcial</Text>
         <Text style={st.subtitle}>
-          Encontramos datos en <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{activeCount} de 6</Text> tipos. Crescen funciona, pero algunos cálculos quedan incompletos.
+          {coreMetricsMissing
+            ? 'Faltan datos de calorías activas o basales. Sin ambas, el gasto total queda incompleto y el balance no es confiable.'
+            : `Calorías activas y basales detectadas. Las demás métricas enriquecen la experiencia pero no son necesarias para el balance.`
+          }
         </Text>
 
         {/* Metric list */}
@@ -93,7 +95,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
               <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinejoin="round" />
             </Svg>
             <Text style={[st.noteText, { color: colors.textSecondary }]}>
-              Crescen necesita al menos <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Sueño, Calorías activas y Calorías basales</Text> para calcular tu balance diario. Sin estas métricas, el balance energético no estará disponible pero podrás usar el registro nutricional.
+              Crescen necesita <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Calorías activas y Calorías basales</Text> para calcular tu gasto energético total. Sin ambas, el balance calórico no es confiable.
             </Text>
           </View>
         )}

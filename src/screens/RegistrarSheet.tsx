@@ -22,7 +22,7 @@ import { ProductFoundCard } from './ProductFoundCard';
 import { fetchProductByBarcode, hasCompleteMacros, getProductDisplayName, getProductBrand, extractMacros } from '../lib/openFoodFacts';
 import { normalizeProductName, normalizeManualName } from '../utils/normalizeProductName';
 import { getQualityMessage } from '../utils/qualitySignals';
-import { Sentry } from '../lib/sentry';
+import { Sentry, captureError, addBreadcrumb } from '../lib/sentry';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Props {
@@ -203,77 +203,104 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const handleGtinResolved = useCallback(async (gtin: string) => {
     setBarcodeStep('loading');
 
-    // 1. Check local cache first (user_foods with GTIN)
-    const cached = findByGtin(gtin);
-    if (cached) {
-      const qMsg = getQualityMessage(undefined, undefined, cached.kcal100, cached.prot100, cached.carb100, cached.fat100);
+    try {
+      // 1. Check local cache first (user_foods with GTIN)
+      const cached = findByGtin(gtin);
+      if (cached) {
+        const qMsg = getQualityMessage(undefined, undefined, cached.kcal100, cached.prot100, cached.carb100, cached.fat100);
+        setBarcodeProduct({
+          name: cached.subtipo, brand: cached.marca, kcal100: cached.kcal100,
+          prot100: cached.prot100, carb100: cached.carb100, fat100: cached.fat100,
+          nutritionBase: cached.nutrition_base, porcionG: cached.porcion_default_g,
+          qualityMessage: qMsg, gtin, source: 'cache',
+        });
+        setBarcodeStep('product_found');
+        trackEvent('barcode_cache_hit', 'registrar', { gtin });
+        return;
+      }
+
+      // 2. Check connectivity (instrumented — NetInfo.fetch can reject on iOS)
+      let netState: { isConnected: boolean | null; isInternetReachable: boolean | null };
+      try {
+        netState = await NetInfo.fetch();
+      } catch (netErr) {
+        addBreadcrumb({ category: 'barcode', message: `NetInfo.fetch() threw: ${netErr instanceof Error ? netErr.message : netErr}`, level: 'warning' });
+        // Assume online and let fetchProductByBarcode handle the real network check
+        netState = { isConnected: true, isInternetReachable: true };
+      }
+
+      if (!(netState.isConnected && netState.isInternetReachable !== false)) {
+        setBarcodeLabelGtin(gtin);
+        setBarcodeOfflineMsg('Sin conexión — ingresa los datos de la etiqueta manualmente');
+        setLabelSheetVisible(true);
+        setBarcodeStep('idle');
+        trackEvent('barcode_offline', 'registrar', { gtin });
+        return;
+      }
+
+      // 3. Query Open Food Facts (has internal 10s timeout + try/catch → returns null on failure)
+      const product = await fetchProductByBarcode(gtin);
+
+      if (!product) {
+        setBarcodeLabelGtin(gtin);
+        setBarcodeOfflineMsg('No encontramos este producto. Ingresa los datos de la etiqueta.');
+        setLabelSheetVisible(true);
+        setBarcodeStep('idle');
+        trackEvent('barcode_not_found', 'registrar', { gtin });
+        return;
+      }
+
+      const macros = extractMacros(product);
+      if (!macros) {
+        const displayName = getProductDisplayName(product);
+        const brand = getProductBrand(product);
+        setBarcodeLabelGtin(gtin);
+        setBarcodeLabelBrand(brand || undefined);
+        setBarcodeLabelNutrBase(product.nutrition_data_per?.includes('ml') ? '100ml' : '100g');
+        setLabelPrefill({ tipo: 'Preparación', subtipo: displayName, preparacion: 'Estándar', marca: brand });
+        setBarcodeOfflineMsg('Encontramos el producto pero sin información nutricional completa.');
+        setLabelSheetVisible(true);
+        setBarcodeStep('idle');
+        trackEvent('barcode_incomplete', 'registrar', { gtin, name: displayName });
+        return;
+      }
+
+      // Case A: product found with complete macros
+      let displayName: string;
+      let qMsg: string;
+      try {
+        displayName = normalizeProductName(getProductDisplayName(product), getProductBrand(product));
+        qMsg = getQualityMessage(
+          product.completeness, product.data_quality_errors_tags,
+          macros.kcal100, macros.prot100, macros.carb100, macros.fat100
+        );
+      } catch (normErr) {
+        addBreadcrumb({ category: 'barcode', message: `normalizeProductName/getQualityMessage threw: ${normErr instanceof Error ? normErr.message : normErr}`, level: 'warning' });
+        displayName = getProductDisplayName(product) || 'Producto';
+        qMsg = 'Revisa los valores antes de registrar';
+      }
+
+      const brand = getProductBrand(product);
       setBarcodeProduct({
-        name: cached.subtipo, brand: cached.marca, kcal100: cached.kcal100,
-        prot100: cached.prot100, carb100: cached.carb100, fat100: cached.fat100,
-        nutritionBase: cached.nutrition_base, porcionG: cached.porcion_default_g,
-        qualityMessage: qMsg, gtin, source: 'cache',
+        name: displayName, brand, kcal100: macros.kcal100, prot100: macros.prot100,
+        carb100: macros.carb100, fat100: macros.fat100, nutritionBase: macros.nutritionBase,
+        porcionG: macros.servingG || 100, qualityMessage: qMsg, gtin, source: 'off',
       });
       setBarcodeStep('product_found');
-      trackEvent('barcode_cache_hit', 'registrar', { gtin });
-      return;
-    }
+      trackEvent('barcode_found', 'registrar', { gtin, name: displayName });
 
-    // 2. Check connectivity
-    const netState = await NetInfo.fetch();
-    if (!(netState.isConnected && netState.isInternetReachable !== false)) {
-      // Offline → LabelEntrySheet with GTIN + message
+    } catch (e) {
+      // Global safety net — barcodeStep must NEVER stay stuck in 'loading'
+      captureError(e instanceof Error ? e : new Error(String(e)), {
+        level: 'error',
+        tags: { source: 'barcode', flow: 'gtin_resolve' },
+        extra: { gtin, step: 'handleGtinResolved' },
+      });
       setBarcodeLabelGtin(gtin);
-      setBarcodeOfflineMsg('Sin conexión — ingresa los datos de la etiqueta manualmente');
+      setBarcodeOfflineMsg('Ocurrió un error al buscar. Ingresa los datos manualmente.');
       setLabelSheetVisible(true);
       setBarcodeStep('idle');
-      trackEvent('barcode_offline', 'registrar', { gtin });
-      return;
     }
-
-    // 3. Query Open Food Facts
-    const product = await fetchProductByBarcode(gtin);
-
-    if (!product) {
-      // Case C/D: not found or error → LabelEntrySheet with GTIN
-      setBarcodeLabelGtin(gtin);
-      setBarcodeOfflineMsg('No encontramos este producto. Ingresa los datos de la etiqueta.');
-      setLabelSheetVisible(true);
-      setBarcodeStep('idle');
-      trackEvent('barcode_not_found', 'registrar', { gtin });
-      return;
-    }
-
-    const macros = extractMacros(product);
-    if (!macros) {
-      // Case B: product found but incomplete macros → LabelEntrySheet with prefill
-      const displayName = getProductDisplayName(product);
-      const brand = getProductBrand(product);
-      setBarcodeLabelGtin(gtin);
-      setBarcodeLabelBrand(brand || undefined);
-      setBarcodeLabelNutrBase(product.nutrition_data_per?.includes('ml') ? '100ml' : '100g');
-      setLabelPrefill({ tipo: 'Preparación', subtipo: displayName, preparacion: 'Estándar', marca: brand });
-      setBarcodeOfflineMsg('Encontramos el producto pero sin información nutricional completa.');
-      setLabelSheetVisible(true);
-      setBarcodeStep('idle');
-      trackEvent('barcode_incomplete', 'registrar', { gtin, name: displayName });
-      return;
-    }
-
-    // Case A: product found with complete macros
-    const displayName = normalizeProductName(getProductDisplayName(product), getProductBrand(product));
-    const brand = getProductBrand(product);
-    const qMsg = getQualityMessage(
-      product.completeness, product.data_quality_errors_tags,
-      macros.kcal100, macros.prot100, macros.carb100, macros.fat100
-    );
-
-    setBarcodeProduct({
-      name: displayName, brand, kcal100: macros.kcal100, prot100: macros.prot100,
-      carb100: macros.carb100, fat100: macros.fat100, nutritionBase: macros.nutritionBase,
-      porcionG: macros.servingG || 100, qualityMessage: qMsg, gtin, source: 'off',
-    });
-    setBarcodeStep('product_found');
-    trackEvent('barcode_found', 'registrar', { gtin, name: displayName });
   }, [findByGtin]);
 
   // ─── Hoisted declarations (needed by handleBarcodeRegister and addItem) ────

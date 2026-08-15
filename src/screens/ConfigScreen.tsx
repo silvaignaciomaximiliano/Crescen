@@ -414,15 +414,15 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     saveProfile({ weight, height, age, goal: g, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, balanceMin: defs[0], balanceMax: defs[1] });
                   }}
                 />
-                <Card style={{ padding: 0, paddingHorizontal: 16, paddingVertical: 12 }}>
+                <Card style={{ padding: 0, paddingHorizontal: 16, paddingVertical: 12, marginTop: 14 }}>
                   {/* Calorías */}
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Text style={s.rowLabel} maxFontSizeMultiplier={1.2}>Calorías</Text>
                     <PillEdit value={`${balanceMin}–${balanceMax}`} unit="%" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <TextInput style={[s.pillInput, { width: 36 }]} value={balanceMin} onChangeText={setBalanceMin} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} autoFocus />
+                        <TextInput style={[s.pillInput, { width: 36 }]} value={balanceMin} onChangeText={setBalanceMin} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} autoFocus />
                         <Text style={s.unit}>–</Text>
-                        <TextInput style={[s.pillInput, { width: 36 }]} value={balanceMax} onChangeText={setBalanceMax} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} />
+                        <TextInput style={[s.pillInput, { width: 36 }]} value={balanceMax} onChangeText={setBalanceMax} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} />
                         <Text style={s.unit}>%</Text>
                       </View>
                     )} />
@@ -442,7 +442,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                       </View>
                       <PillEdit value={protGoal} unit="g" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                          <TextInput style={[s.pillInput, { width: 50 }]} value={protGoal} onChangeText={setProtGoal} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" autoFocus />
+                          <TextInput style={[s.pillInput, { width: 50 }]} value={protGoal} onChangeText={setProtGoal} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" autoFocus />
                           <Text style={s.unit}>g</Text>
                         </View>
                       )} />
@@ -453,9 +453,9 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                       </Text>
                       <PillEdit value={`${protRangeMin}–${protRangeMax}`} unit="%" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                          <TextInput style={[s.pillInput, { width: 44 }]} value={protRangeMin} onChangeText={setProtRangeMin} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} autoFocus />
+                          <TextInput style={[s.pillInput, { width: 44 }]} value={protRangeMin} onChangeText={setProtRangeMin} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} autoFocus />
                           <Text style={s.unit}>–</Text>
-                          <TextInput style={[s.pillInput, { width: 44 }]} value={protRangeMax} onChangeText={setProtRangeMax} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} />
+                          <TextInput style={[s.pillInput, { width: 44 }]} value={protRangeMax} onChangeText={setProtRangeMax} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} />
                           <Text style={s.unit}>%</Text>
                         </View>
                       )} />
@@ -471,7 +471,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                       <Text style={s.rowLabel} maxFontSizeMultiplier={1.2} numberOfLines={1}>Carbohidratos</Text>
                       <PillEdit value={carbGoal || '—'} unit="g" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                          <TextInput style={[s.pillInput, { width: 50 }]} value={carbGoal} onChangeText={setCarbGoal} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" autoFocus placeholder="—" placeholderTextColor={colors.textFaint} />
+                          <TextInput style={[s.pillInput, { width: 50 }]} value={carbGoal} onChangeText={setCarbGoal} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" autoFocus placeholder="—" placeholderTextColor={colors.textFaint} />
                           <Text style={s.unit}>g</Text>
                         </View>
                       )} />
@@ -483,9 +483,9 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                         </Text>
                         <PillEdit value={`${carbRangeMin}–${carbRangeMax}`} unit="%" onSave={autoSave} renderEdit={(done, onBlur, onFocus) => (
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <TextInput style={[s.pillInput, { width: 44 }]} value={carbRangeMin} onChangeText={setCarbRangeMin} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} autoFocus />
+                            <TextInput style={[s.pillInput, { width: 44 }]} value={carbRangeMin} onChangeText={setCarbRangeMin} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} autoFocus />
                             <Text style={s.unit}>–</Text>
-                            <TextInput style={[s.pillInput, { width: 44 }]} value={carbRangeMax} onChangeText={setCarbRangeMax} onBlur={onBlur} onFocus={onFocus} keyboardType="numeric" maxLength={3} />
+                            <TextInput style={[s.pillInput, { width: 44 }]} value={carbRangeMax} onChangeText={setCarbRangeMax} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} />
                             <Text style={s.unit}>%</Text>
                           </View>
                         )} />

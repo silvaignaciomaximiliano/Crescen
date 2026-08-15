@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, TextInput, ScrollView, Pressable, StyleSheet,
-  Modal, ActivityIndicator, Platform, Keyboard,
+  Modal, ActivityIndicator, Platform, Keyboard, Animated, PanResponder,
 } from 'react-native';
 import Svg, { Circle, Line, G, Path, Polygon } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
@@ -396,6 +396,41 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     return () => { showSub.remove(); hideSub.remove(); };
   }, []);
 
+  // ─── Swipe-to-dismiss on handle ─────────────────────────────────────────────
+  const sheetTranslateY = useRef(new Animated.Value(0)).current;
+  const DISMISS_THRESHOLD = 80;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 5, // Only capture downward movement
+      onPanResponderMove: (_, g) => {
+        if (g.dy > 0) sheetTranslateY.setValue(g.dy); // Only allow downward
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > DISMISS_THRESHOLD) {
+          // Dismiss: animate out then close
+          Animated.timing(sheetTranslateY, {
+            toValue: 600,
+            duration: 200,
+            useNativeDriver: true,
+          }).start(() => {
+            sheetTranslateY.setValue(0);
+            handleClose();
+          });
+        } else {
+          // Snap back
+          Animated.spring(sheetTranslateY, {
+            toValue: 0,
+            useNativeDriver: true,
+            tension: 80,
+            friction: 10,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
   // Undo (removed — closing sheet is sufficient feedback)
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -607,8 +642,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       <Modal visible={visible && !labelSheetVisible && !manualEntryOpen} animationType="slide" transparent>
         <View style={st.overlay}>
           <Pressable style={st.scrim} onPress={handleClose} />
-          <View style={st.sheet}>
-            <View style={st.handle} />
+          <Animated.View style={[st.sheet, { transform: [{ translateY: sheetTranslateY }] }]}>
+            <View style={st.handleZone} {...panResponder.panHandlers}>
+              <View style={st.handle} />
+            </View>
             {/* Header: ← Buscar | Bandeja | Vaciar */}
             <View style={st.trayHeader}>
               <Pressable style={st.trayBackBtn} onPress={() => setShowTrayView(false)}>
@@ -699,7 +736,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 <Text style={st.primaryBtnText}>Registrar todo · {fmtNum(trayKcal)} kcal · {fmtNum(trayProt)}g</Text>
               </Pressable>
             </View>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     );
@@ -713,8 +750,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     <Modal visible={visible && !labelSheetVisible && !manualEntryOpen} animationType="slide" transparent>
       <View style={st.overlay}>
         <Pressable style={st.scrim} onPress={handleClose} />
-        <View style={st.sheet}>
-          <View style={st.handle} />
+        <Animated.View style={[st.sheet, { transform: [{ translateY: sheetTranslateY }] }]}>
+          <View style={st.handleZone} {...panResponder.panHandlers}>
+            <View style={st.handle} />
+          </View>
           {/* Header: title + close (NO cart icon) */}
           <View style={st.header}>
             <Text style={st.title}>Registrar</Text>
@@ -935,6 +974,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   <Text style={st.sectionLabel}>ALIMENTOS</Text>
                   {dbResults.map((item, idx) => (
                     <Pressable key={`db-${idx}`} style={st.row} onPress={() => {
+                      Keyboard.dismiss();
                       const preps = getPreparaciones(item.tipo, item.subtipo);
                       setSelectedTipoSubtipo({ tipo: item.tipo, subtipo: item.subtipo });
                       setPreparaciones(preps);
@@ -963,6 +1003,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     return (
                       <Pressable key={uf.id} style={st.row} onPress={() => {
                         // Open paso 2c (quantity selector) with this user food's data
+                        Keyboard.dismiss();
                         const displayName = uf.marca ? `${uf.subtipo} (${uf.marca})` : uf.subtipo;
                         setSelectedTipoSubtipo({ tipo: uf.tipo || 'Preparación', subtipo: displayName });
                         setPreparaciones([]);
@@ -1009,7 +1050,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               {preparaciones.map((prep, idx) => {
                 const m = calcMacros(prep, prep.porcion_default_g);
                 return (
-                  <Pressable key={prep.id} style={[st.row, { borderBottomWidth: idx < preparaciones.length - 1 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.06)' }]} onPress={() => { setSelectedPrep(prep); setRegAmount(String(prep.porcion_default_g)); }}>
+                  <Pressable key={prep.id} style={[st.row, { borderBottomWidth: idx < preparaciones.length - 1 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.06)' }]} onPress={() => { Keyboard.dismiss(); setSelectedPrep(prep); setRegAmount(String(prep.porcion_default_g)); }}>
                     <View style={st.rowContent}>
                       <Text style={st.rowName}>{prep.preparacion}</Text>
                       <Text style={st.rowMeta}>{prep.porcion_default_g}g · {fmtNum(m.kcal)} kcal · {fmtNum(m.prot)}g prot</Text>
@@ -1092,6 +1133,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               {/* CTA Agregar */}
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
                 <Pressable style={[st.primaryBtn, { flex: 1 }]} onPress={() => {
+                  Keyboard.dismiss();
                   const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
                   const m = calcMacros(selectedPrep, g);
                   const name = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}g`;
@@ -1308,7 +1350,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               <Text style={st.toastText}>{toast}</Text>
             </Pressable>
           )}
-        </View>
+        </Animated.View>
         {/* Barcode scanner — absolute fullscreen layer OVER the sheet (not a nested Modal) */}
         {barcodeStep === 'scanning' && (
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, backgroundColor: '#000' }}>
@@ -1437,7 +1479,8 @@ const st = StyleSheet.create({
   overlay: { flex: 1 },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, top: 80, backgroundColor: '#14181F', borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.10)', paddingHorizontal: 18, paddingTop: 10, flexDirection: 'column' },
-  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', alignSelf: 'center', marginBottom: 14 },
+  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', alignSelf: 'center' },
+  handleZone: { width: '100%', height: 44, alignItems: 'center', justifyContent: 'center' },
 
   // Header
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },

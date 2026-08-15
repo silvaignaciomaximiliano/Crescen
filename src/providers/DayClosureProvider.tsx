@@ -407,55 +407,86 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     if (existingOpen && existingOpen.length > 0) {
       // Anomaly: a previous day is still open. Check if it's safe to close.
       const stale = existingOpen[0];
+      const today = todayKey();
 
-      // For Whoop: respect consolidation window — don't force-close if still consolidating
-      let canForceClose = true;
-      if (source === 'whoop') {
-        const { data: wMetric } = await supabase
-          .from('wearable_daily_metrics')
-          .select('cycle_ended_at, frozen_at')
-          .eq('user_id', user.id)
-          .eq('provider', 'whoop')
-          .eq('metric_date', stale.derived_date)
-          .maybeSingle();
+      // ─── PART 2: Guard — never force-close the local current day ───────────
+      if (stale.derived_date >= today) {
+        addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: NOT force-closing ${stale.derived_date} — is today or future (today=${today}, cycleDateKey=${cycleDateKey})`, level: 'info' });
+      } else {
+        // ─── PART 1: Inverted default — canForceClose = false unless confirmed safe ─
+        let canForceClose = false;
+        let blockReason = 'default_blocked';
 
-        if (wMetric?.cycle_ended_at && !wMetric?.frozen_at) {
-          const elapsed = Date.now() - new Date(wMetric.cycle_ended_at).getTime();
-          if (elapsed < WHOOP_CONSOLIDATION_GRACE_MS) {
-            // Still in consolidation window — don't force-close yet
-            canForceClose = false;
-            addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: NOT force-closing ${stale.derived_date} — still in consolidation window (${Math.round(elapsed / 60000)}min of ${Math.round(WHOOP_CONSOLIDATION_GRACE_MS / 60000)}min)`, level: 'info' });
+        if (source === 'whoop') {
+          const { data: wMetric } = await supabase
+            .from('wearable_daily_metrics')
+            .select('cycle_ended_at, frozen_at, created_at')
+            .eq('user_id', user.id)
+            .eq('provider', 'whoop')
+            .eq('metric_date', stale.derived_date)
+            .maybeSingle();
+
+          if (!wMetric) {
+            // No wearable metric row for this date → cannot confirm cycle state → block
+            blockReason = 'no_wearable_metric_row';
+          } else if (!wMetric.cycle_ended_at) {
+            // Cycle still running (not ended) → block
+            blockReason = 'cycle_still_running';
+          } else {
+            // Cycle ended — check elapsed time since cycle_ended_at (NOT frozen_at)
+            const elapsed = Date.now() - new Date(wMetric.cycle_ended_at).getTime();
+            if (elapsed > WHOOP_CONSOLIDATION_GRACE_MS) {
+              // Cycle ended AND 8h+ have passed → safe to close
+              canForceClose = true;
+            } else {
+              blockReason = `consolidation_window (${Math.round(elapsed / 60000)}min of ${Math.round(WHOOP_CONSOLIDATION_GRACE_MS / 60000)}min)`;
+            }
           }
+
+          // Fallback absolute: if the row is older than 36h, force-close regardless
+          // (prevents rows stuck open forever if wearable data never arrives)
+          if (!canForceClose) {
+            const rowAge = Date.now() - new Date(stale.derived_date + 'T00:00:00').getTime();
+            if (rowAge > 36 * 60 * 60 * 1000) {
+              canForceClose = true;
+              blockReason = 'overridden_by_36h_fallback';
+            }
+          }
+        } else {
+          // Non-Whoop providers: use the existing eligibility check
+          canForceClose = true; // Apple/HC/manual don't have the same consolidation issue
         }
-      }
 
-      if (canForceClose) {
-        if (__DEV__) console.warn(`[day-closure] Force-closing stale open row: ${stale.derived_date} (today=${cycleDateKey})`);
-        captureError(`ensureCurrentDayRow: force-closing stale open day ${stale.derived_date} to unblock ${cycleDateKey}`, {
-          level: 'warning',
-          tags: { source: 'day_closure', action: 'force_close_stale' },
-          extra: { stale_date: stale.derived_date, today: cycleDateKey, kcal_burned: stale.kcal_burned },
-        });
+        if (canForceClose) {
+          if (__DEV__) console.warn(`[day-closure] Force-closing stale open row: ${stale.derived_date} (today=${today}, cycleDateKey=${cycleDateKey})`);
+          captureError(`ensureCurrentDayRow: force-closing stale open day ${stale.derived_date} to unblock ${cycleDateKey}`, {
+            level: 'warning',
+            tags: { source: 'day_closure', action: 'force_close_stale' },
+            extra: { stale_date: stale.derived_date, today, cycleDateKey, kcal_burned: stale.kcal_burned },
+          });
 
-        // Read the latest value from wearable_daily_metrics (may have been updated during consolidation)
-        const { data: freshMetric } = await supabase
-          .from('wearable_daily_metrics')
-          .select('calories_burned')
-          .eq('user_id', user.id)
-          .eq('metric_date', stale.derived_date)
-          .maybeSingle();
-        const finalBurned = freshMetric?.calories_burned != null ? Math.round(Number(freshMetric.calories_burned)) : (stale.kcal_burned != null ? Math.round(stale.kcal_burned) : null);
+          // Read the latest value from wearable_daily_metrics (may have been updated during consolidation)
+          const { data: freshMetric } = await supabase
+            .from('wearable_daily_metrics')
+            .select('calories_burned')
+            .eq('user_id', user.id)
+            .eq('metric_date', stale.derived_date)
+            .maybeSingle();
+          const finalBurned = freshMetric?.calories_burned != null ? Math.round(Number(freshMetric.calories_burned)) : (stale.kcal_burned != null ? Math.round(stale.kcal_burned) : null);
 
-        // Re-aggregate food totals from food_logs (same as sweep normal)
-        const foodTotals = await fetchFinalFoodTotals(user.id, stale.derived_date);
+          // Re-aggregate food totals from food_logs (same as sweep normal)
+          const foodTotals = await fetchFinalFoodTotals(user.id, stale.derived_date);
 
-        await summaryService.closeDay(stale.derived_date, {
-          kcalBurned: finalBurned,
-          kcalIngested: foodTotals.kcal,
-          protIngested: foodTotals.prot,
-          carbIngested: foodTotals.carb,
-          windowEnd: stale.window_end ? new Date(stale.window_end) : new Date(),
-        });
+          await summaryService.closeDay(stale.derived_date, {
+            kcalBurned: finalBurned,
+            kcalIngested: foodTotals.kcal,
+            protIngested: foodTotals.prot,
+            carbIngested: foodTotals.carb,
+            windowEnd: stale.window_end ? new Date(stale.window_end) : new Date(),
+          });
+        } else {
+          addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: BLOCKED force-close of ${stale.derived_date}. reason=${blockReason}, today=${today}, cycleDateKey=${cycleDateKey}`, level: 'warning' });
+        }
       }
     }
 

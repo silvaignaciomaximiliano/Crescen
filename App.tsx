@@ -1342,10 +1342,6 @@ function AppInner() {
             )}
           </View>
 
-          <BottomNav active={activeTab as any} onChange={(t) => {
-            setActiveTab(t as Tab);
-          }} showNutri={profile?.isNutri} nutriOnly={profile?.isNutri && !profile?.wearableModel} />
-
           {searchOpen && (
             <RegistrarSheet
               visible={searchOpen}
@@ -1356,6 +1352,10 @@ function AppInner() {
             />
           )}
         </SafeAreaView>
+
+        <BottomNav active={activeTab as any} onChange={(t) => {
+          setActiveTab(t as Tab);
+        }} showNutri={profile?.isNutri} nutriOnly={profile?.isNutri && !profile?.wearableModel} />
       </View>
     </View>
   );

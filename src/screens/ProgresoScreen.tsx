@@ -42,6 +42,12 @@ interface DayMetric {
   _balanceMax?: number;
   _goal?: string;
   _isClosed?: boolean;
+  _protGoal?: number | null;
+  _carbGoal?: number | null;
+  _protRangeMin?: number | null;
+  _protRangeMax?: number | null;
+  _carbRangeMin?: number | null;
+  _carbRangeMax?: number | null;
 }
 
 interface WeekSlice {
@@ -125,16 +131,24 @@ function dayCalInGoal(d: DayMetric, profileGoal: string, profileRanges: ReturnTy
   return result.zone === 'maintenance';
 }
 
-function dayProtInGoal(d: DayMetric, protGoal: number, rangeMin: number, rangeMax: number): boolean {
-  if (d.prot == null || protGoal <= 0) return false;
-  const pct = Math.round(d.prot / protGoal * 100);
-  return classifyProtein(pct, rangeMin, rangeMax).inCompliance;
+function dayProtInGoal(d: DayMetric, profileProtGoal: number, profileRangeMin: number, profileRangeMax: number): boolean {
+  if (d.prot == null) return false;
+  const dayProtGoal = d._protGoal ?? profileProtGoal;
+  if (dayProtGoal <= 0) return false;
+  const dayRangeMin = d._protRangeMin ?? profileRangeMin;
+  const dayRangeMax = d._protRangeMax ?? profileRangeMax;
+  const pct = Math.round(d.prot / dayProtGoal * 100);
+  return classifyProtein(pct, dayRangeMin, dayRangeMax).inCompliance;
 }
 
-function dayCarbInGoal(d: DayMetric, carbGoal: number, rangeMin: number, rangeMax: number): boolean {
-  if (d.carb == null || carbGoal <= 0) return false;
-  const pct = Math.round(d.carb / carbGoal * 100);
-  return classifyCarbs(pct, rangeMin, rangeMax).inCompliance;
+function dayCarbInGoal(d: DayMetric, profileCarbGoal: number, profileRangeMin: number, profileRangeMax: number): boolean {
+  if (d.carb == null) return false;
+  const dayCarbGoal = d._carbGoal ?? profileCarbGoal;
+  if (dayCarbGoal <= 0) return false;
+  const dayRangeMin = d._carbRangeMin ?? profileRangeMin;
+  const dayRangeMax = d._carbRangeMax ?? profileRangeMax;
+  const pct = Math.round(d.carb / dayCarbGoal * 100);
+  return classifyCarbs(pct, dayRangeMin, dayRangeMax).inCompliance;
 }
 
 /** Compute day status: 'goal' | 'out' | 'nodata' */
@@ -146,16 +160,18 @@ function classifyDayCal(d: DayMetric, profileGoal: string, profileRanges: Return
   return dayCalInGoal(d, profileGoal, profileRanges) ? 'goal' : 'out';
 }
 
-function classifyDayProt(d: DayMetric, protGoal: number, rangeMin: number, rangeMax: number): DayStatus {
+function classifyDayProt(d: DayMetric, profileProtGoal: number, profileRangeMin: number, profileRangeMax: number): DayStatus {
   if (d.prot == null) return 'nodata';
-  if (protGoal <= 0) return 'nodata';
-  return dayProtInGoal(d, protGoal, rangeMin, rangeMax) ? 'goal' : 'out';
+  const dayProtGoal = d._protGoal ?? profileProtGoal;
+  if (dayProtGoal <= 0) return 'nodata';
+  return dayProtInGoal(d, profileProtGoal, profileRangeMin, profileRangeMax) ? 'goal' : 'out';
 }
 
-function classifyDayCarb(d: DayMetric, carbGoal: number, rangeMin: number, rangeMax: number): DayStatus {
+function classifyDayCarb(d: DayMetric, profileCarbGoal: number, profileRangeMin: number, profileRangeMax: number): DayStatus {
   if (d.carb == null) return 'nodata';
-  if (carbGoal <= 0) return 'nodata';
-  return dayCarbInGoal(d, carbGoal, rangeMin, rangeMax) ? 'goal' : 'out';
+  const dayCarbGoal = d._carbGoal ?? profileCarbGoal;
+  if (dayCarbGoal <= 0) return 'nodata';
+  return dayCarbInGoal(d, profileCarbGoal, profileRangeMin, profileRangeMax) ? 'goal' : 'out';
 }
 
 // ─── Month grouping: split days into calendar weeks clipped to the month ──────
@@ -289,6 +305,12 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
               _balanceMax: currentDay.balanceMax,
               _goal: currentDay.goal,
               _isClosed: false,
+              _protGoal: currentDay.protGoal,
+              _carbGoal: currentDay.carbGoal,
+              _protRangeMin: currentDay.protRangeMin,
+              _protRangeMax: currentDay.protRangeMax,
+              _carbRangeMin: currentDay.carbRangeMin,
+              _carbRangeMax: currentDay.carbRangeMax,
             };
           }
           return {
@@ -301,6 +323,12 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             _balanceMax: s.balanceMax,
             _goal: s.goal,
             _isClosed: s.isClosed,
+            _protGoal: s.protGoal,
+            _carbGoal: s.carbGoal,
+            _protRangeMin: s.protRangeMin,
+            _protRangeMax: s.protRangeMax,
+            _carbRangeMin: s.carbRangeMin,
+            _carbRangeMax: s.carbRangeMax,
           };
         });
 
@@ -315,6 +343,12 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             _balanceMax: currentDay.balanceMax,
             _goal: currentDay.goal,
             _isClosed: false,
+            _protGoal: currentDay.protGoal,
+            _carbGoal: currentDay.carbGoal,
+            _protRangeMin: currentDay.protRangeMin,
+            _protRangeMax: currentDay.protRangeMax,
+            _carbRangeMin: currentDay.carbRangeMin,
+            _carbRangeMax: currentDay.carbRangeMax,
           });
         }
 

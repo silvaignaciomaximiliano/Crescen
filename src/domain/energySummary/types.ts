@@ -27,6 +27,10 @@ export interface DailyEnergySummary extends ActiveDay {
   carbIngested: number | null;
   protGoal: number | null;
   carbGoal: number | null;
+  protRangeMin: number | null;
+  protRangeMax: number | null;
+  carbRangeMin: number | null;
+  carbRangeMax: number | null;
   goal: 'deficit' | 'manten' | 'super';
   balanceMin: number;
   balanceMax: number;
@@ -51,6 +55,10 @@ export interface DailyEnergySummaryRow {
   carb_ingested: number | null;
   prot_goal: number | null;
   carb_goal: number | null;
+  prot_range_min: number | null;
+  prot_range_max: number | null;
+  carb_range_min: number | null;
+  carb_range_max: number | null;
   goal: string;
   balance_min: number;
   balance_max: number;
@@ -78,6 +86,10 @@ export function rowToSummary(row: DailyEnergySummaryRow): DailyEnergySummary {
     carbIngested: row.carb_ingested,
     protGoal: row.prot_goal,
     carbGoal: row.carb_goal,
+    protRangeMin: row.prot_range_min,
+    protRangeMax: row.prot_range_max,
+    carbRangeMin: row.carb_range_min,
+    carbRangeMax: row.carb_range_max,
     goal: row.goal as DailyEnergySummary['goal'],
     balanceMin: row.balance_min,
     balanceMax: row.balance_max,

@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Platform } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, ScrollView, Pressable, StyleSheet, Platform, AppState, ActivityIndicator } from 'react-native';
 import Svg, { Path, Polygon } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -12,6 +12,8 @@ interface Props {
   onContinue: () => void;
   onChangeWearable: () => void;
   onSkip?: () => void;
+  /** Re-run permission/data check without showing native dialog. Updates perms/activeCount via hook. */
+  onRevalidate?: () => Promise<'granted_all' | 'granted_some' | 'denied' | 'unavailable'>;
 }
 
 type MetricRow = { id: keyof HealthPerms; label: string; core?: boolean };
@@ -25,11 +27,57 @@ const METRICS: MetricRow[] = [
   { id: 'spo2', label: 'Oxígeno en sangre' },
 ];
 
-export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onContinue, onChangeWearable, onSkip }: Props) {
+export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onContinue, onChangeWearable, onSkip, onRevalidate }: Props) {
   const coreMetricsMissing = (
     perms.active !== 'active' ||
     perms.basal !== 'active'
   );
+
+  // ─── Revalidation state ─────────────────────────────────────────────────────
+  const [revalidating, setRevalidating] = useState(false);
+  const [revalidateMsg, setRevalidateMsg] = useState<string | null>(null);
+  const wentToSettingsRef = useRef(false);
+
+  // Revalidate function — used by both foreground listener and manual button
+  const doRevalidate = async () => {
+    if (!onRevalidate || revalidating) return;
+    setRevalidating(true);
+    setRevalidateMsg(null);
+    try {
+      const result = await onRevalidate();
+      if (result === 'granted_all') {
+        setRevalidateMsg('✓ Todos los permisos activos');
+      } else if (result === 'granted_some') {
+        // perms prop will update via parent hook — check if core improved
+        setRevalidateMsg(null); // UI will re-render with new perms from hook
+      } else if (result === 'denied') {
+        setRevalidateMsg('Sin cambios. Verifica que los permisos estén activos.');
+      } else {
+        setRevalidateMsg('No se pudo verificar.');
+      }
+    } catch {
+      setRevalidateMsg('Error al verificar. Intenta de nuevo.');
+    }
+    setRevalidating(false);
+  };
+
+  // AppState listener: revalidate when returning from Settings
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && wentToSettingsRef.current) {
+        wentToSettingsRef.current = false;
+        doRevalidate();
+      }
+    });
+    return () => sub.remove();
+  }, [onRevalidate]);
+
+  // Wrap onOpenSettings to set the flag
+  const handleOpenSettings = () => {
+    wentToSettingsRef.current = true;
+    setRevalidateMsg(null);
+    onOpenSettings();
+  };
 
   return (
     <View style={st.container}>
@@ -99,11 +147,29 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
             </Text>
           </View>
         )}
+
+        {/* Revalidation feedback */}
+        {revalidating && (
+          <View style={{ alignItems: 'center', marginTop: 16 }}>
+            <ActivityIndicator size="small" color={colors.brand} />
+            <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 6, fontFamily: 'Inter' }}>Verificando permisos...</Text>
+          </View>
+        )}
+        {!revalidating && revalidateMsg && (
+          <Text style={{ fontSize: 13, color: revalidateMsg.startsWith('✓') ? colors.ok : colors.warn, textAlign: 'center', marginTop: 16, fontFamily: 'Inter' }}>
+            {revalidateMsg}
+          </Text>
+        )}
       </ScrollView>
 
-      {/* Footer — skip only, no partial connection */}
+      {/* Footer */}
       <View style={st.footer}>
-        <PrimaryButton label={Platform.OS === 'android' ? 'Verificar en Ajustes' : 'Verificar en Ajustes de Salud'} onPress={onOpenSettings} />
+        <PrimaryButton label={Platform.OS === 'android' ? 'Verificar en Ajustes' : 'Verificar en Ajustes de Salud'} onPress={handleOpenSettings} />
+        {onRevalidate && (
+          <Pressable style={st.secondaryBtn} onPress={doRevalidate} disabled={revalidating}>
+            <Text style={[st.secondaryText, { color: colors.brandBlue }]}>Ya lo activé, verificar</Text>
+          </Pressable>
+        )}
         <Pressable style={st.secondaryBtn} onPress={onChangeWearable}>
           <Text style={st.secondaryText}>Cambiar wearable</Text>
         </Pressable>
@@ -117,7 +183,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgScreen },
-  content: { padding: space.xl, paddingBottom: 200 },
+  content: { padding: space.xl, paddingBottom: 220 },
   tile: { width: 62, height: 62, borderRadius: 18, backgroundColor: 'rgba(245,165,36,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   tileExcl: { position: 'absolute', fontSize: 18, fontWeight: '800', color: colors.warn },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 10, fontFamily: 'Inter' },
@@ -137,7 +203,7 @@ const st = StyleSheet.create({
   textNoData: { color: colors.textMuted },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: 'rgba(245,165,36,0.07)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.2)', borderRadius: 12, padding: 14 },
   noteText: { fontSize: 13, color: colors.textSecondary, lineHeight: 20, flex: 1 },
-  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: space.xl, backgroundColor: colors.bgScreen, gap: 12 },
-  secondaryBtn: { alignItems: 'center', paddingVertical: 12 },
+  footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: space.xl, backgroundColor: colors.bgScreen, gap: 10 },
+  secondaryBtn: { alignItems: 'center', paddingVertical: 10 },
   secondaryText: { fontSize: 14, color: colors.textMuted },
 });

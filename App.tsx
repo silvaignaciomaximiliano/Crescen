@@ -903,6 +903,14 @@ function AppInner() {
               onChangeWearable={() => setHealthStep('source')}
               onContinue={() => { healthKit.setSource(Platform.OS === 'android' ? 'health_connect' : 'apple'); healthKit.setBrand(selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud')); setHealthCompletedOk(true); setHealthStep('none'); }}
               onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
+              onRevalidate={async () => {
+                const result = await healthKit.requestPerms();
+                if (result === 'granted_all') {
+                  await healthKit.startSync();
+                  setHealthStep('connected');
+                }
+                return result;
+              }}
             />
           );
         case 'denied':

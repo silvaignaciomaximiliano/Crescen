@@ -123,27 +123,29 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
           })}
         </View>
 
-        {/* Note */}
+        {/* Note — brief, complementary to the red banner */}
         <View style={st.note}>
           <Svg width={14} height={14} viewBox="0 0 24 24">
             <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.warn} strokeWidth={2} strokeLinejoin="round" />
           </Svg>
           <Text style={st.noteText}>
-            No se encontraron datos para algunas métricas. Posibles causas: el permiso se concedió hace poco y aún no hay registros, tu dispositivo no mide ese tipo, o el reloj no sincronizó.{' '}
+            Las métricas sin datos pueden tardar en aparecer si tu reloj no sincronizó recientemente.{' '}
             {Platform.OS === 'android'
-              ? 'Verifica en Ajustes › Apps › Health Connect que tu wearable tenga permisos de escritura activos.'
-              : 'Verifica en la app Salud de iOS si los datos existen.'}
+              ? 'Abre tu app de wearable para forzar una sincronización con Health Connect.'
+              : 'Abre la app Salud para confirmar que los datos existan.'}
           </Text>
         </View>
 
-        {/* Core metrics warning */}
+        {/* Core metrics warning — covers both causes: permission denied OR sync pending */}
         {coreMetricsMissing && (
           <View style={[st.note, { marginTop: 12, borderColor: 'rgba(226,35,26,0.3)', backgroundColor: 'rgba(226,35,26,0.07)' }]}>
             <Svg width={14} height={14} viewBox="0 0 24 24">
               <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinejoin="round" />
             </Svg>
             <Text style={[st.noteText, { color: colors.textSecondary }]}>
-              Crescen necesita <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Calorías activas y Calorías basales</Text> para calcular tu gasto energético total. Sin ambas, el balance calórico no es confiable.
+              Crescen necesita <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Calorías activas y Calorías basales</Text> para calcular tu gasto energético total.{'\n\n'}
+              Si ya concediste los permisos, es posible que tu reloj aún no haya sincronizado datos con {Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud'}. Espera unos minutos y toca "Verificar de nuevo".{'\n\n'}
+              Si no los has concedido, toca "Verificar en Ajustes" y actívalos.
             </Text>
           </View>
         )}
@@ -167,7 +169,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
         <PrimaryButton label={Platform.OS === 'android' ? 'Verificar en Ajustes' : 'Verificar en Ajustes de Salud'} onPress={handleOpenSettings} />
         {onRevalidate && (
           <Pressable style={st.secondaryBtn} onPress={doRevalidate} disabled={revalidating}>
-            <Text style={[st.secondaryText, { color: colors.brandBlue }]}>Ya lo activé, verificar</Text>
+            <Text style={[st.secondaryText, { color: colors.brandBlue }]}>Verificar de nuevo</Text>
           </Pressable>
         )}
         <Pressable style={st.secondaryBtn} onPress={onChangeWearable}>

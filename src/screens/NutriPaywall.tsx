@@ -42,7 +42,7 @@ export function NutriPaywall({ reason, onCheckout, onLogout }: NutriPaywallProps
 
 const s = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...(StyleSheet.absoluteFill as object),
     backgroundColor: 'rgba(10, 12, 16, 0.92)',
     alignItems: 'center',
     justifyContent: 'center',

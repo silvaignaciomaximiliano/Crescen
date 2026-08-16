@@ -167,26 +167,29 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
           .eq('id', user.id)
           .single();
         if (!data) return;
-        const protGoalValue = data.prot_goal
-          ? String(data.prot_goal)
-          : (data.prot_kg && data.weight ? String(Math.round(data.prot_kg * data.weight)) : prev?.protGoal || '0');
-        setProfile(prev => prev ? {
-          ...prev,
-          goal: data.goal as AppProfile['goal'] || prev.goal,
-          balanceMin: data.balance_min ? String(data.balance_min) : prev.balanceMin,
-          balanceMax: data.balance_max ? String(data.balance_max) : prev.balanceMax,
-          protGoal: protGoalValue,
-          carbGoal: data.carb_goal ? String(data.carb_goal) : prev.carbGoal,
-          protRangeMin: data.prot_range_min ? String(data.prot_range_min) : prev.protRangeMin,
-          protRangeMax: data.prot_range_max ? String(data.prot_range_max) : prev.protRangeMax,
-          carbRangeMin: data.carb_range_min ? String(data.carb_range_min) : prev.carbRangeMin,
-          carbRangeMax: data.carb_range_max ? String(data.carb_range_max) : prev.carbRangeMax,
-          protMonthThreshold: data.prot_month_threshold != null ? String(data.prot_month_threshold) : prev.protMonthThreshold,
-          carbMonthThreshold: data.carb_month_threshold != null ? String(data.carb_month_threshold) : prev.carbMonthThreshold,
-          weight: data.weight ? String(data.weight) : prev.weight,
-          nutriCaloricRef: data.nutri_caloric_ref || undefined,
-          nutriCaloricRefDate: data.nutri_caloric_ref_date || undefined,
-        } : prev);
+        setProfile(prev => {
+          if (!prev) return prev;
+          const protGoalValue = data.prot_goal
+            ? String(data.prot_goal)
+            : (data.prot_kg && data.weight ? String(Math.round(data.prot_kg * data.weight)) : prev.protGoal || '0');
+          return {
+            ...prev,
+            goal: data.goal as AppProfile['goal'] || prev.goal,
+            balanceMin: data.balance_min ? String(data.balance_min) : prev.balanceMin,
+            balanceMax: data.balance_max ? String(data.balance_max) : prev.balanceMax,
+            protGoal: protGoalValue,
+            carbGoal: data.carb_goal ? String(data.carb_goal) : prev.carbGoal,
+            protRangeMin: data.prot_range_min ? String(data.prot_range_min) : prev.protRangeMin,
+            protRangeMax: data.prot_range_max ? String(data.prot_range_max) : prev.protRangeMax,
+            carbRangeMin: data.carb_range_min ? String(data.carb_range_min) : prev.carbRangeMin,
+            carbRangeMax: data.carb_range_max ? String(data.carb_range_max) : prev.carbRangeMax,
+            protMonthThreshold: data.prot_month_threshold != null ? String(data.prot_month_threshold) : prev.protMonthThreshold,
+            carbMonthThreshold: data.carb_month_threshold != null ? String(data.carb_month_threshold) : prev.carbMonthThreshold,
+            weight: data.weight ? String(data.weight) : prev.weight,
+            nutriCaloricRef: data.nutri_caloric_ref || undefined,
+            nutriCaloricRefDate: data.nutri_caloric_ref_date || undefined,
+          };
+        });
       } catch { /* offline — keep current values */ }
     });
     return () => sub.remove();

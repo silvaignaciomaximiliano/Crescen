@@ -13,7 +13,7 @@ interface Props {
   onChangeWearable: () => void;
   onSkip?: () => void;
   /** Re-run permission/data check without showing native dialog. Updates perms/activeCount via hook. */
-  onRevalidate?: () => Promise<'granted_all' | 'granted_some' | 'denied' | 'unavailable'>;
+  onRevalidate?: () => Promise<'granted_all' | 'core_met' | 'granted_some' | 'denied' | 'unavailable'>;
 }
 
 type MetricRow = { id: keyof HealthPerms; label: string; core?: boolean };

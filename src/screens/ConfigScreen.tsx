@@ -423,7 +423,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                   {/* Proteína */}
                   <View style={{ gap: 6 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 }} numberOfLines={1}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 }}>
                         <Text style={s.rowLabel} maxFontSizeMultiplier={1.2}>Proteína</Text>
                         {parseFloat(weight) > 0 && parseInt(protGoal) > 0 && (
                           <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }} maxFontSizeMultiplier={1.2}>{(parseInt(protGoal) / parseFloat(weight)).toFixed(1)} g/kg</Text>

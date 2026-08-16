@@ -542,18 +542,18 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   days={weekDays}
                   todayDate={todayDate}
                   renderDay={(d) => {
-                    const noReg = d.kcalIng == null;
-                    const noGasto = !d.kcalBurned || d.kcalBurned <= 0;
-                    if (noReg) return { value: d.kcalBurned && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
-                    if (noGasto) return { value: `${fmtNum(d.kcalIng!)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
-                    const bal = d.kcalIng! - d.kcalBurned;
+                    if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
+                    const burned = d.kcalBurned;
+                    if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                    // After guards: kcalIng is number, burned is number (TS narrowed)
+                    const bal = d.kcalIng - burned;
                     const dayGoal = d._goal || goal;
                     const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;
-                    const classified = dayRanges ? classifyEnergyBalance((d.kcalIng! / d.kcalBurned) * 100, dayRanges) : null;
+                    const classified = dayRanges ? classifyEnergyBalance((d.kcalIng / burned) * 100, dayRanges) : null;
                     const inGoal = dayCalInGoal(d, goal, userRanges);
                     const statusColor = inGoal ? colors.ok : colors.warn;
                     return {
-                      value: `${fmtNum(d.kcalIng!)} / ${fmtNum(d.kcalBurned)}`,
+                      value: `${fmtNum(d.kcalIng)} / ${fmtNum(burned)}`,
                       status: classified?.label ?? '—',
                       statusColor,
                       badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`,
@@ -622,16 +622,15 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   onToggleWeek={(label) => setExpandedWeekCal(expandedWeekCal === label ? null : label)}
                   weekRatioFn={(week) => weekRatio(week, calClassify)}
                   renderDayDetail={(d) => {
-                    const noReg = d.kcalIng == null;
-                        const noGasto = !d.kcalBurned || d.kcalBurned <= 0;
-                        if (noReg) return { value: d.kcalBurned && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
-                        if (noGasto) return { value: `${fmtNum(d.kcalIng!)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
-                        const bal = d.kcalIng! - d.kcalBurned;
+                    if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
+                        const burned = d.kcalBurned;
+                        if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                        const bal = d.kcalIng - burned;
                         const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;
-                        const classified = dayRanges ? classifyEnergyBalance((d.kcalIng! / d.kcalBurned) * 100, dayRanges) : null;
+                        const classified = dayRanges ? classifyEnergyBalance((d.kcalIng / burned) * 100, dayRanges) : null;
                         const inGoal = dayCalInGoal(d, goal, userRanges);
                         const c = inGoal ? colors.ok : colors.warn;
-                        return { value: `${fmtNum(d.kcalIng!)} / ${fmtNum(d.kcalBurned)}`, status: classified?.label ?? '—', statusColor: c, badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`, badgeColor: c };
+                        return { value: `${fmtNum(d.kcalIng)} / ${fmtNum(burned)}`, status: classified?.label ?? '—', statusColor: c, badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`, badgeColor: c };
                       }}
                       todayDate={todayDate}
                     />

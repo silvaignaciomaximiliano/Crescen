@@ -9,6 +9,7 @@ import { CrescenLogo } from '../ui/CrescenLogo';
 import { SourcePickerScreen } from '../screens/SourcePickerScreen';
 import { SUPABASE_URL, supabase } from '../lib/supabaseClient';
 import { trackEvent } from '../lib/analytics';
+import { NUTRI_ROLE_ENABLED } from '../config/featureFlags';
 
 type Step = 'role' | 'welcome' | 'wearable' | 'profile' | 'nutri-name' | 'success' | 'link';
 type Goal = 'deficit' | 'manten' | 'super';
@@ -25,7 +26,12 @@ interface Props {
 }
 
 export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri }: Props) {
-  const [step, setStep] = useState<Step>(reconectarMode ? 'wearable' : (initialStep || 'role'));
+  const initialStepResolved: Step = reconectarMode
+    ? 'wearable'
+    : initialStep
+      ? initialStep
+      : NUTRI_ROLE_ENABLED ? 'role' : 'welcome';
+  const [step, setStep] = useState<Step>(initialStepResolved);
   const { status: whoopStatus, connect: whoopConnect, disconnect: whoopDisconnect } = useWhoopAuth();
   const connected = whoopStatus === 'connected';
   const connecting = whoopStatus === 'loading';
@@ -138,7 +144,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   // ===== STEP WELCOME: Bienvenida adaptada al rol =====
   if (step === 'welcome') return (
     <View style={s.screen}>
-      <NavHeader onBack={() => setStep('role')} />
+      <NavHeader onBack={NUTRI_ROLE_ENABLED ? () => setStep('role') : undefined} />
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingTop: 60, paddingBottom: 44 }}>
           <CrescenLogo size={30} />

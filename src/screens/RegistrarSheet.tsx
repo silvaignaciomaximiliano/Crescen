@@ -34,7 +34,23 @@ interface Props {
 }
 
 type AiQuestion = { label: string; id: string; options: string[]; default?: string };
-type AiEstimate = { name: string; kcal: number; protein: number; carbs: number; fat: number; grams: number };
+type AiEstimate = {
+  name: string;       // legacy — kept for cache compat
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  grams: number;
+  // Structured fields from ai-estimate (build 59+)
+  tipo?: string;
+  subtipo?: string;
+  preparacion?: string;
+  marca?: string | null;
+  kcal100?: number;
+  prot100?: number;
+  carb100?: number;
+  fat100?: number;
+};
 type TrayItem = { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number };
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -1319,11 +1335,11 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   <View style={st.macroCard}>
                     {/* Title: what the AI understood */}
                     <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter', marginBottom: 2 }}>
-                      {(aiEstimate as any).subtipo || aiEstimate.name || query.trim()}
+                      {aiEstimate.subtipo || query.trim()}
                     </Text>
-                    {(aiEstimate as any).preparacion && (aiEstimate as any).preparacion !== 'Estándar' && (
+                    {aiEstimate.preparacion && aiEstimate.preparacion !== 'Estándar' && (
                       <Text style={{ fontSize: 13, color: colors.textSecondary, fontFamily: 'Inter', marginBottom: 8 }}>
-                        {(aiEstimate as any).preparacion}
+                        {aiEstimate.preparacion}
                       </Text>
                     )}
                     <Text style={st.macroCardLabel}>PORCIÓN ESTIMADA · {aiEstimate.grams}g</Text>
@@ -1353,16 +1369,16 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   {/* CTA: Agregar full-width */}
                   <Pressable style={st.primaryBtn} onPress={() => {
                     // Build name from structured fields, same format as catalog
-                    const est = aiEstimate as any;
-                    const aiSubtipo = est.subtipo || aiEstimate.name || query.trim();
+                    const est = aiEstimate;
+                    const aiSubtipo = est.subtipo || query.trim();
                     const aiPrep = est.preparacion || 'Estándar';
                     const aiName = `${aiSubtipo} · ${aiPrep} · ${aiEstimate.grams}g`;
                     addItem(aiName, aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams);
                     // Save as structured user_food (ai_estimate)
-                    if ((aiEstimate as any).tipo) {
-                      const est = aiEstimate as any;
+                    if (aiEstimate.tipo) {
+                      const est = aiEstimate;
                       upsertFood({
-                        tipo: est.tipo, subtipo: est.subtipo || aiEstimate.name || query.trim(),
+                        tipo: est.tipo, subtipo: est.subtipo || query.trim(),
                         preparacion: est.preparacion || 'Estándar', marca: est.marca || null,
                         porcion_default_g: aiEstimate.grams, kcal100: est.kcal100 || Math.round(aiEstimate.kcal / aiEstimate.grams * 100),
                         prot100: est.prot100 || Math.round(aiEstimate.protein / aiEstimate.grams * 100),
@@ -1376,10 +1392,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   </Pressable>
                   {/* "Tengo el envase" action */}
                   <Pressable style={{ marginTop: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => {
-                    const est = aiEstimate as any;
+                    const est = aiEstimate;
                     setLabelPrefill({
                       tipo: est.tipo || 'Preparación',
-                      subtipo: est.subtipo || aiEstimate.name || query.trim(),
+                      subtipo: est.subtipo || query.trim(),
                       preparacion: est.preparacion || 'Estándar',
                       marca: est.marca || null,
                     });
@@ -1392,8 +1408,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   {/* Secondary links: ★ Fijar · Cancelar */}
                   <View style={st.aiSecondaryRow}>
                     <Pressable onPress={() => {
-                      const est = aiEstimate as any;
-                      const favSubtipo = est.subtipo || aiEstimate.name || query.trim();
+                      const est = aiEstimate;
+                      const favSubtipo = est.subtipo || query.trim();
                       const favPrep = est.preparacion || 'Estándar';
                       const favName = `${favSubtipo} · ${favPrep}`;
                       toggleFav({ name: favName, kcal: aiEstimate.kcal, prot: aiEstimate.protein, carb: aiEstimate.carbs, fat: aiEstimate.fat, gr: aiEstimate.grams });

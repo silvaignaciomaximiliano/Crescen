@@ -360,7 +360,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
         const daysDiff = Math.ceil((new Date(today + 'T12:00:00').getTime() - new Date(fromKey + 'T12:00:00').getTime()) / 86400000) + 1;
         const foodHistory = await getHistory(daysDiff);
 
-        let wearableData: Record<string, number> = {};
+        let wearableData: Record<string, number | null> = {};
         if (user) {
           const { data: wData } = await supabase
             .from('wearable_daily_metrics')

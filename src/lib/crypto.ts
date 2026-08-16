@@ -40,8 +40,9 @@ export async function aesEncrypt(text: string, userId: string): Promise<string> 
 
   if (hasWebCrypto()) {
     // Web: use native Web Crypto API
+    const keyData = keyBytes(userId);
     const key = await crypto.subtle.importKey(
-      'raw', keyBytes(userId),
+      'raw', keyData.buffer.slice(keyData.byteOffset, keyData.byteOffset + keyData.byteLength),
       { name: 'AES-GCM' }, false, ['encrypt']
     );
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -80,8 +81,9 @@ export async function aesDecrypt(b64: string, userId: string): Promise<string> {
 
   if (hasWebCrypto()) {
     // Web: use native Web Crypto API
+    const keyData = keyBytes(userId);
     const key = await crypto.subtle.importKey(
-      'raw', keyBytes(userId),
+      'raw', keyData.buffer.slice(keyData.byteOffset, keyData.byteOffset + keyData.byteLength),
       { name: 'AES-GCM' }, false, ['decrypt']
     );
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);

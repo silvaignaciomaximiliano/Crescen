@@ -69,10 +69,12 @@ export function trackEvent(event: string, screen?: string, metadata?: Record<str
   if (!currentUserId) return;
 
   // Fire-and-forget — no await, no blocking
-  supabase.from('app_events').insert({
-    user_id: currentUserId,
-    event,
-    screen: screen || currentScreen,
-    metadata: metadata || null,
-  }).then(() => {}).catch(() => {});
+  Promise.resolve(
+    supabase.from('app_events').insert({
+      user_id: currentUserId,
+      event,
+      screen: screen || currentScreen,
+      metadata: metadata || null,
+    })
+  ).catch(() => {});
 }

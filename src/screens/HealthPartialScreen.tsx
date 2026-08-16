@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Platform, AppState, ActivityIndicator } from 'react-native';
-import Svg, { Path, Polygon } from 'react-native-svg';
+import Svg, { Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { HealthPerms, MetricStatus } from '../hooks/useHealthKit';
@@ -86,7 +86,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
         <View style={st.tile}>
           <Svg width={28} height={28} viewBox="0 0 24 24">
             <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.warn} strokeWidth={2} strokeLinejoin="round" />
-            <Text x={12} y={16} textAnchor="middle" fill={colors.warn} fontSize={12} fontWeight="bold">!</Text>
+            <SvgText x={12} y={16} textAnchor="middle" fill={colors.warn} fontSize={12} fontWeight="bold">!</SvgText>
           </Svg>
           <Text style={st.tileExcl}>!</Text>
         </View>

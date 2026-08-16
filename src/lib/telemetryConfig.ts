@@ -12,7 +12,7 @@
 import { Platform, AppState } from 'react-native';
 import { supabase } from './supabaseClient';
 
-export type TelemetryFlow = 'sync' | 'day_closure' | 'auth' | 'food' | 'nutri';
+export type TelemetryFlow = 'sync' | 'day_closure' | 'auth' | 'food' | 'nutri' | 'classify';
 export type TelemetryLevel = 'info' | 'warning' | 'error';
 
 interface FlowConfig {

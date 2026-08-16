@@ -23,7 +23,7 @@ export interface ReportOptions {
   flow: TelemetryFlow;
   level: TelemetryLevel;
   title: string;
-  provider?: 'whoop' | 'apple' | 'health_connect' | 'none';
+  provider?: 'whoop' | 'apple' | 'health_connect' | 'ai' | 'none';
   outcome?: 'ok' | 'no_change' | 'no_data' | 'blocked' | 'failed' | 'skipped';
   fingerprint: string[];
   extra?: Record<string, any>;

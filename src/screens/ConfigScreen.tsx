@@ -19,8 +19,9 @@ import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
 import Svg, { Path } from 'react-native-svg';
 import { trackEvent } from '../lib/analytics';
+import { HealthSource } from '../hooks/useHealthKit';
 
-interface Props { onBack: () => void; onReconectarWhoop: () => void; onDisconnectWearable?: () => void; onOpenPrivacy?: () => void; onOpenTerms?: () => void; onOpenPaywall?: () => void; healthSource?: 'whoop' | 'apple' | null; healthBrand?: string | null; }
+interface Props { onBack: () => void; onReconectarWhoop: () => void; onDisconnectWearable?: () => void; onOpenPrivacy?: () => void; onOpenTerms?: () => void; onOpenPaywall?: () => void; healthSource?: HealthSource; healthBrand?: string | null; }
 type Goal = 'deficit' | 'manten' | 'super';
 const GOAL_LABELS: Record<Goal, string> = { deficit: '↓ Déficit', manten: '→ Mantener', super: '↑ Superávit' };
 

@@ -642,7 +642,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         monthName={monthName}
                         stats={protMonthStats}
                         pctColor={(() => { const r = classifyMonthPct(protMonthStats.pct, protMonthThreshold, protMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
-                        showBar={false}
+                        showBar={true}
                         expandedWeek={expandedWeekProt}
                         onToggleWeek={(label) => setExpandedWeekProt(expandedWeekProt === label ? null : label)}
                         weekRatioFn={(week) => weekRatio(week, protClassify)}
@@ -667,7 +667,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         monthName={monthName}
                         stats={carbMonthStats}
                         pctColor={(() => { const r = classifyMonthPct(carbMonthStats.pct, carbMonthThreshold, carbMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
-                        showBar={false}
+                        showBar={true}
                         expandedWeek={expandedWeekCarb}
                         onToggleWeek={(label) => setExpandedWeekCarb(expandedWeekCarb === label ? null : label)}
                         weekRatioFn={(week) => weekRatio(week, carbClassify)}
@@ -827,7 +827,7 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
             <Text style={st.monthCount} maxFontSizeMultiplier={1.2}>  {inGoal} de {denom} días</Text>
           </View>
 
-          {/* Segmented bar (calorías only) */}
+          {/* Segmented bar */}
           {showBar && total > 0 && (
             <View style={st.segBar}>
               {inGoal > 0 && <View style={[st.segBarSlice, { flex: inGoal, backgroundColor: colors.ok }]} />}

@@ -151,6 +151,22 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const { get: getCached, set: setCached } = useAiCache();
   const { search: searchUserFoods, upsertFood, upsertFoodByGtin, findByGtin, deleteFood } = useUserFoods();
 
+  // Guard: track previous visible to detect open transition
+  const prevVisibleRef = useRef(false);
+  useEffect(() => {
+    if (visible && !prevVisibleRef.current) {
+      // Sheet just opened — ensure no stale state from a previous session
+      // (handleClose should have cleaned up, but async callbacks could have fired after)
+      setBarcodeStep('idle');
+      setBarcodeProduct(null);
+      setLabelSheetVisible(false);
+      setManualEntryOpen(false);
+      setDeleteTarget(null);
+      setDeleteLoading(false);
+    }
+    prevVisibleRef.current = visible;
+  }, [visible]);
+
   // ─── Label entry state ───────────────────────────────────────────────────────
   const [labelSheetVisible, setLabelSheetVisible] = useState(false);
   const [labelPrefill, setLabelPrefill] = useState<LabelEntryData>({ tipo: 'Preparación', subtipo: '', preparacion: 'Estándar', marca: null });
@@ -331,6 +347,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     setQuery(''); setExpandedIdx(null); setCustomGrams(''); resetAI();
     setShowTrayView(false);
     setTrayMode(false);
+    setTray([]);
+    setVaciarConfirm(false);
+    if (vaciarTimer.current) { clearTimeout(vaciarTimer.current); vaciarTimer.current = null; }
+    setTraySaveOpen(false); setTraySaveLabel(getLabelByHour()); setTraySaveCustom('');
     setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);
     setPendingFavAction(null); // Discard uncommitted favorite action
     // Reset barcode flow state
@@ -340,6 +360,14 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     setBarcodeLabelBrand(undefined);
     setBarcodeLabelNutrBase(undefined);
     setBarcodeOfflineMsg(undefined);
+    // Reset sub-sheets (critical for always-mounted: prevents stale visible state)
+    setLabelSheetVisible(false);
+    setManualEntryOpen(false);
+    setDeleteTarget(null);
+    setDeleteLoading(false);
+    setToast(null);
+    if (toastTimer.current) { clearTimeout(toastTimer.current); toastTimer.current = null; }
+    setQuickFlash(null);
     onClose();
   }, [onClose, resetAI]);
 
@@ -680,8 +708,6 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   // ─── Tray totals ────────────────────────────────────────────────────────────
   const trayKcal = tray.reduce((s, i) => s + i.kcal, 0);
   const trayProt = tray.reduce((s, i) => s + i.prot, 0);
-
-  if (!visible) return null;
 
   // ═══════════════════════════════════════════════════════════════════════════════
   // RENDER: Vista Bandeja
@@ -1376,14 +1402,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     addItem(aiName, aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams);
                     // Save as structured user_food (ai_estimate)
                     if (aiEstimate.tipo) {
-                      const est = aiEstimate;
                       upsertFood({
-                        tipo: est.tipo, subtipo: est.subtipo || query.trim(),
-                        preparacion: est.preparacion || 'Estándar', marca: est.marca || null,
-                        porcion_default_g: aiEstimate.grams, kcal100: est.kcal100 || Math.round(aiEstimate.kcal / aiEstimate.grams * 100),
-                        prot100: est.prot100 || Math.round(aiEstimate.protein / aiEstimate.grams * 100),
-                        carb100: est.carb100 || Math.round(aiEstimate.carbs / aiEstimate.grams * 100),
-                        fat100: est.fat100 || Math.round(aiEstimate.fat / aiEstimate.grams * 100),
+                        tipo: aiEstimate.tipo, subtipo: aiEstimate.subtipo || query.trim(),
+                        preparacion: aiEstimate.preparacion || 'Estándar', marca: aiEstimate.marca || null,
+                        porcion_default_g: aiEstimate.grams, kcal100: aiEstimate.kcal100 || Math.round(aiEstimate.kcal / aiEstimate.grams * 100),
+                        prot100: aiEstimate.prot100 || Math.round(aiEstimate.protein / aiEstimate.grams * 100),
+                        carb100: aiEstimate.carb100 || Math.round(aiEstimate.carbs / aiEstimate.grams * 100),
+                        fat100: aiEstimate.fat100 || Math.round(aiEstimate.fat / aiEstimate.grams * 100),
                         origen: aiUserAdjusted ? 'user_adjusted' : 'ai_estimate',
                       });
                     }

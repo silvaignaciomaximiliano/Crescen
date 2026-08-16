@@ -934,6 +934,36 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                               <Text style={st.rowMeta}>{fmtNum(item.gr)}g · {fmtNum(item.kcal)} kcal · {fmtNum(item.prot)}g prot</Text>
                             )}
                           </Pressable>
+                          {/* Edit quantity icon — only for single items (not combos) */}
+                          {!isCombo && (
+                            <Pressable
+                              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+                              onPress={() => {
+                                // Derive macros per 100g from absolute values (rule of three)
+                                const gr = item.gr || 1; // guard division by zero
+                                const kcal100 = Math.round(item.kcal / gr * 100);
+                                const prot100 = Math.round(item.prot / gr * 1000) / 10;
+                                const carb100 = Math.round(item.carb / gr * 1000) / 10;
+                                const fat100 = Math.round(item.fat / gr * 1000) / 10;
+                                // Open paso 2c with favorite data
+                                Keyboard.dismiss();
+                                setSelectedTipoSubtipo({ tipo: 'Favorito', subtipo: displayName });
+                                setPreparaciones([]);
+                                setSelectedPrep({
+                                  id: `fav-${idx}`,
+                                  preparacion: prep || 'Estándar',
+                                  porcion_default_g: gr,
+                                  kcal100, prot100, carb100, fat100,
+                                  ingredientes: '',
+                                });
+                                setRegAmount(String(gr));
+                              }}
+                            >
+                              <Svg width={14} height={14} viewBox="0 0 24 24">
+                                <Path d="M12 20h9M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4L16.5 3.5z" fill="none" stroke={colors.brandBlue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                              </Svg>
+                            </Pressable>
+                          )}
                           <Pressable style={trayMode ? st.addBtnOutline : st.addBtn} onPress={() => {
                             if (isCombo && fav) {
                               if (trayMode) {

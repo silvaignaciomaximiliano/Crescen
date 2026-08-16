@@ -48,7 +48,7 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
             <Text style={[st.cardBody, { marginTop: 8 }]}>
               {isAndroid
                 ? 'Tu wearable no reportó esas métricas a Health Connect. Verifica que esté sincronizando correctamente, o vuelve atrás para conectar otro wearable.'
-                : 'Tu Apple Watch no reportó esas métricas. Verifica que esté correctamente configurado, o vuelve atrás para conectar otro wearable.'}
+                : 'Tu wearable no reportó esas métricas a Apple Salud. Verifica que esté sincronizando correctamente, o vuelve atrás para conectar otro wearable.'}
             </Text>
           </>
         ) : isAndroid ? (

@@ -598,19 +598,28 @@ function AppInner() {
   const healthKit = useHealthKitShared();
   const { status: appWhoopStatus, connect: whoopConnectFn, disconnect: whoopDisconnectFn } = useWhoopAuth();
   const { isActive: subIsActive, sub, checkout, refresh: subRefresh } = useSubscription();
+
+  // Flag: user initiated Whoop connection in this session (distinguishes fresh OAuth from mount-time token detection)
+  const whoopConnectInitiatedRef = React.useRef(false);
   const userIAP = useIAP('user', () => {
     // After successful IAP purchase: refresh subscription state, then close paywall
     subRefresh().then(() => setShowPaywall(false));
   });
 
-  // Auto-set source based on Whoop connection + update profile wearableModel
+  // Set source to Whoop ONLY when user initiated a fresh connection this session.
+  // Does NOT fire on mount when tokens preexist — the persisted source (loadSource) is the user's choice.
   React.useEffect(() => {
-    if (appWhoopStatus === 'connected' && healthKit.source !== 'whoop') {
+    if (appWhoopStatus === 'connected' && whoopConnectInitiatedRef.current) {
+      whoopConnectInitiatedRef.current = false;
       healthKit.setSource('whoop');
       healthKit.setBrand('Whoop');
+      if (profile && !profile.wearableModel) {
+        const updated = { ...profile, wearableModel: 'Whoop' };
+        saveProfile(updated);
+      }
     }
-    // Update profile.wearableModel if not set (nutri connecting from Config, or missed during onboarding)
-    if (appWhoopStatus === 'connected' && profile && !profile.wearableModel) {
+    // Repair: if Whoop connected and profile.wearableModel is empty, fill it (non-destructive)
+    if (appWhoopStatus === 'connected' && healthKit.source === 'whoop' && profile && !profile.wearableModel) {
       const updated = { ...profile, wearableModel: 'Whoop' };
       saveProfile(updated);
     }
@@ -813,6 +822,8 @@ function AppInner() {
         case 'source':
           return (
             <SourcePickerScreen
+              activeSource={healthKit.source}
+              activeBrand={healthKit.brand}
               onBack={() => {
                 // If still in onboarding flow, go back to wearable step in onboarding
                 if (!onboarded || pendingOnboarding) {
@@ -850,8 +861,20 @@ function AppInner() {
                 setSelectedBrand(label || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud'));
                 setHealthStep('pre-permission');
               } else {
-                // Whoop: source/brand will be set when OAuth completes (appWhoopStatus effect)
-                whoopConnectFn(); setHealthStep('none');
+                // Whoop: if tokens already exist (status 'connected'), reactivate without OAuth
+                if (appWhoopStatus === 'connected') {
+                  healthKit.setSource('whoop');
+                  healthKit.setBrand('Whoop');
+                  if (profile && profile.wearableModel !== 'Whoop') {
+                    saveProfile({ ...profile, wearableModel: 'Whoop' });
+                  }
+                  setHealthStep('none');
+                } else {
+                  // No tokens: start OAuth flow
+                  whoopConnectInitiatedRef.current = true;
+                  whoopConnectFn();
+                  setHealthStep('none');
+                }
               }
             }} />
           );
@@ -891,9 +914,9 @@ function AppInner() {
             }} />
           );
         case 'syncing':
-          return <HealthSyncingScreen syncProgress={healthKit.syncProgress} />;
+          return <HealthSyncingScreen syncProgress={healthKit.syncProgress} brand={selectedBrand} />;
         case 'connected':
-          return <HealthConnectedScreen onContinue={() => { healthKit.setSource(Platform.OS === 'android' ? 'health_connect' : 'apple'); healthKit.setBrand(selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud')); setHealthCompletedOk(true); setHealthStep('none'); }} />;
+          return <HealthConnectedScreen onContinue={() => { healthKit.setSource(Platform.OS === 'android' ? 'health_connect' : 'apple'); healthKit.setBrand(selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud')); setHealthCompletedOk(true); setHealthStep('none'); }} brand={selectedBrand} perms={healthKit.perms} />;
         case 'partial':
           return (
             <HealthPartialScreen

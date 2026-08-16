@@ -1,16 +1,37 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
+import { HealthPerms } from '../hooks/useHealthKit';
 
 interface Props {
   onContinue: () => void;
+  /** Brand the user selected (e.g. "Garmin", "Apple Watch") */
+  brand?: string;
+  /** Actual permission state — chips reflect reality */
+  perms?: HealthPerms;
 }
 
-const METRICS = ['Frecuencia cardíaca', 'HRV', 'Sueño', 'Calorías activas', 'Calorías basales', 'SpO\u2082'];
+type MetricDef = { id: keyof HealthPerms; label: string };
+const ALL_METRICS: MetricDef[] = [
+  { id: 'hr', label: 'Frecuencia cardíaca' },
+  { id: 'hrv', label: 'HRV' },
+  { id: 'sleep', label: 'Sueño' },
+  { id: 'active', label: 'Calorías activas' },
+  { id: 'basal', label: 'Calorías basales' },
+  { id: 'spo2', label: 'SpO\u2082' },
+];
 
-export function HealthConnectedScreen({ onContinue }: Props) {
+export function HealthConnectedScreen({ onContinue, brand, perms }: Props) {
+  const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud';
+  const displayBrand = brand || sourceName;
+
+  // Filter metrics to only those actually granted (or show all if no perms provided for backward compat)
+  const activeMetrics = perms
+    ? ALL_METRICS.filter(m => perms[m.id] === 'active')
+    : ALL_METRICS;
+
   return (
     <View style={st.container}>
       {/* Success check */}
@@ -18,21 +39,21 @@ export function HealthConnectedScreen({ onContinue }: Props) {
         <Text style={st.checkGlyph}>✓</Text>
       </View>
 
-      <Text style={st.title}>Apple Salud conectado</Text>
-      <Text style={st.subtitle}>Tu Apple Watch ya alimenta a Crescen. El balance del día se calcula con tu gasto real.</Text>
+      <Text style={st.title}>{sourceName} conectado</Text>
+      <Text style={st.subtitle}>{displayBrand} ya alimenta a Crescen. El balance del día se calcula con tu gasto real.</Text>
 
       {/* Card */}
       <View style={st.card}>
         <View style={st.cardHeader}>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={10} fill="none" stroke={colors.ok} strokeWidth={2} /><Path d="M12 6v6l4 2" fill="none" stroke={colors.ok} strokeWidth={2} strokeLinecap="round" /></Svg>
-          <Text style={st.cardTitle}>Apple Watch</Text>
+          <Text style={st.cardTitle}>{displayBrand}</Text>
           <Text style={st.cardBadge}>FUENTE ACTIVA</Text>
         </View>
         <View style={st.chipsWrap}>
-          {METRICS.map(m => (
-            <View key={m} style={st.chip}>
+          {activeMetrics.map(m => (
+            <View key={m.id} style={st.chip}>
               <Text style={st.chipCheck}>✓</Text>
-              <Text style={st.chipText}>{m}</Text>
+              <Text style={st.chipText}>{m.label}</Text>
             </View>
           ))}
         </View>

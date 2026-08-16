@@ -185,6 +185,8 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
 
     return (
       <SourcePickerScreen
+        activeSource={null}
+        activeBrand={null}
         onBack={reconectarMode ? onCancel : () => setStep('welcome')}
         extraFooter={extraFooter}
         onSelect={(source, label) => {

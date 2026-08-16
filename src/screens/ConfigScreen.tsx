@@ -283,7 +283,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                   </Text>
                 </View>
                 <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
-                  {wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : (healthSource === 'apple' || healthSource === 'health_connect') ? 'Sincronizado vía Apple Salud · solo lectura' : 'Conexión directa · solo lectura'}
+                  {wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : healthSource === 'apple' ? 'Sincronizado vía Apple Salud · solo lectura' : healthSource === 'health_connect' ? 'Sincronizado vía Health Connect · solo lectura' : 'Conexión directa · solo lectura'}
                 </Text>
                 <Pressable onPress={onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
                   <Text style={{ fontSize: 14, color: colors.textPrimary, fontFamily: 'Inter' }}>Cambiar o desconectar</Text>

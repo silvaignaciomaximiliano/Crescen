@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { MetricId, METRIC_IDS } from '../services/healthKitService';
@@ -7,6 +7,8 @@ import { SyncProgress } from '../hooks/useHealthKit';
 
 interface Props {
   syncProgress: SyncProgress;
+  /** Brand selected by user (e.g. "Garmin", "Apple Watch") */
+  brand?: string;
 }
 
 const METRIC_LABELS: Record<MetricId, string> = {
@@ -18,8 +20,10 @@ const METRIC_LABELS: Record<MetricId, string> = {
   spo2: 'Oxígeno en sangre',
 };
 
-export function HealthSyncingScreen({ syncProgress }: Props) {
+export function HealthSyncingScreen({ syncProgress, brand }: Props) {
   const pct = Math.round((syncProgress.completed.length / syncProgress.total) * 100);
+  const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud';
+  const displayBrand = brand || sourceName;
 
   return (
     <View style={st.container}>
@@ -32,7 +36,7 @@ export function HealthSyncingScreen({ syncProgress }: Props) {
       </View>
 
       <Text style={st.title}>Sincronizando tu salud...</Text>
-      <Text style={st.subtitle}>Trayendo tus últimos 30 días desde Apple Watch.</Text>
+      <Text style={st.subtitle}>Trayendo tus últimos 30 días desde {displayBrand}.</Text>
 
       {/* Checklist */}
       <View style={st.card}>

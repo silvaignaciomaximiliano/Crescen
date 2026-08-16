@@ -12,6 +12,10 @@ interface Props {
   extraFooter?: React.ReactNode;
   onWhoopConnected?: () => void;
   onDisconnect?: () => void;
+  /** Current active source (single source of truth from useHealthKit) */
+  activeSource?: HealthSource;
+  /** Brand label of the active source (e.g. "Garmin", "Whoop") */
+  activeBrand?: string | null;
 }
 
 type Option = { id: HealthSource; label: string; sub: string; available: boolean };
@@ -38,7 +42,7 @@ const OPTIONS_ANDROID: Option[] = [
 
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
 
-export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect }: Props) {
+export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
   const { status: whoopStatus } = useWhoopAuth();
   const [hcAvailability, setHcAvailability] = React.useState<HCAvailability | null>(null);
 
@@ -94,29 +98,45 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
 
       <View style={st.list}>
         {(Platform.OS === 'android' ? OPTIONS_ANDROID : OPTIONS_IOS).map((opt, idx) => {
-          const isConnected = opt.id === 'whoop' && whoopStatus === 'connected';
+          // Three-state: active > saved > available
+          const isActive = (() => {
+            if (opt.id === 'whoop') return activeSource === 'whoop';
+            // Non-Whoop: active if source matches AND brand matches label
+            return activeSource === opt.id && activeBrand?.toLowerCase() === opt.label.toLowerCase();
+          })();
+          const hasSavedCreds = (() => {
+            if (isActive) return false; // Active takes priority
+            if (opt.id === 'whoop') return whoopStatus === 'connected';
+            // For health sources: if active source is this type but brand differs, it means
+            // the platform has perms but another brand is active — show as "Guardado"
+            if (activeSource === opt.id && activeBrand?.toLowerCase() !== opt.label.toLowerCase()) return false;
+            return false;
+          })();
           const isHcOption = opt.id === 'health_connect';
           const disabled = !opt.available || (isHcOption && hcBlocked);
+          const statusText = isActive ? '✓ Activo' : hasSavedCreds ? 'Vinculado' : opt.sub;
+          const statusColor = isActive ? colors.ok : hasSavedCreds ? colors.textMuted : undefined;
+          const borderHighlight = isActive ? colors.ok : hasSavedCreds ? 'rgba(255,255,255,0.12)' : undefined;
           return (
             <Pressable
               key={idx}
-              style={[st.row, disabled && { opacity: 0.5 }, isConnected && { borderColor: colors.ok }]}
+              style={[st.row, disabled && { opacity: 0.5 }, borderHighlight ? { borderColor: borderHighlight } : undefined]}
               onPress={() => !disabled && opt.id && onSelect(opt.id, opt.label)}
               disabled={disabled}
             >
               <View style={st.iconWrap}>
-                {opt.label === 'Whoop' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke={isConnected ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
-                {opt.label === 'Apple Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7z" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Path d="M12 8v4l2 2" fill="none" stroke={colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.label === 'Garmin' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={colors.textMuted} strokeWidth={2} /><Path d="M12 7v5l3 3" fill="none" stroke={colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.label === 'Samsung Galaxy Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={colors.textMuted} strokeWidth={2} /><Path d="M8 12h8M12 8v8" fill="none" stroke={colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.label === 'Fitbit' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M4 14l4-6 4 4 6-8" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Circle cx={18} cy={4} r={1.5} fill={colors.textMuted} /></Svg>}
-                {opt.label === 'Oura' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={colors.textMuted} strokeWidth={2} /><Circle cx={12} cy={12} r={4} fill="none" stroke={colors.textMuted} strokeWidth={1.5} /></Svg>}
-                {opt.label === 'Xiaomi / Amazfit' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
-                {opt.label === 'Huawei Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2v20M2 12h20" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" /><Circle cx={12} cy={12} r={3} fill="none" stroke={colors.textMuted} strokeWidth={1.5} /></Svg>}
+                {opt.label === 'Whoop' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
+                {opt.label === 'Apple Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Path d="M12 8v4l2 2" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
+                {opt.label === 'Garmin' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} /><Path d="M12 7v5l3 3" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
+                {opt.label === 'Samsung Galaxy Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} /><Path d="M8 12h8M12 8v8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
+                {opt.label === 'Fitbit' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M4 14l4-6 4 4 6-8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Circle cx={18} cy={4} r={1.5} fill={isActive ? colors.ok : colors.textMuted} /></Svg>}
+                {opt.label === 'Oura' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} /><Circle cx={12} cy={12} r={4} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} /></Svg>}
+                {opt.label === 'Xiaomi / Amazfit' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
+                {opt.label === 'Huawei Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2v20M2 12h20" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" /><Circle cx={12} cy={12} r={3} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} /></Svg>}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={st.optLabel}>{opt.label}</Text>
-                <Text style={[st.optSub, isConnected && { color: colors.ok }]}>{isConnected ? '✓ Conectado' : opt.sub}</Text>
+                <Text style={[st.optSub, statusColor ? { color: statusColor } : undefined]}>{statusText}</Text>
               </View>
               <Text style={{ fontSize: 16, color: !disabled ? colors.textFaint : 'transparent' }}>›</Text>
             </Pressable>

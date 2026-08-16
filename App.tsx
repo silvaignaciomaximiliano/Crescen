@@ -879,10 +879,10 @@ function AppInner() {
                   await healthKit.startSync();
                   trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health' });
                   setHealthStep('connected');
-                } else if (result === 'granted_some') {
+                } else if (result === 'granted_some' || result === 'core_met') {
                   await healthKit.startSync();
                   trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health', partial: true });
-                  setHealthStep('partial');
+                  setHealthStep(result === 'core_met' ? 'connected' : 'partial');
                 } else {
                   trackEvent('wearable_connect_failed', undefined, { provider: 'apple_health', reason: 'permission_denied' });
                   setHealthStep('denied');
@@ -905,7 +905,7 @@ function AppInner() {
               onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
               onRevalidate={async () => {
                 const result = await healthKit.requestPerms();
-                if (result === 'granted_all') {
+                if (result === 'granted_all' || result === 'core_met') {
                   await healthKit.startSync();
                   setHealthStep('connected');
                 }
@@ -923,7 +923,7 @@ function AppInner() {
               onRetry={async () => {
                 setHealthStep('syncing');
                 const result = await healthKit.requestPerms();
-                if (result === 'granted_all') { await healthKit.startSync(); setHealthStep('connected'); }
+                if (result === 'granted_all' || result === 'core_met') { await healthKit.startSync(); setHealthStep('connected'); }
                 else if (result === 'granted_some') { await healthKit.startSync(); setHealthStep('partial'); }
                 else setHealthStep('denied');
               }}

@@ -166,18 +166,31 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
 
       {/* Footer */}
       <View style={st.footer}>
-        <PrimaryButton label={Platform.OS === 'android' ? 'Verificar en Ajustes' : 'Verificar en Ajustes de Salud'} onPress={handleOpenSettings} />
-        {onRevalidate && (
-          <Pressable style={st.secondaryBtn} onPress={doRevalidate} disabled={revalidating}>
-            <Text style={[st.secondaryText, { color: colors.brandBlue }]}>Verificar de nuevo</Text>
-          </Pressable>
+        {!coreMetricsMissing ? (
+          /* Core OK: primary CTA to continue with wearable connected */
+          <>
+            <PrimaryButton label="Continuar" onPress={onContinue} />
+            <Pressable style={st.secondaryBtn} onPress={onChangeWearable}>
+              <Text style={st.secondaryText}>Cambiar wearable</Text>
+            </Pressable>
+          </>
+        ) : (
+          /* Core missing: actions to resolve */
+          <>
+            <PrimaryButton label={Platform.OS === 'android' ? 'Verificar en Ajustes' : 'Verificar en Ajustes de Salud'} onPress={handleOpenSettings} />
+            {onRevalidate && (
+              <Pressable style={st.secondaryBtn} onPress={doRevalidate} disabled={revalidating}>
+                <Text style={[st.secondaryText, { color: colors.brandBlue }]}>Verificar de nuevo</Text>
+              </Pressable>
+            )}
+            <Pressable style={st.secondaryBtn} onPress={onChangeWearable}>
+              <Text style={st.secondaryText}>Cambiar wearable</Text>
+            </Pressable>
+            <Pressable style={st.secondaryBtn} onPress={onSkip || onContinue}>
+              <Text style={[st.secondaryText, { color: colors.textFaint }]}>Continuar sin wearable</Text>
+            </Pressable>
+          </>
         )}
-        <Pressable style={st.secondaryBtn} onPress={onChangeWearable}>
-          <Text style={st.secondaryText}>Cambiar wearable</Text>
-        </Pressable>
-        <Pressable style={[st.secondaryBtn, { marginTop: 4 }]} onPress={onSkip || onContinue}>
-          <Text style={[st.secondaryText, { color: colors.textFaint }]}>Continuar sin wearable</Text>
-        </Pressable>
       </View>
     </View>
   );
@@ -185,7 +198,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgScreen },
-  content: { padding: space.xl, paddingBottom: 220 },
+  content: { padding: space.xl, paddingBottom: 240 },
   tile: { width: 62, height: 62, borderRadius: 18, backgroundColor: 'rgba(245,165,36,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   tileExcl: { position: 'absolute', fontSize: 18, fontWeight: '800', color: colors.warn },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 10, fontFamily: 'Inter' },

@@ -114,9 +114,9 @@ export function useHealthKit() {
    * Request/verify health permissions.
    * iOS: Shows native HealthKit sheet (only first time), then probes data.
    * Android: Uses getGrantedPermissions() (never shows dialog), then probes data.
-   * Returns 'granted_all' | 'granted_some' | 'denied' | 'unavailable'
+   * Returns 'granted_all' | 'core_met' | 'granted_some' | 'denied' | 'unavailable'
    */
-  const requestPerms = useCallback(async (): Promise<'granted_all' | 'granted_some' | 'denied' | 'unavailable'> => {
+  const requestPerms = useCallback(async (): Promise<'granted_all' | 'core_met' | 'granted_some' | 'denied' | 'unavailable'> => {
     if (Platform.OS === 'android') {
       // ─── Android: Health Connect — check via getGrantedPermissions (no dialog) ───
       try {
@@ -160,6 +160,7 @@ export function useHealthKit() {
         const activeCount = Object.values(results).filter(v => v === 'active').length;
         if (activeCount === 0) return 'denied';
         if (activeCount === 6) return 'granted_all';
+        if (results.active === 'active' && results.basal === 'active') return 'core_met';
         return 'granted_some';
       } catch {
         return 'denied'; // getGrantedPermissions failed — real error, not 'unavailable'
@@ -199,6 +200,8 @@ export function useHealthKit() {
     const activeCount = Object.values(results).filter(v => v === 'active').length;
     if (activeCount === 0) return 'denied';
     if (activeCount === 6) return 'granted_all';
+    // Core met: both required calories are active (enough to function)
+    if (results.active === 'active' && results.basal === 'active') return 'core_met';
     return 'granted_some';
   }, []);
 

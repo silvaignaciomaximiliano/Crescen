@@ -25,10 +25,6 @@
  * The nutritionist can adjust both ranges per patient, including protein max,
  * even though it doesn't affect compliance calculation.
  * ═══════════════════════════════════════════════════════════════════════
- *
- * PERIOD EVALUATION:
- *   A period (week/month) is "cumplida" if >= MACRO_PERIOD_GOAL_PCT of its
- *   evaluable days met the goal.
  */
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
@@ -46,9 +42,6 @@ export const LEGACY_PROT_IN_GOAL_PCT = 80;
 
 /** Below this percentage → "Muy bajo" (red), regardless of range_min */
 export const MACRO_CRITICAL_LOW_PCT = 50;
-
-/** Proportion of days meeting goal for a period to be "cumplida" */
-export const MACRO_PERIOD_GOAL_PCT = 70;
 
 // ─── Classification ──────────────────────────────────────────────────────────
 

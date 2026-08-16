@@ -348,14 +348,19 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           {/* Proteína */}
           <View>
             <View style={s.macroTopRow}>
-              <Text style={s.macroLabel} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.2}>PROTEÍNA</Text>
+              <View style={s.macroLeftGroup}>
+                <Text style={s.macroLabel} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.2}>PROTEÍNA</Text>
+                {showFoodNumbers && protClass && (
+                  <View style={[s.macroBadge, { backgroundColor: `${protColor}22` }]}>
+                    <Text style={[s.macroBadgeText, { color: protColor }]} maxFontSizeMultiplier={1.2}>{protClass.label.toUpperCase()}</Text>
+                  </View>
+                )}
+              </View>
               <View style={s.macroRight}>
                 {protGoal ? (
                   <>
                     <Text style={s.macroVal} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? fmtNum(totalProt) : '—'}</Text>
-                    <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}>/{fmtNum(protGoal)} g</Text>
-                    {showFoodNumbers && protClass && <Text style={[s.macroDot, { color: protColor }]} maxFontSizeMultiplier={1.2}> · </Text>}
-                    {showFoodNumbers && protClass && <Text style={[s.macroState, { color: protColor }]} maxFontSizeMultiplier={1.2}>{protClass.label}</Text>}
+                    <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}> / {fmtNum(protGoal)} g</Text>
                   </>
                 ) : (
                   <Text style={[s.macroVal, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? fmtNum(totalProt) : '—'} g</Text>
@@ -373,20 +378,24 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           {/* Carbohidratos */}
           <View>
             <View style={s.macroTopRow}>
-              <Text style={s.macroLabel} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.2}>CARBOHIDRATOS</Text>
+              <View style={s.macroLeftGroup}>
+                <Text style={s.macroLabel} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.2}>CARBOHIDRATOS</Text>
+                {carbGoal && carbGoal > 0 && showFoodNumbers && carbClass && (
+                  <View style={[s.macroBadge, { backgroundColor: `${carbColor}22` }]}>
+                    <Text style={[s.macroBadgeText, { color: carbColor }]} maxFontSizeMultiplier={1.2}>{carbClass.label.toUpperCase()}</Text>
+                  </View>
+                )}
+              </View>
               <View style={s.macroRight}>
                 {carbGoal && carbGoal > 0 ? (
                   <>
                     <Text style={s.macroVal} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? fmtNum(totalCarb) : '—'}</Text>
-                    <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}>/{fmtNum(carbGoal)} g</Text>
-                    {showFoodNumbers && carbClass && <Text style={[s.macroDot, { color: carbColor }]} maxFontSizeMultiplier={1.2}> · </Text>}
-                    {showFoodNumbers && carbClass && <Text style={[s.macroState, { color: carbColor }]} maxFontSizeMultiplier={1.2}>{carbClass.label}</Text>}
+                    <Text style={s.macroDenom} maxFontSizeMultiplier={1.2}> / {fmtNum(carbGoal)} g</Text>
                   </>
                 ) : (
                   <>
                     <Text style={[s.macroVal, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{showFoodNumbers ? `${fmtNum(totalCarb)}` : '—'} g</Text>
-                    <Text style={[s.macroDot, { color: colors.textMuted }]} maxFontSizeMultiplier={1.2}> · </Text>
-                    <Text style={[s.macroState, { color: colors.textMuted }]} maxFontSizeMultiplier={1.2}>sin objetivo</Text>
+                    <Text style={[s.macroDenom, { color: colors.textMuted }]} maxFontSizeMultiplier={1.2}> · sin objetivo</Text>
                   </>
                 )}
               </View>
@@ -532,15 +541,16 @@ const s = StyleSheet.create({
 
   // Macros card (single container, separator between macros)
   macrosCard: { padding: 14 },
-  macroTopRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 },
+  macroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  macroLeftGroup: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   macroLabel: { fontSize: 9, letterSpacing: 0.6, color: colors.textFaint, fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase' },
+  macroBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  macroBadgeText: { fontSize: 8, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.3 },
   macroBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', width: '100%' },
   macroBarFill: { height: '100%', borderRadius: 3 },
   macroRight: { flexDirection: 'row', alignItems: 'baseline', flexShrink: 0 },
-  macroVal: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textPrimary },
-  macroDenom: { fontSize: 11, color: colors.textMuted, fontWeight: '400' },
-  macroDot: { fontSize: 11, fontFamily: 'Inter', fontWeight: '600' },
-  macroState: { fontSize: 11, fontFamily: 'Inter', fontWeight: '600' },
+  macroVal: { fontSize: 15, fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textPrimary },
+  macroDenom: { fontSize: 12, color: colors.textMuted, fontWeight: '400' },
   macroSep: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 12 },
 
   // Section label

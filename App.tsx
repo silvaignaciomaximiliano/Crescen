@@ -1373,13 +1373,15 @@ function AppInner() {
             )}
           </View>
 
-          <RegistrarSheet
-            visible={searchOpen}
-            onClose={() => setSearchOpen(false)}
-            onAddFood={(...args) => registrarRef.current?.addFn?.(...args)}
-            onAddToHistory={(...args) => registrarRef.current?.histFn?.(...args)}
-            userFoodsExt={registrarRef.current?.foods ?? []}
-          />
+          {searchOpen && (
+            <RegistrarSheet
+              visible={searchOpen}
+              onClose={() => setSearchOpen(false)}
+              onAddFood={(...args) => registrarRef.current?.addFn?.(...args)}
+              onAddToHistory={(...args) => registrarRef.current?.histFn?.(...args)}
+              userFoodsExt={registrarRef.current?.foods ?? []}
+            />
+          )}
         </SafeAreaView>
 
         <BottomNav active={activeTab as any} onChange={(t) => {

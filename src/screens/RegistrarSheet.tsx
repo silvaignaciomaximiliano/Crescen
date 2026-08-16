@@ -151,22 +151,6 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const { get: getCached, set: setCached } = useAiCache();
   const { search: searchUserFoods, upsertFood, upsertFoodByGtin, findByGtin, deleteFood } = useUserFoods();
 
-  // Guard: track previous visible to detect open transition
-  const prevVisibleRef = useRef(false);
-  useEffect(() => {
-    if (visible && !prevVisibleRef.current) {
-      // Sheet just opened — ensure no stale state from a previous session
-      // (handleClose should have cleaned up, but async callbacks could have fired after)
-      setBarcodeStep('idle');
-      setBarcodeProduct(null);
-      setLabelSheetVisible(false);
-      setManualEntryOpen(false);
-      setDeleteTarget(null);
-      setDeleteLoading(false);
-    }
-    prevVisibleRef.current = visible;
-  }, [visible]);
-
   // ─── Label entry state ───────────────────────────────────────────────────────
   const [labelSheetVisible, setLabelSheetVisible] = useState(false);
   const [labelPrefill, setLabelPrefill] = useState<LabelEntryData>({ tipo: 'Preparación', subtipo: '', preparacion: 'Estándar', marca: null });
@@ -438,28 +422,34 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     const carb = Math.round(carb100 * factor * 10) / 10;
     const fat = Math.round(fat100 * factor * 10) / 10;
 
-    // 1. Register in food_logs (today's record)
-    // Format: {subtipo} · {preparacion} · {g}g (NOMENCLATURA.md)
+    // 1. Register in food_logs (today's record) — synchronous state update
     const displayName = `${name} · Estándar · ${gramos}g`;
     onAddFood(displayName, kcal, prot, carb, fat, gramos);
 
-    // 2. Persist in user_foods (with GTIN for future cache hits)
-    // origen: 'user_adjusted' if user edited macros, otherwise 'off'
+    // 2. Close FIRST — prevents Modal dismiss race condition on iOS (scroll block bug)
     const origen = userAdjusted ? 'user_adjusted' as const : (source === 'off' ? 'off' as const : 'off' as const);
-    await upsertFoodByGtin({
-      gtin, tipo: null, subtipo: name, preparacion: 'Estándar',
-      marca: brand, porcion_default_g: gramos, kcal100, prot100, carb100, fat100,
-      origen, nutrition_base: nutritionBase,
-    });
-
-    // 3. Commit pending favorite action (if star was toggled)
-    await commitPendingFav();
-
-    // 4. Close
     setBarcodeProduct(null);
     setBarcodeStep('idle');
     handleClose();
     trackEvent('barcode_registered', 'registrar', { gtin, name, gramos, source });
+
+    // 3. Persist to user_foods + favorites AFTER close (non-blocking for UX).
+    // These update cache/favorites — the food_log is already saved above.
+    // setState calls post-unmount are no-ops in React.
+    Promise.all([
+      upsertFoodByGtin({
+        gtin, tipo: null, subtipo: name, preparacion: 'Estándar',
+        marca: brand, porcion_default_g: gramos, kcal100, prot100, carb100, fat100,
+        origen, nutrition_base: nutritionBase,
+      }),
+      commitPendingFav(),
+    ]).catch((err) => {
+      captureError(err instanceof Error ? err : new Error(String(err)), {
+        level: 'warning',
+        tags: { source: 'barcode', action: 'post_close_persist' },
+        extra: { gtin, name },
+      });
+    });
   }, [barcodeProduct, onAddFood, upsertFoodByGtin, handleClose, commitPendingFav]);
 
   // Keyboard height (Android fix — Modal doesn't respect windowSoftInputMode)
@@ -1522,44 +1512,32 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         const fat = Math.round(data.fat100 * factor);
         const name = `${data.subtipo} · ${data.preparacion} · ${data.gramos}g`;
 
-        // Save structured user_food
-        if (data.gtin) {
-          // Scanned product → upsert by GTIN (tipo null, classified later in background)
-          await upsertFoodByGtin({
-            gtin: data.gtin,
-            tipo: null,
-            subtipo: data.subtipo,
-            preparacion: data.preparacion,
-            marca: data.marca,
-            porcion_default_g: data.porcion_default_g,
-            kcal100: data.kcal100,
-            prot100: data.prot100,
-            carb100: data.carb100,
-            fat100: data.fat100,
-            origen: 'label',
-            nutrition_base: barcodeLabelNutrBase || '100g',
-          });
-        } else {
-          // Manual entry without barcode → existing flow
-          await upsertFood({
-            tipo: data.tipo,
-            subtipo: data.subtipo,
-            preparacion: data.preparacion,
-            marca: data.marca,
-            porcion_default_g: data.porcion_default_g,
-            kcal100: data.kcal100,
-            prot100: data.prot100,
-            carb100: data.carb100,
-            fat100: data.fat100,
-            origen: 'label',
-          });
-        }
-
-        // Add to today's food log
+        // 1. Add to today's food log + close FIRST (prevents Modal dismiss race)
         addItem(name, kcal, prot, carb, fat, data.gramos);
         setLabelSheetVisible(false);
         setBarcodeLabelGtin(undefined); setBarcodeLabelBrand(undefined); setBarcodeLabelNutrBase(undefined); setBarcodeOfflineMsg(undefined);
         trackEvent('food_registered', 'registrar', { name, kcal, source: data.gtin ? 'label_barcode' : 'label' });
+
+        // 2. Persist to user_foods AFTER close (cache for future lookups)
+        const persistPromise = data.gtin
+          ? upsertFoodByGtin({
+              gtin: data.gtin, tipo: null, subtipo: data.subtipo, preparacion: data.preparacion,
+              marca: data.marca, porcion_default_g: data.porcion_default_g,
+              kcal100: data.kcal100, prot100: data.prot100, carb100: data.carb100, fat100: data.fat100,
+              origen: 'label', nutrition_base: barcodeLabelNutrBase || '100g',
+            })
+          : upsertFood({
+              tipo: data.tipo, subtipo: data.subtipo, preparacion: data.preparacion,
+              marca: data.marca, porcion_default_g: data.porcion_default_g,
+              kcal100: data.kcal100, prot100: data.prot100, carb100: data.carb100, fat100: data.fat100,
+              origen: 'label',
+            });
+        persistPromise.catch((err) => {
+          captureError(err instanceof Error ? err : new Error(String(err)), {
+            level: 'warning', tags: { source: 'label', action: 'post_close_persist' },
+            extra: { gtin: data.gtin, subtipo: data.subtipo },
+          });
+        });
       }}
     />
 
@@ -1582,8 +1560,14 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           ? `${normalizedName} · ${data.preparacion} · ${data.gramos}g`
           : `${normalizedName} · ${data.gramos}g`;
 
-        await upsertFood({
-          tipo: null, // Pending classification (same as barcode path)
+        // 1. Add to food log + close FIRST (prevents Modal dismiss race)
+        addItem(name, kcal, prot, carb, fat, data.gramos);
+        setManualEntryOpen(false);
+        trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });
+
+        // 2. Persist to user_foods AFTER close (cache for future lookups)
+        upsertFood({
+          tipo: null,
           subtipo: data.subtipo,
           preparacion: data.preparacion,
           marca: data.marca,
@@ -1593,11 +1577,12 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           carb100: data.carb100,
           fat100: data.fat100,
           origen: 'manual',
+        }).catch((err) => {
+          captureError(err instanceof Error ? err : new Error(String(err)), {
+            level: 'warning', tags: { source: 'manual_entry', action: 'post_close_persist' },
+            extra: { subtipo: data.subtipo },
+          });
         });
-
-        addItem(name, kcal, prot, carb, fat, data.gramos);
-        setManualEntryOpen(false);
-        trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });
       }}
     />}
 

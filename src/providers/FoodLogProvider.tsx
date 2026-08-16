@@ -182,11 +182,13 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
 
         Sentry.addBreadcrumb({ category: 'food-log', message: `Loaded ${mapped.length} foods for ${dateKey}`, level: 'info' });
 
-        // Persist to cache
-        writeCachedFoods(user!.id, {
-          dateKey,
-          foods: data.map((r: any) => ({ id: r.id, name: r.name, kcal: r.kcal, prot: r.prot, carb: r.carb, fat: r.fat, gr: r.gr })),
-        });
+        // Persist to cache (only if dateKey is resolved — undefined would corrupt the cache)
+        if (dateKey) {
+          writeCachedFoods(user!.id, {
+            dateKey,
+            foods: data.map((r: any) => ({ id: r.id, name: r.name, kcal: r.kcal, prot: r.prot, carb: r.carb, fat: r.fat, gr: r.gr })),
+          });
+        }
       } catch {
         if (!initialLoadDoneRef.current) setFoods([]);
         setFoodsLoaded(true);

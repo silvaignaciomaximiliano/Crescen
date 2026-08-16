@@ -282,7 +282,7 @@ export function NutriPatientDetail({ patientId, onBack, onSaved, isNew }: NutriP
             PERFIL  {detail?.profile.weight || '—'} kg · {detail?.profile.height || '—'} cm · {detail?.profile.age || '—'} años
           </Text>
           {deviation && deviation.dataPoints.length >= 3 && (
-            <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '500', fontSize: 13, color: deviation.bias === 'accurate' ? colors.ok : colors.warn, marginTop: 4 }}>
+            <Text style={{ fontFamily: 'JetBrains Mono', fontWeight: '500', fontSize: 13, color: deviation.bias === 'balanced' ? colors.ok : colors.warn, marginTop: 4 }}>
               Desviación ref. vs gasto: {deviation.avgDeviationPct > 0 ? '+' : ''}{deviation.avgDeviationPct}% ({deviation.dataPoints.length} días)
             </Text>
           )}

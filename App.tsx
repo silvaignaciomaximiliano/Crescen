@@ -651,7 +651,7 @@ function AppInner() {
     if (params.has('auth_token')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.hash);
       captureError('Legacy auth_token param detected — this flow is removed', {
-        level: 'info', tags: { source: 'web_auth', flow: 'auth' },
+        level: 'warning', tags: { source: 'web_auth', flow: 'auth' },
       });
     }
   }, []);

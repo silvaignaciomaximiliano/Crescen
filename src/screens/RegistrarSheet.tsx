@@ -28,7 +28,7 @@ import { Sentry, captureError, addBreadcrumb } from '../lib/sentry';
 interface Props {
   visible: boolean;
   onClose: () => void;
-  onAddFood: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, sub?: FavItem[], accumulate?: boolean) => void;
+  onAddFood: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, sub?: FavItem[], accumulate?: boolean) => Promise<false | void> | void;
   onAddToHistory: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number) => void;
   userFoodsExt: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[];
 }
@@ -1505,7 +1505,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
             tipo: null,
             subtipo: data.subtipo,
             preparacion: data.preparacion,
-            brand: data.marca,
+            marca: data.marca,
             porcion_default_g: data.porcion_default_g,
             kcal100: data.kcal100,
             prot100: data.prot100,

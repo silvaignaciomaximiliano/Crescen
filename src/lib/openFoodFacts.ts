@@ -31,7 +31,7 @@ export interface OFFProduct {
   nutrition_data_per?: string; // '100g' | '100ml' | other
   completeness?: number;
   data_quality_errors_tags?: string[];
-  nutriments: OFFNutriments;
+  nutriments?: OFFNutriments;
 }
 
 export interface OFFApiResponse {
@@ -84,6 +84,7 @@ export async function fetchProductByBarcode(gtin: string): Promise<OFFProduct | 
  * Check if a product has all 4 macros (kcal, protein, carbs, fat).
  */
 export function hasCompleteMacros(product: OFFProduct): boolean {
+  if (!product.nutriments) return false;
   const n = product.nutriments;
   const kcal = n['energy-kcal_100g'] ?? (n.energy_100g != null ? n.energy_100g / 4.184 : undefined);
   return (
@@ -115,6 +116,7 @@ export function getProductBrand(product: OFFProduct): string | null {
  * Returns null if macros are incomplete.
  */
 export function extractMacros(product: OFFProduct): OFFMacros | null {
+  if (!product.nutriments) return null;
   const n = product.nutriments;
   const kcal = n['energy-kcal_100g'] ?? (n.energy_100g != null ? Math.round(n.energy_100g / 4.184) : undefined);
   if (kcal === undefined || n.proteins_100g === undefined || n.carbohydrates_100g === undefined || n.fat_100g === undefined) {

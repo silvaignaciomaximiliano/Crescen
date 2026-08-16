@@ -1135,6 +1135,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     keyboardType="decimal-pad"
                     selectTextOnFocus
                   />
+                  <Text style={{ fontSize: 10, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', marginTop: 4 }} maxFontSizeMultiplier={1.2}>1 porción = {selectedPrep.porcion_default_g}g</Text>
                 </View>
               </View>
 

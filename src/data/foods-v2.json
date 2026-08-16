@@ -648,7 +648,7 @@
     "subtipo": "Huevo Omelette",
     "preparacion": "Plancha",
     "unidad": "porcion",
-    "porcion_default_g": 120,
+    "porcion_default_g": 60,
     "kcal100": 155,
     "prot100": 11,
     "carb100": 1,

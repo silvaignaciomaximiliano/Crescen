@@ -67,7 +67,6 @@ interface MonthStats {
   denom: number;      // days with data = inGoal + outOfGoal (denominator for %)
   pct: number;        // inGoal / denom * 100
   weeks: WeekSlice[];
-  prevPct: number | null; // previous month pct for comparison
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -92,18 +91,6 @@ function getCurrentMonthRange(): { from: string; to: string } {
   const today = local.toISOString().split('T')[0];
   const from = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-01`;
   return { from, to: today };
-}
-
-/** Get prev month's range: full calendar month */
-function getPrevMonthRange(): { from: string; to: string } {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  const prevMonth = local.getMonth() === 0 ? 11 : local.getMonth() - 1;
-  const prevYear = local.getMonth() === 0 ? local.getFullYear() - 1 : local.getFullYear();
-  const from = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}-01`;
-  const lastDay = new Date(prevYear, prevMonth + 1, 0).getDate();
-  const to = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-  return { from, to };
 }
 
 /** Get current ISO week range: Monday to today */
@@ -258,7 +245,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const [subTab, setSubTab] = useState(0); // 0=Nutrición, 1=Composición
   const [tab, setTab] = useState(0);       // 0=Semana, 1=Mensual
   const [data, setData] = useState<DayMetric[]>([]);
-  const [prevMonthData, setPrevMonthData] = useState<DayMetric[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error'; time?: Date; message?: string } | null>(null);
@@ -296,10 +282,9 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
       // Determine range based on active tab
       const { from: weekFrom, to: weekTo } = getCurrentWeekRange();
       const { from: monthFrom, to: monthTo } = getCurrentMonthRange();
-      const { from: prevFrom, to: prevTo } = getPrevMonthRange();
 
-      // Fetch the widest range needed: from prev month start to today
-      const fromKey = prevFrom < weekFrom ? prevFrom : weekFrom;
+      // Fetch the widest range needed: from month start to today
+      const fromKey = monthFrom < weekFrom ? monthFrom : weekFrom;
       const today = localDateKey();
 
       const summaries = await summaryService.getSummaries(fromKey, today);
@@ -400,12 +385,10 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
       const accountCreated = user?.created_at ? user.created_at.split('T')[0] : null;
       const filtered = mapped.filter(d => !accountCreated || d.date >= accountCreated);
 
-      // Split into current month and previous month
+      // Split into current month
       const currentMonthDays = filtered.filter(d => d.date >= monthFrom && d.date <= monthTo);
-      const prevMonthDays = filtered.filter(d => d.date >= prevFrom && d.date <= prevTo);
 
       setData(filtered);
-      setPrevMonthData(prevMonthDays);
     } catch (e) {
       Sentry.addBreadcrumb({ category: 'progreso', message: `loadData error: ${e}`, level: 'error' });
     }
@@ -454,8 +437,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   function computeMonthStats(
     days: DayMetric[],
     classifyFn: (d: DayMetric) => DayStatus,
-    prevDays: DayMetric[],
-    prevClassifyFn: (d: DayMetric) => DayStatus,
   ): MonthStats {
     let inGoal = 0, outOfGoal = 0, noData = 0;
     for (const d of days) {
@@ -469,32 +450,20 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
     const total = days.length; // total calendar days (for breakdown display)
     const pct = denom > 0 ? Math.round(inGoal / denom * 100) : 0;
 
-    // Previous month comparison (same rule: exclude noData from denominator)
-    let prevPct: number | null = null;
-    if (prevDays.length > 0) {
-      let prevInGoal = 0, prevWithData = 0;
-      for (const d of prevDays) {
-        const s = prevClassifyFn(d);
-        if (s === 'goal') { prevInGoal++; prevWithData++; }
-        else if (s === 'out') { prevWithData++; }
-      }
-      prevPct = prevWithData > 0 ? Math.round(prevInGoal / prevWithData * 100) : null;
-    }
-
-    return { inGoal, outOfGoal, noData, total, denom, pct, weeks: monthWeeks, prevPct };
+    return { inGoal, outOfGoal, noData, total, denom, pct, weeks: monthWeeks };
   }
 
   // Calorías stats
   const calClassify = (d: DayMetric) => classifyDayCal(d, goal, userRanges);
-  const calMonthStats = computeMonthStats(monthDays, calClassify, prevMonthData, calClassify);
+  const calMonthStats = computeMonthStats(monthDays, calClassify);
 
   // Proteína stats
   const protClassify = (d: DayMetric) => classifyDayProt(d, protGoal, protRangeMin, protRangeMax);
-  const protMonthStats = computeMonthStats(monthDays, protClassify, prevMonthData, protClassify);
+  const protMonthStats = computeMonthStats(monthDays, protClassify);
 
   // Carbohidratos stats
   const carbClassify = (d: DayMetric) => classifyDayCarb(d, carbGoal, carbRangeMin, carbRangeMax);
-  const carbMonthStats = computeMonthStats(monthDays, carbClassify, prevMonthData, carbClassify);
+  const carbMonthStats = computeMonthStats(monthDays, carbClassify);
 
   // Week-level helper: compute "X/Y" for a week slice (denominator excludes nodata)
   function weekRatio(week: WeekSlice, classifyFn: (d: DayMetric) => DayStatus): { inGoal: number; denom: number } {
@@ -517,14 +486,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
     // But actually: the spec says color based on user's range
     // Since this is a proportion of DAYS in goal, interpret: >=60% of days = ok
     return pct >= 60 ? colors.ok : pct > 0 ? colors.warn : colors.textMuted;
-  }
-
-  // ─── Comparison delta string ────────────────────────────────────────────────
-  function deltaStr(currentPct: number, prevPct: number | null): string | null {
-    if (prevPct == null) return null;
-    const diff = currentPct - prevPct;
-    if (diff === 0) return null;
-    return diff > 0 ? `↑ ${diff} pts vs mes anterior` : `↓ ${Math.abs(diff)} pts vs mes anterior`;
   }
 
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -655,7 +616,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   title="Calorías"
                   monthName={monthName}
                   stats={calMonthStats}
-                  delta={deltaStr(calMonthStats.pct, calMonthStats.prevPct)}
                   pctColor={calPctColor(calMonthStats.pct)}
                   showBar={true}
                   expandedWeek={expandedWeekCal}
@@ -682,7 +642,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         title="Proteína"
                         monthName={monthName}
                         stats={protMonthStats}
-                        delta={deltaStr(protMonthStats.pct, protMonthStats.prevPct)}
                         pctColor={(() => { const r = classifyMonthPct(protMonthStats.pct, protMonthThreshold, protMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
                         showBar={false}
                         expandedWeek={expandedWeekProt}
@@ -708,7 +667,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         title="Carbohidratos"
                         monthName={monthName}
                         stats={carbMonthStats}
-                        delta={deltaStr(carbMonthStats.pct, carbMonthStats.prevPct)}
                         pctColor={(() => { const r = classifyMonthPct(carbMonthStats.pct, carbMonthThreshold, carbMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
                         showBar={false}
                         expandedWeek={expandedWeekCarb}
@@ -815,7 +773,6 @@ interface MonthCardProps {
   title: string;
   monthName: string;
   stats: MonthStats;
-  delta: string | null;
   pctColor: string;
   showBar: boolean;
   expandedWeek: string | null;
@@ -825,7 +782,7 @@ interface MonthCardProps {
   todayDate: string;
 }
 
-function MonthCard({ title, monthName, stats, delta, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate }: MonthCardProps) {
+function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate }: MonthCardProps) {
   const [expanded, setExpanded] = useState(false);
   const { inGoal, outOfGoal, noData, total, denom, pct, weeks } = stats;
 
@@ -860,10 +817,9 @@ function MonthCard({ title, monthName, stats, delta, pctColor, showBar, expanded
 
       {expanded && (
         <View style={st.monthBody}>
-          {/* Month name + delta */}
+          {/* Month name */}
           <View style={st.monthSubHeader}>
             <Text style={st.monthName} maxFontSizeMultiplier={1.2}>{monthName}</Text>
-            {delta && <Text style={st.monthDelta} maxFontSizeMultiplier={1.2}>{delta}</Text>}
           </View>
 
           {/* Percentage + count */}
@@ -1235,7 +1191,6 @@ const st = StyleSheet.create({
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingHorizontal: 18 },
   monthSubHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   monthName: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.6, color: colors.textPrimary },
-  monthDelta: { fontSize: 11, color: colors.textMuted },
   monthBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
   monthStatsRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
   monthPct: { fontSize: 28, fontFamily: 'JetBrains Mono', fontWeight: '700' },

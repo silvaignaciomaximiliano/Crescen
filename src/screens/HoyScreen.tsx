@@ -43,6 +43,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   // Sleep alert: 2 consecutive nights without sleep data
   const sleepAlert = (() => {
     if (!source || metrics.kcalBurned === 0) return null;
+    // Suppress when connection is unhealthy — can't diagnose sleep absence without data
+    if (whoopStatus === 'error' || connectionState === 'disconnected' || connectionState === 'offline') return null;
+    // Suppress while sync is in progress — data may arrive momentarily
+    if (loading || refreshing) return null;
     // Check last 2 nights of sleep from metrics (sleep === 0 for 2+ days = alert)
     // This is a simplified check — sleep is 0 when no sleep data from Whoop or Health platform
     if (metrics.sleep > 0) return null;

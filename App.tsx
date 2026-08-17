@@ -1017,7 +1017,11 @@ function AppInner() {
         <View style={s.phone}>
           <SafeAreaView style={s.safe}>
             <ScreenOnboarding
-              initialStep={healthFlowDone ? (pendingOnboarding?.isNutri && !pendingOnboarding?.wearableModel ? 'nutri-name' : 'profile') : (pendingOnboarding ? 'wearable' : undefined)}
+              initialStep={
+                (healthCompletedOk || healthFlowDone)
+                  ? (pendingOnboarding?.isNutri && !pendingOnboarding?.wearableModel ? 'nutri-name' : 'profile')
+                  : (pendingOnboarding ? 'wearable' : undefined)
+              }
               initialIsNutri={pendingOnboarding?.isNutri}
               initialWearableModel={pendingOnboarding?.wearableModel}
               onLinked={() => subRefresh()}

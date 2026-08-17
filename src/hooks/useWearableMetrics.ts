@@ -175,6 +175,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
     let cyclesProcessed = 0;
     let activeWrote = false;
     let finalKcal = 0;
+    let persistMs = 0;
 
     crumb('sync', `syncFromWhoop STARTING`, { whoopStatus, isRefresh, initialLoadDone: initialLoadDoneRef.current });
 
@@ -240,9 +241,62 @@ function useWearableMetricsInternal(): WearableMetricsState {
         getLatestSleep(token),
       ]);
 
-      // Build metrics for live display
+      // Build metrics for live display (computed but NOT yet pushed to state)
       const builtMetrics = buildWhoopMetrics(activeCycle, recovery, sleep);
       finalKcal = builtMetrics.kcalBurned;
+
+      // ─── Persist ALL cycles BEFORE setMetrics ─────────────────────────────
+      // This ensures wearable_daily_metrics has the final values before the
+      // kcalBurned effect fires ensureCurrentDayRow (which reads from that table
+      // to close past days). Without this order, the day closes with the
+      // provisory value from the previous sync.
+      const persistStart = Date.now();
+      let persistedCount = 0;
+      let persistFailed = false;
+
+      for (const cycle of cycles) {
+        if (!cycle.start) continue;
+
+        const dateKey = cycleToDateKey(cycle.start);
+        const kcalBurned = cycle.score?.kilojoule
+          ? Math.round(cycle.score.kilojoule / 4.184)
+          : 0;
+        const isClosed = cycle.end !== null;
+
+        try {
+          if (isClosed) {
+            let accountStart = '2026-07-29';
+            if (user.created_at) {
+              accountStart = utcToLocalDateKey(user.created_at);
+            }
+            crumb('sync', `Closed cycle ${dateKey}: kcal=${kcalBurned}`);
+            await persistClosedCycle(user.id, dateKey, kcalBurned, cycle, accountStart);
+          } else {
+            crumb('sync', `Active cycle ${dateKey}: kcal=${builtMetrics.kcalBurned}, calling persistActiveCycle`);
+            const wrote = await persistActiveCycle(user.id, dateKey, builtMetrics, cycle);
+            activeWrote = wrote;
+            if (!wrote) {
+              reportEvent({
+                flow: 'sync', level: 'warning',
+                title: '[SYNC WARN] persistActiveCycle skipped',
+                provider: 'whoop', outcome: 'blocked',
+                fingerprint: ['persist-active-skipped', 'whoop'],
+                extra: { dateKey, kcalBurned: builtMetrics.kcalBurned, cycleId: cycle.id },
+              });
+            }
+          }
+          persistedCount++;
+        } catch (persistErr) {
+          // Individual persist failure: log but continue — don't block the user from seeing data
+          persistFailed = true;
+          crumb('sync', `persistCycle FAILED for ${dateKey}: ${(persistErr as any)?.message}`);
+        }
+      }
+
+      persistMs = Date.now() - persistStart;
+      crumb('sync', `Persist loop done: ${persistedCount}/${cycles.length} cycles in ${persistMs}ms${persistFailed ? ' (with failures)' : ''}`);
+
+      // ─── NOW push metrics to state (triggers React effects) ────────────────
       setMetrics(builtMetrics);
       setLastUpdated(new Date());
       setNeedsReconnect(false);
@@ -266,39 +320,6 @@ function useWearableMetricsInternal(): WearableMetricsState {
           cycleStart: activeCycle.start,
           cycleEnd: activeCycle.end ?? null,
         });
-      }
-
-      // Process ALL cycles
-      for (const cycle of cycles) {
-        if (!cycle.start) continue;
-
-        const dateKey = cycleToDateKey(cycle.start);
-        const kcalBurned = cycle.score?.kilojoule
-          ? Math.round(cycle.score.kilojoule / 4.184)
-          : 0;
-        const isClosed = cycle.end !== null;
-
-        if (isClosed) {
-          let accountStart = '2026-07-29';
-          if (user.created_at) {
-            accountStart = utcToLocalDateKey(user.created_at);
-          }
-          crumb('sync', `Closed cycle ${dateKey}: kcal=${kcalBurned}`);
-          await persistClosedCycle(user.id, dateKey, kcalBurned, cycle, accountStart);
-        } else {
-          crumb('sync', `Active cycle ${dateKey}: kcal=${builtMetrics.kcalBurned}, calling persistActiveCycle`);
-          const wrote = await persistActiveCycle(user.id, dateKey, builtMetrics, cycle);
-          activeWrote = wrote;
-          if (!wrote) {
-            reportEvent({
-              flow: 'sync', level: 'warning',
-              title: '[SYNC WARN] persistActiveCycle skipped',
-              provider: 'whoop', outcome: 'blocked',
-              fingerprint: ['persist-active-skipped', 'whoop'],
-              extra: { dateKey, kcalBurned: builtMetrics.kcalBurned, cycleId: cycle.id },
-            });
-          }
-        }
       }
 
       // Clean up future dates
@@ -389,6 +410,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           : ['sync-failed', 'whoop'],
         extra: {
           cycles_processed: cyclesProcessed,
+          persist_ms: persistMs,
           active_wrote: activeWrote,
           prev_kcal: prevKcal,
           final_kcal: finalKcal,

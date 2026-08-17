@@ -10,7 +10,7 @@ import { getLatestCycle, getLatestRecovery, getLatestSleep, getRecentCycles, bui
 import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
 import { getTotalCaloriesBurned as getHCTotalCalories } from '../services/healthConnectService';
 import { WhoopData } from '../types';
-import { cycleToDateKey } from '../utils/dateKeys';
+import { cycleToDateKey, utcToLocalDateKey } from '../utils/dateKeys';
 import { MIN_RESYNC_MS, HEALTH_ZERO_READS_THRESHOLD, STALE_THRESHOLD_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
 import { captureError, addBreadcrumb, Sentry } from '../lib/sentry';
 import { reportEvent, crumb } from '../lib/sentryReport';
@@ -281,10 +281,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         if (isClosed) {
           let accountStart = '2026-07-29';
           if (user.created_at) {
-            const createdLocal = new Date(user.created_at);
-            const offset = createdLocal.getTimezoneOffset();
-            const localDate = new Date(createdLocal.getTime() - offset * 60 * 1000);
-            accountStart = localDate.toISOString().split('T')[0];
+            accountStart = utcToLocalDateKey(user.created_at);
           }
           crumb('sync', `Closed cycle ${dateKey}: kcal=${kcalBurned}`);
           await persistClosedCycle(user.id, dateKey, kcalBurned, cycle, accountStart);

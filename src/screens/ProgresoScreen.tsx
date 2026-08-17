@@ -17,6 +17,7 @@ import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresho
 import { classifyMonthPct } from '../domain/nutrition/monthThreshold';
 import { Sentry } from '../lib/sentry';
 import { SyncBanner } from '../ui/SyncBanner';
+import { utcToLocalDateKey } from '../utils/dateKeys';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -381,8 +382,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
         }));
       }
 
-      // Filter by account creation
-      const accountCreated = user?.created_at ? user.created_at.split('T')[0] : null;
+      // Filter by account creation (UTC → local conversion to match derived_date)
+      const accountCreated = user?.created_at ? utcToLocalDateKey(user.created_at) : null;
       const filtered = mapped.filter(d => !accountCreated || d.date >= accountCreated);
 
       // Split into current month

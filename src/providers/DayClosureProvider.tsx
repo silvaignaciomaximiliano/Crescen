@@ -24,7 +24,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { useFoodLogProvider } from './FoodLogProvider';
-import { todayKey } from '../utils/dateKeys';
+import { todayKey, utcToLocalDateKey } from '../utils/dateKeys';
 import { useSummaryService } from '../hooks/useSummaryService';
 import { useHealthKitShared } from '../hooks/useHealthKit';
 import { calculateDerivedDate } from '../domain/energySummary/derivedDate';
@@ -344,13 +344,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
 
     // Guard 0: don't create summaries for dates before the user's account was created
     // Convert created_at (UTC) to local date for correct comparison with cycleDateKey (local)
-    let accountStart: string | null = null;
-    if (user.created_at) {
-      const createdLocal = new Date(user.created_at);
-      const offset = createdLocal.getTimezoneOffset();
-      const localDate = new Date(createdLocal.getTime() - offset * 60 * 1000);
-      accountStart = localDate.toISOString().split('T')[0];
-    }
+    const accountStart = user.created_at ? utcToLocalDateKey(user.created_at) : null;
     // DIAGNOSTIC: log the guard values regardless of result
     addBreadcrumb({
       category: 'day-closure',

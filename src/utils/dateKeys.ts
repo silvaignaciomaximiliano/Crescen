@@ -21,3 +21,16 @@ export function cycleToDateKey(cycleStart: string): string {
   const local = new Date(cycleDate.getTime() - offset * 60 * 1000);
   return local.toISOString().split('T')[0];
 }
+
+/**
+ * Convert a UTC timestamp (e.g., Supabase user.created_at) to a local date key.
+ * Use this whenever comparing a Supabase timestamp against derived_date or todayKey().
+ * Without this conversion, a user created after 20:00 in UTC-4 would get
+ * the NEXT day's date, excluding today's data from filters.
+ */
+export function utcToLocalDateKey(utcTimestamp: string): string {
+  const d = new Date(utcTimestamp);
+  const offset = d.getTimezoneOffset();
+  const local = new Date(d.getTime() - offset * 60 * 1000);
+  return local.toISOString().split('T')[0];
+}

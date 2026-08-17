@@ -10,6 +10,7 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
+import { utcToLocalDateKey } from '../utils/dateKeys';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { useSubscription } from '../hooks/useSubscription';
 import { useNutriSubscription } from '../hooks/useNutriSubscription';
@@ -927,8 +928,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 { label: 'Inicio', value: sub.startedAt ? sub.startedAt.split('T')[0] : '—' },
                 { label: 'Próx. facturación', value: sub.nextBillingAt ? sub.nextBillingAt.split('T')[0] : sub.expiresAt ? sub.expiresAt.split('T')[0] : '—' },
               ] : [
-                { label: 'Inicio', value: sub.startedAt ? sub.startedAt.split('T')[0] : user?.created_at ? user.created_at.split('T')[0] : '—' },
-                { label: 'Expira', value: sub.expiresAt ? sub.expiresAt.split('T')[0] : (() => { const start = sub.startedAt || user?.created_at; if (!start) return '—'; const d = new Date(start); d.setDate(d.getDate() + 7); return d.toISOString().split('T')[0]; })() },
+                { label: 'Inicio', value: sub.startedAt ? utcToLocalDateKey(sub.startedAt) : user?.created_at ? utcToLocalDateKey(user.created_at) : '—' },
+                { label: 'Expira', value: sub.expiresAt ? utcToLocalDateKey(sub.expiresAt) : (() => { const start = sub.startedAt || user?.created_at; if (!start) return '—'; const d = new Date(start); d.setDate(d.getDate() + 7); return utcToLocalDateKey(d.toISOString()); })() },
               ]).map((row, i) => (
                 <View key={row.label} style={[s.dataRow, i < 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
                   <Text style={s.rowLabel}>{row.label}</Text>

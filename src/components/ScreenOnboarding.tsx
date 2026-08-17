@@ -23,9 +23,11 @@ interface Props {
   onLinked?: () => void;
   initialStep?: Step;
   initialIsNutri?: boolean;
+  /** Wearable brand from pendingOnboarding — survives health flow unmount/remount */
+  initialWearableModel?: string;
 }
 
-export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri }: Props) {
+export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri, initialWearableModel }: Props) {
   const initialStepResolved: Step = reconectarMode
     ? 'wearable'
     : initialStep
@@ -52,7 +54,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
       )}
     </View>
   );
-  const [wearableModel, setWearableModel] = useState('');
+  const [wearableModel, setWearableModel] = useState(initialWearableModel || '');
 
   React.useEffect(() => { if (reconectarMode) whoopDisconnect(); }, [reconectarMode]);
   // Clear stale tokens from previous user (SecureStore persists across logouts)

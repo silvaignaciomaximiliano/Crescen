@@ -1019,6 +1019,7 @@ function AppInner() {
             <ScreenOnboarding
               initialStep={healthFlowDone ? (pendingOnboarding?.isNutri && !pendingOnboarding?.wearableModel ? 'nutri-name' : 'profile') : (pendingOnboarding ? 'wearable' : undefined)}
               initialIsNutri={pendingOnboarding?.isNutri}
+              initialWearableModel={pendingOnboarding?.wearableModel}
               onLinked={() => subRefresh()}
               onComplete={(name, weight, height, age, goal, protGoal, wearableModel, isNutri, specialties) => {
                 const cid    = Platform.OS === 'web' ? localStorage.getItem('whoop_client_id')     ?? '' : '';

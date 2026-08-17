@@ -720,6 +720,22 @@ interface WeekCardProps {
 function WeekCard({ title, days, todayDate, renderDay }: WeekCardProps) {
   const [expanded, setExpanded] = useState(false);
 
+  // Empty state: no days at all (account too new or no wearable data yet)
+  if (days.length === 0) {
+    return (
+      <Card style={{ padding: 0 }}>
+        <View style={st.cardHeader}>
+          <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
+        </View>
+        <View style={[st.cardBody, { alignItems: 'center', paddingVertical: 20 }]}>
+          <Text style={{ fontSize: 13, color: colors.textFaint }} maxFontSizeMultiplier={1.2}>
+            Tu primer día aparecerá aquí
+          </Text>
+        </View>
+      </Card>
+    );
+  }
+
   // Compute summary: inGoal / daysWithData
   let inGoal = 0, withData = 0;
   for (const d of days) {
@@ -795,7 +811,7 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
         </View>
         <View style={[st.cardBody, { alignItems: 'center', paddingVertical: 20 }]}>
           <Text style={{ fontSize: 13, color: colors.textFaint }} maxFontSizeMultiplier={1.2}>
-            {total === 0 ? 'SIN DÍAS CERRADOS AÚN' : `NINGÚN DÍA CERRADO CON ${title.toUpperCase()}`}
+            {total === 0 ? 'Tu primer día cerrado aparecerá aquí' : `Aún sin días cerrados con ${title.toLowerCase()}`}
           </Text>
         </View>
       </Card>

@@ -530,13 +530,40 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
 
   // ─── Triggers ──────────────────────────────────────────────────────────────
 
-  // Cooldown: prevent ensureCurrentDayRow from running more than once per 10 seconds
+  // Debounce: collapse rapid calls into one execution at the end of the window.
+  // Multiple triggers within 2s produce a single write with the latest values.
+  //
+  // WHY 2 SECONDS: The sync produces at most 1 kcalBurned update per cycle, so
+  // there's no real "storm" of writes to prevent. The debounce exists to collapse
+  // the case where a user registers 3 foods in rapid succession (1-2s apart) into
+  // 1-2 writes instead of 3. A shorter window (2s) keeps Progreso responsive —
+  // the summary reflects registered food within 2s of the last tap.
+  //
+  // Previous value was 10s which DISCARDED writes during the window, causing
+  // kcal_ingested=0 when food was registered shortly after sync.
   const lastEnsureRef = useRef(0);
+  const deferredTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const DEBOUNCE_MS = 2_000;
+
   const ensureWithCooldown = useCallback(async () => {
     const now = Date.now();
-    if (now - lastEnsureRef.current < 10_000) return;
-    lastEnsureRef.current = now;
-    await ensureCurrentDayRow();
+    const elapsed = now - lastEnsureRef.current;
+
+    if (elapsed >= DEBOUNCE_MS) {
+      // Outside window — execute immediately
+      lastEnsureRef.current = now;
+      if (deferredTimerRef.current) { clearTimeout(deferredTimerRef.current); deferredTimerRef.current = null; }
+      await ensureCurrentDayRow();
+    } else {
+      // Inside window — defer to end of window (latest call wins)
+      if (deferredTimerRef.current) clearTimeout(deferredTimerRef.current);
+      const remaining = DEBOUNCE_MS - elapsed;
+      deferredTimerRef.current = setTimeout(() => {
+        deferredTimerRef.current = null;
+        lastEnsureRef.current = Date.now();
+        ensureCurrentDayRow();
+      }, remaining);
+    }
   }, [user, profile, cycleDateKey, cycleDateKeyConfirmed, fallbackWindowStart, source, cycleStart, cycleEnd, metrics.kcalBurned, foodsLoaded, foodsLoadFailed, foods.length]);
 
   // On mount and foreground
@@ -549,6 +576,11 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     });
     return () => sub.remove();
   }, [user?.id, profile?.goal]);
+
+  // Cleanup deferred timer on unmount
+  useEffect(() => {
+    return () => { if (deferredTimerRef.current) clearTimeout(deferredTimerRef.current); };
+  }, []);
 
   // On cycleDateKeyConfirmed becoming true — critical trigger for day creation
   // This fires AFTER the sync completes and unblocks Guard 1

@@ -15,7 +15,7 @@
         "CFBundleDevelopmentRegion": "es",
         "CFBundleLocalizations": ["es"],
         "NSFaceIDUsageDescription": "Usa Face ID para acceder a Crescen de forma rápida y segura.",
-        "NSHealthShareUsageDescription": "Crescen lee tu actividad desde Apple Watch para calcular tu balance energético diario (gasto vs comidas). Solo lectura.",
+        "NSHealthShareUsageDescription": "Crescen lee tu actividad desde Apple Salud para calcular tu balance energético diario (gasto vs comidas). Solo lectura.",
         "NSHealthUpdateUsageDescription": "Crescen no escribe datos en Apple Salud. Este permiso es requerido por el sistema pero no se utiliza.",
         "ITSAppUsesNonExemptEncryption": false
       },

@@ -12,10 +12,13 @@ export const MIN_RESYNC_MS = 30 * 1000; // 30 seconds
 
 /**
  * Number of consecutive zero-calorie reads before considering Health permissions lost.
- * At 5-min intervals this is ~15 minutes. Only triggers if the user previously had data
- * (avoids false positive at start of day).
+ * At 5-min intervals, 6 reads = 30 minutes of no data.
+ * Garmin/Fitbit sync to Apple Health every 15-30 min, so at start of day
+ * it's normal to see 5+ zeros before the first real value arrives.
+ * Previous value of 3 (= 15 min) caused false "permissions revoked" alerts.
+ * Only triggers if the user previously had data (avoids false positive on first use).
  */
-export const HEALTH_ZERO_READS_THRESHOLD = 3;
+export const HEALTH_ZERO_READS_THRESHOLD = 6;
 
 /**
  * Grace window before closing an Apple Health / Health Connect day.

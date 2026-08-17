@@ -274,8 +274,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </Pressable>
         </View>
 
-        {/* Banner reconexión — siempre que el token esté muerto */}
-        {(needsReconnect || whoopStatus === 'error') && (
+        {/* Banner reconexión — solo cuando Whoop es la fuente activa */}
+        {(needsReconnect || (source === 'whoop' && whoopStatus === 'error')) && (
           <View style={s.reconnectBanner}>
             <Text style={s.reconnectTitle}>Conexión expirada</Text>
             <Text style={s.reconnectSub}>Ve a Configuración para reconectar tu Whoop.</Text>

@@ -253,16 +253,18 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                       {healthBrand || (healthSource === 'apple' ? 'Apple Salud' : healthSource === 'health_connect' ? 'Health Connect' : 'Whoop')}
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Sin acceso</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>{healthSource === 'whoop' ? 'Desconectado' : Platform.OS === 'android' ? 'Sin acceso' : 'Sin datos'}</Text>
                 </View>
                 <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
-                  {(healthSource === 'apple' || healthSource === 'health_connect')
-                    ? 'Los permisos de Salud fueron revocados. Concédelos en Ajustes > Salud > Crescen.'
-                    : 'La conexión se perdió. Reconecta para seguir sincronizando.'}
+                  {healthSource === 'whoop'
+                    ? 'La conexión se perdió. Reconecta para seguir sincronizando.'
+                    : Platform.OS === 'android'
+                      ? 'Los permisos de Health Connect fueron revocados. Concédelos en Ajustes > Apps > Health Connect > Permisos > Crescen.'
+                      : 'No llegan datos de tu wearable. Puede ser un problema de permisos o que tu reloj no ha sincronizado. Verifica en Ajustes > Salud > Crescen.'}
                 </Text>
                 <Pressable onPress={(healthSource === 'apple' || healthSource === 'health_connect') ? openHealthSettings : onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
                   <Text style={{ fontSize: 14, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>
-                    {(healthSource === 'apple' || healthSource === 'health_connect') ? 'Abrir Ajustes de Salud' : 'Reconectar'}
+                    {healthSource === 'whoop' ? 'Reconectar' : Platform.OS === 'android' ? 'Abrir Ajustes' : 'Verificar en Ajustes de Salud'}
                   </Text>
                   <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
                 </Pressable>

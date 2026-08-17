@@ -154,7 +154,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           { title: 'Su nutrición', sub: 'Ve el registro de comidas en tiempo real', color: '#3FCB7F', bg: 'rgba(47,191,113,.12)', bd: 'rgba(47,191,113,.3)', icon: 'M12 3v18M8 7l4-4 4 4M8 21h8' },
           { title: 'Adherencia', sub: 'Monitorea el cumplimiento calórico y de macros', color: '#F26057', bg: 'rgba(226,35,26,.1)', bd: 'rgba(226,35,26,.3)', icon: 'M22 11.08V12a10 10 0 11-5.93-9.14M22 4L12 14.01l-3-3' },
         ] : [
-          { title: 'Tu recuperación', sub: 'Recovery, sueño y esfuerzo desde tu wearable', color: '#5B92E8', bg: 'rgba(62,120,214,.12)', bd: 'rgba(62,120,214,.3)', icon: 'M4 14l4-6 4 4 6-8' },
+          { title: 'Tu gasto', sub: 'Calorías quemadas en tiempo real, desde tu wearable', color: '#5B92E8', bg: 'rgba(62,120,214,.12)', bd: 'rgba(62,120,214,.3)', icon: 'M4 14l4-6 4 4 6-8' },
           { title: 'Tu nutrición', sub: 'Registra lo que comes, simple y sin ruido', color: '#3FCB7F', bg: 'rgba(47,191,113,.12)', bd: 'rgba(47,191,113,.3)', icon: 'M12 3v18M8 7l4-4 4 4M8 21h8' },
           { title: 'Tu balance', sub: 'Cierra el círculo calórico y proteico cada día', color: '#F26057', bg: 'rgba(226,35,26,.1)', bd: 'rgba(226,35,26,.3)', icon: 'M3 12h18M12 3v18M7 7l5 5-5 5' },
         ]).map((f, i) => (

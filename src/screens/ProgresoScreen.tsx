@@ -1093,10 +1093,11 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textPrimary }}>Historial de mediciones</Text>
           <Card style={{ padding: 2, paddingHorizontal: 18 }}>
             <View style={ct.histHeader}>
-              <Text style={[ct.histCol, { flex: 1 }]}>FECHA</Text>
+              <Text style={[ct.histCol, { flex: 1, textAlign: 'left' }]}>FECHA</Text>
               <Text style={ct.histCol}>PESO</Text>
               <Text style={ct.histCol}>GRASA</Text>
               <Text style={ct.histCol}>MÚSC</Text>
+              <View style={{ width: 20 }} />
             </View>
             {reports.map((r, i) => (
               <Pressable key={r.id} onPress={() => openEdit(r)} style={[ct.histRow, i < reports.length - 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }]}>

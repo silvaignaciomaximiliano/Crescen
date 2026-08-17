@@ -7,6 +7,7 @@ import {
   getActiveCalories, getBasalCalories, getSpO2,
   MetricId, METRIC_IDS,
 } from '../services/healthKitService';
+import { useAuth } from './useAuth';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 export type HealthSource = 'whoop' | 'apple' | 'health_connect' | null;
@@ -30,20 +31,25 @@ export interface SyncProgress {
 const DEFAULT_PERMS: HealthPerms = { hr: 'off', hrv: 'off', sleep: 'off', active: 'off', basal: 'off', spo2: 'off' };
 
 // Persist source selection
-async function loadSource(): Promise<HealthSource> {
+async function loadSource(userId?: string): Promise<HealthSource> {
   try {
     let v: string | null = null;
+    const userKey = userId ? `crescen_wearable_source_${userId}` : 'crescen_wearable_source';
     if (Platform.OS === 'web') {
-      v = localStorage.getItem('crescen_wearable_source');
+      v = localStorage.getItem(userKey);
+      // Migration: try old key if user-specific not found
+      if (!v && userId) v = localStorage.getItem('crescen_wearable_source');
     } else {
-      v = await SecureStore.getItemAsync('crescen_wearable_source');
+      v = await SecureStore.getItemAsync(userKey);
+      // Migration: try old key if user-specific not found
+      if (!v && userId) v = await SecureStore.getItemAsync('crescen_wearable_source');
     }
     if (v === 'whoop') return 'whoop';
     if (v === 'health_connect') return 'health_connect';
     if (v === 'apple') {
       // Migration: Android users stored 'apple' in previous versions — normalize to 'health_connect'
       if (Platform.OS === 'android') {
-        await saveSource('health_connect');
+        await saveSource('health_connect', userId);
         return 'health_connect';
       }
       return 'apple';
@@ -52,63 +58,71 @@ async function loadSource(): Promise<HealthSource> {
   } catch { return null; }
 }
 
-async function saveSource(source: HealthSource) {
+async function saveSource(source: HealthSource, userId?: string) {
   try {
+    const userKey = userId ? `crescen_wearable_source_${userId}` : 'crescen_wearable_source';
     if (Platform.OS === 'web') {
-      if (source) localStorage.setItem('crescen_wearable_source', source);
-      else localStorage.removeItem('crescen_wearable_source');
+      if (source) localStorage.setItem(userKey, source);
+      else localStorage.removeItem(userKey);
       return;
     }
-    if (source) await SecureStore.setItemAsync('crescen_wearable_source', source);
-    else await SecureStore.deleteItemAsync('crescen_wearable_source');
+    if (source) await SecureStore.setItemAsync(userKey, source);
+    else await SecureStore.deleteItemAsync(userKey);
   } catch {}
 }
 
 // Persist brand selection (Garmin, Apple Watch, Oura, etc.)
-async function loadBrand(): Promise<string | null> {
+async function loadBrand(userId?: string): Promise<string | null> {
   try {
+    const userKey = userId ? `crescen_wearable_brand_${userId}` : 'crescen_wearable_brand';
     if (Platform.OS === 'web') {
-      return localStorage.getItem('crescen_wearable_brand') || null;
+      let v = localStorage.getItem(userKey);
+      if (!v && userId) v = localStorage.getItem('crescen_wearable_brand');
+      return v || null;
     }
-    return await SecureStore.getItemAsync('crescen_wearable_brand') || null;
+    let v = await SecureStore.getItemAsync(userKey);
+    if (!v && userId) v = await SecureStore.getItemAsync('crescen_wearable_brand');
+    return v || null;
   } catch { return null; }
 }
 
-async function saveBrand(brand: string | null) {
+async function saveBrand(brand: string | null, userId?: string) {
   try {
+    const userKey = userId ? `crescen_wearable_brand_${userId}` : 'crescen_wearable_brand';
     if (Platform.OS === 'web') {
-      if (brand) localStorage.setItem('crescen_wearable_brand', brand);
-      else localStorage.removeItem('crescen_wearable_brand');
+      if (brand) localStorage.setItem(userKey, brand);
+      else localStorage.removeItem(userKey);
       return;
     }
-    if (brand) await SecureStore.setItemAsync('crescen_wearable_brand', brand);
-    else await SecureStore.deleteItemAsync('crescen_wearable_brand');
+    if (brand) await SecureStore.setItemAsync(userKey, brand);
+    else await SecureStore.deleteItemAsync(userKey);
   } catch {}
 }
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 export function useHealthKit() {
+  const { user } = useAuth();
   const [source, _setSource] = useState<HealthSource>(null);
   const [brand, _setBrand] = useState<string | null>(null);
   const [perms, setPerms] = useState<HealthPerms>(DEFAULT_PERMS);
   const [syncProgress, setSyncProgress] = useState<SyncProgress>({ phase: 'idle', completed: [], total: 6 });
 
-  // Load persisted source + brand on mount
+  // Load persisted source + brand on mount (or when user changes)
   useEffect(() => {
-    loadSource().then(s => { if (s) _setSource(s); });
-    loadBrand().then(b => { if (b) _setBrand(b); });
-  }, []);
+    loadSource(user?.id).then(s => { if (s) _setSource(s); else _setSource(null); });
+    loadBrand(user?.id).then(b => { _setBrand(b); });
+  }, [user?.id]);
 
   // Wrapper that persists
   const setSource = useCallback((s: HealthSource) => {
     _setSource(s);
-    saveSource(s);
-  }, []);
+    saveSource(s, user?.id);
+  }, [user?.id]);
 
   const setBrand = useCallback((b: string | null) => {
     _setBrand(b);
-    saveBrand(b);
-  }, []);
+    saveBrand(b, user?.id);
+  }, [user?.id]);
 
   /**
    * Request/verify health permissions.

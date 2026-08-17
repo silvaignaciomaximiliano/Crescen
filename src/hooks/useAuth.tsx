@@ -244,7 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     } else {
       // Native: limpiar SecureStore (tokens de wearable del usuario anterior)
-      const keysToDelete = ['whoop_tokens', 'whoop_client_id', 'whoop_client_secret', 'crescen_wearable_source'];
+      const keysToDelete = ['whoop_tokens', 'whoop_client_id', 'whoop_client_secret', 'crescen_wearable_source', 'crescen_wearable_brand'];
       for (const key of keysToDelete) {
         try { await SecureStore.deleteItemAsync(key); } catch {}
       }

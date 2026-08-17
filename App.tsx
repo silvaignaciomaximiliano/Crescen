@@ -625,25 +625,23 @@ function AppInner() {
     }
   }, [appWhoopStatus, profile?.wearableModel]);
 
-  // Derive source from profile.wearableModel when tokens haven't been detected yet
-  // (covers the case where useWhoopAuth polling times out before useAppStorage restores tokens)
+  // Derive source from profile.wearableModel — profile is authoritative.
+  // If healthKit.source contradicts profile (e.g., stale key from another account),
+  // the profile wins. This resolves the contamination bug where a per-device key
+  // from Account B overrode Account A's wearable choice.
   React.useEffect(() => {
-    if (__DEV__) console.log(`[source-derive] effect fired: healthKit.source=${healthKit.source}, profile?.wearableModel=${profile?.wearableModel}`);
-    if (healthKit.source) return; // Already resolved
     if (!profile?.wearableModel) return;
     const model = profile.wearableModel.toLowerCase();
-    if (__DEV__) console.log(`[source-derive] model=${model}, will set source`);
-    if (model.includes('whoop')) {
-      healthKit.setSource('whoop');
-      healthKit.setBrand('Whoop');
-    } else if (Platform.OS === 'android') {
-      // Android: all non-Whoop wearables route through Health Connect
-      healthKit.setSource('health_connect');
-      healthKit.setBrand(profile.wearableModel);
-    } else {
-      // iOS/web: non-Whoop wearables route through Apple Health
-      healthKit.setSource('apple');
-      healthKit.setBrand(profile.wearableModel);
+    const expectedSource: HealthSource = model.includes('whoop')
+      ? 'whoop'
+      : Platform.OS === 'android' ? 'health_connect' : 'apple';
+    const expectedBrand = model.includes('whoop') ? 'Whoop' : profile.wearableModel;
+
+    // Only set if source is null (first load) OR contradicts profile
+    if (!healthKit.source || healthKit.source !== expectedSource) {
+      if (__DEV__) console.log(`[source-derive] correcting: source=${healthKit.source} → ${expectedSource} (profile=${profile.wearableModel})`);
+      healthKit.setSource(expectedSource);
+      healthKit.setBrand(expectedBrand);
     }
   }, [healthKit.source, profile?.wearableModel]);
 

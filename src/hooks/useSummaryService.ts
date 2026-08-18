@@ -2,12 +2,16 @@
  * Summary Service — CRUD layer for daily_energy_summaries.
  * Provides upsert, closure, and query operations with offline cache support.
  *
- * Read strategy (stale-while-revalidate):
- * 1. If offline → return cache immediately, skip remote.
- * 2. If online + cache exists → return cache immediately, revalidate in background.
- * 3. If online + no cache → await Supabase (blocking, first use only).
+ * Read strategy:
+ * 1. If offline → return cache (regardless of age).
+ * 2. If online + cache fresh (< CACHE_TTL_MS) → return cache, revalidate in background.
+ * 3. If online + cache expired (> CACHE_TTL_MS) → fetch blocking from Supabase.
+ * 4. If online + no cache → fetch blocking from Supabase.
+ *
+ * Write-through: closeDay updates the local cache inline to prevent stale reads.
+ * cacheVersion: incremented on every cache write — consumers re-render when data changes.
  */
-import { useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import NetInfo from '@react-native-community/netinfo';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
@@ -15,6 +19,11 @@ import { DailyEnergySummary, DailyEnergySummaryRow, rowToSummary } from '../doma
 import { readCachedSummaries, writeCachedSummaries } from '../lib/offlineCache';
 import { Sentry } from '../lib/sentry';
 import type { ActiveDay } from '../domain/energySummary/types';
+
+/** Cache TTL: if older than this, fetch blocking instead of returning stale.
+ * 5 minutes is generous — covers SQL corrections and multi-device updates
+ * within a reasonable window while keeping Progreso snappy. */
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export interface SummaryServiceAPI {
   /** Fetch summaries for a date range (cache-first). Returns null if table is empty (fallback to crude). */
@@ -60,23 +69,33 @@ export interface SummaryServiceAPI {
     balanceMin: number;
     balanceMax: number;
   }): Promise<void>;
+
+  /** Incremented on every cache write. Consumers can depend on this to re-render. */
+  cacheVersion: number;
 }
 
 export function useSummaryService(): SummaryServiceAPI {
   const { user } = useAuth();
+  const [cacheVersion, setCacheVersion] = useState(0);
+
+  /** Write to cache and bump version (triggers re-render in consumers). */
+  const writeCacheAndBump = useCallback(async (userId: string, data: { summaries: DailyEnergySummaryRow[]; fetchedAt: string }) => {
+    await writeCachedSummaries(userId, data);
+    setCacheVersion(v => v + 1);
+  }, []);
 
   /**
    * Fetch summaries for a date range.
-   * Strategy: stale-while-revalidate.
-   * - If offline: return cache immediately (no network attempt).
-   * - If online + cache: return cache immediately, revalidate in background for next read.
-   * - If online + no cache: await Supabase (blocking, first use only).
-   * - Returns null if no data available (signals caller to use crude recalculation).
+   * Strategy:
+   * - Offline: return cache regardless of age.
+   * - Online + cache fresh (< TTL): return cache, revalidate background.
+   * - Online + cache expired (> TTL): fetch blocking.
+   * - Online + no cache: fetch blocking.
    */
   const getSummaries = useCallback(async (fromDate: string, toDate: string): Promise<DailyEnergySummary[] | null> => {
     if (!user) return null;
 
-    // Step 1: Read cache (always, fast ~1ms)
+    // Step 1: Read cache
     const cached = await readCachedSummaries(user.id);
     let cachedResult: DailyEnergySummary[] | null = null;
     if (cached && cached.summaries.length > 0) {
@@ -93,41 +112,34 @@ export function useSummaryService(): SummaryServiceAPI {
     const isOnline = netState.isConnected && netState.isInternetReachable !== false;
 
     if (!isOnline) {
-      // Offline → return cache immediately, no network attempt
+      // Offline → return cache regardless of age (better than nothing)
       Sentry.addBreadcrumb({ category: 'summaries', message: `getSummaries OFFLINE: returning cache (${cachedResult?.length ?? 0} rows)`, level: 'info' });
       return cachedResult;
     }
 
-    // Step 3: Online behavior
-    if (cachedResult) {
-      // Verify cache COVERS the requested range (not just overlaps)
-      // If cache was written for a narrower range (e.g., "Semana"), it won't have older dates
-      const cachedDates = new Set(cached!.summaries.map(r => r.derived_date));
-      const hasRangeStart = cachedDates.has(fromDate) || [...cachedDates].some(d => d <= fromDate);
-      // If the earliest cached date is after fromDate, cache is incomplete for this range
+    // Step 3: Check TTL
+    const cacheAge = cached?.fetchedAt ? Date.now() - new Date(cached.fetchedAt).getTime() : Infinity;
+    const cacheExpired = cacheAge > CACHE_TTL_MS;
+
+    if (cachedResult && !cacheExpired) {
+      // Fresh cache covers range → return immediately, revalidate in background
       const earliestCached = cached!.summaries.reduce((min, r) => r.derived_date < min ? r.derived_date : min, 'z');
       const cacheCoversRange = earliestCached <= fromDate;
 
       if (cacheCoversRange) {
-        // Cache covers the range → return immediately, revalidate in background
-        Sentry.addBreadcrumb({ category: 'summaries', message: `getSummaries: cache covers range (${cachedResult.length} rows), revalidating bg`, level: 'info' });
-        revalidateFromSupabase(user.id, fromDate, toDate);
+        Sentry.addBreadcrumb({ category: 'summaries', message: `getSummaries: fresh cache (${Math.round(cacheAge / 1000)}s), revalidating bg`, level: 'info' });
+        revalidateFromSupabase(user.id, fromDate, toDate, writeCacheAndBump);
         return cachedResult;
-      } else {
-        // Cache is partial (from a narrower filter) → fetch blocking to avoid showing stale data
-        Sentry.addBreadcrumb({ category: 'summaries', message: `getSummaries: cache partial (earliest=${earliestCached}, need=${fromDate}), fetching blocking`, level: 'info' });
-        return await fetchAndCacheSummaries(user.id, fromDate, toDate);
       }
     }
 
-    // No cache → must await Supabase (first use / after cache clear)
-    Sentry.addBreadcrumb({ category: 'summaries', message: `getSummaries: no cache, awaiting Supabase`, level: 'info' });
-    return await fetchAndCacheSummaries(user.id, fromDate, toDate);
-  }, [user]);
+    // Cache expired, partial, or missing → fetch blocking
+    Sentry.addBreadcrumb({ category: 'summaries', message: `getSummaries: ${cacheExpired ? 'cache expired' : cachedResult ? 'cache partial' : 'no cache'}, fetching blocking`, level: 'info' });
+    return await fetchAndCacheSummaries(user.id, fromDate, toDate, writeCacheAndBump);
+  }, [user, writeCacheAndBump]);
 
   /**
    * Upsert the current day's open row.
-   * Uses ON CONFLICT to handle idempotent calls (sync runs frequently).
    */
   const upsertCurrentDay = useCallback(async (data: {
     provider: ActiveDay['provider'];
@@ -172,8 +184,6 @@ export function useSummaryService(): SummaryServiceAPI {
       origin: 'live',
     };
 
-    // Only write food fields when foods are loaded (non-null).
-    // Prevents overwriting real values with zero/null on early sync before foods load.
     if (data.kcalIngested !== null) payload.kcal_ingested = data.kcalIngested;
     if (data.protIngested !== null) payload.prot_ingested = data.protIngested;
     if (data.carbIngested !== null && data.carbIngested !== undefined) payload.carb_ingested = data.carbIngested;
@@ -185,6 +195,7 @@ export function useSummaryService(): SummaryServiceAPI {
 
   /**
    * Close a specific day by setting is_closed=true and final values.
+   * WRITE-THROUGH: also updates the local cache so PROGRESO reflects the closure immediately.
    */
   const closeDay = useCallback(async (derivedDate: string, finalValues: {
     kcalBurned: number | null;
@@ -201,8 +212,6 @@ export function useSummaryService(): SummaryServiceAPI {
       is_closed: true,
       closed_at: new Date().toISOString(),
     };
-    // Only write food fields if provided (not undefined). null = "no data" and is a valid write.
-    // undefined = "caller didn't provide / query failed" → omit → DB retains previous value.
     if (finalValues.kcalIngested !== undefined) updatePayload.kcal_ingested = finalValues.kcalIngested;
     if (finalValues.protIngested !== undefined) updatePayload.prot_ingested = finalValues.protIngested;
     if (finalValues.carbIngested !== undefined) updatePayload.carb_ingested = finalValues.carbIngested;
@@ -212,13 +221,28 @@ export function useSummaryService(): SummaryServiceAPI {
       .update(updatePayload)
       .eq('user_id', user.id)
       .eq('derived_date', derivedDate)
-      .eq('is_closed', false); // Only close if still open (idempotent)
-  }, [user]);
+      .eq('is_closed', false);
+
+    // ─── Write-through: update local cache with final values ─────────────────
+    try {
+      const cached = await readCachedSummaries(user.id);
+      if (cached && cached.summaries.length > 0) {
+        const idx = cached.summaries.findIndex(r => r.derived_date === derivedDate);
+        if (idx >= 0) {
+          // Update existing entry in cache with closed values
+          const row = { ...cached.summaries[idx], ...updatePayload };
+          cached.summaries[idx] = row as DailyEnergySummaryRow;
+        }
+        // Always update fetchedAt so TTL resets
+        await writeCacheAndBump(user.id, { summaries: cached.summaries, fetchedAt: new Date().toISOString() });
+      }
+    } catch {
+      // Cache write failed — non-critical, next getSummaries will fetch fresh
+    }
+  }, [user, writeCacheAndBump]);
 
   /**
    * Close all pending (open) days before a given date.
-   * Used during config changes to freeze history with the old config.
-   * Returns the number of rows closed.
    */
   const closePendingDays = useCallback(async (beforeDate: string): Promise<number> => {
     if (!user) return 0;
@@ -240,8 +264,6 @@ export function useSummaryService(): SummaryServiceAPI {
 
   /**
    * Update the open day's config (goal/ranges).
-   * Called after closePendingDays when user changes their goal.
-   * Only modifies the row if it's still open (trigger rejects closed rows anyway).
    */
   const updateOpenDayConfig = useCallback(async (derivedDate: string, config: {
     goal: string;
@@ -262,7 +284,9 @@ export function useSummaryService(): SummaryServiceAPI {
       .eq('is_closed', false);
   }, [user]);
 
-  return useMemo(() => ({ getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig }), [getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig]);
+  return useMemo(() => ({
+    getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig, cacheVersion,
+  }), [getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig, cacheVersion]);
 }
 
 // ─── Module-level helpers (no hooks, no closures over component state) ───────
@@ -272,6 +296,7 @@ async function fetchAndCacheSummaries(
   userId: string,
   fromDate: string,
   toDate: string,
+  writeFn: (userId: string, data: { summaries: DailyEnergySummaryRow[]; fetchedAt: string }) => Promise<void>,
 ): Promise<DailyEnergySummary[] | null> {
   try {
     const { data, error } = await supabase
@@ -300,10 +325,9 @@ async function fetchAndCacheSummaries(
     if (existingCache?.summaries) {
       existingCache.summaries.forEach(r => existingMap.set(r.derived_date, r));
     }
-    // New data overwrites by date
     (data as DailyEnergySummaryRow[]).forEach(r => existingMap.set(r.derived_date, r));
 
-    writeCachedSummaries(userId, {
+    await writeFn(userId, {
       summaries: [...existingMap.values()],
       fetchedAt: new Date().toISOString(),
     });
@@ -314,10 +338,14 @@ async function fetchAndCacheSummaries(
   }
 }
 
-/** Background revalidation — fire-and-forget, updates cache for next read. */
-function revalidateFromSupabase(userId: string, fromDate: string, toDate: string): void {
-  // Intentionally not awaited — runs in background
-  fetchAndCacheSummaries(userId, fromDate, toDate).catch(() => {
+/** Background revalidation — updates cache and bumps version for next render. */
+function revalidateFromSupabase(
+  userId: string,
+  fromDate: string,
+  toDate: string,
+  writeFn: (userId: string, data: { summaries: DailyEnergySummaryRow[]; fetchedAt: string }) => Promise<void>,
+): void {
+  fetchAndCacheSummaries(userId, fromDate, toDate, writeFn).catch(() => {
     // Silently ignore — cache stays as-is
   });
 }

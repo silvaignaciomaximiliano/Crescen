@@ -884,7 +884,12 @@ function AppInner() {
                 // Android: Health Connect permissions
                 try {
                   const { initHealthConnect, requestHealthConnectPermissions } = require('./src/services/healthConnectService');
-                  await initHealthConnect();
+                  const initialized = await initHealthConnect();
+                  if (!initialized) {
+                    trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'init_failed' });
+                    setHealthStep('denied');
+                    return;
+                  }
                   const granted = await requestHealthConnectPermissions();
                   if (granted) { trackEvent('wearable_connect_completed', undefined, { provider: 'health_connect' }); }
                   else { trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'permission_denied' }); }

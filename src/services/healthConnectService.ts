@@ -115,22 +115,49 @@ export async function getHealthConnectAvailability(): Promise<HCAvailability> {
 
 /**
  * Get total calories burned (active + basal) for a date range.
- * Returns null on error (not 0 — null means "failed", 0 means "no expenditure").
+ *
+ * Resilient read strategy:
+ * 1. Try TotalCaloriesBurned (includes active + BMR) — preferred
+ * 2. If NO RECORDS (not just 0 value), fallback to ActiveCaloriesBurned
+ *    (partial data is better than no data — BMR will be missing but active
+ *    calories from exercises will show)
+ *
+ * The fallback triggers on EMPTY records, not on value=0.
+ * Value 0 with records present means legitimate inactivity.
+ *
+ * Returns the total in kcal. Throws on network/read failure.
  */
 export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<number> {
   if (Platform.OS !== 'android') return 0;
   const HC = getHC();
   if (!HC) return 0;
   try {
+    // Primary: TotalCaloriesBurned (active + basal)
     const result = await HC.readRecords('TotalCaloriesBurned', {
       timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
     });
     const records = result?.records || [];
-    const total = Math.round(records.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
-    crumb('sync', `[HC] TotalCaloriesBurned: ${total} kcal, ${records.length} records`, {
-      start: start.toISOString(), end: end.toISOString(), count: records.length, total,
+
+    if (records.length > 0) {
+      const total = Math.round(records.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
+      crumb('sync', `[HC] TotalCaloriesBurned: ${total} kcal, ${records.length} records`, {
+        start: start.toISOString(), end: end.toISOString(), count: records.length, total,
+      });
+      return total;
+    }
+
+    // Fallback: ActiveCaloriesBurned (excludes BMR but provides exercise data)
+    // Only triggers when TotalCaloriesBurned has NO records at all (not written by this wearable)
+    const activeResult = await HC.readRecords('ActiveCaloriesBurned', {
+      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
     });
-    return total;
+    const activeRecords = activeResult?.records || [];
+    const activeTotal = Math.round(activeRecords.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
+
+    crumb('sync', `[HC] Fallback ActiveCaloriesBurned: ${activeTotal} kcal, ${activeRecords.length} records (TotalCaloriesBurned had 0 records)`, {
+      start: start.toISOString(), end: end.toISOString(), count: activeRecords.length, total: activeTotal,
+    });
+    return activeTotal;
   } catch (e) {
     reportEvent({
       flow: 'sync', level: 'warning',

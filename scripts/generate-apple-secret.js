@@ -45,10 +45,10 @@ const header = {
   kid: KEY_ID,
 };
 
-// JWT Payload — 6 months max validity (Apple's limit)
+// JWT Payload — 90 days validity (shorter cycle for easier renewal monitoring)
 const now = Math.floor(Date.now() / 1000);
-const SIX_MONTHS = 15777000; // ~6 months in seconds (182.5 days)
-const exp = now + SIX_MONTHS;
+const NINETY_DAYS = 90 * 24 * 60 * 60; // 7.776.000 seconds
+const exp = now + NINETY_DAYS;
 
 const payload = {
   iss: TEAM_ID,
@@ -67,19 +67,33 @@ function base64url(obj) {
     .replace(/\//g, '_');
 }
 
-// Sign
+function bufferToBase64url(buf) {
+  return buf.toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+// Sign with IEEE P1363 format (raw r||s, 64 bytes for P-256)
 const headerEncoded = base64url(header);
 const payloadEncoded = base64url(payload);
 const signingInput = `${headerEncoded}.${payloadEncoded}`;
 
-const sign = crypto.createSign('SHA256');
-sign.update(signingInput);
-const signature = sign.sign(privateKey, 'base64')
-  .replace(/=/g, '')
-  .replace(/\+/g, '-')
-  .replace(/\//g, '_');
+const signature = crypto.sign(
+  'SHA256',
+  Buffer.from(signingInput),
+  { key: privateKey, dsaEncoding: 'ieee-p1363' }
+);
 
-const jwt = `${signingInput}.${signature}`;
+// Validate: ES256 with P-256 must produce exactly 64 bytes (32 r + 32 s)
+if (signature.length !== 64) {
+  console.error(`FATAL: Signature is ${signature.length} bytes, expected 64.`);
+  console.error('This likely means the key is not P-256 or dsaEncoding failed.');
+  console.error('The JWT would be rejected by Apple. Aborting.');
+  process.exit(1);
+}
+
+const jwt = `${signingInput}.${bufferToBase64url(signature)}`;
 
 // Output
 const expirationDate = new Date(exp * 1000);

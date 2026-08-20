@@ -43,6 +43,8 @@ import { initSentry, setSentryUser, clearSentryUser, captureError } from './src/
 import { loadTelemetryConfig, startTelemetryRefresh, setTelemetryUserId } from './src/lib/telemetryConfig';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { SOCIAL_LOGIN_ENABLED } from './src/config/featureFlags';
+import { GoogleLogo } from './src/components/icons/GoogleLogo';
+import { AppleLogo } from './src/components/icons/AppleLogo';
 
 // Initialize Sentry as early as possible
 initSentry();
@@ -558,20 +560,22 @@ function ScreenAuth() {
                         <Text style={{ fontSize: 11, color: Colors.t3, fontFamily: 'Inter' }}>o continúa con</Text>
                         <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
                       </View>
-                      <TouchableOpacity
-                        style={{ height: 50, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
-                        onPress={async () => { setLoading(true); const err = await signInWithGoogle(); if (err) { setError(err); setLoading(false); } }}
-                      >
-                        <Text style={{ fontSize: 18 }}>G</Text>
-                        <Text style={{ fontSize: 15, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Google</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={{ height: 50, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
-                        onPress={async () => { setLoading(true); const err = await signInWithApple(); if (err) { setError(err); setLoading(false); } }}
-                      >
-                        <Text style={{ fontSize: 18, color: Colors.t1 }}></Text>
-                        <Text style={{ fontSize: 15, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Apple</Text>
-                      </TouchableOpacity>
+                      <View style={{ flexDirection: 'row', gap: 12 }}>
+                        <TouchableOpacity
+                          style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                          onPress={async () => { setLoading(true); const err = await signInWithGoogle(); if (err) { setError(err); setLoading(false); } }}
+                        >
+                          <GoogleLogo size={18} />
+                          <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Google</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                          onPress={async () => { setLoading(true); const err = await signInWithApple(); if (err) { setError(err); setLoading(false); } }}
+                        >
+                          <AppleLogo size={18} color="#EEF1F5" />
+                          <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Apple</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   )}
                 </>

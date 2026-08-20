@@ -554,7 +554,7 @@ function ScreenAuth() {
 
                   {/* Social login buttons — gated by feature flag */}
                   {SOCIAL_LOGIN_ENABLED && (
-                    <View style={{ marginTop: 28, gap: 12 }}>
+                    <View style={{ marginTop: 28, gap: 12, width: '100%' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
                         <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
                         <Text style={{ fontSize: 11, color: Colors.t3, fontFamily: 'Inter' }}>o continúa con</Text>

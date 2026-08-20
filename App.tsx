@@ -42,6 +42,7 @@ import { useIAP } from './src/hooks/useIAP';
 import { initSentry, setSentryUser, clearSentryUser, captureError } from './src/lib/sentry';
 import { loadTelemetryConfig, startTelemetryRefresh, setTelemetryUserId } from './src/lib/telemetryConfig';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
+import { SOCIAL_LOGIN_ENABLED } from './src/config/featureFlags';
 
 // Initialize Sentry as early as possible
 initSentry();
@@ -303,7 +304,7 @@ function ScreenResetPassword() {
 
 // ===== PANTALLA LOGIN / REGISTRO =====
 function ScreenAuth() {
-  const { signIn, signUp, resetPassword } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInWithApple, resetPassword } = useAuth();
   const [mode,     setMode]     = useState<'login' | 'register'>('login');
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
@@ -544,9 +545,34 @@ function ScreenAuth() {
                       style={{ marginTop: 16 }}
                     >
                       <Text style={{ fontSize: 13, color: Colors.brand, textAlign: 'center' }}>
-                        {resetSent ? '✓ Email enviado. Revisa tu bandeja.' : '¿Olvidaste tu contraseña?'}
+                        {resetSent ? '✓ Email enviado. Revisa tu bandeja.\nSi te registraste con Google o Apple, entra por ahí.' : '¿Olvidaste tu contraseña?'}
                       </Text>
                     </TouchableOpacity>
+                  )}
+
+                  {/* Social login buttons — gated by feature flag */}
+                  {SOCIAL_LOGIN_ENABLED && (
+                    <View style={{ marginTop: 28, gap: 12 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+                        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+                        <Text style={{ fontSize: 11, color: Colors.t3, fontFamily: 'Inter' }}>o continúa con</Text>
+                        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+                      </View>
+                      <TouchableOpacity
+                        style={{ height: 50, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+                        onPress={async () => { setLoading(true); const err = await signInWithGoogle(); if (err) { setError(err); setLoading(false); } }}
+                      >
+                        <Text style={{ fontSize: 18 }}>G</Text>
+                        <Text style={{ fontSize: 15, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Google</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={{ height: 50, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+                        onPress={async () => { setLoading(true); const err = await signInWithApple(); if (err) { setError(err); setLoading(false); } }}
+                      >
+                        <Text style={{ fontSize: 18, color: Colors.t1 }}></Text>
+                        <Text style={{ fontSize: 15, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Apple</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </>
               )}
@@ -1027,6 +1053,7 @@ function AppInner() {
               }
               initialIsNutri={pendingOnboarding?.isNutri}
               initialWearableModel={pendingOnboarding?.wearableModel}
+              initialName={user?.user_metadata?.full_name || user?.user_metadata?.name || undefined}
               onLinked={() => subRefresh()}
               onComplete={(name, weight, height, age, goal, protGoal, wearableModel, isNutri, specialties) => {
                 const cid    = Platform.OS === 'web' ? localStorage.getItem('whoop_client_id')     ?? '' : '';

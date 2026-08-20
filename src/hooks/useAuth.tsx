@@ -17,6 +17,8 @@ interface AuthCtx {
   clearRecoveryMode: () => void;
   signUp:      (email: string, password: string) => Promise<string | null>;
   signIn:      (email: string, password: string) => Promise<string | null>;
+  signInWithGoogle: () => Promise<string | null>;
+  signInWithApple:  () => Promise<string | null>;
   signOut:     () => Promise<void>;
   resetPassword: (email: string) => Promise<string | null>;
   updateEmail:   (newEmail: string) => Promise<string | null>;
@@ -31,6 +33,8 @@ const AuthContext = createContext<AuthCtx>({
   clearRecoveryMode: () => {},
   signUp: async () => null,
   signIn: async () => null,
+  signInWithGoogle: async () => null,
+  signInWithApple: async () => null,
   signOut: async () => {},
   resetPassword: async () => null,
   updateEmail: async () => null,
@@ -228,6 +232,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return error?.message ?? null;
   }, []);
 
+  /** Sign in with Google via Supabase OAuth (web: redirect, native: TODO) */
+  const signInWithGoogle = useCallback(async (): Promise<string | null> => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: Platform.OS === 'web' ? window.location.origin + '/app/' : 'crescen://auth/callback',
+      },
+    });
+    return error?.message ?? null;
+  }, []);
+
+  /** Sign in with Apple via Supabase OAuth (web: redirect, native: TODO) */
+  const signInWithApple = useCallback(async (): Promise<string | null> => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'apple',
+      options: {
+        redirectTo: Platform.OS === 'web' ? window.location.origin + '/app/' : 'crescen://auth/callback',
+      },
+    });
+    return error?.message ?? null;
+  }, []);
+
   const signOut = useCallback(async () => {
     // Clear offline cache for current user before signing out
     const currentUserId = user?.id;
@@ -269,7 +295,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, recoveryMode, locked, setLocked, clearRecoveryMode, signUp, signIn, signOut, resetPassword, updateEmail, updatePassword }}>
+    <AuthContext.Provider value={{ user, session, loading, recoveryMode, locked, setLocked, clearRecoveryMode, signUp, signIn, signInWithGoogle, signInWithApple, signOut, resetPassword, updateEmail, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );

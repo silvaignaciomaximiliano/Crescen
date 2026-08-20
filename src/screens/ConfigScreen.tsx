@@ -664,8 +664,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         <Text style={[s.secLabel, { marginTop: 24 }]}>CUENTA</Text>
         <Card style={{ padding: 2, paddingHorizontal: 16 }}>
           <Pressable style={[s.accountRow, s.accountRowBorder]} onPress={() => setPassModal(true)}>
-            <Text style={s.accountLabel}>Contraseña</Text>
-            <Text style={s.accountAction}>Cambiar</Text>
+            <Text style={s.accountLabel}>{user?.app_metadata?.providers?.includes('email') || !user?.app_metadata?.providers ? 'Contraseña' : 'Establecer contraseña'}</Text>
+            <Text style={s.accountAction}>{user?.app_metadata?.providers?.includes('email') || !user?.app_metadata?.providers ? 'Cambiar' : 'Crear'}</Text>
           </Pressable>
           <Pressable style={[s.accountRow, { borderBottomWidth: 0 }]} onPress={() => setEmailModal(true)}>
             <Text style={s.accountLabel}>Email</Text>

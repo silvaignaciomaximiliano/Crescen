@@ -25,9 +25,11 @@ interface Props {
   initialIsNutri?: boolean;
   /** Wearable brand from pendingOnboarding — survives health flow unmount/remount */
   initialWearableModel?: string;
+  /** Pre-fill name from OAuth user_metadata (Google full_name, Apple first login) */
+  initialName?: string;
 }
 
-export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri, initialWearableModel }: Props) {
+export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri, initialWearableModel, initialName }: Props) {
   const initialStepResolved: Step = reconectarMode
     ? 'wearable'
     : initialStep
@@ -67,7 +69,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     if (localStorage.getItem('whoop_tokens')) setStep('wearable');
   }, []);
 
-  const [userName, setUserName] = useState('');
+  const [userName, setUserName] = useState(initialName || '');
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
   const [age, setAge] = useState('');

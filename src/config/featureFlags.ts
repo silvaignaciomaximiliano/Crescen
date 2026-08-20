@@ -24,3 +24,25 @@
  * Reactivate: set to true, rebuild, submit.
  */
 export const NUTRI_ROLE_ENABLED = false;
+
+/**
+ * SOCIAL_LOGIN_ENABLED
+ *
+ * When `true`, shows "Continuar con Google" and "Sign in with Apple" buttons
+ * on the login/register screen. The OAuth flow uses Supabase Auth with the
+ * providers configured in the dashboard.
+ *
+ * When `false`, only email+password login is available. No visual trace of
+ * social login exists in the UI.
+ *
+ * Prerequisites (must be configured BEFORE enabling):
+ * - Google: Client IDs for web/iOS/Android in Google Cloud Console
+ * - Apple: Service ID, Key, capability in Apple Developer Portal
+ * - Supabase: Both providers enabled in Auth → Providers
+ * - Supabase: Automatic User Linking enabled (prevents duplicate accounts)
+ *
+ * Location: src/config/featureFlags.ts
+ * Controls: ScreenAuth social buttons, useAuth social methods
+ * Reactivate: set to true, rebuild/deploy.
+ */
+export const SOCIAL_LOGIN_ENABLED = true;

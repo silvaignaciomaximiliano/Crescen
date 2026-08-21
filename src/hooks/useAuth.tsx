@@ -94,8 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // Sesión inicial — validar que el usuario aún existe en el server
-    // First: detect fresh install (AsyncStorage is wiped on uninstall, SecureStore is NOT)
+    // Sesión inicial — confiar en tokens locales, validar en background
     (async () => {
       if (Platform.OS !== 'web') {
         try {
@@ -121,42 +120,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {}
       }
 
-      // Now check session
+      // Step 1: Read session from local storage (instant, no network)
       try {
         const { data } = await supabase.auth.getSession();
         if (data.session) {
-          // Verify the session is still valid server-side
-          const { data: userData, error } = await supabase.auth.getUser(data.session.access_token);
-          if (error || !userData?.user) {
-            // Token invalid or user deleted — clear session
-            try { await supabase.auth.signOut(); } catch {}
-            setSession(null);
-            setUser(null);
-          } else {
-            setSession(data.session);
-            setUser(data.session.user);
-            // Check biometric lock on cold start
-            if (Platform.OS !== 'web') {
-              try {
-                const biometricEnabled = await SecureStore.getItemAsync('crescen_biometric_enabled');
-                if (biometricEnabled === 'true') {
-                  const LocalAuth = require('expo-local-authentication');
-                  const hasHw = await LocalAuth.hasHardwareAsync();
-                  const enrolled = await LocalAuth.isEnrolledAsync();
-                  if (hasHw && enrolled) {
-                    setLocked(true);
-                  }
-                  // If no hardware/enrollment, don't lock (prevent lockout)
+          // Trust local session — enter the app immediately
+          setSession(data.session);
+          setUser(data.session.user);
+
+          // Check biometric lock on cold start
+          if (Platform.OS !== 'web') {
+            try {
+              const biometricEnabled = await SecureStore.getItemAsync('crescen_biometric_enabled');
+              if (biometricEnabled === 'true') {
+                const LocalAuth = require('expo-local-authentication');
+                const hasHw = await LocalAuth.hasHardwareAsync();
+                const enrolled = await LocalAuth.isEnrolledAsync();
+                if (hasHw && enrolled) {
+                  setLocked(true);
                 }
-              } catch {}
-            }
+              }
+            } catch {}
           }
+
+          // Step 2: Validate in background (non-blocking)
+          // If the token was revoked server-side, onAuthStateChange will emit
+          // SIGNED_OUT when the SDK's auto-refresh fails. We don't force logout here.
+          supabase.auth.getUser(data.session.access_token).catch(() => {});
         } else {
+          // No session in local storage — genuinely logged out
           setSession(null);
           setUser(null);
         }
       } catch {
-        // getSession or getUser failed (corrupted storage, network error)
+        // Storage read failed — rare, treat as no session
         setSession(null);
         setUser(null);
       }

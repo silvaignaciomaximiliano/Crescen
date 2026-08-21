@@ -206,8 +206,11 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     ? (providers!.includes('google') ? 'Google' : providers!.includes('apple') ? 'Apple' : null)
     : null;
 
-  const displayName = profile?.name || user?.email?.split('@')[0] || '';
-  const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+  const profileName = profile?.name || user?.user_metadata?.full_name || '';
+  const hasName = profileName.length > 0;
+  const initials = hasName
+    ? profileName.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase()
+    : (user?.email?.[0]?.toUpperCase() || '?');
 
   const autoSave = async () => {
     // Close pending days with current (old) config before saving new values
@@ -237,7 +240,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         <Card style={[s.profileCard, profile?.isNutri && { flexDirection: 'column', alignItems: 'stretch', gap: 12 }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <View style={s.profileAvatar}><Text style={s.avatarText}>{initials}</Text></View>
-            <Text style={s.profileName}>{displayName}</Text>
+            <View>
+              <Text style={s.profileName}>{hasName ? profileName : (user?.email || '')}</Text>
+              {hasName && user?.email && <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: 'Inter', marginTop: 2 }}>{user.email}</Text>}
+            </View>
           </View>
           {/* Nutri specialties inline */}
           {profile?.isNutri && <NutriProfileSection />}

@@ -7,6 +7,7 @@ import Svg, { Circle, Line, G, Path, Polygon } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme';
 import { fmtNum } from '../utils/format';
+import { unitSuffix } from '../utils/unitSuffix';
 import { useFoodFavorites, FavItem } from '../hooks/useFoodFavorites';
 import { useSharedFoods } from '../hooks/useSharedFoods';
 import { useAiCache } from '../hooks/useAiCache';
@@ -964,7 +965,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                             {isCombo ? (
                               <Text style={st.rowMeta}>{fav!.items.length} alimentos · {fmtNum(item.kcal)} kcal · {fmtNum(item.prot)}g prot</Text>
                             ) : (
-                              <Text style={st.rowMeta}>{fmtNum(item.gr)}g · {fmtNum(item.kcal)} kcal · {fmtNum(item.prot)}g prot</Text>
+                              <Text style={st.rowMeta}>{unitSuffix(item.gr, item.unit)} · {fmtNum(item.kcal)} kcal · {fmtNum(item.prot)}g prot</Text>
                             )}
                           </Pressable>
                           {/* Edit quantity icon — only for single items (not combos) */}
@@ -985,6 +986,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                                 setSelectedPrep({
                                   id: `fav-${idx}`,
                                   preparacion: prep || 'Estándar',
+                                  unidad: item.unit || 'g',
                                   porcion_default_g: gr,
                                   kcal100, prot100, carb100, fat100,
                                   ingredientes: '',
@@ -1246,12 +1248,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               {/* ★ Guardar en lo de siempre */}
               {(() => {
                 const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
+                const favUnit = selectedPrep.unidad === 'ml' ? 'ml' : 'g';
                 const favName = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion}`;
-                const isFav = isEffectiveFav(favName) || isEffectiveFav(`${favName} · ${g}g`);
+                const isFav = isEffectiveFav(favName) || isEffectiveFav(`${favName} · ${g}g`) || isEffectiveFav(`${favName} · ${g} ml`);
                 return (
                   <Pressable style={st.favRegisterRow} onPress={() => {
                     const m = calcMacros(selectedPrep, g);
-                    toggleFav({ name: favName, kcal: m.kcal, prot: Math.round(m.prot), carb: Math.round(m.carb), fat: Math.round(m.fat), gr: g });
+                    toggleFav({ name: favName, kcal: m.kcal, prot: Math.round(m.prot), carb: Math.round(m.carb), fat: Math.round(m.fat), gr: g, unit: favUnit });
                   }}>
                     <Text style={{ fontSize: 18, color: isFav ? AMBER : '#565E6E', transform: [{ scale: isFav ? 1.15 : 1 }] }}>★</Text>
                     <Text style={{ fontSize: 13, color: '#8A93A2', fontFamily: 'Inter' }}>
@@ -1430,7 +1433,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                       const favSubtipo = est.subtipo || query.trim();
                       const favPrep = est.preparacion || 'Estándar';
                       const favName = `${favSubtipo} · ${favPrep}`;
-                      toggleFav({ name: favName, kcal: aiEstimate.kcal, prot: aiEstimate.protein, carb: aiEstimate.carbs, fat: aiEstimate.fat, gr: aiEstimate.grams });
+                      toggleFav({ name: favName, kcal: aiEstimate.kcal, prot: aiEstimate.protein, carb: aiEstimate.carbs, fat: aiEstimate.fat, gr: aiEstimate.grams, unit: aiEstimate.unit || 'g' });
                       showToast('Fijado en lo de siempre', 1500);
                     }} hitSlop={8}>
                       <Text style={st.aiSecondaryLink}>★ Fijar en lo de siempre</Text>

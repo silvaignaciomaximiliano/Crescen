@@ -9,6 +9,7 @@ export interface FavItem {
   carb: number;
   fat: number;
   gr: number;
+  unit?: 'g' | 'ml';
 }
 
 export interface FoodFavorite {

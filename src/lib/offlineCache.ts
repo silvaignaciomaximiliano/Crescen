@@ -2,12 +2,32 @@
  * Offline cache — read/write helpers for AsyncStorage.
  * Pattern: read local first, revalidate from Supabase, persist on success.
  * Cache is per-user: keys include user ID.
+ *
+ * VERSIONING: When the cache schema changes (new fields that affect display),
+ * bump CACHE_SCHEMA_VERSION. On read, if the versioned key is empty, the
+ * previous version is read, migrated, and written to the new key.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const PREFIX = 'crescen_cache_';
 
+/** Schema versions per cache type. Bump only the type that changed. */
+const SCHEMA_VERSIONS: Record<string, number> = {
+  foods: 2,    // v1→v2: added unit field
+  metrics: 1,
+  profile: 1,
+  summaries: 1,
+};
+
 function key(userId: string, name: string): string {
+  const version = SCHEMA_VERSIONS[name] || 1;
+  return version > 1
+    ? `${PREFIX}v${version}_${userId}_${name}`
+    : `${PREFIX}${userId}_${name}`;
+}
+
+/** Legacy key (v1, same as unversioned) */
+function legacyKey(userId: string, name: string): string {
   return `${PREFIX}${userId}_${name}`;
 }
 
@@ -47,8 +67,24 @@ export async function readCachedMetrics(userId: string): Promise<CachedMetrics |
 
 export async function readCachedFoods(userId: string): Promise<CachedFoods | null> {
   try {
+    // Try versioned key first
     const raw = await AsyncStorage.getItem(key(userId, 'foods'));
-    return raw ? JSON.parse(raw) : null;
+    if (raw) return JSON.parse(raw);
+
+    // Fallback: migrate from legacy (pre-v2) key
+    const legacyRaw = await AsyncStorage.getItem(legacyKey(userId, 'foods'));
+    if (!legacyRaw) return null;
+
+    const legacy: CachedFoods = JSON.parse(legacyRaw);
+    // Migrate: items without unit get 'g' (the interpretation they had before)
+    const migrated: CachedFoods = {
+      dateKey: legacy.dateKey,
+      foods: legacy.foods.map(f => ({ ...f, unit: f.unit || 'g' as const })),
+    };
+    // Write to new key, delete legacy
+    await AsyncStorage.setItem(key(userId, 'foods'), JSON.stringify(migrated));
+    await AsyncStorage.removeItem(legacyKey(userId, 'foods'));
+    return migrated;
   } catch { return null; }
 }
 

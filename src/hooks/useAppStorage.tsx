@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
 import { useAuth } from './useAuth';
 import { aesEncrypt as encrypt, aesDecrypt as decrypt } from '../lib/crypto';
+import { parseDecimal } from '../utils/parseDecimal';
 
 export interface AppProfile {
   name?:    string;
@@ -233,8 +234,10 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     };
     // Only include fields with real values — never overwrite existing data with null
     if (prof.name) payload.name = prof.name;
-    if (prof.weight && parseFloat(prof.weight)) payload.weight = parseFloat(prof.weight);
-    if (prof.height && parseFloat(prof.height)) payload.height = parseFloat(prof.height);
+    const w = parseDecimal(prof.weight);
+    if (w !== null) payload.weight = w;
+    const h = parseDecimal(prof.height);
+    if (h !== null) payload.height = h;
     if (prof.age && parseInt(prof.age)) payload.age = parseInt(prof.age);
     if (prof.goal) payload.goal = prof.goal;
     if (prof.protGoal && parseInt(prof.protGoal)) payload.prot_goal = parseInt(prof.protGoal);
@@ -277,8 +280,10 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     };
     // Only include fields that have real values — never overwrite with null
     if (prof.name) payload.name = prof.name;
-    if (prof.weight && parseFloat(prof.weight)) payload.weight = parseFloat(prof.weight);
-    if (prof.height && parseFloat(prof.height)) payload.height = parseFloat(prof.height);
+    const w = parseDecimal(prof.weight);
+    if (w !== null) payload.weight = w;
+    const h = parseDecimal(prof.height);
+    if (h !== null) payload.height = h;
     if (prof.age && parseInt(prof.age)) payload.age = parseInt(prof.age);
     if (prof.goal) payload.goal = prof.goal;
     if (prof.protGoal && parseInt(prof.protGoal)) payload.prot_goal = parseInt(prof.protGoal);

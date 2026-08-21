@@ -5,7 +5,16 @@ export interface FoodV2 {
   tipo: string;
   subtipo: string;
   preparacion: string;
-  unidad: 'g' | 'porcion';
+  /**
+   * 'g' — gramos (sólidos, aceites, cucharadas)
+   * 'ml' — mililitros (líquidos que el usuario mide por volumen: leche, jugos, bebidas)
+   * 'porcion' — unidades discretas (huevos, rebanadas, etc.)
+   *
+   * Nota: porcion_default_g conserva su nombre por legacy, pero cuando unidad === 'ml'
+   * el valor numérico representa mililitros (no gramos). Para líquidos con densidad ~1
+   * la diferencia es despreciable (<3%).
+   */
+  unidad: 'g' | 'ml' | 'porcion';
   porcion_default_g: number;
   kcal100: number;
   prot100: number;
@@ -27,6 +36,7 @@ export interface FoodSearchResult {
 export interface FoodPreparacion {
   id: string;
   preparacion: string;
+  unidad?: 'g' | 'ml' | 'porcion';
   porcion_default_g: number;
   kcal100: number;
   prot100: number;

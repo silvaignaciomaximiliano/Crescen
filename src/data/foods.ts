@@ -123,6 +123,7 @@ export function getPreparaciones(tipo: string, subtipo: string): FoodPreparacion
   return items.map(f => ({
     id: f.id,
     preparacion: f.preparacion,
+    unidad: f.unidad,
     porcion_default_g: f.porcion_default_g,
     kcal100: f.kcal100,
     prot100: f.prot100,

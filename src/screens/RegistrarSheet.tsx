@@ -423,7 +423,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     const fat = Math.round(fat100 * factor * 10) / 10;
 
     // 1. Register in food_logs (today's record) — synchronous state update
-    const displayName = `${name} · Estándar · ${gramos}g`;
+    const displayName = `${name} · Estándar · ${gramos}${nutritionBase === '100ml' ? ' ml' : 'g'}`;
     onAddFood(displayName, kcal, prot, carb, fat, gramos);
 
     // 2. Close FIRST — prevents Modal dismiss race condition on iOS (scroll block bug)
@@ -1117,7 +1117,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                       }}>
                         <View style={st.rowContent}>
                           <Text style={st.rowName}>{uf.subtipo}{uf.marca ? ` (${uf.marca})` : ''}</Text>
-                          <Text style={st.rowMeta}>{uf.porcion_default_g}g · {kcalPortion} kcal · {protPortion}g prot{uf.origen === 'label' ? ' · ✓' : ''}</Text>
+                          <Text style={st.rowMeta}>{uf.porcion_default_g}{uf.nutrition_base === '100ml' ? ' ml' : 'g'} · {kcalPortion} kcal · {protPortion}g prot{uf.origen === 'label' ? ' · ✓' : ''}</Text>
                         </View>
                         <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
                       </Pressable>
@@ -1149,7 +1149,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   <Pressable key={prep.id} style={[st.row, { borderBottomWidth: idx < preparaciones.length - 1 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.06)' }]} onPress={() => { Keyboard.dismiss(); setSelectedPrep(prep); setRegAmount(String(prep.porcion_default_g)); }}>
                     <View style={st.rowContent}>
                       <Text style={st.rowName}>{prep.preparacion}</Text>
-                      <Text style={st.rowMeta}>{prep.porcion_default_g}g · {fmtNum(m.kcal)} kcal · {fmtNum(m.prot)}g prot</Text>
+                      <Text style={st.rowMeta}>{prep.porcion_default_g}{prep.unidad === 'ml' ? ' ml' : 'g'} · {fmtNum(m.kcal)} kcal · {fmtNum(m.prot)}g prot</Text>
                     </View>
                     <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
                   </Pressable>
@@ -1176,7 +1176,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               {/* Amount input + Portions */}
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={st.sectionLabel}>GRAMOS</Text>
+                  <Text style={st.sectionLabel}>{selectedPrep.unidad === 'ml' ? 'ML' : 'GRAMOS'}</Text>
                   <TextInput
                     style={{ backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 14, height: 50, color: '#EEF1F5', fontSize: 18, fontWeight: '700', fontFamily: 'JetBrains Mono', textAlign: 'center' }}
                     value={regAmount}
@@ -1197,7 +1197,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     keyboardType="decimal-pad"
                     selectTextOnFocus
                   />
-                  <Text style={{ fontSize: 10, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', marginTop: 4 }} maxFontSizeMultiplier={1.2}>1 porción = {selectedPrep.porcion_default_g}g</Text>
+                  <Text style={{ fontSize: 10, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', marginTop: 4 }} maxFontSizeMultiplier={1.2}>1 porción = {selectedPrep.porcion_default_g}{selectedPrep.unidad === 'ml' ? ' ml' : 'g'}</Text>
                 </View>
               </View>
 
@@ -1233,7 +1233,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   Keyboard.dismiss();
                   const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
                   const m = calcMacros(selectedPrep, g);
-                  const name = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}g`;
+                  const name = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}${selectedPrep.unidad === 'ml' ? ' ml' : 'g'}`;
                   addItem(name, m.kcal, Math.round(m.prot), Math.round(m.carb), Math.round(m.fat), g);
                   // Reset
                   setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);

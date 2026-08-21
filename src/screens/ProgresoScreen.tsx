@@ -240,8 +240,10 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const { getHistory } = useFoodLogProvider();
   const { profile } = useAppStorage();
   const { metrics: _wMetrics, loading: wearableLoading } = useWearableMetrics();
-  const summaryService = useSummaryService();
+  const { getSummaries } = useSummaryService();
   const { currentDay } = useDayClosure();
+  const currentDayRef = React.useRef(currentDay);
+  currentDayRef.current = currentDay;
 
   const [subTab, setSubTab] = useState(0); // 0=Nutrición, 1=Composición
   const [tab, setTab] = useState(0);       // 0=Semana, 1=Mensual
@@ -288,31 +290,32 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
       const fromKey = monthFrom < weekFrom ? monthFrom : weekFrom;
       const today = localDateKey();
 
-      const summaries = await summaryService.getSummaries(fromKey, today);
+      const summaries = await getSummaries(fromKey, today);
 
       let mapped: DayMetric[];
 
       if (summaries && summaries.length > 0) {
         Sentry.addBreadcrumb({ category: 'progreso', message: `Using summaries: ${summaries.length} rows`, level: 'info' });
 
+        const cd = currentDayRef.current;
         mapped = summaries.map(s => {
-          if (!s.isClosed && currentDay && currentDay.derivedDate === s.derivedDate) {
+          if (!s.isClosed && cd && cd.derivedDate === s.derivedDate) {
             return {
-              date: currentDay.derivedDate,
-              kcalIng: currentDay.kcalIngested,
-              kcalBurned: currentDay.kcalBurned ?? null,
-              prot: currentDay.protIngested ?? null,
-              carb: currentDay.carbIngested ?? null,
-              _balanceMin: currentDay.balanceMin,
-              _balanceMax: currentDay.balanceMax,
-              _goal: currentDay.goal,
+              date: cd.derivedDate,
+              kcalIng: cd.kcalIngested,
+              kcalBurned: cd.kcalBurned ?? null,
+              prot: cd.protIngested ?? null,
+              carb: cd.carbIngested ?? null,
+              _balanceMin: cd.balanceMin,
+              _balanceMax: cd.balanceMax,
+              _goal: cd.goal,
               _isClosed: false,
-              _protGoal: currentDay.protGoal,
-              _carbGoal: currentDay.carbGoal,
-              _protRangeMin: currentDay.protRangeMin,
-              _protRangeMax: currentDay.protRangeMax,
-              _carbRangeMin: currentDay.carbRangeMin,
-              _carbRangeMax: currentDay.carbRangeMax,
+              _protGoal: cd.protGoal,
+              _carbGoal: cd.carbGoal,
+              _protRangeMin: cd.protRangeMin,
+              _protRangeMax: cd.protRangeMax,
+              _carbRangeMin: cd.carbRangeMin,
+              _carbRangeMax: cd.carbRangeMax,
             };
           }
           return {
@@ -334,23 +337,23 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
           };
         });
 
-        if (currentDay && currentDay.derivedDate >= fromKey && !mapped.some(m => m.date === currentDay.derivedDate)) {
+        if (cd && cd.derivedDate >= fromKey && !mapped.some(m => m.date === cd.derivedDate)) {
           mapped.push({
-            date: currentDay.derivedDate,
-            kcalIng: currentDay.kcalIngested,
-            kcalBurned: currentDay.kcalBurned ?? null,
-            prot: currentDay.protIngested ?? null,
-            carb: currentDay.carbIngested ?? null,
-            _balanceMin: currentDay.balanceMin,
-            _balanceMax: currentDay.balanceMax,
-            _goal: currentDay.goal,
+            date: cd.derivedDate,
+            kcalIng: cd.kcalIngested,
+            kcalBurned: cd.kcalBurned ?? null,
+            prot: cd.protIngested ?? null,
+            carb: cd.carbIngested ?? null,
+            _balanceMin: cd.balanceMin,
+            _balanceMax: cd.balanceMax,
+            _goal: cd.goal,
             _isClosed: false,
-            _protGoal: currentDay.protGoal,
-            _carbGoal: currentDay.carbGoal,
-            _protRangeMin: currentDay.protRangeMin,
-            _protRangeMax: currentDay.protRangeMax,
-            _carbRangeMin: currentDay.carbRangeMin,
-            _carbRangeMax: currentDay.carbRangeMax,
+            _protGoal: cd.protGoal,
+            _carbGoal: cd.carbGoal,
+            _protRangeMin: cd.protRangeMin,
+            _protRangeMax: cd.protRangeMax,
+            _carbRangeMin: cd.carbRangeMin,
+            _carbRangeMax: cd.carbRangeMax,
           });
         }
 
@@ -395,7 +398,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
     }
     setLoading(false);
     setRefreshing(false);
-  }, [getHistory, user, summaryService, currentDay]);
+  }, [getHistory, user, getSummaries]);
 
   // Initial load + reload after wearable sync
   const [initialLoaded, setInitialLoaded] = useState(false);
@@ -403,6 +406,31 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
     if (!initialLoaded) { loadData(); setInitialLoaded(true); }
     else if (!wearableLoading) { loadData(); }
   }, [wearableLoading, loadData, initialLoaded]);
+
+  // Re-render with fresh currentDay data (live values for open day) — no re-fetch needed
+  useEffect(() => {
+    if (!currentDay || !data.length) return;
+    setData(prev => prev.map(d => {
+      if (d.date === currentDay.derivedDate && !d._isClosed) {
+        return {
+          ...d,
+          kcalIng: currentDay.kcalIngested,
+          kcalBurned: currentDay.kcalBurned ?? null,
+          prot: currentDay.protIngested ?? null,
+          carb: currentDay.carbIngested ?? null,
+        };
+      }
+      return d;
+    }));
+  }, [currentDay?.kcalIngested, currentDay?.kcalBurned, currentDay?.protIngested, currentDay?.carbIngested]);
+
+  // Reload when the active day changes (day closed → new day started)
+  const prevDayRef = React.useRef(currentDay?.derivedDate);
+  useEffect(() => {
+    if (!currentDay?.derivedDate || currentDay.derivedDate === prevDayRef.current) return;
+    prevDayRef.current = currentDay.derivedDate;
+    if (initialLoaded) loadData();
+  }, [currentDay?.derivedDate]);
 
   // Reset drill-down when switching tabs
   useEffect(() => { setExpandedWeekCal(null); setExpandedWeekProt(null); setExpandedWeekCarb(null); }, [tab]);

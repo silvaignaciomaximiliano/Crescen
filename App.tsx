@@ -458,9 +458,7 @@ function ScreenAuth() {
               onLayout={(e) => {
                 const h = e.nativeEvent.layout.height;
                 setLayoutHeight(h);
-                console.log(`[auth-spacing] onLayout=${h} windowDimensions=${windowHeight} delta=${windowHeight - h} platform=${Platform.OS}`);
               }}
-              onContentSizeChange={(w, h) => { console.log(`[auth-spacing] contentSize=${h} availableHeight=${layoutHeight ?? windowHeight}`); }}
             >
 
               {/* Logo */}

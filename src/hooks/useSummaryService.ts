@@ -286,7 +286,7 @@ export function useSummaryService(): SummaryServiceAPI {
 
   return useMemo(() => ({
     getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig, cacheVersion,
-  }), [getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig, cacheVersion]);
+  }), [getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig]);
 }
 
 // ─── Module-level helpers (no hooks, no closures over component state) ───────

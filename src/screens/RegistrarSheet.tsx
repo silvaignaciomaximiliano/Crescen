@@ -555,7 +555,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       const carb = f.items.reduce((s, i) => s + i.carb, 0);
       const fat = f.items.reduce((s, i) => s + i.fat, 0);
       const gr = f.items.reduce((s, i) => s + i.gr, 0);
-      return { name: f.name, kcal, prot, carb, fat, gr };
+      // Unit: if all items share the same unit, use it; mixed → undefined → 'g'
+      const units = f.items.map(i => i.unit || 'g');
+      const unit: 'g' | 'ml' | undefined = units.every(u => u === units[0]) ? units[0] as 'g' | 'ml' : undefined;
+      return { name: f.name, kcal, prot, carb, fat, gr, unit };
     })
   );
 

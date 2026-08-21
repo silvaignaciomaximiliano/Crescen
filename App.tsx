@@ -46,9 +46,13 @@ import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { SOCIAL_LOGIN_ENABLED } from './src/config/featureFlags';
 import { GoogleLogo } from './src/components/icons/GoogleLogo';
 import { AppleLogo } from './src/components/icons/AppleLogo';
+import * as SplashScreen from 'expo-splash-screen';
 
 // Initialize Sentry as early as possible
 initSentry();
+
+// Keep splash screen visible until fonts + auth are resolved
+SplashScreen.preventAutoHideAsync();
 
 // Load telemetry config (non-blocking — uses defaults if table doesn't exist)
 loadTelemetryConfig();
@@ -192,13 +196,23 @@ type Tab = 'hoy' | 'progreso' | 'coach' | 'nutri';
 
 // ===== PANTALLA NUEVA CONTRASEÑA (Recovery) =====
 function ScreenResetPassword() {
-  const { updatePassword, clearRecoveryMode, signOut } = useAuth();
+  const { user, updatePassword, clearRecoveryMode, signOut } = useAuth();
   const [password, setPassword]   = useState('');
   const [confirm,  setConfirm]    = useState('');
   const [loading,  setLoading]    = useState(false);
   const [error,    setError]      = useState<string | null>(null);
   const [success,  setSuccess]    = useState(false);
   const [showPass, setShowPass]   = useState(false);
+  const [showForm, setShowForm]   = useState(false);
+
+  // Determine if user is OAuth-only (no email/password identity)
+  // Uses app_metadata.providers (always in JWT) — unified with ConfigScreen
+  const providers = user?.app_metadata?.providers as string[] | undefined;
+  const hasEmailIdentity = !providers || providers.length === 0 || providers.includes('email');
+  const oauthProvider = !hasEmailIdentity
+    ? (providers!.includes('google') ? 'google' : providers!.includes('apple') ? 'apple' : null)
+    : null;
+  const providerLabel = oauthProvider === 'google' ? 'Google' : oauthProvider === 'apple' ? 'Apple' : null;
 
   const handleReset = async () => {
     setError(null);
@@ -229,6 +243,27 @@ function ScreenResetPassword() {
                   <Text style={auth.successSub}>Tu contraseña se cambió exitosamente.</Text>
                   <TouchableOpacity onPress={() => clearRecoveryMode()}>
                     <Text style={auth.switchText}>Continuar →</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : !hasEmailIdentity && !showForm ? (
+                /* OAuth-only account: show info before revealing the form */
+                <View style={{ alignItems: 'center', gap: 16, paddingTop: 20 }}>
+                  <Text style={{ fontSize: 22, fontWeight: '700', color: Colors.t1, textAlign: 'center' }}>
+                    Cuenta vinculada
+                  </Text>
+                  <Text style={{ fontSize: 14, color: Colors.t2, textAlign: 'center', lineHeight: 22 }}>
+                    {providerLabel
+                      ? `Actualmente inicias sesión con ${providerLabel}. Puedes agregar una contraseña a tu cuenta si lo deseas.`
+                      : 'Actualmente inicias sesión con un proveedor externo. Puedes agregar una contraseña a tu cuenta si lo deseas.'}
+                  </Text>
+                  <TouchableOpacity
+                    style={[auth.btn, { marginTop: 8 }]}
+                    onPress={() => setShowForm(true)}
+                  >
+                    <Text style={auth.btnText}>Agregar contraseña</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => { clearRecoveryMode(); signOut(); }}>
+                    <Text style={{ fontSize: 13, color: Colors.t2, textAlign: 'center' }}>Volver al inicio</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
@@ -573,7 +608,7 @@ function ScreenAuth() {
                       style={{ marginTop: 16 }}
                     >
                       <Text style={{ fontSize: 13, color: Colors.brand, textAlign: 'center' }}>
-                        {resetSent ? '✓ Email enviado. Revisa tu bandeja.\nSi te registraste con Google o Apple, entra por ahí.' : '¿Olvidaste tu contraseña?'}
+                        {resetSent ? '✓ Email enviado. Revisa tu bandeja.' : '¿Olvidaste tu contraseña?'}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -624,6 +659,21 @@ function AppInner() {
   const [activeTab,     setActiveTab]    = useState<Tab>('hoy');
   const [configOpen,    setConfigOpen]   = useState(false);
   const [reconectando, setReconectando] = useState(false);
+  const [splashTimedOut, setSplashTimedOut] = useState(false);
+
+  // Hide splash screen once auth is resolved, with 5s safety timeout
+  React.useEffect(() => {
+    if (!authLoading) {
+      SplashScreen.hideAsync().catch(() => {});
+      return;
+    }
+    // Safety timeout: if auth never resolves, hide splash and show login
+    const timer = setTimeout(() => {
+      setSplashTimedOut(true);
+      SplashScreen.hideAsync().catch(() => {});
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [authLoading]);
 
   // Nutri without wearable: default to Tab 4
   React.useEffect(() => {
@@ -825,16 +875,8 @@ function AppInner() {
   }
 
   // Cargando auth
-  if (authLoading) {
-    return (
-      <View style={s.outer}>
-        <View style={s.phone}>
-          <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
-            <ActivityIndicator color={Colors.brand} size="large" />
-          </View>
-        </View>
-      </View>
-    );
+  if (authLoading && !splashTimedOut) {
+    return null; // splash screen stays visible
   }
 
   // Recovery mode — mostrar formulario de nueva contraseña
@@ -1606,11 +1648,7 @@ export default function App() {
   }, [fontError]);
 
   if (!fontsLoaded && !fontTimedOut && !fontError) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={Colors.brand} size="large" />
-      </View>
-    );
+    return null; // splash screen stays visible
   }
 
   return (

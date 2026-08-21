@@ -28,7 +28,7 @@
       "package": "app.crescen.android",
       "versionCode": 47,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0A0C10",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -53,6 +53,11 @@
       "expo-apple-authentication",
       ["@react-native-google-signin/google-signin", {
         "iosUrlScheme": "com.googleusercontent.apps.461548684483-hjdvketnqhkammho7l7vt64k4j1b2cnh"
+      }],
+      ["expo-splash-screen", {
+        "backgroundColor": "#0A0C10",
+        "image": "./assets/splash-icon.png",
+        "imageWidth": 200
       }]
     ],
     "extra": {

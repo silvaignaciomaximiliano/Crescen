@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               try { await SecureStore.deleteItemAsync(k); } catch {}
             }
             // Also sign out Supabase to clear its Keychain tokens
-            await supabase.auth.signOut();
+            try { await supabase.auth.signOut(); } catch {}
             // Mark as installed
             await AsyncStorage.setItem('crescen_installed', 'true');
           }
@@ -122,41 +122,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Now check session
-      supabase.auth.getSession().then(async ({ data }) => {
-      if (data.session) {
-        // Verify the session is still valid server-side
-        const { data: userData, error } = await supabase.auth.getUser(data.session.access_token);
-        if (error || !userData?.user) {
-          // Token invalid or user deleted — clear session
-          await supabase.auth.signOut();
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          // Verify the session is still valid server-side
+          const { data: userData, error } = await supabase.auth.getUser(data.session.access_token);
+          if (error || !userData?.user) {
+            // Token invalid or user deleted — clear session
+            try { await supabase.auth.signOut(); } catch {}
+            setSession(null);
+            setUser(null);
+          } else {
+            setSession(data.session);
+            setUser(data.session.user);
+            // Check biometric lock on cold start
+            if (Platform.OS !== 'web') {
+              try {
+                const biometricEnabled = await SecureStore.getItemAsync('crescen_biometric_enabled');
+                if (biometricEnabled === 'true') {
+                  const LocalAuth = require('expo-local-authentication');
+                  const hasHw = await LocalAuth.hasHardwareAsync();
+                  const enrolled = await LocalAuth.isEnrolledAsync();
+                  if (hasHw && enrolled) {
+                    setLocked(true);
+                  }
+                  // If no hardware/enrollment, don't lock (prevent lockout)
+                }
+              } catch {}
+            }
+          }
+        } else {
           setSession(null);
           setUser(null);
-        } else {
-          setSession(data.session);
-          setUser(data.session.user);
-          // Check biometric lock on cold start
-          if (Platform.OS !== 'web') {
-            try {
-              const biometricEnabled = await SecureStore.getItemAsync('crescen_biometric_enabled');
-              if (biometricEnabled === 'true') {
-                const LocalAuth = require('expo-local-authentication');
-                const hasHw = await LocalAuth.hasHardwareAsync();
-                const enrolled = await LocalAuth.isEnrolledAsync();
-                if (hasHw && enrolled) {
-                  setLocked(true);
-                }
-                // If no hardware/enrollment, don't lock (prevent lockout)
-              }
-            } catch {}
-          }
         }
-      } else {
+      } catch {
+        // getSession or getUser failed (corrupted storage, network error)
         setSession(null);
         setUser(null);
       }
       setLoading(false);
-    });
-    })(); // end fresh-install IIFE
+    })();
 
     // Cambios de sesión (login, logout, refresh, recovery)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {

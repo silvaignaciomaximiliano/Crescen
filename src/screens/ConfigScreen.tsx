@@ -186,7 +186,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [currentPass, setCurrentPass] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [emailConfirmPass, setEmailConfirmPass] = useState('');
-  const [feedbackModal, setFeedbackModal] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);  const [feedbackModal, setFeedbackModal] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [feedbackType, setFeedbackType] = useState<'problema' | 'mejora' | 'conexion'>('problema');
   const [feedbackLoading, setFeedbackLoading] = useState(false);
@@ -198,6 +198,13 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [nutriCode, setNutriCode] = useState('');
   const [nutriLoading, setNutriLoading] = useState(false);
   const [nutriResult, setNutriResult] = useState<string | null>(null);
+
+  // OAuth detection — unified criterion using app_metadata.providers
+  const providers = user?.app_metadata?.providers as string[] | undefined;
+  const isOAuthOnly = !!providers && providers.length > 0 && !providers.includes('email');
+  const oauthProviderLabel = isOAuthOnly
+    ? (providers!.includes('google') ? 'Google' : providers!.includes('apple') ? 'Apple' : null)
+    : null;
 
   const displayName = profile?.name || user?.email?.split('@')[0] || '';
   const initials = displayName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || '?';
@@ -664,8 +671,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         <Text style={[s.secLabel, { marginTop: 24 }]}>CUENTA</Text>
         <Card style={{ padding: 2, paddingHorizontal: 16 }}>
           <Pressable style={[s.accountRow, s.accountRowBorder]} onPress={() => setPassModal(true)}>
-            <Text style={s.accountLabel}>{user?.app_metadata?.providers?.includes('email') || !user?.app_metadata?.providers ? 'Contraseña' : 'Establecer contraseña'}</Text>
-            <Text style={s.accountAction}>{user?.app_metadata?.providers?.includes('email') || !user?.app_metadata?.providers ? 'Cambiar' : 'Crear'}</Text>
+            <Text style={s.accountLabel}>{isOAuthOnly ? 'Establecer contraseña' : 'Contraseña'}</Text>
+            <Text style={s.accountAction}>{isOAuthOnly ? 'Crear' : 'Cambiar'}</Text>
           </Pressable>
           <Pressable style={[s.accountRow, { borderBottomWidth: 0 }]} onPress={() => setEmailModal(true)}>
             <Text style={s.accountLabel}>Email</Text>
@@ -787,7 +794,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             <View style={s.modalGrabber} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cambiar email</Text>
-              <Pressable onPress={() => { setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Pressable onPress={() => { setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); setEmailError(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 }}>
               <Text style={{ fontSize: 11, color: colors.textFaint }}>ACTUAL</Text>
@@ -795,18 +802,42 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 <Text style={{ fontSize: 12, color: colors.brandBlue }}>{user?.email}</Text>
               </View>
             </View>
+
+            {isOAuthOnly && (
+              <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 16, lineHeight: 18 }}>
+                {oauthProviderLabel
+                  ? `Seguirás iniciando sesión con ${oauthProviderLabel}. Este correo se usa para notificaciones.`
+                  : 'Seguirás iniciando sesión con tu proveedor actual. Este correo se usa para notificaciones.'}
+              </Text>
+            )}
+
             <Text style={s.modalLabel}>NUEVO EMAIL</Text>
-            <TextInput style={s.modalInput} value={newEmail} onChangeText={setNewEmail} placeholder="tu@nuevo-email.com" placeholderTextColor={colors.textFaint} keyboardType="email-address" autoCapitalize="none" />
-            <Text style={s.modalLabel}>CONTRASEÑA PARA CONFIRMAR</Text>
-            <TextInput style={s.modalInput} value={emailConfirmPass} onChangeText={setEmailConfirmPass} placeholder="Tu contraseña actual" placeholderTextColor={colors.textFaint} secureTextEntry />
-            <Text style={{ fontSize: 11, color: colors.textFaint, marginBottom: 16 }}>Te enviaremos un link de verificación al nuevo email.</Text>
+            <TextInput style={s.modalInput} value={newEmail} onChangeText={(v) => { setNewEmail(v); setEmailError(null); }} placeholder="tu@nuevo-email.com" placeholderTextColor={colors.textFaint} keyboardType="email-address" autoCapitalize="none" />
+
+            {!isOAuthOnly && (
+              <>
+                <Text style={s.modalLabel}>CONTRASEÑA PARA CONFIRMAR</Text>
+                <TextInput style={s.modalInput} value={emailConfirmPass} onChangeText={(v) => { setEmailConfirmPass(v); setEmailError(null); }} placeholder="Tu contraseña actual" placeholderTextColor={colors.textFaint} secureTextEntry />
+              </>
+            )}
+
+            {emailError && <Text style={{ fontSize: 12, color: colors.brand, marginBottom: 12 }}>{emailError}</Text>}
+            {!emailError && <Text style={{ fontSize: 11, color: colors.textFaint, marginBottom: 16 }}>Te enviaremos un link de verificación al nuevo email.</Text>}
             <PrimaryButton label="Guardar email" onPress={async () => {
-              if (!newEmail.includes('@')) return;
-              const { error } = await supabase.auth.updateUser({ email: newEmail });
-              if (!error) {
-                setEmailModal(false); setNewEmail(''); setEmailConfirmPass('');
-                setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
+              setEmailError(null);
+              if (!newEmail.includes('@')) { setEmailError('Ingresa un email válido.'); return; }
+
+              if (!isOAuthOnly) {
+                // Validate password before changing email (pending full implementation)
+                if (!emailConfirmPass.trim()) { setEmailError('Ingresa tu contraseña para confirmar.'); return; }
+                const { error: passErr } = await supabase.auth.signInWithPassword({ email: user?.email ?? '', password: emailConfirmPass });
+                if (passErr) { setEmailError('Contraseña incorrecta.'); return; }
               }
+
+              const { error } = await supabase.auth.updateUser({ email: newEmail });
+              if (error) { setEmailError(error.message); return; }
+              setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); setEmailError(null);
+              setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
             }} />
           </Pressable>
         </Pressable>

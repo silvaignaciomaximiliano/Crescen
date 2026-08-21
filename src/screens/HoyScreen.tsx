@@ -3,6 +3,7 @@ import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, Refre
 import { colors, radius, space } from '../theme';
 import { Card } from '../ui/Card';
 import { fmtNum } from '../utils/format';
+import { unitSuffix } from '../utils/unitSuffix';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useAppStorage } from '../hooks/useAppStorage';
@@ -449,12 +450,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                     {/* Expanded detail */}
                     {isExpanded && hasMultiServ && !isGrouped && (
                       <View style={{ marginTop: 6 }}>
-                        <Text style={s.foodSub}>{food.servings} porciones · {fmtNum(Math.round(food.grPerServing / food.servings))}g c/u · {fmtNum(Math.round(food.kcal / food.servings))} kcal/porción</Text>
+                        <Text style={s.foodSub}>{food.servings} porciones · {unitSuffix(Math.round(food.grPerServing / food.servings), food.unit)} c/u · {fmtNum(Math.round(food.kcal / food.servings))} kcal/porción</Text>
                       </View>
                     )}
                     {isExpanded && !isGrouped && !hasMultiServ && (
                       <View style={{ marginTop: 6 }}>
-                        <Text style={s.foodSub}>{fmtNum(food.grPerServing)}g · P:{fmtNum(food.prot)}g · C:{fmtNum(food.carb)}g · G:{fmtNum(food.fat)}g</Text>
+                        <Text style={s.foodSub}>{unitSuffix(food.grPerServing, food.unit)} · P:{fmtNum(food.prot)}g · C:{fmtNum(food.carb)}g · G:{fmtNum(food.fat)}g</Text>
                         {prep && <Text style={s.foodSub}>Preparación: {prep}</Text>}
                       </View>
                     )}

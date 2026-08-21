@@ -44,6 +44,7 @@ export interface FoodLogContextValue {
     carb: number, fat: number, gr: number,
     subItems?: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[],
     accumulate?: boolean,
+    unit?: 'g' | 'ml',
   ) => Promise<false | void>;
   /** Remove a food from today's log */
   removeFood: (id: string) => Promise<void>;
@@ -132,6 +133,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
             id: r.id || `cache-${Math.random()}`,
             name: r.name, kcal: r.kcal, prot: r.prot,
             carb: r.carb, fat: r.fat, grPerServing: r.gr, servings: 1,
+            unit: r.unit || undefined,
           })));
           setFoodsLoaded(true);
           initialLoadDoneRef.current = true;
@@ -151,7 +153,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       try {
         const { data, error } = await supabase
           .from('food_logs')
-          .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings')
+          .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings, unit')
           .eq('user_id', user!.id)
           .eq('date', dateKey)
           .order('created_at', { ascending: true });
@@ -173,6 +175,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
           fat: r.fat,
           grPerServing: r.gr,
           servings: r.servings || 1,
+          unit: r.unit || undefined,
           subItems: r.sub_items ?? undefined,
         }));
         setFoods(mapped);
@@ -186,7 +189,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
         if (dateKey) {
           writeCachedFoods(user!.id, {
             dateKey,
-            foods: data.map((r: any) => ({ id: r.id, name: r.name, kcal: r.kcal, prot: r.prot, carb: r.carb, fat: r.fat, gr: r.gr })),
+            foods: data.map((r: any) => ({ id: r.id, name: r.name, kcal: r.kcal, prot: r.prot, carb: r.carb, fat: r.fat, gr: r.gr, unit: r.unit || undefined })),
           });
         }
       } catch {
@@ -211,6 +214,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
     carb: number, fat: number, gr: number,
     subItems?: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[],
     accumulate?: boolean,
+    unit?: 'g' | 'ml',
   ): Promise<false | void> => {
     if (!user || !dateKey) return;
 
@@ -246,6 +250,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       name, kcal, prot, carb, fat, gr,
       servings: 1,
     };
+    if (unit) payload.unit = unit;
     if (subItems && subItems.length > 0) {
       payload.sub_items = subItems;
     }
@@ -269,13 +274,14 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       name, kcal, prot, carb, fat,
       grPerServing: gr,
       servings: 1,
+      unit: unit || undefined,
       subItems,
     };
     setFoods(prev => {
       const updated = [...prev, item];
       writeCachedFoods(user.id, {
         dateKey,
-        foods: updated.map(f => ({ id: f.id, name: f.name, kcal: f.kcal, prot: f.prot, carb: f.carb, fat: f.fat, gr: f.grPerServing })),
+        foods: updated.map(f => ({ id: f.id, name: f.name, kcal: f.kcal, prot: f.prot, carb: f.carb, fat: f.fat, gr: f.grPerServing, unit: f.unit })),
       });
       return updated;
     });
@@ -299,7 +305,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       // Restore by reloading
       const { data } = await supabase
         .from('food_logs')
-        .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings')
+        .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings, unit')
         .eq('user_id', user.id)
         .eq('date', dateKey)
         .order('created_at', { ascending: true });
@@ -307,7 +313,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
         setFoods(data.map((r: any) => ({
           id: r.id, name: r.name, kcal: r.kcal,
           prot: r.prot, carb: r.carb, fat: r.fat,
-          grPerServing: r.gr, servings: r.servings || 1, subItems: r.sub_items,
+          grPerServing: r.gr, servings: r.servings || 1, unit: r.unit || undefined, subItems: r.sub_items,
         })));
       }
     }

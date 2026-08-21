@@ -8,6 +8,7 @@ export interface FoodItem {
   grPerServing: number;
   servings: number;
   ref?: string;
+  unit?: 'g' | 'ml';
   subItems?: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[];
 }
 

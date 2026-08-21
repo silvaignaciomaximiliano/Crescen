@@ -24,7 +24,7 @@ export interface CachedMetrics {
 
 export interface CachedFoods {
   dateKey: string;
-  foods: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number; id?: string }[];
+  foods: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number; id?: string; unit?: 'g' | 'ml' }[];
 }
 
 export interface CachedProfile {

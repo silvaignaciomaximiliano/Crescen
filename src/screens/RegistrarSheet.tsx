@@ -29,7 +29,7 @@ import { Sentry, captureError, addBreadcrumb } from '../lib/sentry';
 interface Props {
   visible: boolean;
   onClose: () => void;
-  onAddFood: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, sub?: FavItem[], accumulate?: boolean) => Promise<false | void> | void;
+  onAddFood: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, sub?: FavItem[], accumulate?: boolean, unit?: 'g' | 'ml') => Promise<false | void> | void;
   onAddToHistory: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number) => void;
   userFoodsExt: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[];
 }
@@ -426,7 +426,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
 
     // 1. Register in food_logs (today's record) — synchronous state update
     const displayName = `${name} · Estándar · ${gramos}${nutritionBase === '100ml' ? ' ml' : 'g'}`;
-    onAddFood(displayName, kcal, prot, carb, fat, gramos);
+    const barcodeUnit: 'g' | 'ml' = nutritionBase === '100ml' ? 'ml' : 'g';
+    onAddFood(displayName, kcal, prot, carb, fat, gramos, undefined, undefined, barcodeUnit);
 
     // 2. Close FIRST — prevents Modal dismiss race condition on iOS (scroll block bug)
     const origen = userAdjusted ? 'user_adjusted' as const : (source === 'off' ? 'off' as const : 'off' as const);
@@ -559,7 +560,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   );
 
   // ─── Add food (direct or tray) ──────────────────────────────────────────────
-  const addItem = useCallback(async (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number) => {
+  const addItem = useCallback(async (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, itemUnit?: 'g' | 'ml') => {
     // Sanitize: clamp to valid ranges
     const safeKcal = Math.max(0, Math.min(Math.round(kcal), 9999));
     const safeProt = Math.max(0, Math.min(Math.round(prot), 999));
@@ -577,7 +578,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         showToast('Sin conexión. No se pudo guardar el registro.');
         return; // Don't close modal — user keeps their data
       }
-      const result = await onAddFood(name, safeKcal, safeProt, safeCarb, safeFat, safeGr);
+      const result = await onAddFood(name, safeKcal, safeProt, safeCarb, safeFat, safeGr, undefined, undefined, itemUnit);
       if (result === false) {
         // Insert failed (connection dropped mid-operation)
         showToast('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
@@ -1009,7 +1010,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                                 handleClose();
                               }
                             } else {
-                              addItem(item.name, item.kcal, item.prot, item.carb, item.fat, item.gr);
+                              addItem(item.name, item.kcal, item.prot, item.carb, item.fat, item.gr, item.unit);
                             }
                           }}>
                             <Text style={trayMode ? st.addBtnTextOutline : st.addBtnText}>+</Text>
@@ -1238,7 +1239,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
                   const m = calcMacros(selectedPrep, g);
                   const name = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}${selectedPrep.unidad === 'ml' ? ' ml' : 'g'}`;
-                  addItem(name, m.kcal, Math.round(m.prot), Math.round(m.carb), Math.round(m.fat), g);
+                  addItem(name, m.kcal, Math.round(m.prot), Math.round(m.carb), Math.round(m.fat), g, selectedPrep.unidad === 'ml' ? 'ml' : undefined);
                   // Reset
                   setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);
                 }}>
@@ -1394,7 +1395,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     const aiSubtipo = est.subtipo || query.trim();
                     const aiPrep = est.preparacion || 'Estándar';
                     const aiName = `${aiSubtipo} · ${aiPrep} · ${aiEstimate.grams}${aiEstimate.unit === 'ml' ? ' ml' : 'g'}`;
-                    addItem(aiName, aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams);
+                    addItem(aiName, aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams, aiEstimate.unit || undefined);
                     // Save as structured user_food (ai_estimate)
                     if (aiEstimate.tipo) {
                       upsertFood({
@@ -1516,10 +1517,11 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         const prot = Math.round(data.prot100 * factor);
         const carb = Math.round(data.carb100 * factor);
         const fat = Math.round(data.fat100 * factor);
-        const name = `${data.subtipo} · ${data.preparacion} · ${data.gramos}g`;
+        const labelUnit: 'g' | 'ml' = barcodeLabelNutrBase === '100ml' ? 'ml' : 'g';
+        const name = `${data.subtipo} · ${data.preparacion} · ${data.gramos}${labelUnit === 'ml' ? ' ml' : 'g'}`;
 
         // 1. Add to today's food log + close FIRST (prevents Modal dismiss race)
-        addItem(name, kcal, prot, carb, fat, data.gramos);
+        addItem(name, kcal, prot, carb, fat, data.gramos, labelUnit);
         setLabelSheetVisible(false);
         setBarcodeLabelGtin(undefined); setBarcodeLabelBrand(undefined); setBarcodeLabelNutrBase(undefined); setBarcodeOfflineMsg(undefined);
         trackEvent('food_registered', 'registrar', { name, kcal, source: data.gtin ? 'label_barcode' : 'label' });

@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabaseClient';
 import type { Session, User } from '@supabase/supabase-js';
+import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../config/googleSignIn';
 
 const LOCK_THRESHOLD_MS = 2 * 60 * 1000; // 2 min
 
@@ -232,26 +233,113 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return error?.message ?? null;
   }, []);
 
-  /** Sign in with Google via Supabase OAuth (web: redirect, native: TODO) */
+  /** Sign in with Google via Supabase OAuth (web: redirect) or native id_token */
   const signInWithGoogle = useCallback(async (): Promise<string | null> => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: Platform.OS === 'web' ? window.location.origin + '/app/' : 'crescen://auth/callback',
-      },
-    });
-    return error?.message ?? null;
+    if (Platform.OS === 'web') {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + '/app/',
+        },
+      });
+      return error?.message ?? null;
+    }
+
+    // Native (iOS + Android): use @react-native-google-signin/google-signin
+    try {
+      const { GoogleSignin, statusCodes } = await import('@react-native-google-signin/google-signin');
+
+      GoogleSignin.configure({
+        webClientId: GOOGLE_WEB_CLIENT_ID,
+        iosClientId: Platform.OS === 'ios' ? GOOGLE_IOS_CLIENT_ID : undefined,
+        offlineAccess: false,
+      });
+
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const response = await GoogleSignin.signIn();
+
+      const idToken = response.data?.idToken;
+      if (!idToken) {
+        return 'No se obtuvo el token de Google. Intentá de nuevo.';
+      }
+
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: idToken,
+      });
+
+      if (!error) clearWhoopStorage();
+      return error?.message ?? null;
+    } catch (err: any) {
+      const { statusCodes } = await import('@react-native-google-signin/google-signin');
+      if (err?.code === statusCodes.SIGN_IN_CANCELLED) {
+        return null; // user cancelled — not an error
+      }
+      if (err?.code === statusCodes.IN_PROGRESS) {
+        return null; // already in progress
+      }
+      if (err?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        return 'Google Play Services no está disponible en este dispositivo.';
+      }
+      return err?.message ?? 'Error al iniciar sesión con Google.';
+    }
   }, []);
 
-  /** Sign in with Apple via Supabase OAuth (web: redirect, native: TODO) */
+  /** Sign in with Apple via Supabase OAuth (web: redirect) or native id_token (iOS) */
   const signInWithApple = useCallback(async (): Promise<string | null> => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'apple',
-      options: {
-        redirectTo: Platform.OS === 'web' ? window.location.origin + '/app/' : 'crescen://auth/callback',
-      },
-    });
-    return error?.message ?? null;
+    if (Platform.OS !== 'ios') {
+      // Web: OAuth redirect flow
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'apple',
+        options: {
+          redirectTo: Platform.OS === 'web' ? window.location.origin + '/app/' : 'crescen://auth/callback',
+        },
+      });
+      return error?.message ?? null;
+    }
+
+    // iOS native: use expo-apple-authentication
+    try {
+      const AppleAuthentication = await import('expo-apple-authentication');
+
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+
+      const identityToken = credential.identityToken;
+      if (!identityToken) {
+        return 'No se obtuvo el token de Apple. Intentá de nuevo.';
+      }
+
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: 'apple',
+        token: identityToken,
+      });
+
+      if (error) return error.message;
+
+      // Persist fullName if Apple provided it (only on first login ever)
+      if (credential.fullName) {
+        const givenName = credential.fullName.givenName ?? '';
+        const familyName = credential.fullName.familyName ?? '';
+        const fullName = [givenName, familyName].filter(Boolean).join(' ');
+        if (fullName) {
+          await supabase.auth.updateUser({ data: { full_name: fullName } });
+        }
+      }
+
+      clearWhoopStorage();
+      return null;
+    } catch (err: any) {
+      // User cancelled
+      if (err?.code === 'ERR_REQUEST_CANCELED' || err?.code === '1001') {
+        return null;
+      }
+      return err?.message ?? 'Error al iniciar sesión con Apple.';
+    }
   }, []);
 
   const signOut = useCallback(async () => {

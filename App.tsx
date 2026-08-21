@@ -3,6 +3,7 @@ import {
   View, Text, TouchableOpacity, StyleSheet,
   SafeAreaView, StatusBar, Platform, ActivityIndicator,
   TextInput, KeyboardAvoidingView, ScrollView, BackHandler, Linking, Pressable, Keyboard, Alert, AppState,
+  useWindowDimensions,
 } from 'react-native';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
@@ -307,6 +308,22 @@ function ScreenResetPassword() {
 // ===== PANTALLA LOGIN / REGISTRO =====
 function ScreenAuth() {
   const { signIn, signUp, signInWithGoogle, signInWithApple, resetPassword } = useAuth();
+  const { height: windowHeight } = useWindowDimensions();
+  const [layoutHeight, setLayoutHeight] = useState<number | null>(null);
+
+  // Use onLayout height (real available after insets) when available, fallback to window for first render
+  const vpHeight = layoutHeight ?? windowHeight;
+
+  // Adaptive spacing: lerp between min (viewport 550) and max (viewport 750)
+  const t = Math.min(1, Math.max(0, (vpHeight - 550) / 200));
+  const sp = {
+    paddingTop: 24 + t * (64 - 24),       // 24..64
+    paddingBottom: 16 + t * (40 - 16),     // 16..40
+    logoMB: 16 + t * (36 - 16),            // 16..36
+    toggleMB: 16 + t * (28 - 16),          // 16..28
+    socialMT: 16 + t * (28 - 16),          // 16..28
+  };
+
   const [mode,     setMode]     = useState<'login' | 'register'>('login');
   const [email,    setEmail]    = useState('');
   const [password, setPassword] = useState('');
@@ -400,10 +417,19 @@ function ScreenAuth() {
       <View style={s.phone}>
         <SafeAreaView style={s.safe}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-            <ScrollView contentContainerStyle={auth.container} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              contentContainerStyle={[auth.container, { paddingTop: sp.paddingTop, paddingBottom: sp.paddingBottom }]}
+              keyboardShouldPersistTaps="handled"
+              onLayout={(e) => {
+                const h = e.nativeEvent.layout.height;
+                setLayoutHeight(h);
+                console.log(`[auth-spacing] onLayout=${h} windowDimensions=${windowHeight} delta=${windowHeight - h} platform=${Platform.OS}`);
+              }}
+              onContentSizeChange={(w, h) => { console.log(`[auth-spacing] contentSize=${h} availableHeight=${layoutHeight ?? windowHeight}`); }}
+            >
 
               {/* Logo */}
-              <View style={{ marginBottom: 36 }}><CrescenLogo size={28} /></View>
+              <View style={{ marginBottom: sp.logoMB }}><CrescenLogo size={28} /></View>
 
               {success ? (
                 <View style={auth.successBox}>
@@ -472,7 +498,7 @@ function ScreenAuth() {
               ) : (
                 <>
                   {/* Toggle */}
-                  <View style={auth.toggle}>
+                  <View style={[auth.toggle, { marginBottom: sp.toggleMB }]}>
                     <TouchableOpacity
                       style={[auth.toggleOpt, mode === 'login' && auth.toggleActive]}
                       onPress={() => { setMode('login'); setError(null); }}
@@ -554,7 +580,7 @@ function ScreenAuth() {
 
                   {/* Social login buttons — gated by feature flag */}
                   {SOCIAL_LOGIN_ENABLED && (
-                    <View style={{ marginTop: 28, gap: 12, width: '100%' }}>
+                    <View style={{ marginTop: sp.socialMT, gap: 12, width: '100%' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
                         <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
                         <Text style={{ fontSize: 11, color: Colors.t3, fontFamily: 'Inter' }}>o continúa con</Text>
@@ -563,18 +589,20 @@ function ScreenAuth() {
                       <View style={{ flexDirection: 'row', gap: 12 }}>
                         <TouchableOpacity
                           style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                          onPress={async () => { setLoading(true); const err = await signInWithGoogle(); if (err) { setError(err); setLoading(false); } }}
+                          onPress={async () => { setLoading(true); const err = await signInWithGoogle(); if (err) { setError(err); } setLoading(false); }}
                         >
                           <GoogleLogo size={18} />
                           <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Google</Text>
                         </TouchableOpacity>
-                        <TouchableOpacity
-                          style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                          onPress={async () => { setLoading(true); const err = await signInWithApple(); if (err) { setError(err); setLoading(false); } }}
-                        >
-                          <AppleLogo size={18} color="#EEF1F5" />
-                          <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Apple</Text>
-                        </TouchableOpacity>
+                        {Platform.OS !== 'android' && (
+                          <TouchableOpacity
+                            style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                            onPress={async () => { setLoading(true); const err = await signInWithApple(); if (err) { setError(err); } setLoading(false); }}
+                          >
+                            <AppleLogo size={18} color="#EEF1F5" />
+                            <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Apple</Text>
+                          </TouchableOpacity>
+                        )}
                       </View>
                     </View>
                   )}
@@ -1484,7 +1512,7 @@ const s = StyleSheet.create({
 });
 
 const auth = StyleSheet.create({
-  container: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 64, paddingBottom: 40, alignItems: 'center' },
+  container: { flexGrow: 1, paddingHorizontal: 22, alignItems: 'center' },
   logo: {
     width: 72, height: 72, borderRadius: 22,
     backgroundColor: Colors.brand + '20', borderWidth: 1, borderColor: Colors.brand + '40',
@@ -1497,7 +1525,7 @@ const auth = StyleSheet.create({
   toggle: {
     flexDirection: 'row', width: '100%',
     backgroundColor: '#14181F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 14, padding: 5, marginBottom: 28,
+    borderRadius: 14, padding: 5,
   },
   toggleOpt: { flex: 1, paddingVertical: 13, alignItems: 'center', borderRadius: 10 },
   toggleActive: { backgroundColor: '#E2231A' },

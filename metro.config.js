@@ -31,6 +31,8 @@ config.resolver.extraNodeModules = {
   // IAP — native only, shimmed for web bundle
   'react-native-iap': emptyModule,
   'react-native-nitro-modules': emptyModule,
+  // Google Sign-In — native only, shimmed for web bundle
+  '@react-native-google-signin/google-signin': emptyModule,
 };
 
 module.exports = config;

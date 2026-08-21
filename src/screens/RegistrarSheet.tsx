@@ -41,6 +41,7 @@ type AiEstimate = {
   carbs: number;
   fat: number;
   grams: number;
+  unit?: 'g' | 'ml'; // declared by AI — 'g' if absent (safe default)
   // Structured fields from ai-estimate (build 59+)
   tipo?: string;
   subtipo?: string;
@@ -1105,6 +1106,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                         setSelectedPrep({
                           id: uf.id,
                           preparacion: uf.preparacion || 'Estándar',
+                          unidad: uf.nutrition_base === '100ml' ? 'ml' : 'g',
                           porcion_default_g: uf.porcion_default_g,
                           kcal100: uf.kcal100,
                           prot100: uf.prot100,
@@ -1358,7 +1360,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                         {aiEstimate.preparacion}
                       </Text>
                     )}
-                    <Text style={st.macroCardLabel}>PORCIÓN ESTIMADA · {aiEstimate.grams}g</Text>
+                    <Text style={st.macroCardLabel}>PORCIÓN ESTIMADA · {aiEstimate.grams}{aiEstimate.unit === 'ml' ? ' ml' : 'g'}</Text>
                     <View style={{ flexDirection: 'row', gap: 5, marginTop: 8 }}>
                       <View style={{ flex: 1, backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderRadius: 10, padding: 8, alignItems: 'center' }}>
                         <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono' }}>{fmtNum(aiEstimate.kcal)}</Text>
@@ -1388,7 +1390,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     const est = aiEstimate;
                     const aiSubtipo = est.subtipo || query.trim();
                     const aiPrep = est.preparacion || 'Estándar';
-                    const aiName = `${aiSubtipo} · ${aiPrep} · ${aiEstimate.grams}g`;
+                    const aiName = `${aiSubtipo} · ${aiPrep} · ${aiEstimate.grams}${aiEstimate.unit === 'ml' ? ' ml' : 'g'}`;
                     addItem(aiName, aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams);
                     // Save as structured user_food (ai_estimate)
                     if (aiEstimate.tipo) {
@@ -1400,6 +1402,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                         carb100: aiEstimate.carb100 || Math.round(aiEstimate.carbs / aiEstimate.grams * 100),
                         fat100: aiEstimate.fat100 || Math.round(aiEstimate.fat / aiEstimate.grams * 100),
                         origen: aiUserAdjusted ? 'user_adjusted' : 'ai_estimate',
+                        nutrition_base: aiEstimate.unit === 'ml' ? '100ml' : '100g',
                       });
                     }
                   }}>

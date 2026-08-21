@@ -54,13 +54,14 @@ CAMPOS ESTRUCTURADOS OBLIGATORIOS:
 "preparacion" → Reutiliza: Estándar, Plancha, Horno, Vapor, Frito, Crudo, Cocido, Parrilla, Olla, Sartén, Asada, Natural, Fresco, Fresca, Duro, Revuelto, Pochado, Salteado, Rebanada. Si no aplica: "Estándar".
 "marca" → solo si el usuario nombró marca. Si no, null.
 "gramos" → porción consumida.
-"kcal100"/"prot100"/"carb100"/"fat100" → valores POR 100g.
+"unit" → "g" para sólidos/semisólidos, "ml" para líquidos que se beben o miden en volumen (jugos, leche, café, té, agua, gaseosas, batidos). Sopas, cremas, yogures y purés son "g" (se comen con cuchara).
+"kcal100"/"prot100"/"carb100"/"fat100" → valores POR 100g (o por 100ml si unit es "ml").
 
 FORMATO JSON:
 {
   "needsClarification": boolean,
   "questions": [{ "label": "string", "id": "string", "options": ["string"] }],
-  "estimate": { "tipo": "string", "subtipo": "string", "preparacion": "string", "marca": "string|null", "gramos": number, "kcal100": number, "prot100": number, "carb100": number, "fat100": number }
+  "estimate": { "tipo": "string", "subtipo": "string", "preparacion": "string", "marca": "string|null", "gramos": number, "unit": "g"|"ml", "kcal100": number, "prot100": number, "carb100": number, "fat100": number }
 }
 - needsClarification true → questions filled, estimate null.
 - needsClarification false → estimate filled, questions empty.`;
@@ -150,6 +151,14 @@ serve(async (req) => {
     if (parsed.estimate && parsed.estimate.tipo) {
       if (!VALID_TIPOS.includes(parsed.estimate.tipo)) {
         parsed.estimate.tipo = 'Preparación';
+      }
+    }
+
+    // Normalize unit field — default to 'g' if missing or unexpected
+    if (parsed.estimate) {
+      const u = parsed.estimate.unit;
+      if (u !== 'g' && u !== 'ml') {
+        parsed.estimate.unit = 'g';
       }
     }
 

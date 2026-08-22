@@ -436,11 +436,30 @@ function useWearableMetricsInternal(): WearableMetricsState {
     else setRefreshing(true);
 
     try {
+      // Android: initialize Health Connect SDK (required on every cold start)
+      if (Platform.OS === 'android') {
+        const { initHealthConnect } = require('../services/healthConnectService');
+        const initialized = await initHealthConnect();
+        Sentry.captureMessage(`[HC] initHealthConnect on sync: ${initialized}`, initialized ? 'info' : 'warning');
+        if (!initialized) {
+          captureError('Health Connect initialization failed on sync', {
+            level: 'warning',
+            tags: { source: 'wearable_sync', provider: 'health_connect', reason: 'init_failed' },
+          });
+          setNeedsReconnect(true);
+          setLoading(false);
+          setRefreshing(false);
+          syncInProgressRef.current = false;
+          return;
+        }
+      }
+
       // Android: check granted permissions before reading
       if (Platform.OS === 'android') {
         try {
           const HC = require('react-native-health-connect');
           const granted: { accessType: string; recordType: string }[] = await HC.getGrantedPermissions();
+          Sentry.captureMessage(`[HC] getGrantedPermissions: ${granted?.length ?? 0} permissions`, 'info');
           const hasCaloriesPerm = granted.some(
             (p: any) => p.recordType === 'TotalCaloriesBurned' && p.accessType === 'read'
           );
@@ -463,8 +482,20 @@ function useWearableMetricsInternal(): WearableMetricsState {
             setRefreshing(false);
             return;
           }
-        } catch {
-          // HC not available (Expo Go or not linked) — skip permission check
+        } catch (permErr: any) {
+          // Distinguish "library not linked" from "SDK call failed"
+          // If we got past initHealthConnect() successfully, the library IS linked.
+          // A failure here means the SDK threw unexpectedly — propagate, don't silently continue.
+          captureError(`Health Connect getGrantedPermissions threw: ${permErr?.message || permErr}`, {
+            level: 'warning',
+            tags: { source: 'wearable_sync', provider: 'health_connect', reason: 'permission_check_threw' },
+          });
+          Sentry.captureMessage(`[HC] getGrantedPermissions THREW: ${permErr?.message}`, 'warning');
+          setNeedsReconnect(true);
+          setLoading(false);
+          setRefreshing(false);
+          syncInProgressRef.current = false;
+          return;
         }
       }
 
@@ -482,6 +513,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       } else {
         // Android: Health Connect
         totalBurned = await getHCTotalCalories(todayStart, now);
+        Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${totalBurned} kcal`, 'info');
       }
       const dateKey = todayKey();
       setCycleDateKey(dateKey);

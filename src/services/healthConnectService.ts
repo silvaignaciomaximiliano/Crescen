@@ -127,10 +127,10 @@ export async function getHealthConnectAvailability(): Promise<HCAvailability> {
  *
  * Returns the total in kcal. Throws on network/read failure.
  */
-export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<number> {
-  if (Platform.OS !== 'android') return 0;
+export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<{ total: number; recordCount: number }> {
+  if (Platform.OS !== 'android') return { total: 0, recordCount: 0 };
   const HC = getHC();
-  if (!HC) return 0;
+  if (!HC) return { total: 0, recordCount: 0 };
   try {
     // Primary: TotalCaloriesBurned (active + basal)
     const result = await HC.readRecords('TotalCaloriesBurned', {
@@ -143,7 +143,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<nu
       crumb('sync', `[HC] TotalCaloriesBurned: ${total} kcal, ${records.length} records`, {
         start: start.toISOString(), end: end.toISOString(), count: records.length, total,
       });
-      return total;
+      return { total, recordCount: records.length };
     }
 
     // Fallback: ActiveCaloriesBurned (excludes BMR but provides exercise data)
@@ -157,7 +157,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<nu
     crumb('sync', `[HC] Fallback ActiveCaloriesBurned: ${activeTotal} kcal, ${activeRecords.length} records (TotalCaloriesBurned had 0 records)`, {
       start: start.toISOString(), end: end.toISOString(), count: activeRecords.length, total: activeTotal,
     });
-    return activeTotal;
+    return { total: activeTotal, recordCount: activeRecords.length };
   } catch (e) {
     reportEvent({
       flow: 'sync', level: 'warning',

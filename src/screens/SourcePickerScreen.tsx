@@ -1,8 +1,10 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, ScrollView, Linking } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { HealthSource } from '../hooks/useHealthKit';
+import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { getHealthConnectAvailability, HCAvailability } from '../services/healthConnectService';
 
@@ -43,14 +45,30 @@ const OPTIONS_ANDROID: Option[] = [
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
 
 export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
+  const { user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
   const [hcAvailability, setHcAvailability] = React.useState<HCAvailability | null>(null);
+  const [lastDataAgeHours, setLastDataAgeHours] = React.useState<number | null>(null);
 
   // Check Health Connect availability on Android
   React.useEffect(() => {
     if (Platform.OS !== 'android') return;
     getHealthConnectAvailability().then(setHcAvailability);
   }, []);
+
+  // Read last-data timestamp from SecureStore for the evidence-based badge
+  React.useEffect(() => {
+    if (!user) return;
+    const key = Platform.OS === 'ios' ? `crescen_hk_last_data_${user.id}` : `crescen_hc_last_data_${user.id}`;
+    SecureStore.getItemAsync(key).then(val => {
+      if (val) {
+        const age = (Date.now() - new Date(val).getTime()) / 3600_000;
+        setLastDataAgeHours(age);
+      } else {
+        setLastDataAgeHours(null); // Never had a successful read
+      }
+    }).catch(() => setLastDataAgeHours(null));
+  }, [user]);
 
   // When Whoop connects, notify parent
   React.useEffect(() => {
@@ -114,9 +132,46 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
           })();
           const isHcOption = opt.id === 'health_connect';
           const disabled = !opt.available || (isHcOption && hcBlocked);
-          const statusText = isActive ? '✓ Activo' : hasSavedCreds ? 'Vinculado' : opt.sub;
-          const statusColor = isActive ? colors.ok : hasSavedCreds ? colors.textMuted : undefined;
-          const borderHighlight = isActive ? colors.ok : hasSavedCreds ? 'rgba(255,255,255,0.12)' : undefined;
+
+          // Evidence-based status: "Activo" only with recent data evidence
+          let statusText: string;
+          let statusColor: string | undefined;
+          let borderHighlight: string | undefined;
+
+          if (isActive) {
+            // Source is configured — check evidence
+            if (opt.id === 'whoop') {
+              // Whoop has its own connection state
+              statusText = '✓ Activo';
+              statusColor = colors.ok;
+              borderHighlight = colors.ok;
+            } else if (lastDataAgeHours !== null && lastDataAgeHours < 24) {
+              statusText = '✓ Activo';
+              statusColor = colors.ok;
+              borderHighlight = colors.ok;
+            } else if (lastDataAgeHours !== null && lastDataAgeHours < 72) {
+              statusText = 'Vinculado · sin datos recientes';
+              statusColor = colors.warn;
+              borderHighlight = 'rgba(245,165,36,0.3)';
+            } else if (lastDataAgeHours !== null) {
+              statusText = 'Vinculado · sin sincronización hace 3+ días';
+              statusColor = colors.textMuted;
+              borderHighlight = 'rgba(255,255,255,0.12)';
+            } else {
+              // No timestamp at all — never had a successful read
+              statusText = 'Configurado';
+              statusColor = colors.textMuted;
+              borderHighlight = 'rgba(255,255,255,0.12)';
+            }
+          } else if (hasSavedCreds) {
+            statusText = 'Vinculado';
+            statusColor = colors.textMuted;
+            borderHighlight = 'rgba(255,255,255,0.12)';
+          } else {
+            statusText = opt.sub;
+            statusColor = undefined;
+            borderHighlight = undefined;
+          }
           return (
             <Pressable
               key={idx}

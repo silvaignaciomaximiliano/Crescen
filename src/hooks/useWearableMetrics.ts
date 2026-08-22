@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, createContext, useContext } from 'react';
 import { Platform, AppState } from 'react-native';
 import React from 'react';
+import * as SecureStore from 'expo-secure-store';
 import NetInfo from '@react-native-community/netinfo';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
@@ -510,10 +511,19 @@ function useWearableMetricsInternal(): WearableMetricsState {
           getBasalCalories(todayStart, now),
         ]);
         totalBurned = active + basal;
+        // Write last-data timestamp if we got real data (BMR alone > 0 for any living person)
+        if (totalBurned > 0) {
+          try { await SecureStore.setItemAsync(`crescen_hk_last_data_${user.id}`, new Date().toISOString()); } catch {}
+        }
       } else {
         // Android: Health Connect
-        totalBurned = await getHCTotalCalories(todayStart, now);
-        Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${totalBurned} kcal`, 'info');
+        const hcResult = await getHCTotalCalories(todayStart, now);
+        totalBurned = hcResult.total;
+        Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${hcResult.total} kcal, ${hcResult.recordCount} records`, 'info');
+        // Write last-data timestamp if we got actual records (not just 0 from empty)
+        if (hcResult.recordCount > 0) {
+          try { await SecureStore.setItemAsync(`crescen_hc_last_data_${user.id}`, new Date().toISOString()); } catch {}
+        }
       }
       const dateKey = todayKey();
       setCycleDateKey(dateKey);

@@ -681,6 +681,7 @@ function AppInner() {
   }, [profile?.isNutri, profile?.wearableModel]);
   const [searchOpen,    setSearchOpen]   = useState(false);
   const [showPaywall,  setShowPaywall]  = useState(false);
+  const [paymentProcessing, setPaymentProcessing] = useState(false);
   const [showIAPDiag,  setShowIAPDiag]  = useState(false);
   const [diagTaps, setDiagTaps] = useState(0);
   const [purchasingId, setPurchasingId] = useState<string | null>(null);
@@ -770,6 +771,11 @@ function AppInner() {
     // Deep link: ?action=paywall opens subscription plans directly (from Android magic link)
     if (params.get('action') === 'paywall') {
       setShowPaywall(true);
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    // Back from checkout: show processing banner (webhook hasn't confirmed yet)
+    if (params.get('payment') === 'success') {
+      setPaymentProcessing(true);
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, []);
@@ -1471,6 +1477,18 @@ function AppInner() {
       <View style={s.phone}>
         <SafeAreaView style={s.safe}>
           <StatusBar barStyle="light-content" backgroundColor={colors.bgScreen} />
+
+          {/* Payment processing banner — shown after returning from checkout */}
+          {paymentProcessing && (
+            <View style={{ backgroundColor: 'rgba(46,123,232,0.12)', borderBottomWidth: 1, borderBottomColor: 'rgba(46,123,232,0.2)', paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text style={{ fontSize: 13, color: colors.brandBlue, fontFamily: 'Inter', flex: 1, lineHeight: 18 }}>
+                Tu pago se está procesando. El plan se activará en unos minutos.
+              </Text>
+              <Pressable onPress={() => setPaymentProcessing(false)} hitSlop={8}>
+                <Text style={{ fontSize: 14, color: colors.textMuted }}>✕</Text>
+              </Pressable>
+            </View>
+          )}
 
           <View style={{ flex: 1 }}>
             {profile?.isNutri && !profile?.wearableModel ? (

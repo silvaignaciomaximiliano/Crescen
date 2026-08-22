@@ -767,6 +767,11 @@ function AppInner() {
         level: 'warning', tags: { source: 'web_auth', flow: 'auth' },
       });
     }
+    // Deep link: ?action=paywall opens subscription plans directly (from Android magic link)
+    if (params.get('action') === 'paywall') {
+      setShowPaywall(true);
+      window.history.replaceState(null, '', window.location.pathname);
+    }
   }, []);
 
   // Complete pending onboarding when health flow finishes successfully

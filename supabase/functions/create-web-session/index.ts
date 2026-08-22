@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
       type: 'magiclink',
       email: user.email,
       options: {
-        redirectTo: 'https://crescen.app/app/',
+        redirectTo: 'https://crescen.app/app/?action=paywall',
       },
     });
 

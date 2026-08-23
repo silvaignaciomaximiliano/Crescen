@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Linking, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { colors, radius } from '../theme';
 
@@ -17,6 +18,7 @@ const SECTIONS = [
 ];
 
 export function TermsScreen({ onBack, isNutri }: Props) {
+  const insets = useSafeAreaInsets();
   const termsUrl = isNutri ? 'https://crescen.app/terminos-nutricionista' : 'https://crescen.app/terminos';
   return (
     <View style={st.container}>
@@ -68,7 +70,7 @@ export function TermsScreen({ onBack, isNutri }: Props) {
       </ScrollView>
 
       {/* Footer button */}
-      <View style={st.footer}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 18 }]}>
         <Pressable style={st.footerBtn} onPress={() => Linking.openURL(termsUrl)} accessibilityLabel="Ver versión completa">
           <Text style={st.footerBtnText}>Ver versión completa en crescen.app</Text>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M7 17L17 7M9 7h8v8" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>

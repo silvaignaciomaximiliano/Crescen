@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -16,14 +17,15 @@ interface Props {
 type MetricDef = { id: keyof HealthPerms; label: string };
 const ALL_METRICS: MetricDef[] = [
   { id: 'hr', label: 'Frecuencia cardíaca' },
-  { id: 'hrv', label: 'HRV' },
+  { id: 'hrv', label: 'Variabilidad cardíaca' },
   { id: 'sleep', label: 'Sueño' },
-  { id: 'active', label: 'Calorías activas' },
-  { id: 'basal', label: 'Calorías basales' },
+  { id: 'active', label: 'Gasto por movimiento' },
+  { id: 'basal', label: 'Gasto en reposo' },
   { id: 'spo2', label: 'SpO\u2082' },
 ];
 
 export function HealthConnectedScreen({ onContinue, brand, perms }: Props) {
+  const insets = useSafeAreaInsets();
   const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud';
   const displayBrand = brand || sourceName;
 
@@ -59,7 +61,7 @@ export function HealthConnectedScreen({ onContinue, brand, perms }: Props) {
         </View>
       </View>
 
-      <View style={st.footer}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <PrimaryButton label="Ir al dashboard →" onPress={onContinue} />
       </View>
     </View>

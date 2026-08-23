@@ -45,6 +45,7 @@ async function secureDel(key: string) {
 interface AppStorageCtx {
   onboarded:          boolean | null;
   profile:            AppProfile | null;
+  profileLoadFailed:  boolean;
   completeOnboarding: (prof: AppProfile, cid: string, cs: string, tokens: string, isNutri?: boolean, specialties?: string[]) => Promise<void>;
   saveProfile:        (prof: AppProfile) => Promise<void>;
   resetApp:           () => Promise<void>;
@@ -53,6 +54,7 @@ interface AppStorageCtx {
 const AppStorageContext = createContext<AppStorageCtx>({
   onboarded: null,
   profile: null,
+  profileLoadFailed: false,
   completeOnboarding: async () => {},
   saveProfile: async () => {},
   resetApp: async () => {},
@@ -62,25 +64,51 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
   const { user } = useAuth();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [profile,   setProfile]   = useState<AppProfile | null>(null);
+  const [profileLoadFailed, setProfileLoadFailed] = useState(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryCountRef = useRef(0);
 
   useEffect(() => {
     if (!user) {
       setOnboarded(null);
       setProfile(null);
+      setProfileLoadFailed(false);
+      retryCountRef.current = 0;
+      if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
       return;
     }
 
     async function load() {
       const { data, error } = await supabase
         .from('profiles')
-        .select('name, weight, height, age, goal, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, goals_customized, balance_min, balance_max, wearable_model, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed')
+        .select('name, weight, height, age, goal, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, goals_customized, balance_min, balance_max, wearable_model, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed')
         .eq('id', user!.id)
         .single();
 
       if (error || !data) {
-        setOnboarded(false);
+        // Distinguish "profile doesn't exist" from "network/auth error".
+        // PGRST116 = "JSON object requested, multiple (or no) rows returned" → no profile row.
+        const isNoRows = error?.code === 'PGRST116' || (!error && !data);
+        if (isNoRows) {
+          setOnboarded(false);
+          setProfileLoadFailed(false);
+          return;
+        }
+        // Network/transient error: show connectivity warning after 3s, keep retrying.
+        retryCountRef.current += 1;
+        if (retryCountRef.current >= 2) {
+          // After ~3s (first attempt + 1 retry), show the warning
+          setProfileLoadFailed(true);
+        }
+        // Schedule retry (every 3s, indefinitely until success or user kills app)
+        retryTimerRef.current = setTimeout(() => load(), 3000);
         return;
       }
+
+      // Success — clear retry state
+      retryCountRef.current = 0;
+      setProfileLoadFailed(false);
+      if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
 
       // Onboarded = profile exists with explicit onboarding_completed flag.
       // PRINCIPLE: onboarding completes once and never re-triggers for existing users.
@@ -90,10 +118,8 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         return;
       }
 
-      // Protein goal: prefer prot_goal (new, total grams), fallback to prot_kg * weight (legacy)
-      const protGoalValue = data.prot_goal
-        ? String(data.prot_goal)
-        : (data.prot_kg && data.weight ? String(Math.round(data.prot_kg * data.weight)) : '0');
+      // Protein goal: read from prot_goal (total grams). Null = user hasn't set one yet.
+      const protGoalValue = data.prot_goal ? String(data.prot_goal) : '';
 
       setProfile({
         name:       data.name || '',
@@ -150,21 +176,43 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     }
 
     load();
+    return () => {
+      if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
+    };
   }, [user]);
 
   // Task 5: Revalidate profile when app returns to foreground.
-  // Picks up changes made by the nutricionista from their panel while the patient had the app in background.
+  // Also retries initial load if it failed (profileLoadedRef.current = false + onboarded = null).
   const profileLoadedRef = useRef(false);
   useEffect(() => {
     if (!user) return;
     profileLoadedRef.current = !!profile;
 
     const sub = AppState.addEventListener('change', async (state) => {
-      if (state !== 'active' || !profileLoadedRef.current) return;
+      if (state !== 'active') return;
+      // If profile never loaded (network error on initial load), trigger full reload
+      if (!profileLoadedRef.current) {
+        // Re-run the initial load. Reset retry count so the warning logic starts fresh.
+        retryCountRef.current = 0;
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('onboarding_completed, weight')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (data) {
+          // Connection restored — trigger a full re-mount by toggling user dependency
+          // Simplest: just reload the window on web, or re-run the initial effect.
+          // Since we can't re-trigger the [user] effect, call the same query inline:
+          setProfileLoadFailed(false);
+          // Let the retry timer's next iteration succeed (it's still running)
+        }
+        return;
+      }
+      // Normal foreground revalidation: pick up nutri changes, goal updates, etc.
       try {
         const { data } = await supabase
           .from('profiles')
-          .select('goal, balance_min, balance_max, prot_goal, prot_kg, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, weight, nutri_caloric_ref, nutri_caloric_ref_date')
+          .select('goal, balance_min, balance_max, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, weight, nutri_caloric_ref, nutri_caloric_ref_date')
           .eq('id', user.id)
           .single();
         if (!data) return;
@@ -172,7 +220,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
           if (!prev) return prev;
           const protGoalValue = data.prot_goal
             ? String(data.prot_goal)
-            : (data.prot_kg && data.weight ? String(Math.round(data.prot_kg * data.weight)) : prev.protGoal || '0');
+            : (prev.protGoal || '');
           return {
             ...prev,
             goal: data.goal as AppProfile['goal'] || prev.goal,
@@ -200,6 +248,20 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     prof: AppProfile, cid: string, cs: string, tokens: string, isNutri?: boolean, specialties?: string[]
   ) => {
     if (!user) return;
+
+    // GUARD: never overwrite an existing completed profile.
+    // This prevents the bug where a transient error causes onboarded=false,
+    // the user sees onboarding, and completing it would overwrite real data.
+    const { data: existing } = await supabase
+      .from('profiles')
+      .select('onboarding_completed')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (existing?.onboarding_completed) {
+      // Profile already exists and is complete — skip the write, just mark as onboarded
+      setOnboarded(true);
+      return;
+    }
 
     // On native, tokens might already be in SecureStore from OAuth (not in the argument)
     let actualTokens = tokens;
@@ -235,9 +297,9 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     // Only include fields with real values — never overwrite existing data with null
     if (prof.name) payload.name = prof.name;
     const w = parseDecimal(prof.weight);
-    if (w !== null) payload.weight = w;
+    if (w !== null && w >= 20 && w <= 300) payload.weight = w;
     const h = parseDecimal(prof.height);
-    if (h !== null) payload.height = h;
+    if (h !== null && h >= 50 && h <= 250) payload.height = h;
     if (prof.age && parseInt(prof.age)) payload.age = parseInt(prof.age);
     if (prof.goal) payload.goal = prof.goal;
     if (prof.protGoal && parseInt(prof.protGoal)) payload.prot_goal = parseInt(prof.protGoal);
@@ -281,9 +343,9 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     // Only include fields that have real values — never overwrite with null
     if (prof.name) payload.name = prof.name;
     const w = parseDecimal(prof.weight);
-    if (w !== null) payload.weight = w;
+    if (w !== null && w >= 20 && w <= 300) payload.weight = w;
     const h = parseDecimal(prof.height);
-    if (h !== null) payload.height = h;
+    if (h !== null && h >= 50 && h <= 250) payload.height = h;
     if (prof.age && parseInt(prof.age)) payload.age = parseInt(prof.age);
     if (prof.goal) payload.goal = prof.goal;
     if (prof.protGoal && parseInt(prof.protGoal)) payload.prot_goal = parseInt(prof.protGoal);
@@ -327,7 +389,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
   }, [user]);
 
   return (
-    <AppStorageContext.Provider value={{ onboarded, profile, completeOnboarding, saveProfile, resetApp }}>
+    <AppStorageContext.Provider value={{ onboarded, profile, profileLoadFailed, completeOnboarding, saveProfile, resetApp }}>
       {children}
     </AppStorageContext.Provider>
   );

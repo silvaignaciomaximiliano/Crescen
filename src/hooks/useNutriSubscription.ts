@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
-import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { supabase } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
 
 export type NutriPlan = 'starter' | 'growth' | 'pro';
@@ -109,14 +110,9 @@ export function useNutriSubscription() {
 
   const startTrial = useCallback(async () => {
     if (!user) return;
-    const session = (await supabase.auth.getSession()).data.session;
-    if (!session) throw new Error('Sesión expirada');
+    const res = await authFetch('/functions/v1/nutri-invite', { body: { action: 'start_trial' } });
+    if (!res) throw new Error('Sesión expirada');
 
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-      body: JSON.stringify({ action: 'start_trial' }),
-    });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Error al activar trial');
 

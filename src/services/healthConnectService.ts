@@ -125,39 +125,183 @@ export async function getHealthConnectAvailability(): Promise<HCAvailability> {
  * The fallback triggers on EMPTY records, not on value=0.
  * Value 0 with records present means legitimate inactivity.
  *
- * Returns the total in kcal. Throws on network/read failure.
+/**
+ * ═══ HEALTH CONNECT CALORIE DECISION TABLE ═══
+ *
+ * Different wearable manufacturers write different record type combinations:
+ * - Garmin, Samsung: TotalCaloriesBurned (active + basal combined)
+ * - Huawei, Fitbit: ActiveCaloriesBurned + BasalMetabolicRate (separate)
+ * - Apple Health: own path, not affected (always active + basal as accrued values)
+ *
+ * | Total | Active | BMR | Strategy                    | Completeness       |
+ * |-------|--------|-----|-----------------------------|-------------------|
+ * | ✓     | any    | any | Use Total (ignore others)   | complete          |
+ * | ✗     | ✓      | ✓*  | Active + BMR×hours/24       | complete          |
+ * | ✗     | ✓      | ✗   | Active only                 | partial_no_basal  |
+ * | ✗     | ✗      | ✓*  | BMR×hours/24 only           | partial_no_active |
+ * | ✗     | ✗      | ✗   | No data                     | none              |
+ *
+ * (*) BMR is accepted only if it passes plausibility guards:
+ *   - Guard 1: record count < 12 (≥12 suggests accumulated writes disguised as rate)
+ *   - Guard 2: value in [800, 3000] kcal/day (human adult range)
+ *   If a guard fails, BMR is discarded and the day is treated as if BMR were absent.
+ *
+ * RULE: Total includes Active+Basal. If Total exists, NEVER add Active or BMR.
+ * BMR is a RATE (kcal/day), must be prorated: BMR × hoursElapsed / 24.
+ *
+ * partial_no_basal underestimates by ~60% — the app MUST declare this.
  */
-export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<{ total: number; recordCount: number }> {
-  if (Platform.OS !== 'android') return { total: 0, recordCount: 0 };
-  const HC = getHC();
-  if (!HC) return { total: 0, recordCount: 0 };
-  try {
-    // Primary: TotalCaloriesBurned (active + basal)
-    const result = await HC.readRecords('TotalCaloriesBurned', {
-      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
-    });
-    const records = result?.records || [];
 
-    if (records.length > 0) {
-      const total = Math.round(records.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
-      crumb('sync', `[HC] TotalCaloriesBurned: ${total} kcal, ${records.length} records`, {
-        start: start.toISOString(), end: end.toISOString(), count: records.length, total,
+export type CalorieCompleteness = 'complete' | 'partial_no_basal' | 'partial_no_active' | 'none';
+
+/** Diagnostic data from a calorie read — enough to reconstruct why the result was what it was */
+export interface CalorieReadDiagnostics {
+  totalRecords: number;
+  activeRecords: number;
+  bmrRecords: number;
+  totalKcalRaw: number;
+  activeKcalRaw: number;
+  bmrPerDayRaw: number | null;
+  bmrProrated: number | null;
+  decisionBranch: 'total' | 'active_bmr' | 'active_only' | 'bmr_only' | 'none';
+  bmrDiscardedReason: string | null;
+  hoursElapsed: number;
+}
+
+export interface CalorieReadResult {
+  total: number;
+  recordCount: number;
+  completeness: CalorieCompleteness;
+  diagnostics: CalorieReadDiagnostics;
+}
+
+/**
+ * Read calorie expenditure from Health Connect.
+ * Reads all 3 record types in parallel and applies the decision table.
+ *
+ * ─── WHY BMR IS PRORATED ────────────────────────────────────────────────
+ * BasalMetabolicRate in Health Connect is an InstantRecord (single point in
+ * time with `time` field), NOT an IntervalRecord (which has startTime/endTime).
+ * Its value is exposed as `inKilocaloriesPerDay` — a unit of POWER (energy/time),
+ * not energy. The SDK has no getter in absolute energy units for this type.
+ *
+ * This means: regardless of what the manufacturer intended, the API contract
+ * says "this is kcal per 24h" and must be prorated by elapsed hours.
+ * ActiveCaloriesBurned and TotalCaloriesBurned are IntervalRecords with
+ * `.energy.inKilocalories` — those are absolute energy accumulated over the
+ * interval and are summed directly.
+ *
+ * DO NOT remove the proration thinking it's a bug. If a manufacturer writes
+ * accumulated basal as multiple InstantRecords, the plausibility guards below
+ * will catch it and mark the day as partial instead of showing a wrong number.
+ * ─────────────────────────────────────────────────────────────────────────
+ */
+export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<CalorieReadResult> {
+  const emptyDiag: CalorieReadDiagnostics = { totalRecords: 0, activeRecords: 0, bmrRecords: 0, totalKcalRaw: 0, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null, decisionBranch: 'none', bmrDiscardedReason: null, hoursElapsed: 0 };
+  if (Platform.OS !== 'android') return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
+  const HC = getHC();
+  if (!HC) return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
+
+  const timeFilter = { operator: 'between' as const, startTime: start.toISOString(), endTime: end.toISOString() };
+
+  try {
+    // Read all 3 types in parallel (Health Connect is on-device, negligible cost)
+    const [totalResult, activeResult, bmrResult] = await Promise.all([
+      HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter }).catch(() => ({ records: [] })),
+      HC.readRecords('ActiveCaloriesBurned', { timeRangeFilter: timeFilter }).catch(() => ({ records: [] })),
+      HC.readRecords('BasalMetabolicRate', { timeRangeFilter: timeFilter }).catch(() => ({ records: [] })),
+    ]);
+
+    const totalRecords = totalResult?.records || [];
+    const activeRecords = activeResult?.records || [];
+    const bmrRecords = bmrResult?.records || [];
+
+    const hasTotal = totalRecords.length > 0;
+    const hasActive = activeRecords.length > 0;
+    const hasBmr = bmrRecords.length > 0;
+    const hoursElapsed = (end.getTime() - start.getTime()) / 3600_000;
+
+    // === Decision table ===
+
+    if (hasTotal) {
+      // Total exists — use exclusively (already includes active + basal)
+      const totalKcalRaw = totalRecords.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0);
+      const total = Math.round(totalKcalRaw);
+      crumb('sync', `[HC] Strategy: Total — ${total} kcal, ${totalRecords.length} rec`, {
+        start: start.toISOString(), end: end.toISOString(), total,
+        ignored: { active: activeRecords.length, bmr: bmrRecords.length },
       });
-      return { total, recordCount: records.length };
+      const diagnostics: CalorieReadDiagnostics = {
+        totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
+        totalKcalRaw, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null,
+        decisionBranch: 'total', bmrDiscardedReason: null, hoursElapsed,
+      };
+      return { total, recordCount: totalRecords.length, completeness: 'complete', diagnostics };
     }
 
-    // Fallback: ActiveCaloriesBurned (excludes BMR but provides exercise data)
-    // Only triggers when TotalCaloriesBurned has NO records at all (not written by this wearable)
-    const activeResult = await HC.readRecords('ActiveCaloriesBurned', {
-      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
-    });
-    const activeRecords = activeResult?.records || [];
-    const activeTotal = Math.round(activeRecords.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0));
+    // No Total — compute from Active + BMR
+    const activeKcalRaw = hasActive
+      ? activeRecords.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0)
+      : 0;
+    const activeTotal = Math.round(activeKcalRaw);
 
-    crumb('sync', `[HC] Fallback ActiveCaloriesBurned: ${activeTotal} kcal, ${activeRecords.length} records (TotalCaloriesBurned had 0 records)`, {
-      start: start.toISOString(), end: end.toISOString(), count: activeRecords.length, total: activeTotal,
+    // BMR is a RATE (kcal/day) — see doc above. Prorate by hours elapsed.
+    // Plausibility guards: if the value looks wrong, discard and mark partial.
+    let basalEstimate = 0;
+    let bmrPlausible = false;
+    let bmrPerDayRaw: number | null = null;
+    let bmrDiscardedReason: string | null = null;
+    if (hasBmr) {
+      // Guard 1: Record count. A legitimate BMR is 1 sample/day (InstantRecord).
+      // ≥ 12 records suggests a manufacturer writing hourly fractions as separate
+      // InstantRecords — effectively an accumulated value disguised as rate samples.
+      if (bmrRecords.length >= 12) {
+        crumb('sync', `[HC] BMR DISCARDED: ${bmrRecords.length} records in period (≥12 suggests accumulated writes)`, {
+          start: start.toISOString(), end: end.toISOString(), count: bmrRecords.length,
+        });
+        bmrPlausible = false;
+        bmrDiscardedReason = 'record_count_12+';
+      } else {
+        const latestBmr = bmrRecords[bmrRecords.length - 1];
+        bmrPerDayRaw = latestBmr.basalMetabolicRate?.inKilocaloriesPerDay || 0;
+
+        // Guard 2: Range. Human BMR is 800–3000 kcal/day.
+        // < 800 → likely pre-divided (manufacturer divided by 24 before writing)
+        // > 3000 → likely absolute kcal written into a rate field
+        if (bmrPerDayRaw < 800 || bmrPerDayRaw > 3000) {
+          crumb('sync', `[HC] BMR DISCARDED: value ${bmrPerDayRaw} kcal/day outside plausible range [800–3000]`, {
+            start: start.toISOString(), end: end.toISOString(), bmrPerDay: bmrPerDayRaw, recordCount: bmrRecords.length,
+          });
+          bmrPlausible = false;
+          bmrDiscardedReason = 'range_outside_800_3000';
+        } else {
+          basalEstimate = Math.round(bmrPerDayRaw * hoursElapsed / 24);
+          bmrPlausible = true;
+        }
+      }
+    }
+
+    const combined = activeTotal + basalEstimate;
+    const recordCount = activeRecords.length + bmrRecords.length;
+
+    let completeness: CalorieCompleteness;
+    let decisionBranch: CalorieReadDiagnostics['decisionBranch'];
+    if (hasActive && hasBmr && bmrPlausible) { completeness = 'complete'; decisionBranch = 'active_bmr'; }
+    else if (hasActive && (!hasBmr || !bmrPlausible)) { completeness = 'partial_no_basal'; decisionBranch = 'active_only'; }
+    else if (!hasActive && hasBmr && bmrPlausible) { completeness = 'partial_no_active'; decisionBranch = 'bmr_only'; }
+    else { completeness = 'none'; decisionBranch = 'none'; }
+
+    crumb('sync', `[HC] Strategy: Active+BMR — active=${activeTotal}, basal=${basalEstimate}, total=${combined}, ${completeness}`, {
+      start: start.toISOString(), end: end.toISOString(),
+      activeCount: activeRecords.length, bmrCount: bmrRecords.length, combined, completeness,
     });
-    return { total: activeTotal, recordCount: activeRecords.length };
+
+    const diagnostics: CalorieReadDiagnostics = {
+      totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
+      totalKcalRaw: 0, activeKcalRaw, bmrPerDayRaw, bmrProrated: bmrPlausible ? basalEstimate : null,
+      decisionBranch, bmrDiscardedReason, hoursElapsed,
+    };
+    return { total: combined, recordCount, completeness, diagnostics };
   } catch (e) {
     reportEvent({
       flow: 'sync', level: 'warning',
@@ -166,7 +310,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<{ 
       fingerprint: ['hc-total-calories-error'],
       extra: { error: (e as any)?.message, start: start.toISOString(), end: end.toISOString() },
     });
-    throw e; // Propagate — caller handles as offline/error
+    throw e;
   }
 }
 

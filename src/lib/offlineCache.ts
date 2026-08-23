@@ -32,10 +32,10 @@ function legacyKey(userId: string, name: string): string {
 }
 
 export interface CachedMetrics {
-  kcalBurned: number;
-  recovery: number;
-  sleep: number;
-  strain: number;
+  kcalBurned: number | null; // null = no data (read returned nothing)
+  recovery: number | null;
+  sleep: number | null;
+  strain: number | null;
   lastUpdated: string; // ISO
   dateKey: string;
   cycleStart?: string; // ISO — real cycle start from Whoop API or day start for Apple/HC

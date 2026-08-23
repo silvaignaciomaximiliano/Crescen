@@ -129,9 +129,9 @@ export function buildWhoopMetrics(
   sleep:    WhoopSleep    | null,
 ) {
   return {
-    recovery:   Math.round(recovery?.score?.recovery_score            ?? 0),
-    sleep:      Math.round(sleep?.score?.sleep_performance_percentage ?? 0),
-    strain:     Math.round((cycle?.score?.strain ?? 0) * 10) / 10,
+    recovery:   recovery?.score?.recovery_score != null ? Math.round(recovery.score.recovery_score) : null,
+    sleep:      sleep?.score?.sleep_performance_percentage != null ? Math.round(sleep.score.sleep_performance_percentage) : null,
+    strain:     cycle?.score?.strain != null ? Math.round(cycle.score.strain * 10) / 10 : null,
     kcalBurned: cycle?.score?.kilojoule
       ? Math.round(cycle.score.kilojoule / 4.184)
       : 0,

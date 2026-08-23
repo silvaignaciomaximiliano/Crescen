@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.crescen.ios",
-      "buildNumber": "102",
+      "buildNumber": "105",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "es",
         "CFBundleLocalizations": ["es"],
@@ -26,7 +26,7 @@
     },
     "android": {
       "package": "app.crescen.android",
-      "versionCode": 48,
+      "versionCode": 51,
       "adaptiveIcon": {
         "backgroundColor": "#0A0C10",
         "foregroundImage": "./assets/android-icon-foreground.png",

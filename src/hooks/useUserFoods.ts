@@ -6,7 +6,8 @@
  * Deduplication is by normalized_key (tipo||subtipo||preparacion||marca).
  */
 import { useState, useEffect, useCallback } from 'react';
-import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { supabase } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
 import { captureError } from '../lib/sentry';
 import { reportEvent } from '../lib/sentryReport';
@@ -17,16 +18,8 @@ import { reportEvent } from '../lib/sentryReport';
  */
 async function triggerClassification(foodId: string) {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return;
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-classify`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ food_ids: [foodId] }),
-    });
+    const res = await authFetch('/functions/v1/ai-classify', { body: { food_ids: [foodId] } });
+    if (!res) return; // session expired
     if (!res.ok) {
       reportEvent({
         flow: 'classify', level: 'warning',

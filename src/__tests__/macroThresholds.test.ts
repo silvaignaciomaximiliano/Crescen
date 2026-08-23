@@ -223,71 +223,61 @@ describe('classifyCarbs — all states', () => {
 describe('classifyProtein — NaN and edge values', () => {
   const min = 90, max = 100;
 
-  // NaN pct: guard catches non-finite → critical_low with 'Sin dato'
-  test('NaN pct → critical_low (guarded: non-finite input)', () => {
+  // NaN pct: guard catches non-finite → returns null (cannot classify)
+  test('NaN pct → null (guarded: non-finite input)', () => {
     const r = classifyProtein(NaN, min, max);
-    expect(r.status).toBe('critical_low');
-    expect(r.label).toBe('Sin dato');
-    expect(r.inCompliance).toBe(false);
+    expect(r).toBeNull();
   });
 
   test('0% → critical_low (below 50)', () => {
     const r = classifyProtein(0, min, max);
-    expect(r.status).toBe('critical_low');
+    expect(r!.status).toBe('critical_low');
   });
 
   test('negative pct → critical_low', () => {
     const r = classifyProtein(-10, min, max);
-    expect(r.status).toBe('critical_low');
+    expect(r!.status).toBe('critical_low');
   });
 
-  test('Infinity pct → critical_low (guarded: non-finite input)', () => {
+  test('Infinity pct → null (guarded: non-finite input)', () => {
     const r = classifyProtein(Infinity, min, max);
-    expect(r.status).toBe('critical_low');
-    expect(r.label).toBe('Sin dato');
-    expect(r.inCompliance).toBe(false);
+    expect(r).toBeNull();
   });
 
-  // rangeMin = NaN: guard catches non-finite range → critical_low
-  test('rangeMin NaN, pct 95 → critical_low (guarded: non-finite range)', () => {
+  // rangeMin = NaN: guard catches non-finite range → null
+  test('rangeMin NaN, pct 95 → null (guarded: non-finite range)', () => {
     const r = classifyProtein(95, NaN, max);
-    expect(r.status).toBe('critical_low');
-    expect(r.label).toBe('Sin dato');
+    expect(r).toBeNull();
   });
 
-  // rangeMax = NaN: guard catches non-finite range → critical_low
-  test('rangeMax NaN, pct 95 → critical_low (guarded: non-finite range)', () => {
+  // rangeMax = NaN: guard catches non-finite range → null
+  test('rangeMax NaN, pct 95 → null (guarded: non-finite range)', () => {
     const r = classifyProtein(95, min, NaN);
-    expect(r.status).toBe('critical_low');
-    expect(r.label).toBe('Sin dato');
+    expect(r).toBeNull();
   });
 });
 describe('classifyCarbs — NaN and edge values', () => {
   const min = 90, max = 100;
 
-  // NaN pct: guard catches non-finite → critical_low with 'Sin dato'
-  test('NaN pct → critical_low (guarded: non-finite input)', () => {
+  // NaN pct: guard catches non-finite → returns null (cannot classify)
+  test('NaN pct → null (guarded: non-finite input)', () => {
     const r = classifyCarbs(NaN, min, max);
-    expect(r.status).toBe('critical_low');
-    expect(r.label).toBe('Sin dato');
-    expect(r.inCompliance).toBe(false);
+    expect(r).toBeNull();
   });
 
   test('0% → critical_low', () => {
     const r = classifyCarbs(0, min, max);
-    expect(r.status).toBe('critical_low');
+    expect(r!.status).toBe('critical_low');
   });
 
   test('negative pct → critical_low', () => {
     const r = classifyCarbs(-10, min, max);
-    expect(r.status).toBe('critical_low');
+    expect(r!.status).toBe('critical_low');
   });
 
-  test('Infinity pct → critical_low (guarded: non-finite input)', () => {
+  test('Infinity pct → null (guarded: non-finite input)', () => {
     const r = classifyCarbs(Infinity, min, max);
-    expect(r.status).toBe('critical_low');
-    expect(r.label).toBe('Sin dato');
-    expect(r.inCompliance).toBe(false);
+    expect(r).toBeNull();
   });
 });
 
@@ -426,13 +416,11 @@ describe('Boundary consistency across classifiers', () => {
   // NaN handling now CONSISTENT across all classifiers:
   // All three return an absence/error state when input is non-finite.
   // - energyBalance NaN → 'below_range' (displayPercent: 0)
-  // - protein NaN → 'critical_low' (label: 'Sin dato')
-  // - carbs NaN → 'critical_low' (label: 'Sin dato')
+  // - protein NaN → null (cannot classify)
+  // - carbs NaN → null (cannot classify)
   test('NaN consistency: all classifiers return absence state', () => {
-    expect(classifyProtein(NaN, 90, 100).status).toBe('critical_low');
-    expect(classifyProtein(NaN, 90, 100).label).toBe('Sin dato');
-    expect(classifyCarbs(NaN, 90, 100).status).toBe('critical_low');
-    expect(classifyCarbs(NaN, 90, 100).label).toBe('Sin dato');
+    expect(classifyProtein(NaN, 90, 100)).toBeNull();
+    expect(classifyCarbs(NaN, 90, 100)).toBeNull();
     // classifyEnergyBalance(NaN, ranges) → 'below_range' with displayPercent 0
   });
 });

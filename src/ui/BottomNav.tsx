@@ -74,7 +74,7 @@ export function BottomNav({ active, onChange, showNutri, nutriOnly }: Props) {
         return (
           <Pressable key={key} style={[s.item, disabled && { opacity: 0.3 }]} onPress={() => { if (!disabled) onChange(key); }} disabled={disabled}>
             <Icon active={active === key} />
-            <Text style={[s.label, active === key && s.labelActive]}>{label}</Text>
+            <Text style={[s.label, active === key && s.labelActive]} maxFontSizeMultiplier={1.2}>{label}</Text>
           </Pressable>
         );
       })}

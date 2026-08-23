@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Platform, AppState, ActivityIndicator } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon, Text as SvgText } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -20,14 +21,15 @@ type MetricRow = { id: keyof HealthPerms; label: string; core?: boolean };
 
 const METRICS: MetricRow[] = [
   { id: 'hr', label: 'Frecuencia cardíaca' },
-  { id: 'hrv', label: 'Variabilidad (HRV)' },
+  { id: 'hrv', label: 'Variabilidad cardíaca' },
   { id: 'sleep', label: 'Sueño' },
-  { id: 'active', label: 'Calorías activas', core: true },
-  { id: 'basal', label: 'Calorías basales', core: true },
-  { id: 'spo2', label: 'Oxígeno en sangre' },
+  { id: 'active', label: 'Gasto por movimiento', core: true },
+  { id: 'basal', label: 'Gasto en reposo', core: true },
+  { id: 'spo2', label: 'SpO\u2082' },
 ];
 
 export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onContinue, onChangeWearable, onSkip, onRevalidate }: Props) {
+  const insets = useSafeAreaInsets();
   const coreMetricsMissing = (
     perms.active !== 'active' ||
     perms.basal !== 'active'
@@ -94,8 +96,8 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
         <Text style={st.title}>Acceso parcial</Text>
         <Text style={st.subtitle}>
           {coreMetricsMissing
-            ? 'Faltan datos de calorías activas o basales. Sin ambas, el gasto total queda incompleto y el balance no es confiable.'
-            : `Calorías activas y basales detectadas. Las demás métricas enriquecen la experiencia pero no son necesarias para el balance.`
+            ? 'Faltan datos de gasto por movimiento o gasto en reposo. Sin ambos, el gasto total queda incompleto y el balance no es confiable.'
+            : `Gasto por movimiento y en reposo detectados. Las demás métricas enriquecen la experiencia pero no son necesarias para el balance.`
           }
         </Text>
 
@@ -143,7 +145,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
               <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinejoin="round" />
             </Svg>
             <Text style={[st.noteText, { color: colors.textSecondary }]}>
-              Crescen necesita <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Calorías activas y Calorías basales</Text> para calcular tu gasto energético total.{'\n\n'}
+              Crescen necesita <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Gasto por movimiento y Gasto en reposo</Text> para calcular tu gasto energético total.{'\n\n'}
               Si ya concediste los permisos, es posible que tu reloj aún no haya sincronizado datos con {Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud'}. Espera unos minutos y toca "Verificar de nuevo".{'\n\n'}
               Si no los has concedido, toca "Verificar en Ajustes" y actívalos.
             </Text>
@@ -165,7 +167,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
       </ScrollView>
 
       {/* Footer */}
-      <View style={st.footer}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         {!coreMetricsMissing ? (
           /* Core OK: primary CTA to continue with wearable connected */
           <>

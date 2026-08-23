@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Polygon, Path } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack, onSkip, noDevice }: Props) {
+  const insets = useSafeAreaInsets();
   const isAndroid = Platform.OS === 'android';
 
   const title = noDevice
@@ -23,7 +25,7 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
       : 'Sin acceso a Apple Salud';
 
   return (
-    <View style={st.container}>
+    <View style={[st.container, Platform.OS === 'android' && { paddingBottom: insets.bottom + space.xl }]}>
       {onBack && (
         <Pressable onPress={onBack} style={{ position: 'absolute', top: 56, left: 20 }} hitSlop={12}>
           <Text style={{ fontSize: 22, color: '#8A93A2' }}>‹</Text>
@@ -43,7 +45,7 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
         {noDevice ? (
           <>
             <Text style={st.cardBody}>
-              Crescen necesita al menos <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Sueño, Calorías activas y Calorías basales</Text> para calcular tu balance diario.
+              Crescen necesita al menos <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Sueño, Gasto por movimiento y Gasto en reposo</Text> para calcular tu balance diario.
             </Text>
             <Text style={[st.cardBody, { marginTop: 8 }]}>
               {isAndroid

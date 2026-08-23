@@ -35,6 +35,12 @@ export interface DailyEnergySummary extends ActiveDay {
   balanceMin: number;
   balanceMax: number;
   caloricTarget: number | null;
+  /** Calorie data completeness at the time of write/close.
+   * 'complete' = total OR active+bmr available.
+   * 'partial_no_basal' = only active calories, no BMR → underestimates ~60%.
+   * 'partial_no_active' = only BMR, no active → underestimates activity.
+   * null = unknown (legacy rows). */
+  caloriesCompleteness: string | null;
   closedAt: Date | null;
   origin: 'live' | 'backfill';
   createdAt: Date;
@@ -63,6 +69,7 @@ export interface DailyEnergySummaryRow {
   balance_min: number;
   balance_max: number;
   caloric_target: number | null;
+  calories_completeness: string | null;
   is_closed: boolean;
   closed_at: string | null;
   origin: string;
@@ -94,6 +101,7 @@ export function rowToSummary(row: DailyEnergySummaryRow): DailyEnergySummary {
     balanceMin: row.balance_min,
     balanceMax: row.balance_max,
     caloricTarget: row.caloric_target,
+    caloriesCompleteness: row.calories_completeness,
     closedAt: row.closed_at ? new Date(row.closed_at) : null,
     origin: row.origin as DailyEnergySummary['origin'],
     createdAt: new Date(row.created_at),

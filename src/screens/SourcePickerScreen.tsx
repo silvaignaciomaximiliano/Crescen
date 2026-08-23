@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, ScrollView, Linking } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
@@ -47,8 +48,8 @@ const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.goo
 export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
   const { user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
+  const insets = useSafeAreaInsets();
   const [hcAvailability, setHcAvailability] = React.useState<HCAvailability | null>(null);
-  const [lastDataAgeHours, setLastDataAgeHours] = React.useState<number | null>(null);
 
   // Check Health Connect availability on Android
   React.useEffect(() => {
@@ -56,10 +57,21 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
     getHealthConnectAvailability().then(setHcAvailability);
   }, []);
 
-  // Read last-data timestamp from SecureStore for the evidence-based badge
+  // Read last-data timestamp from SecureStore for the evidence-based badge.
+  // Reads ALL source keys and picks the relevant one based on activeSource.
+  const [lastDataAgeHours, setLastDataAgeHours] = React.useState<number | null>(null);
+
   React.useEffect(() => {
     if (!user) return;
-    const key = Platform.OS === 'ios' ? `crescen_hk_last_data_${user.id}` : `crescen_hc_last_data_${user.id}`;
+    // Determine which key to check based on active source
+    let key: string;
+    if (activeSource === 'whoop') {
+      key = `crescen_whoop_last_data_${user.id}`;
+    } else if (Platform.OS === 'ios') {
+      key = `crescen_hk_last_data_${user.id}`;
+    } else {
+      key = `crescen_hc_last_data_${user.id}`;
+    }
     SecureStore.getItemAsync(key).then(val => {
       if (val) {
         const age = (Date.now() - new Date(val).getTime()) / 3600_000;
@@ -68,7 +80,7 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         setLastDataAgeHours(null); // Never had a successful read
       }
     }).catch(() => setLastDataAgeHours(null));
-  }, [user]);
+  }, [user, activeSource]);
 
   // When Whoop connects, notify parent
   React.useEffect(() => {
@@ -87,7 +99,7 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
           <Text style={{ fontSize: 22, color: colors.textMuted, fontFamily: 'Inter' }}>‹</Text>
         </Pressable>
       )}
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: 80 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 80 }} showsVerticalScrollIndicator={false}>
         <Text style={st.title}>¿Qué usas para medir tu recuperación?</Text>
         <Text style={st.subtitle}>Sincronizamos tu gasto calórico, sueño y métricas de recuperación.</Text>
 
@@ -139,13 +151,9 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
           let borderHighlight: string | undefined;
 
           if (isActive) {
-            // Source is configured — check evidence
-            if (opt.id === 'whoop') {
-              // Whoop has its own connection state
-              statusText = '✓ Activo';
-              statusColor = colors.ok;
-              borderHighlight = colors.ok;
-            } else if (lastDataAgeHours !== null && lastDataAgeHours < 24) {
+            // Source is configured — check evidence via last-data timestamp.
+            // All sources (Whoop, Apple, HC) use the same criteria.
+            if (lastDataAgeHours !== null && lastDataAgeHours < 24) {
               statusText = '✓ Activo';
               statusColor = colors.ok;
               borderHighlight = colors.ok;

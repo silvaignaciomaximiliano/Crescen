@@ -4,19 +4,20 @@ import { colors, radius, space } from '../theme';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
+import { useHealthKitShared } from '../hooks/useHealthKit';
 import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useSubscription } from '../hooks/useSubscription';
-import { supabase, SUPABASE_URL, SUPABASE_ANON } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import Svg, { Path } from 'react-native-svg';
 
-const COACH_URL = `${SUPABASE_URL}/functions/v1/ai-coach`;
 type Msg = { id: string; role: 'user' | 'ai'; text: string };
 
 interface Props { onOpenConfig: () => void; onOpenPaywall?: () => void; }
 
 export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   const { profile } = useAppStorage();
-  const { metrics, cycleDateKey } = useWearableMetrics();
+  const { metrics, cycleDateKey, loading: metricsLoading, lastUpdated } = useWearableMetrics();
+  const { source, brand } = useHealthKitShared();
   const { foods } = useFoodLogProvider();
   const { sub, canUseCoach, hasTrial, checkout } = useSubscription();
 
@@ -24,7 +25,7 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   const goal = profile?.goal ?? 'deficit';
   const totalIng = foods.reduce((s, f) => s + f.kcal, 0);
   const totalProt = foods.reduce((s, f) => s + f.prot, 0);
-  const protGoal = profile?.protGoal ? parseInt(profile.protGoal) : 150;
+  const protGoal = profile?.protGoal ? parseInt(profile.protGoal) : null;
   const balance = totalIng - metrics.kcalBurned;
   const goalLabel = { deficit: 'Déficit', manten: 'Mantención', super: 'Superávit' }[goal];
 
@@ -32,7 +33,52 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   const hora = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
   const comidas = foods.length;
 
-  const liveContext = `Hora actual: ${hora} · Comidas registradas hoy: ${comidas} · Recovery ${metrics.recovery}% · Sueño ${metrics.sleep}% · Strain ${metrics.strain} · Gasto ${metrics.kcalBurned} kcal · Ingeridas ${totalIng} kcal (balance ${balance >= 0 ? '+' : ''}${balance} kcal) · Proteína ${totalProt}g/${protGoal}g · Objetivo: ${goalLabel} · Peso: ${weight}kg`;
+  // Build context: only include metrics that the source actually provides.
+  // Whoop provides recovery, sleep quality, and strain. Apple/HC do not.
+  const isWhoop = source === 'whoop';
+  const sourceName = isWhoop ? 'Whoop' : brand || (source === 'apple' ? 'Apple Salud' : source === 'health_connect' ? 'Health Connect' : 'Sin wearable');
+
+  const contextParts: string[] = [
+    `Hora actual: ${hora}`,
+    `Wearable: ${sourceName}`,
+    `Comidas registradas hoy: ${comidas}`,
+  ];
+
+  // Whoop-only metrics: only include when source is Whoop AND data exists
+  if (isWhoop) {
+    if (metrics.recovery != null) contextParts.push(`Recovery ${metrics.recovery}%`);
+    if (metrics.sleep != null) contextParts.push(`Sueño ${metrics.sleep}%`);
+    if (metrics.strain != null) contextParts.push(`Strain ${metrics.strain}`);
+  }
+
+  // Caloric data: only include gasto/balance when we have evidence of a real reading.
+  // lastUpdated !== null means the wearable delivered data this session (from API or DB).
+  // kcalBurned > 0 is NOT redundant: covers the cache case where a previous session
+  // wrote data to AsyncStorage but the current session hasn't re-synced yet
+  // (lastUpdated is still null because setLastUpdated only fires after a DB/API read).
+  // Without either condition, "Gasto 0 kcal" would present absence-as-zero — omit it.
+  const hasWearableData = lastUpdated !== null || metrics.kcalBurned > 0;
+
+  if (source && hasWearableData) {
+    contextParts.push(`Gasto ${metrics.kcalBurned} kcal`);
+    contextParts.push(`Ingeridas ${totalIng} kcal (balance ${balance >= 0 ? '+' : ''}${balance} kcal)`);
+  } else if (source && !hasWearableData) {
+    contextParts.push(`Ingeridas ${totalIng} kcal`);
+    contextParts.push(`Wearable conectado pero sin datos de gasto aún — no calcular balance`);
+  } else {
+    contextParts.push(`Ingeridas ${totalIng} kcal`);
+    contextParts.push(`Sin wearable conectado — no hay dato de gasto calórico`);
+  }
+
+  if (protGoal) {
+    contextParts.push(`Proteína ${totalProt}g/${protGoal}g`);
+  } else {
+    contextParts.push(`Proteína ingerida hoy: ${totalProt}g (sin objetivo definido)`);
+  }
+  contextParts.push(`Objetivo: ${goalLabel}`);
+  contextParts.push(`Peso: ${weight}kg`);
+
+  const liveContext = contextParts.join(' · ');
 
   const welcomeText = 'Soy tu coach. Te respondo con tus datos del día y tu historial — sin suposiciones.';
 
@@ -51,13 +97,8 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
     setLoading(true);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
     try {
-      const session = (await supabase.auth.getSession()).data.session;
-      const auth = session?.access_token || SUPABASE_ANON;
-      const res = await fetch(COACH_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${auth}` },
-        body: JSON.stringify({ messages: history.map(m => ({ role: m.role, text: m.text })), context: liveContext, llm: 'anthropic' }),
-      });
+      const res = await authFetch('/functions/v1/ai-coach', { body: { messages: history.map(m => ({ role: m.role, text: m.text })), context: liveContext, llm: 'anthropic' }, allowAnonymous: true });
+      if (!res) { setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: 'Error de conexión.' }]); setLoading(false); return; }
       const data = await res.json();
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: data.text || 'No pude responder. Intenta de nuevo.' }]);
     } catch {

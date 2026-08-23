@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Linking, Modal, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 
@@ -17,6 +18,7 @@ const SECTIONS = [
 
 export function PrivacyScreen({ onBack, isNutri }: Props) {
   const privacyUrl = isNutri ? 'https://crescen.app/privacidad-nutricionista' : 'https://crescen.app/privacidad';
+  const insets = useSafeAreaInsets();
   const [deleteModal, setDeleteModal] = useState(false);
 
   return (
@@ -100,7 +102,7 @@ export function PrivacyScreen({ onBack, isNutri }: Props) {
       </ScrollView>
 
       {/* Footer button */}
-      <View style={st.footer}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 18 }]}>
         <Pressable style={st.footerBtn} onPress={() => Linking.openURL(privacyUrl)} accessibilityLabel="Ver versión completa">
           <Text style={st.footerBtnText}>Ver versión completa en crescen.app</Text>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M7 17L17 7M9 7h8v8" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>

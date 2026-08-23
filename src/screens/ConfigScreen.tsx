@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Modal, Platform, KeyboardAvoidingView, Linking, Alert, Keyboard, Switch } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch } from 'react-native';
 import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { colors, radius, space } from '../theme';
 import { Card } from '../ui/Card';
 import { PrimaryButton } from '../ui/PrimaryButton';
+import { BottomSheetModal } from '../ui/BottomSheetModal';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useAuth } from '../hooks/useAuth';
@@ -16,7 +17,8 @@ import { useSubscription } from '../hooks/useSubscription';
 import { useNutriSubscription } from '../hooks/useNutriSubscription';
 import { useDayClosure } from '../providers/DayClosureProvider';
 import { useSummaryService } from '../hooks/useSummaryService';
-import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { supabase } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
 import Svg, { Path } from 'react-native-svg';
 import { trackEvent } from '../lib/analytics';
@@ -39,13 +41,8 @@ function NutriLinkSection({ onLinked }: { onLinked?: () => void }) {
     setError(null);
     trackEvent('nutri_link_started', 'config');
     try {
-      const session = (await supabase.auth.getSession()).data.session;
-      if (!session) { setError('Sesión expirada'); setLinking(false); trackEvent('nutri_link_failed', 'config', { reason: 'session_expired' }); return; }
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-        body: JSON.stringify({ action: 'redeem', code: code.toUpperCase() }),
-      });
+      const res = await authFetch('/functions/v1/nutri-invite', { body: { action: 'redeem', code: code.toUpperCase() } });
+      if (!res) { setError('Sesión expirada'); setLinking(false); trackEvent('nutri_link_failed', 'config', { reason: 'session_expired' }); return; }
       const data = await res.json();
       if (!res.ok) { setError(data.error || 'Error al vincular'); trackEvent('nutri_link_failed', 'config', { reason: data.error || 'invalid_code' }); }
       else { setLinked(true); setPaused(data.personal_paused === true); trackEvent('nutri_link_completed', 'config'); onLinked?.(); }
@@ -140,6 +137,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const { runClosureSweep } = useDayClosure();
   const summaryService = useSummaryService();
   const [savedOk, setSavedOk] = useState(false);
+  const [rangeError, setRangeError] = useState<string | null>(null);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
 
   // Use connectionState from hook — single source of truth (shared with Dashboard)
@@ -213,6 +211,19 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     : (user?.email?.[0]?.toUpperCase() || '?');
 
   const autoSave = async () => {
+    // Validate: min must not exceed max for any range pair
+    const bMin = parseInt(balanceMin) || 0;
+    const bMax = parseInt(balanceMax) || 0;
+    const pMin = parseInt(protRangeMin) || 0;
+    const pMax = parseInt(protRangeMax) || 0;
+    const cMin = parseInt(carbRangeMin) || 0;
+    const cMax = parseInt(carbRangeMax) || 0;
+
+    if (bMin > bMax) { setRangeError('Calorías: el mínimo no puede superar al máximo'); return; }
+    if (pMin > pMax) { setRangeError('Proteína: el mínimo no puede superar al máximo'); return; }
+    if (parseInt(carbGoal) > 0 && cMin > cMax) { setRangeError('Carbohidratos: el mínimo no puede superar al máximo'); return; }
+    setRangeError(null);
+
     // Close pending days with current (old) config before saving new values
     const today = new Date().toISOString().split('T')[0];
     await runClosureSweep();
@@ -392,8 +403,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               </Card>
             ) : (
               <Card style={{ padding: 2, paddingHorizontal: 16 }}>
-                <DataRow label="Peso" value={weight} unit="kg" onChange={setWeight} onBlur={autoSave} />
-                <DataRow label="Altura" value={height} unit="cm" onChange={setHeight} onBlur={autoSave} border />
+                <DataRow label="Peso" value={weight} unit="kg" onChange={setWeight} onBlur={autoSave} validate={(v) => { const n = parseFloat(v.replace(',', '.')); if (isNaN(n)) return null; if (n < 20 || n > 300) return 'Rango: 20–300 kg'; return null; }} />
+                <DataRow label="Altura" value={height} unit="cm" onChange={setHeight} onBlur={autoSave} border validate={(v) => { const n = parseFloat(v.replace(',', '.')); if (isNaN(n)) return null; if (n < 50 || n > 250) return 'La altura debe estar en centímetros (50–250)'; return null; }} />
                 <DataRow label="Edad" value={age} unit="años" onChange={setAge} onBlur={autoSave} last />
               </Card>
             )}
@@ -403,7 +414,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               <>
                 <Text style={s.secLabel}>OBJETIVO NUTRICIONAL</Text>
                 <SegmentedControl
-                  segments={['↓ Déficit', '→ Mantener', '↑ Superávit']}
+                  segments={['Déficit', 'Mantener', 'Superávit']}
                   active={goalIdx}
                   onChange={async (i) => {
                     const g = (['deficit', 'manten', 'super'] as Goal[])[i];
@@ -431,6 +442,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                       </View>
                     )} />
                   </View>
+                  <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'Inter', marginTop: 4 }} maxFontSizeMultiplier={1.2}>% de tu gasto diario que debes consumir para cumplir tu objetivo</Text>
 
                   {/* Separator */}
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 12 }} />
@@ -517,6 +529,11 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     )}
                   </View>
                 </Card>
+                {rangeError && (
+                  <Text style={{ fontSize: 12, fontFamily: 'Inter', color: colors.alert, marginTop: 6, paddingHorizontal: 4 }} maxFontSizeMultiplier={1.2}>
+                    {rangeError}
+                  </Text>
+                )}
               </>
             ) : (
               <>
@@ -651,13 +668,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                         { text: 'Cancelar', style: 'cancel' },
                         { text: 'Desvincularme', style: 'destructive', onPress: async () => {
                           try {
-                            const session = (await supabase.auth.getSession()).data.session;
-                            if (!session) return;
-                            await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                              body: JSON.stringify({ action: 'self_unlink' }),
-                            });
+                            const res = await authFetch('/functions/v1/nutri-invite', { body: { action: 'self_unlink' } });
+                            if (!res) return;
                             refreshSub();
                             setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
                           } catch {}
@@ -769,10 +781,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </ScrollView>
 
       {/* Password modal */}
-      <Modal visible={passModal} animationType="slide" transparent>
-        <Pressable style={s.modalOverlay} onPress={() => setPassModal(false)}>
-          <Pressable style={s.modalCard} onPress={() => {}}>
-            <View style={s.modalGrabber} />
+      <BottomSheetModal visible={passModal} onClose={() => setPassModal(false)} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cambiar contraseña</Text>
               <Pressable onPress={() => { setPassModal(false); setNewPass(''); setNewPassRepeat(''); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -789,15 +798,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
               }
             }} />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheetModal>
 
       {/* Email modal */}
-      <Modal visible={emailModal} animationType="slide" transparent>
-        <Pressable style={s.modalOverlay} onPress={() => setEmailModal(false)}>
-          <Pressable style={s.modalCard} onPress={() => {}}>
-            <View style={s.modalGrabber} />
+      <BottomSheetModal visible={emailModal} onClose={() => setEmailModal(false)} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cambiar email</Text>
               <Pressable onPress={() => { setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); setEmailError(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -845,14 +849,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); setEmailError(null);
               setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
             }} />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheetModal>
 
       {/* Feedback modal */}
-      <Modal visible={feedbackModal} animationType="slide" transparent>
-        <KeyboardAvoidingView style={s.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-          <View style={s.modalCard}>
+      <BottomSheetModal visible={feedbackModal} onClose={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Enviar feedback</Text>
               <Pressable onPress={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -885,12 +885,9 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                   if (!feedbackMsg.trim()) return;
                   setFeedbackLoading(true);
                   try {
-                    const { data: { session } } = await supabase.auth.getSession();
                     const catMap = { problema: 'bug', mejora: 'feedback', conexion: 'reconexion' } as const;
-                    await fetch(`${SUPABASE_URL}/functions/v1/send-feedback`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
-                      body: JSON.stringify({ message: feedbackMsg.trim(), category: catMap[feedbackType], context: { whoopStatus, plan: sub.plan } }),
+                    await authFetch('/functions/v1/send-feedback', {
+                      body: { message: feedbackMsg.trim(), category: catMap[feedbackType], context: { whoopStatus, plan: sub.plan } },
                     });
                     setFeedbackSent(true);
                     setTimeout(() => { setFeedbackModal(false); setFeedbackSent(false); setFeedbackMsg(''); }, 2000);
@@ -899,12 +896,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 }} />
               </>
             )}
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-      <Modal visible={planModal} animationType="slide" transparent>
-        <View style={s.modalOverlay}>
-          <View style={s.modalCard}>
+      </BottomSheetModal>
+      <BottomSheetModal visible={planModal} onClose={() => setPlanModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Tu plan</Text>
               <Pressable onPress={() => setPlanModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -980,7 +973,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               ) : sub.paymentChannel === 'apple_iap' || Platform.OS === 'ios' ? (
                 <PrimaryButton label="Gestionar suscripción" onPress={() => { setPlanModal(false); Linking.openURL('itms-apps://apps.apple.com/account/subscriptions'); }} />
               ) : (
-                <PrimaryButton label="Gestionar plan en crescen.app" onPress={() => { setPlanModal(false); checkout('coach'); }} />
+                <PrimaryButton label="Gestionar en crescen.app" onPress={() => { setPlanModal(false); checkout('coach'); }} />
               )}
             </View>
               </>
@@ -1009,12 +1002,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                   try { jws = await iapLib.getTransactionJwsIOS(foundSku); } catch {}
                   if (!jws) { try { const tx = await iapLib.latestTransactionIOS(foundSku); jws = tx?.purchaseToken || null; } catch {} }
                   if (!jws) { const { Alert } = require('react-native'); Alert.alert('Error', 'No se pudo obtener el recibo.'); return; }
-                  const session = (await supabase.auth.getSession()).data.session;
-                  const res = await fetch(`${SUPABASE_URL}/functions/v1/iap-validate-receipt`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
-                    body: JSON.stringify({ jws, productId: foundSku }),
-                  });
+                  const res = await authFetch('/functions/v1/iap-validate-receipt', { body: { jws, productId: foundSku } });
+                  if (!res) { const { Alert } = require('react-native'); Alert.alert('Error', 'Sesión expirada'); return; }
                   const data = await res.json();
                   if (data.ok && data.active !== false) { setPlanModal(false); setSavedOk(true); setTimeout(() => setSavedOk(false), 2000); }
                   else { const { Alert } = require('react-native'); Alert.alert('Error', data.error || 'No se encontró suscripción activa'); }
@@ -1023,14 +1012,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 <Text style={{ fontSize: 14, color: colors.textMuted, fontFamily: 'Inter' }}>Restaurar compras</Text>
               </Pressable>
             )}
-          </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
 
       {/* Cancel subscription modal */}
-      <Modal visible={cancelModal} animationType="fade" transparent>
-        <View style={s.modalOverlay}>
-          <View style={s.modalCard}>
+      <BottomSheetModal visible={cancelModal} onClose={() => setCancelModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cancelar suscripción</Text>
               <Pressable onPress={() => setCancelModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -1040,11 +1025,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             </Text>
             <PrimaryButton label="Confirmar cancelación" onPress={async () => {
               try {
-                const { data: { session } } = await supabase.auth.getSession();
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/cancel-subscription`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
-                });
+                const res = await authFetch('/functions/v1/cancel-subscription', {});
+                if (!res) return;
                 const data = await res.json();
                 if (data.ok) {
                   setCancelModal(false);
@@ -1052,14 +1034,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 }
               } catch {}
             }} />
-          </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
 
       {/* Logout confirmation modal */}
-      <Modal visible={confirmAction === 'cerrar'} animationType="fade" transparent>
-        <View style={s.modalOverlay}>
-          <View style={s.modalCard}>
+      <BottomSheetModal visible={confirmAction === 'cerrar'} onClose={() => setConfirmAction(null)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cerrar sesión</Text>
               <Pressable onPress={() => setConfirmAction(null)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -1068,14 +1046,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               ¿Seguro que quieres cerrar sesión? Tendrás que volver a ingresar tu email y contraseña para acceder.
             </Text>
             <PrimaryButton label="Cerrar sesión" onPress={() => { setConfirmAction(null); signOut(); }} />
-          </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
 
       {/* Delete account modal */}
-      <Modal visible={deleteModal} animationType="fade" transparent>
-        <View style={s.modalOverlay}>
-          <View style={s.modalCard}>
+      <BottomSheetModal visible={deleteModal} onClose={() => setDeleteModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Eliminar cuenta</Text>
               <Pressable onPress={() => setDeleteModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -1097,15 +1071,11 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', marginBottom: 20 }}>
               No podrás recuperar estos datos después de eliminar.
             </Text>
-            <PrimaryButton label={deleteLoading ? 'Eliminando...' : 'Eliminar cuenta permanentemente'} disabled={deleteLoading} onPress={async () => {
+            <PrimaryButton label={deleteLoading ? 'Eliminando...' : 'Eliminar cuenta'} disabled={deleteLoading} onPress={async () => {
               setDeleteLoading(true);
               try {
-                const { data: { session } } = await supabase.auth.getSession();
-                if (!session) return;
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/delete-account`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-                });
+                const res = await authFetch('/functions/v1/delete-account', {});
+                if (!res) { setDeleteLoading(false); setDeleteModal(false); return; }
                 const data = await res.json();
                 if (data.ok) {
                   // Account deleted server-side, sign out locally
@@ -1115,15 +1085,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               setDeleteLoading(false);
               setDeleteModal(false);
             }} />
-          </View>
-        </View>
-      </Modal>
+      </BottomSheetModal>
 
       {/* Nutri vinculacion modal */}
-      <Modal visible={nutriModal} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <View style={s.modalOverlay}>
-          <View style={s.modalCard}>
+      <BottomSheetModal visible={nutriModal} onClose={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Vincular nutricionista</Text>
               <Pressable onPress={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
@@ -1144,12 +1109,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             <PrimaryButton label={nutriLoading ? 'Vinculando...' : 'Vincular'} disabled={nutriCode.length !== 6 || nutriLoading} onPress={async () => {
               setNutriLoading(true); setNutriResult(null);
               try {
-                const { data: { session } } = await supabase.auth.getSession();
-                const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
-                  body: JSON.stringify({ action: 'redeem', code: nutriCode }),
-                });
+                const res = await authFetch('/functions/v1/nutri-invite', { body: { action: 'redeem', code: nutriCode } });
+                if (!res) { setNutriResult('Sesión expirada'); setNutriLoading(false); return; }
                 const data = await res.json();
                 if (data.ok) {
                   setNutriResult('✓ Vinculado con tu nutricionista');
@@ -1169,10 +1130,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               } catch { setNutriResult('Error de conexión'); }
               setNutriLoading(false);
             }} />
-          </View>
-        </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      </BottomSheetModal>
     </View>
   );
 }
@@ -1294,23 +1252,37 @@ function PillEdit({ value, unit, prominent, onSave, renderEdit }: { value: strin
   );
 }
 
-function DataRow({ label, value, unit, onChange, onBlur, border, last }: { label: string; value: string; unit: string; onChange: (v: string) => void; onBlur: () => void; border?: boolean; last?: boolean }) {
+function DataRow({ label, value, unit, onChange, onBlur, border, last, validate }: { label: string; value: string; unit: string; onChange: (v: string) => void; onBlur: () => void; border?: boolean; last?: boolean; validate?: (v: string) => string | null }) {
   const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <View style={[s.dataRow, !last && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
-      <Text style={s.rowLabel}>{label}</Text>
-      <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-        {editing ? (
-          <TextInput style={s.valInput} value={value} onChangeText={onChange} onBlur={() => { setEditing(false); onBlur(); }} keyboardType="decimal-pad" autoFocus />
-        ) : (
-          <>
-            <Text style={s.valDisplay}>{value}</Text>
-            <Text style={s.unit}>{unit}</Text>
-            <Text style={{ fontSize: 12, color: colors.textFaint, marginLeft: 4 }}>✎</Text>
-          </>
-        )}
-        {editing && <Text style={s.unit}> {unit}</Text>}
-      </Pressable>
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={s.rowLabel}>{label}</Text>
+          <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            {editing ? (
+              <TextInput style={s.valInput} value={value} onChangeText={(v) => { onChange(v); setError(null); }} onBlur={() => {
+                setEditing(false);
+                if (validate) {
+                  const err = validate(value);
+                  setError(err);
+                  if (err) return; // Don't save invalid value
+                }
+                onBlur();
+              }} keyboardType="decimal-pad" autoFocus />
+            ) : (
+              <>
+                <Text style={s.valDisplay}>{value}</Text>
+                <Text style={s.unit}>{unit}</Text>
+                <Text style={{ fontSize: 12, color: colors.textFaint, marginLeft: 4 }}>✎</Text>
+              </>
+            )}
+            {editing && <Text style={s.unit}> {unit}</Text>}
+          </Pressable>
+        </View>
+        {error && <Text style={{ fontSize: 11, color: colors.brand, marginTop: 4, fontFamily: 'Inter' }}>{error}</Text>}
+      </View>
     </View>
   );
 }

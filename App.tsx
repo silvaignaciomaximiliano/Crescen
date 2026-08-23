@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  SafeAreaView, StatusBar, Platform, ActivityIndicator,
+  StatusBar, Platform, ActivityIndicator,
   TextInput, KeyboardAvoidingView, ScrollView, BackHandler, Linking, Pressable, Keyboard, Alert, AppState,
   useWindowDimensions,
 } from 'react-native';
@@ -9,6 +9,7 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { Colors, Fonts } from './constants/colors';
 import { SUPABASE_URL, supabase } from './src/lib/supabaseClient';
+import { authFetch } from './src/lib/authFetch';
 import { AuthProvider, useAuth } from './src/hooks/useAuth';
 import { useAppStorage, AppStorageProvider } from './src/hooks/useAppStorage';
 import { HoyScreen } from './src/screens/HoyScreen';
@@ -20,7 +21,7 @@ import { BottomNav } from './src/ui/BottomNav';
 import { colors } from './src/theme';
 import ScreenOnboarding from './src/components/ScreenOnboarding';
 import { CrescenLogo } from './src/ui/CrescenLogo';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { identifyUser, trackScreen, trackEvent, trackAppOpened, markColdStartTracked, resetAnalytics } from './src/lib/analytics';
 import { SourcePickerScreen } from './src/screens/SourcePickerScreen';
 import { NutriScreen } from './src/screens/NutriScreen';
@@ -230,7 +231,7 @@ function ScreenResetPassword() {
   return (
     <View style={s.outer}>
       <View style={s.phone}>
-        <SafeAreaView style={s.safe}>
+        <SafeAreaView style={s.safe} edges={['top']}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <ScrollView contentContainerStyle={auth.container} keyboardShouldPersistTaps="handled">
 
@@ -342,7 +343,7 @@ function ScreenResetPassword() {
 
 // ===== PANTALLA LOGIN / REGISTRO =====
 function ScreenAuth() {
-  const { signIn, signUp, signInWithGoogle, signInWithApple, resetPassword } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInWithApple, resetPassword, sessionExpired } = useAuth();
   const { height: windowHeight } = useWindowDimensions();
   const [layoutHeight, setLayoutHeight] = useState<number | null>(null);
 
@@ -450,7 +451,7 @@ function ScreenAuth() {
   return (
     <View style={s.outer}>
       <View style={s.phone}>
-        <SafeAreaView style={s.safe}>
+        <SafeAreaView style={s.safe} edges={['top']}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <ScrollView
               contentContainerStyle={[auth.container, { paddingTop: sp.paddingTop, paddingBottom: sp.paddingBottom }]}
@@ -460,6 +461,13 @@ function ScreenAuth() {
                 setLayoutHeight(h);
               }}
             >
+
+              {/* Session expired banner */}
+              {sessionExpired && (
+                <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 12, padding: 12, marginBottom: 16, width: '100%' }}>
+                  <Text style={{ fontSize: 13, color: '#F5A524', textAlign: 'center', fontFamily: 'Inter' }}>Tu sesión expiró. Inicia sesión de nuevo.</Text>
+                </View>
+              )}
 
               {/* Logo */}
               <View style={{ marginBottom: sp.logoMB }}><CrescenLogo size={28} /></View>
@@ -536,13 +544,13 @@ function ScreenAuth() {
                       style={[auth.toggleOpt, mode === 'login' && auth.toggleActive]}
                       onPress={() => { setMode('login'); setError(null); }}
                     >
-                      <Text style={[auth.toggleText, mode === 'login' && auth.toggleTextActive]}>Iniciar sesión</Text>
+                      <Text style={[auth.toggleText, mode === 'login' && auth.toggleTextActive]} maxFontSizeMultiplier={1.2} numberOfLines={1}>Iniciar sesión</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[auth.toggleOpt, mode === 'register' && auth.toggleActive]}
                       onPress={() => { setMode('register'); setError(null); }}
                     >
-                      <Text style={[auth.toggleText, mode === 'register' && auth.toggleTextActive]}>Crear cuenta</Text>
+                      <Text style={[auth.toggleText, mode === 'register' && auth.toggleTextActive]} maxFontSizeMultiplier={1.2} numberOfLines={1}>Crear cuenta</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -603,9 +611,9 @@ function ScreenAuth() {
                         if (err) { setError(err); }
                         else { setResetSent(true); setError(null); }
                       }}
-                      style={{ marginTop: 16 }}
+                      style={{ marginTop: 16, width: '100%' }}
                     >
-                      <Text style={{ fontSize: 13, color: Colors.brand, textAlign: 'center' }}>
+                      <Text style={{ fontSize: 13, color: Colors.brand, textAlign: 'center', fontFamily: 'Inter' }}>
                         {resetSent ? '✓ Email enviado. Revisa tu bandeja.' : '¿Olvidaste tu contraseña?'}
                       </Text>
                     </TouchableOpacity>
@@ -653,7 +661,7 @@ function ScreenAuth() {
 // ===== APP PRINCIPAL =====
 function AppInner() {
   const { user, loading: authLoading, recoveryMode, signOut, locked, setLocked } = useAuth();
-  const { onboarded, profile, completeOnboarding, saveProfile } = useAppStorage();
+  const { onboarded, profile, profileLoadFailed, completeOnboarding, saveProfile } = useAppStorage();
   const [activeTab,     setActiveTab]    = useState<Tab>('hoy');
   const [configOpen,    setConfigOpen]   = useState(false);
   const [reconectando, setReconectando] = useState(false);
@@ -721,14 +729,14 @@ function AppInner() {
       healthKit.setSource('whoop');
       healthKit.setBrand('Whoop');
       if (profile && !profile.wearableModel) {
-        const updated = { ...profile, wearableModel: 'Whoop' };
-        saveProfile(updated);
+        // saveProfile only writes non-empty fields via conditionals — safe for partial updates.
+        // name='' in profile → name not in payload → DB name untouched.
+        saveProfile({ ...profile, wearableModel: 'Whoop' });
       }
     }
     // Repair: if Whoop connected and profile.wearableModel is empty, fill it (non-destructive)
     if (appWhoopStatus === 'connected' && healthKit.source === 'whoop' && profile && !profile.wearableModel) {
-      const updated = { ...profile, wearableModel: 'Whoop' };
-      saveProfile(updated);
+      saveProfile({ ...profile, wearableModel: 'Whoop' });
     }
   }, [appWhoopStatus, profile?.wearableModel]);
 
@@ -794,8 +802,7 @@ function AppInner() {
       setHealthCompletedOk(false);
       if (!profile.wearableModel || profile.wearableModel === '') {
         const brandName = healthKit.brand || 'Apple Salud';
-        const updated = { ...profile, wearableModel: brandName };
-        saveProfile(updated);
+        saveProfile({ ...profile, wearableModel: brandName });
       }
       setConfigOpen(true);
     }
@@ -896,7 +903,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={s.safe}>
+          <SafeAreaView style={s.safe} edges={['top']}>
             <LockScreen onUnlock={() => setLocked(false)} onSignOut={signOut} />
           </SafeAreaView>
         </View>
@@ -914,8 +921,13 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <View style={[s.safe, { alignItems: 'center', justifyContent: 'center' }]}>
+          <View style={[s.safe, { alignItems: 'center', justifyContent: 'center', padding: 28 }]}>
             <ActivityIndicator color={Colors.brand} size="large" />
+            {profileLoadFailed && (
+              <Text style={{ color: colors.textMuted, fontSize: 13, textAlign: 'center', marginTop: 16, lineHeight: 20, fontFamily: 'Inter' }}>
+                No pudimos cargar tu perfil.{'\n'}Revisa tu conexión a internet.
+              </Text>
+            )}
           </View>
         </View>
       </View>
@@ -1114,7 +1126,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={s.safe}>
+          <SafeAreaView style={s.safe} edges={['top']}>
             {renderHealthScreen()}
           </SafeAreaView>
         </View>
@@ -1127,7 +1139,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={s.safe}>
+          <SafeAreaView style={s.safe} edges={['top']}>
             <ScreenOnboarding
               initialStep={
                 (healthCompletedOk || healthFlowDone)
@@ -1166,7 +1178,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={s.safe}>
+          <SafeAreaView style={s.safe} edges={['top']}>
             <ScreenOnboarding
               reconectarMode
               onComplete={() => {
@@ -1192,7 +1204,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={s.safe}>
+          <SafeAreaView style={s.safe} edges={['top']}>
             <NutriScreen onOpenConfig={() => { setShowPaywall(false); setConfigOpen(true); }} onLogout={signOut} initialScreen="checkout" onCloseCheckout={() => setShowPaywall(false)} />
           </SafeAreaView>
         </View>
@@ -1221,7 +1233,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={[s.safe]}>
+          <SafeAreaView style={[s.safe]} edges={['top']}>
             <StatusBar barStyle="light-content" backgroundColor={colors.bgScreen} />
             <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, paddingVertical: 28 }} keyboardShouldPersistTaps="handled">
@@ -1334,15 +1346,15 @@ function AppInner() {
               <TouchableOpacity
                 style={{ width: '100%', height: 54, backgroundColor: '#E2231A', borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: '#E2231A', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}
                 onPress={async () => {
+                  // ⚠️ DEPENDENCIA: este flujo usa create-web-session que genera un magic link.
+                  // Si se reactiva "Confirm email" en Supabase Auth (Dashboard → Auth → Providers → Email),
+                  // el verify endpoint puede rechazar el magic link para usuarios con email no confirmado.
+                  // Resultado: el fallback se activa y el usuario tiene que loguearse de nuevo en la web.
+                  // Antes de reactivar la confirmación, agregar un guard aquí que avise al usuario
+                  // "Confirma tu email primero" en vez de intentar el magic link.
                   try {
-                    const { data: { session } } = await supabase.auth.getSession();
-                    const token = session?.access_token || '';
-                    if (token) {
-                      // Request a one-time magic link from the edge function
-                      const res = await fetch(`${SUPABASE_URL}/functions/v1/create-web-session`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-                      });
+                    const res = await authFetch('/functions/v1/create-web-session', {});
+                    if (res) {
                       const data = await res.json();
                       if (data?.url) {
                         Linking.openURL(data.url);
@@ -1351,16 +1363,16 @@ function AppInner() {
                         captureError('create-web-session failed: ' + (data?.error || 'no url'), {
                           level: 'warning', tags: { source: 'paywall_android' },
                         });
-                        Linking.openURL('https://crescen.app/app');
+                        Linking.openURL('https://crescen.app/app?action=paywall');
                       }
                     } else {
-                      Linking.openURL('https://crescen.app/app');
+                      Linking.openURL('https://crescen.app/app?action=paywall');
                     }
                   } catch (e) {
                     captureError(e instanceof Error ? e : new Error(String(e)), {
                       level: 'warning', tags: { source: 'paywall_android' },
                     });
-                    Linking.openURL('https://crescen.app/app');
+                    Linking.openURL('https://crescen.app/app?action=paywall');
                   }
                 }}
                 activeOpacity={0.85}
@@ -1389,12 +1401,8 @@ function AppInner() {
                       if (redeemCode.length !== 6) return;
                       setRedeemLoading(true); setRedeemError(''); setRedeemSuccess(false);
                       try {
-                        const session = (await supabase.auth.getSession()).data.session;
-                        const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
-                          body: JSON.stringify({ action: 'redeem', code: redeemCode }),
-                        });
+                        const res = await authFetch('/functions/v1/nutri-invite', { body: { action: 'redeem', code: redeemCode } });
+                        if (!res) { setRedeemError('Sesión expirada'); setRedeemLoading(false); return; }
                         const data = await res.json();
                         if (res.ok && data.ok) {
                           setRedeemSuccess(true);
@@ -1444,7 +1452,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={s.safe}>
+          <SafeAreaView style={s.safe} edges={['top']}>
             {legalScreen === 'privacy' && <PrivacyScreen onBack={() => { setLegalScreen('none'); setConfigOpen(true); }} isNutri={profile?.isNutri} />}
             {legalScreen === 'terms' && <TermsScreen onBack={() => { setLegalScreen('none'); setConfigOpen(true); }} isNutri={profile?.isNutri} />}
           </SafeAreaView>
@@ -1458,7 +1466,7 @@ function AppInner() {
     return (
       <View style={s.outer}>
         <View style={s.phone}>
-          <SafeAreaView style={s.safe}>
+          <SafeAreaView style={s.safe} edges={['top']}>
             <ConfigScreen onBack={() => setConfigOpen(false)} onOpenPaywall={() => { setConfigOpen(false); setShowPaywall(true); }} healthSource={healthKit.source} healthBrand={healthKit.brand} onReconectarWhoop={() => {
               setConfigOpen(false);
               trackEvent('wearable_connect_started', 'config', { provider: healthKit.source || 'unknown' });
@@ -1475,7 +1483,7 @@ function AppInner() {
   return (
     <View style={s.outer}>
       <View style={s.phone}>
-        <SafeAreaView style={s.safe}>
+        <SafeAreaView style={s.safe} edges={['top']}>
           <StatusBar barStyle="light-content" backgroundColor={colors.bgScreen} />
 
           {/* Payment processing banner — shown after returning from checkout */}
@@ -1592,8 +1600,8 @@ const auth = StyleSheet.create({
   },
   toggleOpt: { flex: 1, paddingVertical: 13, alignItems: 'center', borderRadius: 10 },
   toggleActive: { backgroundColor: '#E2231A' },
-  toggleText: { fontSize: 15, color: '#8A93A2' },
-  toggleTextActive: { color: '#fff', fontWeight: '700' },
+  toggleText: { fontSize: 15, color: '#8A93A2', fontWeight: '600', fontFamily: 'Inter' },
+  toggleTextActive: { color: '#fff' },
 
   fieldWrap: { width: '100%', marginBottom: 20 },
   fieldLabel: {

@@ -8,6 +8,26 @@
  *
  * derived_date is used ONLY for queries and ordering, NOT for aggregation.
  * The temporal window (window_start / window_end) is the source of truth for aggregation.
+ *
+ * ─── WEARABLE DAY MODELS ─────────────────────────────────────────────────
+ *
+ * PHYSIOLOGICAL MODEL — day resets on detected wake:
+ *   Whoop (sleep-to-sleep blocks), Oura (daily readiness cycle)
+ *
+ * CALENDAR MODEL — day resets at 00:00 local:
+ *   Apple Watch (24h activity rings), Samsung Galaxy (24h daily activity),
+ *   Garmin & CIQRA (calendar day, with biological energy window overlay)
+ *
+ * Apple/HC use calendar day because that's how the source platform accumulates
+ * calorie data. Deriving a wake-to-wake cycle from SleepSession would create a
+ * window without calorie data backing it — the wearable resets at midnight.
+ *
+ * Whoop delivers per-cycle metrics natively, so its derivation uses the +12h
+ * heuristic to map to a calendar date for queries.
+ *
+ * When integrating a new wearable: determine its day model FIRST.
+ * Recovery-focused → physiological. Activity-focused → calendar.
+ * ─────────────────────────────────────────────────────────────────────────
  */
 import { cycleToDateKey } from '../../utils/dateKeys';
 import type { ActiveDay } from './types';

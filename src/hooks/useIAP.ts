@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
-import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
 
 // Product IDs from App Store Connect
@@ -122,12 +122,8 @@ export function useIAP(role: 'user' | 'nutritionist', onSuccess?: () => void): U
   // ─── Helper: send JWS to backend ───
   async function sendToBackend(productId: string, jws: string): Promise<boolean> {
     try {
-      const session = (await supabase.auth.getSession()).data.session;
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/iap-validate-receipt`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
-        body: JSON.stringify({ jws, productId }),
-      });
+      const res = await authFetch('/functions/v1/iap-validate-receipt', { body: { jws, productId } });
+      if (!res) { setError('Sesión expirada'); setPurchasing(false); return false; }
       const data = await res.json();
       setDiagnostic(prev => prev ? { ...prev, purchaseFlow: `backend: ${JSON.stringify(data).slice(0, 120)}` } : prev);
 
@@ -287,12 +283,8 @@ export function useIAP(role: 'user' | 'nutritionist', onSuccess?: () => void): U
       const jws = await getJWS(iap, foundSku);
       if (!jws) { setError('No se pudo obtener recibo'); setLoading(false); return 'error'; }
 
-      const session = (await supabase.auth.getSession()).data.session;
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/iap-validate-receipt`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || ''}` },
-        body: JSON.stringify({ jws, productId: foundSku }),
-      });
+      const res = await authFetch('/functions/v1/iap-validate-receipt', { body: { jws, productId: foundSku } });
+      if (!res) { setError('Sesión expirada'); setLoading(false); return 'error'; }
       const data = await res.json();
       setLoading(false);
 

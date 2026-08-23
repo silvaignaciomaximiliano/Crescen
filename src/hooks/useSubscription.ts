@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef, createContext, useContext } f
 import { Platform, Linking, AppState } from 'react-native';
 import React from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { supabase, SUPABASE_ANON, SUPABASE_URL } from '../lib/supabaseClient';
+import { supabase } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
 
 export type PlanType = 'pro' | 'coach' | 'byo' | null;
@@ -137,18 +138,9 @@ function useSubscriptionInternal() {
 
     if (!user) { alert('No hay sesión activa'); return; }
 
-    const session = (await supabase.auth.getSession()).data.session;
-    if (!session) { alert('Sesión expirada. Vuelve a iniciar sesión.'); return; }
-
     try {
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/checkout`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ plan }),
-      });
+      const res = await authFetch('/functions/v1/checkout', { body: { plan } });
+      if (!res) { alert('Sesión expirada. Vuelve a iniciar sesión.'); return; }
 
       const data = await res.json();
 
@@ -162,8 +154,12 @@ function useSubscriptionInternal() {
         if (Platform.OS === 'web') {
           window.open(url, '_blank') || (window.location.href = url);
         } else {
-          // Android: open in in-app browser (user returns to app after payment)
-          await WebBrowser.openBrowserAsync(url);
+          // Native: open in auth session browser. When MercadoPago redirects to
+          // back_url (https://crescen.app/app), the browser auto-closes because
+          // it matches the returnUrl prefix. The AppState listener in this hook
+          // then fires refresh() to pick up the real subscription state.
+          // No banner needed — the subscription state IS the confirmation.
+          await WebBrowser.openAuthSessionAsync(url, 'https://crescen.app/app');
         }
       } else {
         alert('No se recibió URL de pago. Verifica la configuración de MercadoPago.');

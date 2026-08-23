@@ -11,8 +11,8 @@
  * - Both are fire-and-forget: failures are reported to Sentry, never shown to user
  */
 import { useCallback, useRef } from 'react';
-import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
+import { authFetch } from '../lib/authFetch';
 import { reportEvent } from '../lib/sentryReport';
 
 const BATCH_DELAY_MS = 3000; // Wait 3s to batch multiple registrations
@@ -40,17 +40,8 @@ export function useClassifyDeferred() {
       if (ids.length === 0) return;
 
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token) return;
-
-        const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-classify`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({ food_ids: ids }),
-        });
+        const res = await authFetch('/functions/v1/ai-classify', { body: { food_ids: ids } });
+        if (!res) return; // session expired — authFetch already triggered banner
 
         if (!res.ok) {
           const errText = await res.text();
@@ -83,17 +74,8 @@ export function useClassifyDeferred() {
     sessionProcessed.current = true;
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
-
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-classify`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ batch_all: true }),
-      });
+      const res = await authFetch('/functions/v1/ai-classify', { body: { batch_all: true } });
+      if (!res) return; // session expired
 
       if (res.ok) {
         const data = await res.json();

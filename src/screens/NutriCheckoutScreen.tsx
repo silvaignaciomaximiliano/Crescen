@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Platform, Linking, ActivityIndicator } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { colors } from '../theme';
-import { supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { NutriPlan } from '../hooks/useNutriSubscription';
 import { useIAP } from '../hooks/useIAP';
 import { IAPPaywallButtons } from './IAPPaywallButtons';
@@ -74,17 +74,8 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
     setError(null);
 
     try {
-      const session = (await supabase.auth.getSession()).data.session;
-      if (!session) { setError('Sesión expirada'); setLoadingPlan(null); return; }
-
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-checkout`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ plan }),
-      });
+      const res = await authFetch('/functions/v1/nutri-checkout', { body: { plan } });
+      if (!res) { setError('Sesión expirada'); setLoadingPlan(null); return; }
 
       const data = await res.json();
       if (data.error) { setError(data.error); setLoadingPlan(null); return; }

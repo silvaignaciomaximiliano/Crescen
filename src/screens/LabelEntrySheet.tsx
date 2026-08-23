@@ -3,10 +3,11 @@
  * Validates coherence (kcal vs macros) and plausible ranges.
  * Saves as a structured user_food with origen='label'.
  */
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, Text, TextInput, ScrollView, Pressable, StyleSheet, Modal, KeyboardAvoidingView, Platform,
+  View, Text, TextInput, ScrollView, Pressable, StyleSheet, Modal, KeyboardAvoidingView, Platform, Animated, PanResponder,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius } from '../theme';
 import { validatePlausibleRanges } from '../utils/validateNutrition';
 
@@ -53,6 +54,34 @@ interface Props {
 type Base = 'per100' | 'perPorcion';
 
 export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brandPrefill, nutritionBase, offlineMessage, title, onSearch }: Props) {
+  const insets = useSafeAreaInsets();
+
+  // ─── Swipe-to-dismiss on handle ─────────────────────────────────────────────
+  // Pattern shared with RegistrarSheet. If a third sheet needs this, extract to
+  // a shared hook (useSwipeToDismiss) instead of copying a third time.
+  const sheetTranslateY = useRef(new Animated.Value(0)).current;
+  const DISMISS_THRESHOLD = 80;
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => g.dy > 5,
+      onPanResponderMove: (_, g) => {
+        if (g.dy > 0) sheetTranslateY.setValue(g.dy);
+      },
+      onPanResponderRelease: (_, g) => {
+        if (g.dy > DISMISS_THRESHOLD) {
+          Animated.timing(sheetTranslateY, {
+            toValue: 600, duration: 200, useNativeDriver: true,
+          }).start(() => { sheetTranslateY.setValue(0); onClose(); });
+        } else {
+          Animated.spring(sheetTranslateY, {
+            toValue: 0, useNativeDriver: true, tension: 80, friction: 10,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
   // Editable meta fields (pre-filled from AI or OFF)
   const [tipo] = useState(prefill.tipo);
   const [subtipo, setSubtipo] = useState(prefill.subtipo);
@@ -126,7 +155,11 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={s.sheet}>
+        <Animated.View style={[s.sheet, Platform.OS === 'android' && { paddingBottom: insets.bottom }, { transform: [{ translateY: sheetTranslateY }] }]}>
+          {/* Handle — swipe-to-dismiss zone (does NOT conflict with ScrollView below) */}
+          <View style={s.handleZone} {...panResponder.panHandlers}>
+            <View style={s.handle} />
+          </View>
           {/* Header */}
           <View style={s.header}>
             <Pressable onPress={onClose}><Text style={s.cancel}>Cancelar</Text></Pressable>
@@ -243,7 +276,7 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
 
             <View style={{ height: 40 }} />
           </ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -252,7 +285,9 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
 const s = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.bgCard, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '92%', flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
+  handleZone: { width: '100%', height: 28, alignItems: 'center', justifyContent: 'center' },
+  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   cancel: { fontSize: 14, color: colors.brand, fontFamily: 'Inter', fontWeight: '600' },
   title: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' },
   content: { padding: 20 },

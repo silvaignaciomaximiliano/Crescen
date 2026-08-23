@@ -67,17 +67,9 @@ export interface PatientDetail {
 }
 
 async function callNutriInvite(action: string, body: Record<string, any> = {}): Promise<any> {
-  const session = (await supabase.auth.getSession()).data.session;
-  if (!session) throw new Error('No autenticado');
-
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify({ action, ...body }),
-  });
+  const { authFetch } = require('../lib/authFetch');
+  const res = await authFetch('/functions/v1/nutri-invite', { body: { action, ...body } });
+  if (!res) throw new Error('Sesión expirada');
 
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `Error ${res.status}`);

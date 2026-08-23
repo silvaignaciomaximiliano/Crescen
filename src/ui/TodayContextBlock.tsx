@@ -7,7 +7,7 @@ import { HealthSource } from '../hooks/useHealthKit';
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Props {
   source: HealthSource;
-  whoopMetrics: { recovery: number; sleep: number; strain: number };
+  whoopMetrics: { recovery: number | null; sleep: number | null; strain: number | null };
   appleSleep?: {
     todayMinutes: number | null;
     last7: (number | null)[];
@@ -104,26 +104,26 @@ function AppleSleepCard({ todayMinutes, last7, avgMinutes }: {
 }
 
 // ─── Whoop Strip (extracted from HoyScreen) ──────────────────────────────────
-function WhoopStrip({ metrics }: { metrics: { recovery: number; sleep: number; strain: number } }) {
+function WhoopStrip({ metrics }: { metrics: { recovery: number | null; sleep: number | null; strain: number | null } }) {
   return (
     <View style={st.card}>
       <Text style={st.label}>WHOOP · HOY</Text>
       <View style={st.stripRow}>
         <View style={st.stripCol}>
-          <Text style={[st.stripNum, metrics.recovery < 34 ? st.cAlert : metrics.recovery < 67 ? st.cMuted : st.cOk]}>
-            {metrics.recovery > 0 ? `${metrics.recovery}%` : '—'}
+          <Text style={[st.stripNum, metrics.recovery != null ? (metrics.recovery < 34 ? st.cAlert : metrics.recovery < 67 ? st.cMuted : st.cOk) : st.cMuted]}>
+            {metrics.recovery != null && metrics.recovery > 0 ? `${metrics.recovery}%` : '—'}
           </Text>
           <Text style={st.stripLabel}>RECOVERY</Text>
         </View>
         <View style={[st.stripCol, st.stripBorder]}>
           <Text style={[st.stripNum, st.cMuted]}>
-            {metrics.sleep > 0 ? `${metrics.sleep}%` : '—'}
+            {metrics.sleep != null && metrics.sleep > 0 ? `${metrics.sleep}%` : '—'}
           </Text>
           <Text style={st.stripLabel}>SUEÑO</Text>
         </View>
         <View style={st.stripCol}>
           <Text style={[st.stripNum, st.cMuted]}>
-            {metrics.strain > 0 ? `${metrics.strain}` : '—'}
+            {metrics.strain != null && metrics.strain > 0 ? `${metrics.strain}` : '—'}
           </Text>
           <Text style={st.stripLabel}>STRAIN</Text>
         </View>

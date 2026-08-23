@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, TextInput, Modal, StyleSheet, ActivityIndicator, Share, Platform, KeyboardAvoidingView, ScrollView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { colors } from '../theme';
 
@@ -11,6 +12,7 @@ interface InviteCodeModalProps {
 }
 
 export function InviteCodeModal({ visible, onClose, onGenerate, disabled }: InviteCodeModalProps) {
+  const insets = useSafeAreaInsets();
   const [patientName, setPatientName] = useState('');
   const [patientEmail, setPatientEmail] = useState('');
   const [notes, setNotes] = useState('');
@@ -61,7 +63,7 @@ export function InviteCodeModal({ visible, onClose, onGenerate, disabled }: Invi
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
       <KeyboardAvoidingView style={s.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} keyboardShouldPersistTaps="handled" bounces={false}>
-        <View style={s.sheet}>
+        <View style={[s.sheet, Platform.OS === 'android' && { paddingBottom: insets.bottom }]}>
           {/* Close button */}
           <Pressable style={s.closeBtn} onPress={handleClose}>
             <Text style={s.closeText}>✕</Text>

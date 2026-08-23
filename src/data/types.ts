@@ -61,10 +61,10 @@ export interface FoodItem {
 }
 
 export interface WhoopData {
-  recovery: number;
-  sleep: number;
-  strain: number;
-  kcalBurned: number;
+  recovery: number | null;
+  sleep: number | null;
+  strain: number | null;
+  kcalBurned: number | null; // null = no data, never coalesced to 0
   hrv: number;
   restingHr: number;
 }

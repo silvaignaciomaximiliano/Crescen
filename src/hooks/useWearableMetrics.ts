@@ -9,13 +9,14 @@ import { useWhoopAuth } from './useWhoopAuth';
 import { useHealthKitShared } from './useHealthKit';
 import { getLatestCycle, getLatestRecovery, getLatestSleep, getRecentCycles, buildWhoopMetrics, WhoopAuthError, WhoopServerError, WhoopCycle } from '../data/whoopApi';
 import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
-import { getTotalCaloriesBurned as getHCTotalCalories } from '../services/healthConnectService';
+import { getTotalCaloriesBurned as getHCTotalCalories, CalorieCompleteness, CalorieReadDiagnostics } from '../services/healthConnectService';
 import { WhoopData } from '../types';
-import { cycleToDateKey, utcToLocalDateKey } from '../utils/dateKeys';
+import { cycleToDateKey, utcToLocalDateKey, todayKey as todayKeyWithOffset } from '../utils/dateKeys';
 import { MIN_RESYNC_MS, HEALTH_ZERO_READS_THRESHOLD, STALE_THRESHOLD_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
 import { captureError, addBreadcrumb, Sentry } from '../lib/sentry';
 import { reportEvent, crumb } from '../lib/sentryReport';
 import { readCachedMetrics, writeCachedMetrics, todayDateKey } from '../lib/offlineCache';
+import Constants from 'expo-constants';
 
 function todayKey(): string {
   const d = new Date();
@@ -39,6 +40,8 @@ export interface WearableMetricsState {
   cycleStart: string | null;
   /** Real cycle end (Whoop, null if active) or day end. Used for summary window_end. */
   cycleEnd: string | null;
+  /** Calorie data completeness — 'partial_no_basal' means balance is unreliable */
+  calorieCompleteness: CalorieCompleteness;
   refresh: () => void;
   refreshing: boolean;
 }
@@ -59,7 +62,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
   const { getValidToken, status: whoopStatus } = useWhoopAuth();
   const { source } = useHealthKitShared();
 
-  const [metrics, setMetrics] = useState<WhoopData>({ recovery: 0, sleep: 0, strain: 0, kcalBurned: 0, hrv: 0, restingHr: 0 });
+  const [metrics, setMetrics] = useState<WhoopData>({ recovery: null, sleep: null, strain: null, kcalBurned: null, hrv: 0, restingHr: 0 });
+  const [calorieCompleteness, setCalorieCompleteness] = useState<CalorieCompleteness>('complete');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -92,8 +96,12 @@ function useWearableMetricsInternal(): WearableMetricsState {
       // Step 1: Read from local cache (instant, works offline)
       const cached = await readCachedMetrics(user!.id);
       const today = todayDateKey();
-      if (__DEV__) console.log(`[wearable-sync] loadCacheFirst: cached?.dateKey=${cached?.dateKey}, today=${today}, match=${cached?.dateKey === today}`);
-      if (cached && cached.dateKey === today) {
+      // Cache is valid if it's from today OR yesterday (covers Whoop cycle spanning midnight).
+      // A stale cache (2+ days old) should never display — the sync will provide fresh data.
+      const yesterday = todayKeyWithOffset(1);
+      const cacheValid = cached && (cached.dateKey === today || cached.dateKey === yesterday);
+      Sentry.captureMessage(`[midnight-diag] loadCacheFirst: cached?.dateKey=${cached?.dateKey}, today=${today}, yesterday=${yesterday}, valid=${!!cacheValid}, source=${source}`, 'info');
+      if (cacheValid) {
         setMetrics({
           recovery: cached.recovery,
           sleep: cached.sleep,
@@ -117,20 +125,40 @@ function useWearableMetricsInternal(): WearableMetricsState {
       if (!(netState.isConnected && netState.isInternetReachable !== false)) return;
 
       try {
-        const { data } = await supabase
+        // FIX: filter by today's date first. If no row for today, try yesterday
+        // (covers Whoop cycles that span midnight — the cycle's metric_date is yesterday
+        // but it's still the active "day" until the user wakes up).
+        const targetDate = todayDateKey();
+        const yesterdayDate = todayKeyWithOffset(1);
+        let { data } = await supabase
           .from('wearable_daily_metrics')
           .select('*')
           .eq('user_id', user!.id)
-          .order('metric_date', { ascending: false })
+          .eq('metric_date', targetDate)
           .limit(1)
-          .single();
+          .maybeSingle();
+
+        // If no row for today, try yesterday (Whoop open cycle case)
+        if (!data) {
+          const res = await supabase
+            .from('wearable_daily_metrics')
+            .select('*')
+            .eq('user_id', user!.id)
+            .eq('metric_date', yesterdayDate)
+            .is('cycle_ended_at', null) // Only accept if cycle is still open
+            .limit(1)
+            .maybeSingle();
+          data = res.data;
+        }
+
+        Sentry.captureMessage(`[midnight-diag] DB read: targetDate=${targetDate}, yesterdayDate=${yesterdayDate}, found=${!!data}, metric_date=${data?.metric_date ?? 'null'}, kcal=${data?.calories_burned ?? 'null'}, cycle_ended=${data?.cycle_ended_at ?? 'null'}`, 'info');
 
         if (data) {
-          const m = {
-            recovery: Math.round(data.recovery_value ?? 0),
-            sleep: Math.round(data.sleep_value ?? 0),
-            strain: Math.round((data.strain_value ?? 0) * 10) / 10,
-            kcalBurned: Math.round(data.calories_burned ?? 0),
+          const m: WhoopData = {
+            recovery: data.recovery_value != null ? Math.round(data.recovery_value) : null,
+            sleep: data.sleep_value != null ? Math.round(data.sleep_value) : null,
+            strain: data.strain_value != null ? Math.round(data.strain_value * 10) / 10 : null,
+            kcalBurned: data.calories_burned != null ? Math.round(data.calories_burned) : null,
             hrv: 0,
             restingHr: 0,
           };
@@ -304,8 +332,13 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setIsOffline(false);
       initialLoadDoneRef.current = true;
 
+      // Write last-data timestamp for evidence-based badge in SourcePickerScreen.
+      // Criterion: Whoop API returned cycles (same concept as HC's recordCount > 0).
+      try { await SecureStore.setItemAsync(`crescen_whoop_last_data_${user.id}`, new Date().toISOString()); } catch {}
+
       if (activeCycle?.start) {
         const dateKey = cycleToDateKey(activeCycle.start);
+        Sentry.captureMessage(`[midnight-diag] Whoop sync: activeCycle.start=${activeCycle.start}, derived dateKey=${dateKey}, todayKey=${todayKey()}, activeCycle.end=${activeCycle.end}`, 'info');
         setCycleDateKey(dateKey);
         setCycleStart(activeCycle.start);
         setCycleEnd(activeCycle.end ?? null);
@@ -359,7 +392,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           provider: 'whoop', outcome: 'failed',
           fingerprint: ['sync-auth-error', 'whoop'],
         });
-        if (metrics.kcalBurned === 0 && metrics.recovery === 0) {
+        if (!metrics.kcalBurned && (metrics.recovery === null || metrics.recovery === 0)) {
           setNeedsReconnect(true);
           await supabase
             .from('user_wearable_connections')
@@ -504,6 +537,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
       let totalBurned = 0;
 
+      let hcDiagnostics: CalorieReadDiagnostics | null = null;
+
       if (Platform.OS === 'ios') {
         // iOS: HealthKit
         const [active, basal] = await Promise.all([
@@ -511,6 +546,14 @@ function useWearableMetricsInternal(): WearableMetricsState {
           getBasalCalories(todayStart, now),
         ]);
         totalBurned = active + basal;
+        // Build diagnostics for Apple (no decision table, but same structure for consistency)
+        const hoursElapsed = (now.getTime() - todayStart.getTime()) / 3600_000;
+        hcDiagnostics = {
+          totalRecords: 0, activeRecords: active > 0 ? 1 : 0, bmrRecords: basal > 0 ? 1 : 0,
+          totalKcalRaw: 0, activeKcalRaw: active, bmrPerDayRaw: null, bmrProrated: basal,
+          decisionBranch: (active > 0 && basal > 0) ? 'active_bmr' : active > 0 ? 'active_only' : basal > 0 ? 'bmr_only' : 'none',
+          bmrDiscardedReason: null, hoursElapsed,
+        };
         // Write last-data timestamp if we got real data (BMR alone > 0 for any living person)
         if (totalBurned > 0) {
           try { await SecureStore.setItemAsync(`crescen_hk_last_data_${user.id}`, new Date().toISOString()); } catch {}
@@ -519,7 +562,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
         // Android: Health Connect
         const hcResult = await getHCTotalCalories(todayStart, now);
         totalBurned = hcResult.total;
-        Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${hcResult.total} kcal, ${hcResult.recordCount} records`, 'info');
+        setCalorieCompleteness(hcResult.completeness);
+        hcDiagnostics = hcResult.diagnostics;
+        Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${hcResult.total} kcal, ${hcResult.recordCount} records, completeness=${hcResult.completeness}`, 'info');
         // Write last-data timestamp if we got actual records (not just 0 from empty)
         if (hcResult.recordCount > 0) {
           try { await SecureStore.setItemAsync(`crescen_hc_last_data_${user.id}`, new Date().toISOString()); } catch {}
@@ -528,14 +573,47 @@ function useWearableMetricsInternal(): WearableMetricsState {
       const dateKey = todayKey();
       setCycleDateKey(dateKey);
       setCycleDateKeyConfirmed(true); // Confirmed by Health API read, not cache/DB
+
+      // ─── WEARABLE DAY MODEL — WHY HC/APPLE USE CALENDAR DAY ───────────────
+      //
+      // Wearables fall into two day models:
+      //
+      // PHYSIOLOGICAL MODEL — day resets on detected wake:
+      //   Whoop (sleep-to-sleep blocks), Oura (daily readiness cycle)
+      //
+      // CALENDAR MODEL — day resets at 00:00 local:
+      //   Apple Watch (24h activity rings), Samsung Galaxy (24h daily activity),
+      //   Garmin & CIQRA (calendar day, with biological energy window overlay)
+      //
+      // Health Connect and HealthKit receive data from calendar-model devices.
+      // These platforms reset calorie accumulators (active + basal) at midnight.
+      // There is NO data to construct a wake-to-wake cycle — the wearable only
+      // delivers the accumulated total since 00:00. Deriving a cycle from
+      // SleepSession would create a window with no calorie data backing it.
+      //
+      // The calendar day here is NOT a simplification. It's the unit the source
+      // platform measures in and the only window for which calorie data exists.
+      //
+      // Whoop is the exception: its API delivers metrics per physiological cycle
+      // (cycle.start → cycle.end), and calorie data spans that window natively.
+      //
+      // FUTURE INTEGRATIONS: recovery-focused devices (Oura, future competitors)
+      // tend toward the physiological model; activity-focused devices tend toward
+      // calendar. When integrating a new wearable, determine its day model FIRST
+      // — it defines how cycleDateKey is derived and what window has real data.
+      //
+      // DO NOT change this to a sleep-derived cycle. The cycle would exist without
+      // backing calorie data from the wearable.
+      // ────────────────────────────────────────────────────────────────────────
+
       // Apple/HC: window is today's calendar day in LOCAL timezone
       setCycleStart(todayStart.toISOString());
       setCycleEnd(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).toISOString());
 
       const appleMetrics: WhoopData = {
-        recovery: 0, // Apple no provee recovery
-        sleep: 0,    // Se muestra en TodayContextBlock aparte
-        strain: 0,   // Apple no provee strain
+        recovery: null, // Apple/HC does not provide recovery
+        sleep: null,    // Sleep is handled separately via TodayContextBlock
+        strain: null,   // Apple/HC does not provide strain
         kcalBurned: totalBurned,
         hrv: 0,
         restingHr: 0,
@@ -545,6 +623,41 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
       const provider = Platform.OS === 'ios' ? 'apple' : 'health_connect';
 
+      // Build read diagnostics JSONB (always written, even when 0 calories)
+      const appVersion = `${Constants.expoConfig?.version ?? '?'}+${Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber ?? '0' : Constants.expoConfig?.android?.versionCode ?? 0}`;
+      // Read wearable brand from user_wearable_connections (cheap, on-device resolved)
+      let userBrand: string | null = null;
+      try {
+        const { data: conn } = await supabase
+          .from('user_wearable_connections')
+          .select('metadata')
+          .eq('user_id', user.id)
+          .eq('provider', provider)
+          .maybeSingle();
+        userBrand = conn?.metadata?.brand ?? conn?.metadata?.model ?? null;
+      } catch {}
+      // If not in connections metadata, try profiles.wearable_model
+      if (!userBrand) {
+        try {
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('wearable_model')
+            .eq('id', user.id)
+            .maybeSingle();
+          userBrand = prof?.wearable_model ?? null;
+        } catch {}
+      }
+
+      const readDiag = hcDiagnostics ? {
+        ...hcDiagnostics,
+        readAt: new Date().toISOString(),
+        appVersion,
+        brand: userBrand,
+      } : null;
+
+      // ALWAYS persist — a read that found nothing is diagnostic information
+      await persistMetrics(user.id, provider, dateKey, appleMetrics, { totalBurned }, readDiag);
+
       if (totalBurned > 0) {
         // Got real data — update freshness, reset zero counter, mark connected
         setLastUpdated(new Date());
@@ -553,8 +666,6 @@ function useWearableMetricsInternal(): WearableMetricsState {
         initialLoadDoneRef.current = true;
         healthZeroReadsRef.current = 0;
         hadDataBeforeRef.current = true;
-
-        await persistMetrics(user.id, provider, dateKey, appleMetrics, { totalBurned });
 
         await supabase
           .from('user_wearable_connections')
@@ -597,10 +708,19 @@ function useWearableMetricsInternal(): WearableMetricsState {
       if (isNetworkError) {
         setIsOffline(true);
       }
-      console.error('Health platform sync error:', e);
+      // Report to Sentry with context: user_id, provider, and which step failed.
+      // The read_diagnostics table covers the NORMAL path; this covers exceptions
+      // that prevent reaching the persist step (no DB record written).
+      const provider = Platform.OS === 'ios' ? 'apple' : 'health_connect';
       captureError(e instanceof Error ? e : new Error(String(e)), {
-        level: 'warning',
-        tags: { source: 'wearable_sync', provider: Platform.OS === 'ios' ? 'apple' : 'health_connect' },
+        level: 'error',
+        tags: { source: 'wearable_sync', provider, step: 'syncFromHealthPlatform' },
+        extra: {
+          user_id: user.id,
+          step: 'health_read_or_persist',
+          isNetwork: isNetworkError,
+          platform: Platform.OS,
+        },
       });
       initialLoadDoneRef.current = true;
     } finally {
@@ -766,17 +886,17 @@ function useWearableMetricsInternal(): WearableMetricsState {
     return () => clearInterval(heartbeat);
   }, [user, source, isOffline]);
 
-  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, refresh, refreshing };
+  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, refresh, refreshing };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
 
 const defaultState: WearableMetricsState = {
-  metrics: { recovery: 0, sleep: 0, strain: 0, kcalBurned: 0, hrv: 0, restingHr: 0 },
+  metrics: { recovery: null, sleep: null, strain: null, kcalBurned: null, hrv: 0, restingHr: 0 },
   loading: true, lastUpdated: null, needsReconnect: false,
   connectionState: 'loading', cycleDateKey: undefined,
-  cycleDateKeyConfirmed: false,
-  cycleStart: null, cycleEnd: null,
+  cycleDateKeyConfirmed: false, cycleStart: null, cycleEnd: null,
+  calorieCompleteness: 'complete',
   refresh: () => {}, refreshing: false,
 };
 
@@ -939,13 +1059,13 @@ async function persistActiveCycle(
     metric_date: dateKey,
     recovery_value: metrics.recovery || null,
     recovery_source: metrics.recovery ? 'official' : null,
-    recovery_available: metrics.recovery > 0,
+    recovery_available: (metrics.recovery ?? 0) > 0,
     sleep_value: metrics.sleep || null,
     sleep_source: metrics.sleep ? 'official' : null,
-    sleep_available: metrics.sleep > 0,
+    sleep_available: (metrics.sleep ?? 0) > 0,
     strain_value: metrics.strain || null,
     strain_source: metrics.strain ? 'official' : null,
-    strain_available: metrics.strain > 0,
+    strain_available: (metrics.strain ?? 0) > 0,
     calories_burned: metrics.kcalBurned || null,
     calories_source: metrics.kcalBurned ? 'official' : null,
     calories_available: metrics.kcalBurned > 0,
@@ -995,7 +1115,9 @@ async function persistActiveCycle(
 }
 
 /**
- * Persiste métricas en wearable_daily_metrics (Apple Health / Health Connect only)
+ * Persiste métricas en wearable_daily_metrics (Apple Health / Health Connect only).
+ * ALWAYS writes — even when calories_burned = 0 (null). A read that found nothing
+ * is diagnostic information, not absence of information.
  */
 async function persistMetrics(
   userId: string,
@@ -1003,26 +1125,29 @@ async function persistMetrics(
   dateKey: string,
   metrics: WhoopData,
   rawPayload: any,
+  readDiagnostics?: Record<string, any> | null,
 ) {
-  const payload = {
+  const payload: Record<string, any> = {
     user_id: userId,
     provider,
     metric_date: dateKey,
     recovery_value: metrics.recovery || null,
     recovery_source: metrics.recovery ? 'official' : null,
-    recovery_available: metrics.recovery > 0,
+    recovery_available: (metrics.recovery ?? 0) > 0,
     sleep_value: metrics.sleep || null,
     sleep_source: metrics.sleep ? 'official' : null,
-    sleep_available: metrics.sleep > 0,
+    sleep_available: (metrics.sleep ?? 0) > 0,
     strain_value: metrics.strain || null,
     strain_source: metrics.strain ? 'official' : null,
-    strain_available: metrics.strain > 0,
+    strain_available: (metrics.strain ?? 0) > 0,
     calories_burned: metrics.kcalBurned || null,
     calories_source: metrics.kcalBurned ? 'official' : null,
     calories_available: metrics.kcalBurned > 0,
     raw_payload: rawPayload,
     updated_at: new Date().toISOString(),
   };
+
+  if (readDiagnostics !== undefined) payload.read_diagnostics = readDiagnostics;
 
   const { error: upsertErr } = await supabase
     .from('wearable_daily_metrics')

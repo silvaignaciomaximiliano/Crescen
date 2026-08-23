@@ -49,6 +49,7 @@ export interface SummaryServiceAPI {
     balanceMin: number;
     balanceMax: number;
     caloricTarget?: number | null;
+    caloriesCompleteness?: string | null;
   }): Promise<void>;
 
   /** Close a specific day */
@@ -58,6 +59,13 @@ export interface SummaryServiceAPI {
     protIngested?: number | null;
     carbIngested?: number | null;
     windowEnd: Date;
+    protRangeMin?: number | null;
+    protRangeMax?: number | null;
+    carbRangeMin?: number | null;
+    carbRangeMax?: number | null;
+    carbGoal?: number | null;
+    protGoal?: number | null;
+    caloriesCompleteness?: string | null;
   }): Promise<void>;
 
   /** Close all pending days before a given date (used on config change). Returns count closed. */
@@ -160,6 +168,7 @@ export function useSummaryService(): SummaryServiceAPI {
     balanceMin: number;
     balanceMax: number;
     caloricTarget?: number | null;
+    caloriesCompleteness?: string | null;
   }): Promise<void> => {
     if (!user) return;
 
@@ -180,6 +189,7 @@ export function useSummaryService(): SummaryServiceAPI {
       balance_min: data.balanceMin,
       balance_max: data.balanceMax,
       caloric_target: data.caloricTarget ?? null,
+      calories_completeness: data.caloriesCompleteness ?? null,
       is_closed: false,
       origin: 'live',
     };
@@ -203,6 +213,15 @@ export function useSummaryService(): SummaryServiceAPI {
     protIngested?: number | null;
     carbIngested?: number | null;
     windowEnd: Date;
+    /** Snapshot ranges — written only if the row doesn't already have them.
+     *  Prevents days closed by sweep (user offline 2+ days) from losing their config. */
+    protRangeMin?: number | null;
+    protRangeMax?: number | null;
+    carbRangeMin?: number | null;
+    carbRangeMax?: number | null;
+    carbGoal?: number | null;
+    protGoal?: number | null;
+    caloriesCompleteness?: string | null;
   }): Promise<void> => {
     if (!user) return;
 
@@ -215,6 +234,15 @@ export function useSummaryService(): SummaryServiceAPI {
     if (finalValues.kcalIngested !== undefined) updatePayload.kcal_ingested = finalValues.kcalIngested;
     if (finalValues.protIngested !== undefined) updatePayload.prot_ingested = finalValues.protIngested;
     if (finalValues.carbIngested !== undefined) updatePayload.carb_ingested = finalValues.carbIngested;
+    // Snapshot ranges: fill only if provided (caller passes them when the row was missing them)
+    if (finalValues.protRangeMin != null) updatePayload.prot_range_min = finalValues.protRangeMin;
+    if (finalValues.protRangeMax != null) updatePayload.prot_range_max = finalValues.protRangeMax;
+    if (finalValues.carbRangeMin != null) updatePayload.carb_range_min = finalValues.carbRangeMin;
+    if (finalValues.carbRangeMax != null) updatePayload.carb_range_max = finalValues.carbRangeMax;
+    if (finalValues.carbGoal !== undefined) updatePayload.carb_goal = finalValues.carbGoal;
+    if (finalValues.protGoal != null) updatePayload.prot_goal = finalValues.protGoal;
+    // Calorie completeness: snapshot at close time. Preserves the state for Progreso history.
+    if (finalValues.caloriesCompleteness !== undefined) updatePayload.calories_completeness = finalValues.caloriesCompleteness;
 
     await supabase
       .from('daily_energy_summaries')

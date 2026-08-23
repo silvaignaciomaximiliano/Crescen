@@ -70,7 +70,7 @@ export function useFoodLogProvider(): FoodLogContextValue {
 
 export function FoodLogProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const { cycleDateKey } = useWearableMetrics();
+  const { cycleDateKey, loading: metricsLoading } = useWearableMetrics();
 
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [foodsLoaded, setFoodsLoaded] = useState(false);
@@ -82,31 +82,34 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
   // Sync with cycleDateKey when it becomes available or changes
   useEffect(() => {
     if (cycleDateKey && cycleDateKey !== dateKey) {
+      Sentry.captureMessage(`[midnight-diag] FoodLogProvider: cycleDateKey changed ${dateKey} → ${cycleDateKey}`, 'info');
       setDateKey(cycleDateKey);
     }
   }, [cycleDateKey]);
 
-  // Fallback: if no cycleDateKey after mount (no wearable), use todayKey
+  // Fallback: if wearable finished loading without providing cycleDateKey, use todayKey.
+  // This covers: no wearable connected, or wearable has no row for today in DB.
+  // Does NOT fire while metricsLoading is true — avoids racing the wearable sync.
   useEffect(() => {
     if (dateKey) return; // Already have a key
     if (cycleDateKey) return; // Wearable will provide it
-    // No wearable connected — use local date
-    const timeout = setTimeout(() => {
-      if (!dateKey) setDateKey(todayKey());
-    }, 500); // Brief wait for wearable to provide cycleDateKey
-    return () => clearTimeout(timeout);
-  }, [dateKey, cycleDateKey]);
+    if (metricsLoading) return; // Still loading — wait for wearable to resolve
+    // Wearable resolved without providing a dateKey — use calendar date
+    Sentry.captureMessage(`[midnight-diag] FoodLogProvider fallback: metricsLoading=false, no cycleDateKey, using todayKey=${todayKey()}`, 'info');
+    setDateKey(todayKey());
+  }, [dateKey, cycleDateKey, metricsLoading]);
 
   // Midnight rollover (only when wearable isn't managing the day)
   useEffect(() => {
-    if (cycleDateKey) return;
+    if (cycleDateKey) return; // Wearable manages the day
+    if (metricsLoading) return; // Still resolving — don't override
     if (!dateKey) return;
     const checkDay = setInterval(() => {
       const current = todayKey();
       if (current !== dateKey) setDateKey(current);
     }, 60_000);
     return () => clearInterval(checkDay);
-  }, [dateKey, cycleDateKey]);
+  }, [dateKey, cycleDateKey, metricsLoading]);
 
   // Load foods from cache + Supabase
   useEffect(() => {

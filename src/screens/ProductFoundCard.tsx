@@ -3,8 +3,9 @@
  *
  * Principle: THIS IS the confirmation screen. No intermediate step.
  * - Quantity is prefilled with serving_size
- * - Macros are editable inline (tap to edit)
- * - Quality warning is one line of text, always visible
+ * - Macros are editable inline (tap to edit, pencil icon signals affordance)
+ * - Verification prompt ABOVE the grid: user reads it before looking at numbers
+ * - Quality warning below only if it adds info beyond the verification prompt
  * - "Agregar" = ONE TAP = registered
  */
 import React, { useState, useCallback } from 'react';
@@ -99,14 +100,26 @@ export function ProductFoundCard({
         {brand && <Text style={st.brand}>{brand}</Text>}
       </View>
 
-      {/* Macros grid 2×2 — tap to edit */}
+      {/* Verification prompt — ABOVE the grid so user reads it before looking at numbers.
+       * Contextual: OFF source → collaborative data warning; cache → already reviewed;
+       * user adjusted → confirmation. */}
+      <View style={[st.verifyBanner, userAdjusted && st.verifyBannerOk, source === 'cache' && !userAdjusted && st.verifyBannerNeutral]}>
+        <Text style={[st.verifyText, userAdjusted && { color: colors.ok }, source === 'cache' && !userAdjusted && { color: colors.textMuted }]}>
+          {userAdjusted
+            ? '✓ Valores ajustados por ti'
+            : source === 'cache'
+              ? `por ${nutritionBase} · toca para corregir`
+              : `Base colaborativa · verifica con tu etiqueta`}
+        </Text>
+      </View>
+
+      {/* Macros grid 2×2 — tap to edit, pencil icon signals affordance */}
       <View style={st.macroGrid}>
         <MacroCell label="KCAL" value={kcal100} editing={editingField === 'kcal'} onTap={() => handleFieldEdit('kcal')} onChange={setKcal100} onBlur={() => setEditingField(null)} />
         <MacroCell label="PROT" value={prot100} suffix="g" editing={editingField === 'prot'} onTap={() => handleFieldEdit('prot')} onChange={setProt100} onBlur={() => setEditingField(null)} />
         <MacroCell label="CARB" value={carb100} suffix="g" editing={editingField === 'carb'} onTap={() => handleFieldEdit('carb')} onChange={setCarb100} onBlur={() => setEditingField(null)} />
         <MacroCell label="GRASA" value={fat100} suffix="g" editing={editingField === 'fat'} onTap={() => handleFieldEdit('fat')} onChange={setFat100} onBlur={() => setEditingField(null)} />
       </View>
-      <Text style={st.perLabel}>por {nutritionBase} · toca para editar</Text>
 
       {/* Cantidad input */}
       <View style={st.cantidadRow}>
@@ -135,10 +148,14 @@ export function ProductFoundCard({
         <Text style={st.calcText}>{fmtNum(Math.round(fatNum * factor))}g grasa</Text>
       </View>
 
-      {/* Quality warning — one line, always visible */}
-      <Text style={[st.qualityMsg, qualityMessage.includes('⚠') && { color: colors.warn }]}>
-        {qualityMessage}
-      </Text>
+      {/* Quality warning — only shown if it adds info beyond the verification banner.
+       * Suppressed when: user already adjusted (banner says "✓ ajustados") or when
+       * the quality message is a generic "Datos sin verificar" (banner already covers it). */}
+      {!userAdjusted && !isGenericQualityMsg(initialQualityMessage) && (
+        <Text style={[st.qualityMsg, initialQualityMessage.includes('⚠') && { color: colors.warn }]}>
+          {initialQualityMessage}
+        </Text>
+      )}
 
       {/* Primary action: ONE TAP = registered */}
       <Pressable style={st.registerBtn} onPress={handleRegister}>
@@ -161,13 +178,22 @@ export function ProductFoundCard({
   );
 }
 
-/** Individual macro cell — displays value, tappable to edit inline */
+/** Generic quality messages that the verification banner already covers.
+ * If the quality message is one of these, it's suppressed to avoid redundancy. */
+function isGenericQualityMsg(msg: string): boolean {
+  const lower = msg.toLowerCase();
+  return lower.includes('datos sin verificar') || lower.includes('revisa los valores');
+}
+
+/** Individual macro cell — displays value, tappable to edit inline.
+ * Pencil icon (✎) in top-right signals editability without adding a separate button. */
 function MacroCell({ label, value, suffix, editing, onTap, onChange, onBlur }: {
   label: string; value: string; suffix?: string;
   editing: boolean; onTap: () => void; onChange: (v: string) => void; onBlur: () => void;
 }) {
   return (
     <Pressable style={[st.macroItem, editing && st.macroItemEditing]} onPress={onTap}>
+      {!editing && <Text style={st.pencilIcon}>✎</Text>}
       {editing ? (
         <TextInput
           style={st.macroInput}
@@ -214,15 +240,23 @@ const st = StyleSheet.create({
     width: '47%',
     backgroundColor: colors.bgCard,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 14,
     alignItems: 'center',
+    position: 'relative',
   },
   macroItemEditing: {
     borderColor: colors.brandBlue,
     backgroundColor: 'rgba(46,123,232,0.05)',
+  },
+  pencilIcon: {
+    position: 'absolute',
+    top: 5,
+    right: 8,
+    fontSize: 11,
+    color: colors.textFaint,
   },
   macroValue: {
     fontSize: 18,
@@ -247,12 +281,27 @@ const st = StyleSheet.create({
     letterSpacing: 0.8,
     marginTop: 2,
   },
-  perLabel: {
-    fontSize: 11,
-    color: colors.textFaint,
+  verifyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    backgroundColor: 'rgba(245,165,36,0.08)',
+    borderRadius: 8,
+  },
+  verifyBannerOk: {
+    backgroundColor: 'rgba(47,191,113,0.08)',
+  },
+  verifyBannerNeutral: {
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  verifyText: {
+    fontSize: 12,
     fontFamily: 'Inter',
+    fontWeight: '500',
+    color: colors.warn,
     textAlign: 'center',
-    marginTop: -8,
   },
   cantidadRow: {
     flexDirection: 'row',

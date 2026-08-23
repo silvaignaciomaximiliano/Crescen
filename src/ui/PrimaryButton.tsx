@@ -24,7 +24,7 @@ export function PrimaryButton({ label, onPress, disabled, icon, style }: Props) 
       ]}
     >
       {icon && <Text style={s.icon}>{icon}</Text>}
-      <Text style={s.text}>{label}</Text>
+      <Text style={s.text} maxFontSizeMultiplier={1.2} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }

@@ -3,11 +3,12 @@ import {
   View, Text, ScrollView, Pressable, StyleSheet,
   TextInput, Platform, ActivityIndicator, Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, G } from 'react-native-svg';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { CrescenLogo } from '../ui/CrescenLogo';
 import { SourcePickerScreen } from '../screens/SourcePickerScreen';
-import { SUPABASE_URL, supabase } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { trackEvent } from '../lib/analytics';
 import { NUTRI_ROLE_ENABLED } from '../config/featureFlags';
 
@@ -30,6 +31,7 @@ interface Props {
 }
 
 export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri, initialWearableModel, initialName }: Props) {
+  const insets = useSafeAreaInsets();
   const initialStepResolved: Step = reconectarMode
     ? 'wearable'
     : initialStep
@@ -137,7 +139,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           {isNutri && <View style={s.radio}><View style={s.radioDot} /></View>}
         </Pressable>
       </ScrollView>
-      <View style={s.ctaWrap}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_started', 'onboarding'); trackEvent('onboarding_step', 'onboarding', { step: 'role', step_number: 1 }); setStep('welcome'); }}>
           <Text style={s.ctaTxt}>Continuar</Text>
         </Pressable>
@@ -173,7 +175,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           </View>
         ))}
       </ScrollView>
-      <View style={s.ctaWrap}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_step', 'onboarding', { step: 'welcome', step_number: 2 }); setStep('wearable'); }}><Text style={s.ctaTxt}>Comenzar →</Text></Pressable>
       </View>
     </View>
@@ -262,7 +264,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         })}
         {errors.includes('specialties') && <Text style={{ fontSize: 12, color: '#E2231A', marginTop: 4 }}>Selecciona al menos una especialidad</Text>}
       </ScrollView>
-      <View style={s.ctaWrap}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <Pressable style={s.cta} onPress={() => {
           const errs: string[] = [];
           if (!userName.trim() || userName.trim().length < 2) errs.push('name');
@@ -335,13 +337,13 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         <View style={s.segWrap}>
           {(['deficit', 'manten', 'super'] as Goal[]).map(g => (
             <Pressable key={g} style={[s.segOpt, goal === g && s.segActive]} onPress={() => setGoal(g)}>
-              <Text style={[s.segTxt, goal === g && s.segTxtActive]}>{g === 'deficit' ? '↓ Déficit' : g === 'manten' ? '→ Mantener' : '↑ Superávit'}</Text>
+              <Text style={[s.segTxt, goal === g && s.segTxtActive]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{g === 'deficit' ? 'Déficit' : g === 'manten' ? 'Mantener' : 'Superávit'}</Text>
             </Pressable>
           ))}
         </View>
         <View style={{ height: 24 }} />
       </ScrollView>
-      <View style={s.ctaWrap}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <Pressable style={s.cta} onPress={finish}><Text style={s.ctaTxt}>Ir al dashboard →</Text></Pressable>
       </View>
     </View>
@@ -401,7 +403,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           )}
         </View>
       </View>
-      <View style={s.ctaWrap}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <Pressable style={s.cta} onPress={() => {
           // Non-nutri users go to link step (optional nutri code entry)
           if (!isNutri) {
@@ -424,13 +426,8 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     setLinkError('');
     trackEvent('nutri_link_started', 'onboarding');
     try {
-      const session = (await supabase.auth.getSession()).data.session;
-      if (!session) { setLinkError('Sesión expirada'); setLinkLoading(false); trackEvent('nutri_link_failed', 'onboarding', { reason: 'session_expired' }); return; }
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/nutri-invite`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
-        body: JSON.stringify({ action: 'redeem', code }),
-      });
+      const res = await authFetch('/functions/v1/nutri-invite', { body: { action: 'redeem', code } });
+      if (!res) { setLinkError('Sesión expirada'); setLinkLoading(false); trackEvent('nutri_link_failed', 'onboarding', { reason: 'session_expired' }); return; }
       const data = await res.json();
       if (!res.ok) { setLinkError(data.error || 'Código inválido'); setLinkLoading(false); trackEvent('nutri_link_failed', 'onboarding', { reason: data.error || 'invalid_code' }); return; }
       setLinkSuccess(true);
@@ -504,7 +501,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         )}
       </ScrollView>
 
-      <View style={s.ctaWrap}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         {linkSuccess ? (
           <Pressable style={s.cta} onPress={finishOnboarding}>
             <Text style={s.ctaTxt}>Abrir Crescen →</Text>
@@ -524,7 +521,7 @@ const s = StyleSheet.create({
   scroll: { paddingHorizontal: 22, paddingBottom: 24 },
 
   // CTA
-  ctaWrap: { paddingHorizontal: 22, paddingBottom: 40 },
+  ctaWrap: { paddingHorizontal: 22, paddingBottom: 16 },
   cta: { height: 56, backgroundColor: '#E2231A', borderRadius: 15, alignItems: 'center', justifyContent: 'center', shadowColor: '#E2231A', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
   ctaTxt: { fontSize: 16, fontWeight: '700', color: '#fff' },
 
@@ -557,8 +554,8 @@ const s = StyleSheet.create({
   segWrap: { flexDirection: 'row', backgroundColor: '#14181F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', borderRadius: 13, padding: 4, overflow: 'hidden', marginBottom: 4 },
   segOpt: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 10 },
   segActive: { backgroundColor: '#E2231A' },
-  segTxt: { fontSize: 13, color: '#8A93A2' },
-  segTxtActive: { color: '#fff', fontWeight: '700' },
+  segTxt: { fontSize: 13, color: '#8A93A2', fontWeight: '600', fontFamily: 'Inter' },
+  segTxtActive: { color: '#fff' },
 
   // Step Success
   checkCircle: { width: 104, height: 104, borderRadius: 52, backgroundColor: 'rgba(47,191,113,0.12)', borderWidth: 1, borderColor: 'rgba(47,191,113,0.4)', alignItems: 'center', justifyContent: 'center' },

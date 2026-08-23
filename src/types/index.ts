@@ -13,10 +13,10 @@ export interface FoodItem {
 }
 
 export interface WhoopData {
-  recovery: number;       // 0-100
-  sleep: number;          // 0-100
-  strain: number;         // 0-21
-  kcalBurned: number;
+  recovery: number | null; // 0-100, null = source doesn't provide or data not yet loaded
+  sleep: number | null;    // 0-100, null = source doesn't provide or data not yet loaded
+  strain: number | null;   // 0-21, null = source doesn't provide or data not yet loaded
+  kcalBurned: number | null; // null = no data (read returned nothing), 0 is not a valid state
   hrv: number;
   restingHr: number;
 }

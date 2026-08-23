@@ -3,6 +3,7 @@ import {
   View, Text, TextInput, ScrollView, Pressable, StyleSheet,
   Modal, ActivityIndicator, Platform, Keyboard, Animated, PanResponder,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, G, Path, Polygon } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme';
@@ -13,7 +14,7 @@ import { useSharedFoods } from '../hooks/useSharedFoods';
 import { useAiCache } from '../hooks/useAiCache';
 import { useUserFoods, CreateUserFoodInput } from '../hooks/useUserFoods';
 import { searchFoods, getPreparaciones, calcMacros, FoodSearchResult, FoodPreparacion } from '../data/foods';
-import { SUPABASE_ANON, supabase, SUPABASE_URL } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 import { trackEvent } from '../lib/analytics';
 import { LabelEntrySheet, LabelEntryData } from './LabelEntrySheet';
 import NetInfo from '@react-native-community/netinfo';
@@ -152,6 +153,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const { search: searchShared } = useSharedFoods();
   const { get: getCached, set: setCached } = useAiCache();
   const { search: searchUserFoods, upsertFood, upsertFoodByGtin, findByGtin, deleteFood } = useUserFoods();
+  const insets = useSafeAreaInsets();
 
   // ─── Label entry state ───────────────────────────────────────────────────────
   const [labelSheetVisible, setLabelSheetVisible] = useState(false);
@@ -466,7 +468,19 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     return () => { showSub.remove(); hideSub.remove(); };
   }, []);
 
+  // ─── Escape key to close (web only) ────────────────────────────────────────
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !visible) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [visible, handleClose]);
+
   // ─── Swipe-to-dismiss on handle ─────────────────────────────────────────────
+  // Pattern shared with LabelEntrySheet. If a third sheet needs this, extract to
+  // a shared hook (useSwipeToDismiss) instead of copying a third time.
   const sheetTranslateY = useRef(new Animated.Value(0)).current;
   const DISMISS_THRESHOLD = 80;
 
@@ -637,9 +651,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     if (cached) { setAiEstimate({ name: nombre, kcal: cached.kcal, protein: cached.prot, carbs: cached.carb, fat: cached.fat, grams: cached.grams }); setAiAssumptions('Porción estándar'); return; }
     setAiLoading(true); setAiError(false); setAiEstimate(null); setAiQuestions([]); setAiAnswers({});
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const auth = session?.access_token || SUPABASE_ANON;
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-estimate`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${auth}` }, body: JSON.stringify({ food: nombre }) });
+      const res = await authFetch('/functions/v1/ai-estimate', { body: { food: nombre }, allowAnonymous: true });
+      if (!res) { setAiError(true); setAiLoading(false); return; }
       if (!res.ok) { setAiError(true); setAiLoading(false); return; }
       const parsed = await res.json();
       if (parsed.needsClarification) {
@@ -663,9 +676,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     const detalles = Object.entries(aiAnswers).map(([k, v]) => `${k}: ${v}`).join(', ');
     setAiLoading(true); setAiError(false);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const auth = session?.access_token || SUPABASE_ANON;
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-estimate`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${auth}` }, body: JSON.stringify({ food: nombre, details: detalles }) });
+      const res = await authFetch('/functions/v1/ai-estimate', { body: { food: nombre, details: detalles }, allowAnonymous: true });
+      if (!res) { setAiError(true); setAiLoading(false); return; }
       if (!res.ok) { setAiError(true); setAiLoading(false); return; }
       const parsed = await res.json();
       if (parsed.estimate) {
@@ -713,7 +725,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       <Modal visible={visible && !labelSheetVisible && !manualEntryOpen} animationType="slide" transparent>
         <View style={st.overlay}>
           <Pressable style={st.scrim} onPress={handleClose} />
-          <Animated.View style={[st.sheet, { transform: [{ translateY: sheetTranslateY }] }]}>
+          <Animated.View style={[st.sheet, { transform: [{ translateY: sheetTranslateY }], paddingBottom: Platform.OS === 'android' ? insets.bottom : 0 }]}>
             <View style={st.handleZone} {...panResponder.panHandlers}>
               <View style={st.handle} />
             </View>
@@ -821,16 +833,18 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     <Modal visible={visible && !labelSheetVisible && !manualEntryOpen} animationType="slide" transparent>
       <View style={st.overlay}>
         <Pressable style={st.scrim} onPress={handleClose} />
-        <Animated.View style={[st.sheet, { transform: [{ translateY: sheetTranslateY }] }]}>
+        <Animated.View style={[st.sheet, { transform: [{ translateY: sheetTranslateY }], paddingBottom: Platform.OS === 'android' ? insets.bottom : 0 }]}>
           <View style={st.handleZone} {...panResponder.panHandlers}>
             <View style={st.handle} />
           </View>
-          {/* Header: title + close (NO cart icon) */}
+          {/* Header: title + close (web only — native uses swipe/scrim) */}
           <View style={st.header}>
             <Text style={st.title}>Registrar</Text>
-            <Pressable style={st.closeBtn} onPress={handleClose} hitSlop={8}>
-              <Text style={st.closeBtnX}>✕</Text>
-            </Pressable>
+            {Platform.OS === 'web' ? (
+              <Pressable style={st.closeBtn} onPress={handleClose} hitSlop={8}>
+                <Text style={st.closeBtnX}>✕</Text>
+              </Pressable>
+            ) : <View style={{ width: 44 }} />}
           </View>
           {/* Search bar */}
           <View style={[st.searchRow, query.trim() ? st.searchFocused : null]}>

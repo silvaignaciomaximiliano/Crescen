@@ -13,11 +13,11 @@ interface Props {
 
 const METRIC_LABELS: Record<MetricId, string> = {
   hr: 'Frecuencia cardíaca',
-  hrv: 'Variabilidad (HRV)',
+  hrv: 'Variabilidad cardíaca',
   sleep: 'Sueño',
-  active: 'Calorías activas',
-  basal: 'Calorías basales',
-  spo2: 'Oxígeno en sangre',
+  active: 'Gasto por movimiento',
+  basal: 'Gasto en reposo',
+  spo2: 'SpO\u2082',
 };
 
 export function HealthSyncingScreen({ syncProgress, brand }: Props) {

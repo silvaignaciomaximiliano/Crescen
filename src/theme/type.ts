@@ -13,6 +13,41 @@
  * - Cifras que se comparan entre filas (adherencia, scores, calorías).
  * - Labels uppercase (secciones, encabezados de tabla).
  * No mezclar mono con Inter dentro del mismo bloque de texto corrido.
+ *
+ * ═══ REGLAS DE ACCESIBILIDAD Y TRUNCADO ═══
+ *
+ * maxFontSizeMultiplier:
+ * - CONTROLES (botones, segmentos, tabs, labels de filas): maxFontSizeMultiplier={1.2}
+ *   Esto limita la expansión por fontScale del sistema a un 20% máximo, evitando
+ *   truncado en pantallas angostas (320dp) cuando el usuario tiene fuente grande.
+ * - CONTENIDO (mensajes del Coach, registro del día, copys explicativos): SIN LÍMITE.
+ *   Es una app de salud — el usuario debe poder agrandar el contenido libremente.
+ *
+ * numberOfLines:
+ * - En controles de ancho limitado (segmented, toggle, tabs): numberOfLines={1}
+ *   como red de seguridad. Un texto truncado con "…" es visible y predecible;
+ *   un texto que desaparece en silencio es un bug.
+ * - En contenido: no aplicar (el texto debe fluir naturalmente).
+ *
+ * Copys de botones:
+ * - Máximo ~20 caracteres en español para caber en 320dp con fontScale 1.2.
+ * - Si un botón necesita más contexto, el texto explicativo va ARRIBA del botón
+ *   (en un <Text> de body), no dentro del label del botón.
+ *
+ * ═══ REGLA DE ANCHO MÍNIMO (280dp efectivos) ═══
+ *
+ * El viewport mínimo es 280dp (320dp con Samsung "Zoom de pantalla" al máximo).
+ * paddingHorizontal estándar: 22×2 = 44dp → ancho útil mínimo: 236dp.
+ *
+ * Límites por control:
+ * - Segmented 3 opciones: 75dp por segmento → máx 9 chars @ fontSize 13
+ * - Segmented 2 opciones: 113dp por segmento → máx 13 chars @ fontSize 15
+ * - Botón (ancho completo): 236dp → máx 20 chars @ fontSize 16
+ *
+ * Si un copy no cabe en estas medidas, el copy es demasiado largo — acortarlo.
+ * NUNCA resolver con fontWeight condicional entre estados: pesos distintos
+ * producen mediciones distintas en Android y causan truncado en uno de los estados.
+ * El contraste visual se logra con color y fondo, no con bold.
  */
 
 export const font = {

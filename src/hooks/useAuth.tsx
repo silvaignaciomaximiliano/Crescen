@@ -13,6 +13,7 @@ interface AuthCtx {
   session:     Session | null;
   loading:     boolean;
   recoveryMode: boolean;
+  sessionExpired: boolean;
   locked:      boolean;
   setLocked:   (v: boolean) => void;
   clearRecoveryMode: () => void;
@@ -29,6 +30,7 @@ interface AuthCtx {
 const AuthContext = createContext<AuthCtx>({
   user: null, session: null, loading: true,
   recoveryMode: false,
+  sessionExpired: false,
   locked: false,
   setLocked: () => {},
   clearRecoveryMode: () => {},
@@ -50,6 +52,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const hadSessionRef = useRef(false);
   const backgroundTimestamp = useRef<number | null>(null);
 
   // Background/foreground re-lock
@@ -144,8 +148,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
 
           // Step 2: Validate in background (non-blocking)
-          // If the token was revoked server-side, onAuthStateChange will emit
-          // SIGNED_OUT when the SDK's auto-refresh fails. We don't force logout here.
+          // If the token was revoked server-side, onAuthStateChange will EVENTUALLY emit
+          // SIGNED_OUT when the SDK's auto-refresh fails. However, this takes seconds —
+          // during that window, edge function calls will get 401. The authFetch wrapper
+          // handles this by refreshing on 401 and emitting sessionInvalid if refresh fails.
+          // getUser() here is a best-effort trigger to speed up SDK detection.
           supabase.auth.getUser(data.session.access_token).catch(() => {});
         } else {
           // No session in local storage — genuinely logged out
@@ -165,6 +172,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(session);
       setUser(session?.user ?? null);
 
+      // Track whether we ever had a valid session (for expired detection)
+      if (session) {
+        hadSessionRef.current = true;
+        setSessionExpired(false); // Clear expired banner on successful login
+      }
+
+      // Detect session expiry: SIGNED_OUT emitted AFTER having had a session.
+      // Does NOT trigger on deliberate signOut (handled separately) or first load without session.
+      if (!session && hadSessionRef.current && event === 'SIGNED_OUT') {
+        setSessionExpired(true);
+      }
+
       // Detectar token de recovery (backup por si el hash ya se limpió)
       if (event === 'PASSWORD_RECOVERY') {
         setRecoveryMode(true);
@@ -172,6 +191,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => subscription.unsubscribe();
+  }, []);
+
+  // Listen for session invalidation from authFetch (401 after failed refresh)
+  useEffect(() => {
+    const { onSessionInvalid } = require('../lib/authFetch');
+    const unsub = onSessionInvalid(() => {
+      // Mark session as expired and clear user — triggers login screen with banner
+      hadSessionRef.current = false; // Prevent double "expired" banner
+      setSessionExpired(true);
+      setUser(null);
+      setSession(null);
+    });
+    return unsub;
   }, []);
 
   const clearRecoveryMode = useCallback(() => {
@@ -345,6 +377,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Mark as deliberate signout — prevents "session expired" banner
+    hadSessionRef.current = false;
     // Clear offline cache for current user before signing out
     const currentUserId = user?.id;
     if (currentUserId) {
@@ -385,7 +419,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, recoveryMode, locked, setLocked, clearRecoveryMode, signUp, signIn, signInWithGoogle, signInWithApple, signOut, resetPassword, updateEmail, updatePassword }}>
+    <AuthContext.Provider value={{ user, session, loading, recoveryMode, sessionExpired, locked, setLocked, clearRecoveryMode, signUp, signIn, signInWithGoogle, signInWithApple, signOut, resetPassword, updateEmail, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );

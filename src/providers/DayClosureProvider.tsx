@@ -12,9 +12,14 @@
  * drive aggregation. The actual aggregation uses:
  *   - Gasto: wearable_daily_metrics.calories_burned matched by metric_date
  *   - Consumo: food_logs.date matched by derived_date
- * The window will become the aggregation source when food_logs gets a
- * consumed_at TIMESTAMPTZ column (tech debt documented in Fase 1 design).
- * Until then, the window is informational/auditable but not functional.
+ *
+ * TECH DEBT — consumed_at:
+ * food_logs needs a consumed_at TIMESTAMPTZ column so the log's date derives
+ * from the active day's window rather than the calendar. This would correctly
+ * attribute a 00:15 food log to the Whoop cycle that's still open, without
+ * requiring a sleep-derived cycle for HC/Apple (which isn't viable — see
+ * useWearableMetrics.ts comment on why HC/Apple use calendar day).
+ * Until consumed_at exists, the window is informational/auditable only.
  *
  * Placement: inside WearableMetricsProvider and SubscriptionProvider, above AppInner.
  */
@@ -101,7 +106,7 @@ async function fetchFinalFoodTotals(userId: string, date: string): Promise<{
 export function DayClosureProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { profile } = useAppStorage();
-  const { metrics, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd } = useWearableMetrics();
+  const { metrics, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness } = useWearableMetrics();
   const { foods, foodsLoaded, foodsLoadFailed, dateKey: foodDateKey } = useFoodLogProvider();
   const { source } = useHealthKitShared();
   const summaryService = useSummaryService();
@@ -177,6 +182,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       balanceMin: parseFloat(profile.balanceMin),
       balanceMax: parseFloat(profile.balanceMax),
       caloricTarget: profile.nutriCaloricRef ?? null,
+      caloriesCompleteness: calorieCompleteness ?? null,
       closedAt: null,
       origin: 'live' as const,
       createdAt: windowStart,
@@ -187,6 +193,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     profile?.protGoal, profile?.carbGoal,
     cycleDateKey, cycleStart, cycleEnd, source, fallbackWindowStart,
     metrics.kcalBurned, foodsLoaded, foodsLoadFailed, foods.length,
+    calorieCompleteness,
   ]);
 
   // Visibility: log when currentDay is null so the failure isn't silent
@@ -284,6 +291,16 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             protIngested: foodTotals.prot,
             carbIngested: foodTotals.carb,
             windowEnd: row.window_end ? new Date(row.window_end) : new Date(),
+            // Fill ranges from the row if present; otherwise fall back to current profile.
+            // This covers the "user offline 2+ days" case where ensureCurrentDayRow never ran.
+            protRangeMin: row.prot_range_min ?? (profile ? parseInt(profile.protRangeMin || '90') : 90),
+            protRangeMax: row.prot_range_max ?? (profile ? parseInt(profile.protRangeMax || '100') : 100),
+            carbRangeMin: row.carb_range_min ?? (profile ? parseInt(profile.carbRangeMin || '90') : 90),
+            carbRangeMax: row.carb_range_max ?? (profile ? parseInt(profile.carbRangeMax || '100') : 100),
+            carbGoal: row.carb_goal ?? (profile?.carbGoal ? parseInt(profile.carbGoal) : null),
+            protGoal: row.prot_goal ?? (profile?.protGoal ? parseInt(profile.protGoal) : null),
+            // Preserve calorie completeness from the row (written during the live day by upsert)
+            caloriesCompleteness: row.calories_completeness ?? null,
           });
         }
       }
@@ -392,7 +409,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     // Validate: check for conflicting open row with different derived_date
     const { data: existingOpen } = await supabase
       .from('daily_energy_summaries')
-      .select('id, derived_date, kcal_burned, kcal_ingested, window_end')
+      .select('id, derived_date, kcal_burned, kcal_ingested, window_end, calories_completeness')
       .eq('user_id', user.id)
       .eq('is_closed', false)
       .neq('derived_date', cycleDateKey)
@@ -477,6 +494,8 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             protIngested: foodTotals.prot,
             carbIngested: foodTotals.carb,
             windowEnd: stale.window_end ? new Date(stale.window_end) : new Date(),
+            // Preserve calorie completeness from the stale row
+            caloriesCompleteness: stale.calories_completeness ?? null,
           });
         } else {
           addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: BLOCKED force-close of ${stale.derived_date}. reason=${blockReason}, today=${today}, cycleDateKey=${cycleDateKey}`, level: 'warning' });
@@ -519,6 +538,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       balanceMin: parseFloat(profile.balanceMin),
       balanceMax: parseFloat(profile.balanceMax),
       caloricTarget: profile.nutriCaloricRef ?? null,
+      caloriesCompleteness: calorieCompleteness ?? null,
     });
   }
 

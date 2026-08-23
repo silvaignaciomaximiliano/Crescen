@@ -12,10 +12,11 @@ import { useHealthKitShared } from '../hooks/useHealthKit';
 import { useClassifyDeferred } from '../hooks/useClassifyDeferred';
 import { useSubscription } from '../hooks/useSubscription';
 import { useAuth } from '../hooks/useAuth';
+import { useAppleSleep } from '../hooks/useAppleSleep';
+import { useHealthConnectSleep } from '../hooks/useHealthConnectSleep';
 import { supabase } from '../lib/supabaseClient';
 import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
-import { PROT_IN_GOAL_PCT, PROT_LOW_PCT } from '../domain/nutrition/proteinThresholds';
-import { classifyProtein, classifyCarbs, LEGACY_PROT_IN_GOAL_PCT, MACRO_CRITICAL_LOW_PCT } from '../domain/nutrition/macroThresholds';
+import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
 import { SyncBanner } from '../ui/SyncBanner';
 
 interface Props {
@@ -28,10 +29,12 @@ interface Props {
 export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpenPaywall }: Props) {
   const { profile } = useAppStorage();
   const { status: whoopStatus } = useWhoopAuth();
-  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, refresh } = useWearableMetrics();
+  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, calorieCompleteness, refresh } = useWearableMetrics();
   const { foods, foodsLoaded, removeFood, addFood, addFoodToHistory, getUserFoods } = useFoodLogProvider();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { source } = useHealthKitShared();
+  const appleSleepData = useAppleSleep();
+  const hcSleepData = useHealthConnectSleep();
 
 
   const { sub, isNutriPatient } = useSubscription();
@@ -41,21 +44,43 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   // Classify unclassified foods once per session (background, non-blocking)
   useEffect(() => { processUnclassified(); }, [processUnclassified]);
 
-  // Sleep alert: 2 consecutive nights without sleep data
+  // Sleep alert: shown when there's no evidence of sleep being recorded.
+  // The alert warns that basal calorie burn during sleep hours is missing,
+  // which makes the balance unreliable.
   const sleepAlert = (() => {
-    if (!source || metrics.kcalBurned === 0) return null;
-    // Suppress when connection is unhealthy — can't diagnose sleep absence without data
+    // Guard 1: no wearable or no calorie data → nothing to warn about.
+    if (!source || !metrics.kcalBurned) return null;
+    // Guard 2: connection unhealthy → can't diagnose sleep absence.
     if (whoopStatus === 'error' || connectionState === 'disconnected' || connectionState === 'offline') return null;
-    // Suppress while sync is in progress — data may arrive momentarily
+    // Guard 3: sync in progress → data may arrive momentarily.
     if (loading || refreshing) return null;
-    // Check last 2 nights of sleep from metrics (sleep === 0 for 2+ days = alert)
-    // This is a simplified check — sleep is 0 when no sleep data from Whoop or Health platform
-    if (metrics.sleep > 0) return null;
-    // Only alert if we have wearable data (burned > 0) but no sleep
+
+    // Guard 4: check sleep evidence BY SOURCE.
+    //
+    // HEURISTIC: we interpret "no sleep record" as a real absence (not a read failure)
+    // because Guard 1 already verified that the same connection successfully delivered
+    // calorie data (kcalBurned > 0). If calories arrived, the read path worked —
+    // absence of sleep is absence of data, not absence of connectivity.
+    //
+    // Without Guard 1, this inference doesn't hold. Anyone modifying this code
+    // must preserve that dependency.
     if (source === 'whoop') {
+      // Whoop provides sleep as a percentage. null = not loaded yet, > 0 = slept.
+      if (metrics.sleep === null || metrics.sleep > 0) return null;
       return '⚠ Sin registro de sueño en las últimas 2 noches. Sin sueño detectado, Whoop no cierra el ciclo y tu historial se detiene.';
+    } else {
+      // Apple / Health Connect: check actual sleep hours from the dedicated hook.
+      // todayMinutes > 0 = sleep recorded → no alert.
+      // todayMinutes === null = no sleep sessions found in the period → alert.
+      const sleepMinutes = source === 'apple'
+        ? appleSleepData.todayMinutes
+        : hcSleepData.todayMinutes;
+      if (sleepMinutes !== null && sleepMinutes > 0) return null;
+      // Still loading sleep data → suppress until resolved
+      const sleepLoading = source === 'apple' ? appleSleepData.loading : hcSleepData.loading;
+      if (sleepLoading) return null;
+      return '⚠ Sin registro de sueño reciente. El gasto basal de esas horas no se contabiliza y el balance puede estar subestimado.';
     }
-    return '⚠ Sin registro de sueño reciente. El gasto basal de esas horas no se contabiliza y el balance puede estar subestimado.';
   })();
 
   // Sync banner state (only after explicit pull-to-refresh)
@@ -107,6 +132,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
 
   // Whether wearable has provided calorie data (used by syncMessage and balance display)
   const hasWearableData = (source !== null || whoopStatus === 'connected') && metrics.kcalBurned > 0;
+  // Partial calories: wearable only sent active (no basal). Balance would be wildly wrong.
+  const isPartialCalories = calorieCompleteness === 'partial_no_basal' || calorieCompleteness === 'partial_no_active';
 
   // Sync status — only show message when something is wrong, NEVER during loading
   const syncMessage = (() => {
@@ -189,9 +216,9 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const protClass = protPct != null ? classifyProtein(protPct, protRangeMin, protRangeMax) : null;
   const carbClass = carbPct != null ? classifyCarbs(carbPct, carbRangeMin, carbRangeMax) : null;
 
-  // Balance state — only classify when BOTH insumos are loaded
-  // foodsLoaded=false means "still loading", NOT "user ate nothing"
-  const dataReady = hasWearableData && foodsLoaded;
+  // Balance state — only classify when BOTH insumos are loaded AND calorie data is complete.
+  // partial_no_basal underestimates by ~60% — showing a balance on that is worse than showing nothing.
+  const dataReady = hasWearableData && foodsLoaded && !isPartialCalories;
   // Display guard: if foods haven't loaded yet, show "—" for food-dependent numbers
   const showFoodNumbers = foodsLoaded;
   const rawBalancePct = dataReady ? (totalIng / metrics.kcalBurned) * 100 : 0;
@@ -275,11 +302,15 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </Pressable>
         </View>
 
-        {/* Banner reconexión — solo cuando Whoop es la fuente activa */}
+        {/* Banner reconexión — gated by source */}
         {(needsReconnect || (source === 'whoop' && whoopStatus === 'error')) && (
           <View style={s.reconnectBanner}>
             <Text style={s.reconnectTitle}>Conexión expirada</Text>
-            <Text style={s.reconnectSub}>Ve a Configuración para reconectar tu Whoop.</Text>
+            <Text style={s.reconnectSub}>
+              {source === 'whoop'
+                ? 'Ve a Configuración para reconectar tu Whoop.'
+                : 'Revisa la conexión de tu wearable en Configuración.'}
+            </Text>
           </View>
         )}
 
@@ -319,10 +350,17 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </View>
           {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 10 }]}>{balanceSub}</Text> : null}
           {!hasWearableData && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {hasWearableData && isPartialCalories && (
+            <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
+              <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
+                {`Tu ${profile?.wearableModel || 'wearable'} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`}
+              </Text>
+            </View>
+          )}
           <View style={s.equation}>
             <View style={s.eqItem}>
               <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{hasWearableData ? fmtNum(metrics.kcalBurned) : '—'}</Text>
-              <Text style={s.eqLabel}>GASTO</Text>
+              <Text style={s.eqLabel}>{isPartialCalories ? 'ACTIVIDAD' : 'GASTO'}</Text>
             </View>
             <Text style={s.eqOp}>−</Text>
             <View style={s.eqItem}>
@@ -488,6 +526,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         {foods.length === 0 && (
           <View style={{ alignItems: 'center', paddingVertical: 24, gap: 8 }}>
             <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter' }}>Toca + para registrar tu primera comida del día</Text>
+            {/* Caloric context — explains the balance concept with a fixed example */}
+            <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
+              Balance calórico: define el rango que quieres consumir respecto a las calorías que gastas. Por ejemplo, si eliges 70% a 90%, cumplirás tu objetivo si tu ingesta diaria se mantiene dentro de ese rango.{'\n\n'}Ejemplo: si gastas 2.000 kcal en el día, tu objetivo será consumir entre 1.400 y 1.800 kcal.
+            </Text>
             {!isNutriPatient && !profile?.goalsCustomized && protGoal && (
               <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
                 Objetivo de proteína: {protGoal} g — {profile?.weight ? (parseInt(String(protGoal)) / parseFloat(profile.weight)).toFixed(1) : '2.0'} g/kg según tu peso.{'\n'}Define tu objetivo de carbohidratos en Configuración.

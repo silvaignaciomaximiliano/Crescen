@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Platform, Pressable } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Line, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -10,13 +11,16 @@ interface Props {
   onBack?: () => void;
 }
 
+// Metric labels: neutral description + platform-specific hint where verified.
+// Android hints: confirmed on Samsung Android 15 (build 48 capture).
+// iOS hints: PENDING verification — left without hint until confirmed in device.
 const METRICS = [
-  { icon: 'heart', label: 'Frecuencia cardíaca', desc: 'Ritmo del día' },
-  { icon: 'hrv', label: 'Variabilidad (HRV)', desc: 'Señal de recuperación' },
-  { icon: 'sleep', label: 'Sueño', desc: 'Horas y calidad' },
-  { icon: 'active', label: 'Calorías activas', desc: 'Gasto por movimiento' },
-  { icon: 'basal', label: 'Calorías basales', desc: 'Gasto en reposo' },
-  { icon: 'spo2', label: 'Oxígeno en sangre', desc: 'SpO\u2082' },
+  { icon: 'heart', label: 'Frecuencia cardíaca', desc: 'Ritmo del día', hintAndroid: 'Frecuencia cardíaca' },
+  { icon: 'hrv', label: 'Variabilidad cardíaca', desc: 'Señal de recuperación', hintAndroid: null },
+  { icon: 'sleep', label: 'Sueño', desc: 'Horas y calidad', hintAndroid: 'Sueño' },
+  { icon: 'active', label: 'Gasto por movimiento', desc: 'Calorías de actividad', hintAndroid: 'Calorías activas quemadas' },
+  { icon: 'basal', label: 'Gasto en reposo', desc: 'Metabolismo basal', hintAndroid: 'Total de calorías quemadas' },
+  { icon: 'spo2', label: 'SpO\u2082', desc: 'Oxígeno en sangre', hintAndroid: null },
 ];
 
 function MetricIcon({ type }: { type: string }) {
@@ -36,6 +40,8 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
   const displayBrand = brand || 'Apple Salud';
   const isAndroid = Platform.OS === 'android';
   const [showHelp, setShowHelp] = useState(false);
+  const [showAllMetrics, setShowAllMetrics] = useState(false);
+  const insets = useSafeAreaInsets();
   const wearableApp = displayBrand === 'Samsung Galaxy Watch' ? 'Samsung Health' : displayBrand === 'Garmin' ? 'Garmin Connect' : displayBrand === 'Huawei Watch' ? 'Huawei Health' : displayBrand === 'Fitbit' ? 'Fitbit' : displayBrand === 'Xiaomi / Amazfit' ? 'Zepp / Mi Fitness' : 'la app de tu wearable';
   return (
     <View style={st.container}>
@@ -44,7 +50,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
           <Text style={{ fontSize: 22, color: '#8A93A2', lineHeight: 22 }}>‹</Text>
         </Pressable>
       )}
-      <ScrollView contentContainerStyle={st.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[st.content, { paddingBottom: 22 + 52 + 16 + (Platform.OS === 'android' ? insets.bottom : 0) }]} showsVerticalScrollIndicator={false}>
         {/* Hero tile */}
         <View style={st.tile}>
           <Svg width={30} height={30} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
@@ -86,18 +92,27 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
           </View>
         )}
 
-        {/* Metrics list */}
+        {/* Metrics list — core metrics always visible, others collapsible */}
         <Text style={st.sectionLabel}>{Platform.OS === 'ios' ? 'QUÉ LEEMOS DE APPLE SALUD' : 'QUÉ LEEMOS'}</Text>
         <View style={st.metricsList}>
-          {METRICS.map((m, i) => (
-            <View key={m.icon} style={[st.metricRow, i < METRICS.length - 1 && st.metricBorder]}>
-              <View style={st.metricIcon}><MetricIcon type={m.icon} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={st.metricLabel}>{m.label}</Text>
-                <Text style={st.metricDesc}>{m.desc}</Text>
+          {METRICS.filter((m, i) => showAllMetrics || m.icon === 'active' || m.icon === 'basal').map((m, i, arr) => {
+            // Only show hint if it differs from the label (avoids "Sueño (Sueño)")
+            const showHint = isAndroid && m.hintAndroid && m.hintAndroid.toLowerCase() !== m.label.toLowerCase();
+            return (
+              <View key={m.icon} style={[st.metricRow, i < arr.length - 1 && st.metricBorder]}>
+                <View style={st.metricIcon}><MetricIcon type={m.icon} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.metricLabel}>{m.label}{showHint ? ` (${m.hintAndroid})` : ''}</Text>
+                  <Text style={st.metricDesc}>{m.desc}</Text>
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
+          {!showAllMetrics && (
+            <Pressable style={{ paddingVertical: 12, alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.border }} onPress={() => setShowAllMetrics(true)}>
+              <Text style={{ fontSize: 13, color: colors.brandBlue, fontWeight: '600', fontFamily: 'Inter' }}>Ver todas las métricas ({METRICS.length - 2} más)</Text>
+            </Pressable>
+          )}
         </View>
 
         {/* Privacy banner */}
@@ -107,7 +122,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
         </View>
       </ScrollView>
 
-      <View style={st.footer}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <PrimaryButton label="Continuar" onPress={onAllow} />
       </View>
     </View>
@@ -116,7 +131,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgScreen },
-  content: { padding: space.xl, paddingBottom: 100 },
+  content: { padding: space.xl, paddingBottom: space.xl },
   tile: { width: 62, height: 62, borderRadius: 18, backgroundColor: 'rgba(226,35,26,0.1)', alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 10, fontFamily: 'Inter' },
   body: { fontSize: 15, color: colors.textSecondary, lineHeight: 22, marginBottom: 28, fontFamily: 'Inter' },

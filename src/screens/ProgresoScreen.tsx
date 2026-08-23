@@ -50,6 +50,8 @@ interface DayMetric {
   _protRangeMax?: number | null;
   _carbRangeMin?: number | null;
   _carbRangeMax?: number | null;
+  /** Calorie completeness flag: 'partial_no_basal' means kcalBurned is unreliable (underestimates ~60%) */
+  _caloriesCompleteness?: string | null;
 }
 
 interface WeekSlice {
@@ -108,6 +110,8 @@ function getCurrentWeekRange(): { from: string; to: string } {
 
 function dayCalInGoal(d: DayMetric, profileGoal: string, profileRanges: ReturnType<typeof parseUserRanges>): boolean {
   if (d.kcalIng == null || !d.kcalBurned || d.kcalBurned <= 0) return false;
+  // Partial calories → balance unreliable → not "in goal"
+  if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') return false;
   const dayGoal = d._goal || profileGoal;
   const dayRanges = (d._balanceMin != null && d._balanceMax != null)
     ? parseUserRanges(String(d._balanceMin), String(d._balanceMax))
@@ -140,7 +144,8 @@ function dayProtInGoal(d: DayMetric, profileProtGoal: number, profileRangeMin: n
   const dayRangeMin = d._protRangeMin ?? profileRangeMin;
   const dayRangeMax = d._protRangeMax ?? profileRangeMax;
   const pct = Math.round(d.prot / dayProtGoal * 100);
-  return classifyProtein(pct, dayRangeMin, dayRangeMax).inCompliance;
+  const cls = classifyProtein(pct, dayRangeMin, dayRangeMax);
+  return cls?.inCompliance ?? false;
 }
 
 function dayCarbInGoal(d: DayMetric, profileCarbGoal: number, profileRangeMin: number, profileRangeMax: number): boolean {
@@ -150,7 +155,8 @@ function dayCarbInGoal(d: DayMetric, profileCarbGoal: number, profileRangeMin: n
   const dayRangeMin = d._carbRangeMin ?? profileRangeMin;
   const dayRangeMax = d._carbRangeMax ?? profileRangeMax;
   const pct = Math.round(d.carb / dayCarbGoal * 100);
-  return classifyCarbs(pct, dayRangeMin, dayRangeMax).inCompliance;
+  const cls = classifyCarbs(pct, dayRangeMin, dayRangeMax);
+  return cls?.inCompliance ?? false;
 }
 
 /** Compute day status: 'goal' | 'out' | 'nodata' */
@@ -159,6 +165,8 @@ type DayStatus = 'goal' | 'out' | 'nodata';
 function classifyDayCal(d: DayMetric, profileGoal: string, profileRanges: ReturnType<typeof parseUserRanges>): DayStatus {
   if (d.kcalIng == null) return 'nodata';
   if (!d.kcalBurned || d.kcalBurned <= 0) return 'nodata';
+  // Partial calories (e.g. only active, no basal) → balance unreliable → treat as no data
+  if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') return 'nodata';
   return dayCalInGoal(d, profileGoal, profileRanges) ? 'goal' : 'out';
 }
 
@@ -316,6 +324,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
               _protRangeMax: cd.protRangeMax,
               _carbRangeMin: cd.carbRangeMin,
               _carbRangeMax: cd.carbRangeMax,
+              _caloriesCompleteness: cd.caloriesCompleteness,
             };
           }
           return {
@@ -334,6 +343,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             _protRangeMax: s.protRangeMax,
             _carbRangeMin: s.carbRangeMin,
             _carbRangeMax: s.carbRangeMax,
+            _caloriesCompleteness: s.caloriesCompleteness,
           };
         });
 
@@ -354,6 +364,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             _protRangeMax: cd.protRangeMax,
             _carbRangeMin: cd.carbRangeMin,
             _carbRangeMax: cd.carbRangeMax,
+            _caloriesCompleteness: cd.caloriesCompleteness,
           });
         }
 
@@ -418,11 +429,12 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
           kcalBurned: currentDay.kcalBurned ?? null,
           prot: currentDay.protIngested ?? null,
           carb: currentDay.carbIngested ?? null,
+          _caloriesCompleteness: currentDay.caloriesCompleteness,
         };
       }
       return d;
     }));
-  }, [currentDay?.kcalIngested, currentDay?.kcalBurned, currentDay?.protIngested, currentDay?.carbIngested]);
+  }, [currentDay?.kcalIngested, currentDay?.kcalBurned, currentDay?.protIngested, currentDay?.carbIngested, currentDay?.caloriesCompleteness]);
 
   // Reload when the active day changes (day closed → new day started)
   const prevDayRef = React.useRef(currentDay?.derivedDate);
@@ -574,6 +586,10 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                     if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                     const burned = d.kcalBurned;
                     if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                    // Partial calories: balance unreliable → show ingested only + warning
+                    if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') {
+                      return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto parcial', statusColor: colors.warn };
+                    }
                     // After guards: kcalIng is number, burned is number (TS narrowed)
                     const bal = d.kcalIng - burned;
                     const dayGoal = d._goal || goal;
@@ -605,6 +621,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                       const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
                       const pct = Math.round(d.prot / g.protGoal * 100);
                       const cls = classifyProtein(pct, g.protMin, g.protMax);
+                      if (!cls) return { value: `${fmtNum(d.prot)}g`, status: 'rango inválido', statusColor: colors.textFaint };
                       const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
                       return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                     }}
@@ -627,6 +644,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                       const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
                       const pct = Math.round(d.carb / g.carbGoal * 100);
                       const cls = classifyCarbs(pct, g.carbMin, g.carbMax);
+                      if (!cls) return { value: `${fmtNum(d.carb)}g`, status: 'rango inválido', statusColor: colors.textFaint };
                       const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
                       return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                     }}
@@ -654,6 +672,10 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                     if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                         const burned = d.kcalBurned;
                         if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                        // Partial calories: balance unreliable → show ingested only + warning
+                        if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') {
+                          return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto parcial', statusColor: colors.warn };
+                        }
                         const bal = d.kcalIng - burned;
                         const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;
                         const classified = dayRanges ? classifyEnergyBalance((d.kcalIng / burned) * 100, dayRanges) : null;
@@ -680,6 +702,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                           const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
                           const pct = Math.round(d.prot / g.protGoal * 100);
                           const cls = classifyProtein(pct, g.protMin, g.protMax);
+                          if (!cls) return { value: `${fmtNum(d.prot)}g`, status: 'rango inválido', statusColor: colors.textFaint };
                           const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
                           return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}
@@ -705,6 +728,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                           const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
                           const pct = Math.round(d.carb / g.carbGoal * 100);
                           const cls = classifyCarbs(pct, g.carbMin, g.carbMax);
+                          if (!cls) return { value: `${fmtNum(d.carb)}g`, status: 'rango inválido', statusColor: colors.textFaint };
                           const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
                           return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}

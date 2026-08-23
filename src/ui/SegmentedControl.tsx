@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { colors, radius, space } from '../theme';
+import { Sentry } from '../lib/sentry';
 
 interface Props {
   segments: string[];
@@ -16,8 +17,11 @@ export function SegmentedControl({ segments, active, onChange }: Props) {
           key={label}
           style={[s.segment, i === active && s.segmentActive]}
           onPress={() => onChange(i)}
+          onLayout={Platform.OS === 'android' ? (e) => {
+            Sentry.captureMessage(`[seg-layout] label="${label}" active=${i === active} w=${Math.round(e.nativeEvent.layout.width)}`, 'info');
+          } : undefined}
         >
-          <Text style={[s.text, i === active && s.textActive]}>{label}</Text>
+          <Text style={[s.text, i === active && s.textActive]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Text>
         </Pressable>
       ))}
     </View>
@@ -50,6 +54,5 @@ const s = StyleSheet.create({
   },
   textActive: {
     color: colors.white,
-    fontWeight: '700',
   },
 });

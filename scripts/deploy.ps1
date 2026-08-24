@@ -54,6 +54,9 @@ $termsNutriPath = Join-Path $webDir "terminos-nutricionista.html"
 if (Test-Path $termsNutriPath) { Copy-Item $termsNutriPath (Join-Path $DEPLOY_DIR "terminos-nutricionista.html") }
 $privNutriPath = Join-Path $webDir "privacidad-nutricionista.html"
 if (Test-Path $privNutriPath) { Copy-Item $privNutriPath (Join-Path $DEPLOY_DIR "privacidad-nutricionista.html") }
+# FAQ / Ayuda
+$ayudaPath = Join-Path $webDir "ayuda.html"
+if (Test-Path $ayudaPath) { Copy-Item $ayudaPath (Join-Path $DEPLOY_DIR "ayuda.html") }
 $logoPath = Join-Path $webDir "logo.png"
 if (Test-Path $logoPath) {
     Copy-Item $logoPath (Join-Path $DEPLOY_DIR "logo.png")

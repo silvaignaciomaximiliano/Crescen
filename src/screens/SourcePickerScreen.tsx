@@ -24,6 +24,10 @@ interface Props {
 type Option = { id: HealthSource; label: string; sub: string; available: boolean };
 
 const OPTIONS_IOS: Option[] = [
+  // ABANDONMENT NOTE: Two organic users (Aug 2026) chose Whoop, then cancelled at 13s.
+  // Whoop is the only option that requires leaving the app to authorize on an external site.
+  // The selector doesn't communicate this — consider adding a subtitle like "Requiere cuenta
+  // Whoop y autorización externa" or reordering so the simpler options appear first.
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
   { id: 'apple', label: 'Apple Watch', sub: 'Disponible', available: true },
   { id: 'apple', label: 'Garmin', sub: 'Disponible', available: true },
@@ -33,6 +37,16 @@ const OPTIONS_IOS: Option[] = [
   { id: 'apple', label: 'Xiaomi / Amazfit', sub: 'Disponible', available: true },
 ];
 
+// ─── DESIGN NOTE: BRAND SELECTOR SHOULD BE ELIMINATED ────────────────────────
+// All Health Connect options read from the same source. The brand selection does
+// NOT verify against reality — user can pick "Samsung" with a Huawei watch and
+// the app accepts it. Health Connect exposes dataOrigin.packageName on every
+// record, which identifies the actual writing app (e.g. com.huawei.health).
+// The correct approach: remove brand selection, detect brand from the packageName
+// of the first record in the initial sync, and store it in profile.wearableModel.
+// Until then, the selector provides a cosmetic label with no verification.
+// See read_diagnostics.dataOriginPackage for detection data.
+// ─────────────────────────────────────────────────────────────────────────────
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
   { id: 'health_connect', label: 'Samsung Galaxy Watch', sub: 'Vía Health Connect', available: true },

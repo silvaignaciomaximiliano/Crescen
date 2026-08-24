@@ -26,7 +26,7 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   const totalIng = foods.reduce((s, f) => s + f.kcal, 0);
   const totalProt = foods.reduce((s, f) => s + f.prot, 0);
   const protGoal = profile?.protGoal ? parseInt(profile.protGoal) : null;
-  const balance = totalIng - metrics.kcalBurned;
+  const balance = totalIng - (metrics.kcalBurned ?? 0);
   const goalLabel = { deficit: 'Déficit', manten: 'Mantención', super: 'Superávit' }[goal];
 
   const now = new Date();
@@ -57,7 +57,7 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   // wrote data to AsyncStorage but the current session hasn't re-synced yet
   // (lastUpdated is still null because setLastUpdated only fires after a DB/API read).
   // Without either condition, "Gasto 0 kcal" would present absence-as-zero — omit it.
-  const hasWearableData = lastUpdated !== null || metrics.kcalBurned > 0;
+  const hasWearableData = lastUpdated !== null || (metrics.kcalBurned ?? 0) > 0;
 
   if (source && hasWearableData) {
     contextParts.push(`Gasto ${metrics.kcalBurned} kcal`);

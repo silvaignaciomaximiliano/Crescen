@@ -27,12 +27,25 @@ export function resetAnalytics() {
 }
 
 /**
- * Track app_opened event. Call once per cold start.
- * Subsequent background→active transitions are NOT cold starts.
+ * Track app_opened event.
+ * cold_start=true: always emits (first mount).
+ * cold_start=false: debounced — ignores if last emit was <60s ago.
+ * This prevents inflated counts from Android AppState oscillations
+ * (system overlays, permission dialogs, battery warnings).
  */
+let lastAppOpenedAt = 0;
+const APP_OPENED_COOLDOWN_MS = 60_000;
+
 export function trackAppOpened(coldStart: boolean) {
   if (!currentUserId) return;
-  trackEvent('app_opened', undefined, { cold_start: coldStart });
+  if (!coldStart) {
+    const now = Date.now();
+    if (now - lastAppOpenedAt < APP_OPENED_COOLDOWN_MS) return;
+    lastAppOpenedAt = now;
+  } else {
+    lastAppOpenedAt = Date.now();
+  }
+  trackEvent('app_opened', currentScreen ?? 'unknown', { cold_start: coldStart });
 }
 
 /**

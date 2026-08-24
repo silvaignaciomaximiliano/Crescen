@@ -168,7 +168,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       windowEnd,
       isClosed: false,
       derivedDate: cycleDateKey,
-      kcalBurned: metrics.kcalBurned > 0 ? metrics.kcalBurned : null,
+      kcalBurned: (metrics.kcalBurned ?? 0) > 0 ? metrics.kcalBurned : null,
       kcalIngested: totalIngested,
       protIngested: totalProt,
       carbIngested: totalCarb,
@@ -524,7 +524,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       windowStart,
       windowEnd,
       derivedDate: cycleDateKey,
-      kcalBurned: metrics.kcalBurned > 0 ? metrics.kcalBurned : null,
+      kcalBurned: (metrics.kcalBurned ?? 0) > 0 ? metrics.kcalBurned : null,
       kcalIngested: totalIngested,
       protIngested: totalProt,
       carbIngested: totalCarb,
@@ -611,7 +611,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   // On wearable sync completion (metrics updated)
   const lastBurnedRef = useRef(metrics.kcalBurned);
   useEffect(() => {
-    if (metrics.kcalBurned !== lastBurnedRef.current && metrics.kcalBurned > 0) {
+    if (metrics.kcalBurned !== lastBurnedRef.current && (metrics.kcalBurned ?? 0) > 0) {
       lastBurnedRef.current = metrics.kcalBurned;
       ensureWithCooldown();
     }

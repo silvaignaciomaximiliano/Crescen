@@ -835,6 +835,11 @@ function AppInner() {
     }
   }, [user, profile, healthKit.source]);
   React.useEffect(() => { trackScreen(activeTab); }, [activeTab]);
+  // Track non-tab screens for analytics context (prevents screen=null in events)
+  React.useEffect(() => { if (healthStep !== 'none') trackScreen(`health_${healthStep}`); }, [healthStep]);
+  React.useEffect(() => { if (configOpen) trackScreen('config'); }, [configOpen]);
+  React.useEffect(() => { if (!onboarded && user) trackScreen('onboarding'); }, [onboarded, user]);
+  React.useEffect(() => { if (showPaywall) trackScreen('paywall'); }, [showPaywall]);
 
   // Android back button handler
   React.useEffect(() => {
@@ -1011,10 +1016,17 @@ function AppInner() {
                     setHealthStep('denied');
                     return;
                   }
-                  const granted = await requestHealthConnectPermissions();
-                  if (granted) { trackEvent('wearable_connect_completed', undefined, { provider: 'health_connect' }); }
-                  else { trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'permission_denied' }); }
-                  setHealthStep(granted ? 'connected' : 'denied');
+                  const result = await requestHealthConnectPermissions();
+                  if (result === 'all') {
+                    trackEvent('wearable_connect_completed', undefined, { provider: 'health_connect' });
+                    setHealthStep('connected');
+                  } else if (result === 'partial') {
+                    trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'partial_no_calories' });
+                    setHealthStep('partial');
+                  } else {
+                    trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'permission_denied' });
+                    setHealthStep('denied');
+                  }
                 } catch {
                   trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'init_error' });
                   setHealthStep('denied');

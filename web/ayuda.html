@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Preguntas frecuentes — Crescen</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0A0C10;
+  color: #EEF1F5;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.6;
+  padding: 24px 16px 80px;
+  max-width: 680px;
+  margin: 0 auto;
+}
+h1 {
+  font-size: 24px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  letter-spacing: -0.4px;
+}
+.subtitle {
+  font-size: 13px;
+  color: #8A93A2;
+  margin-bottom: 32px;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #EEF1F5;
+  margin-top: 32px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+details {
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #14181F;
+  border: 1px solid rgba(255,255,255,0.07);
+  overflow: hidden;
+}
+summary {
+  padding: 14px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #EEF1F5;
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: '›';
+  display: inline-block;
+  margin-right: 10px;
+  font-size: 16px;
+  color: #8A93A2;
+  transition: transform 0.2s;
+}
+details[open] summary::before { transform: rotate(90deg); }
+details .answer {
+  padding: 0 16px 14px;
+  font-size: 13px;
+  color: #8A93A2;
+  line-height: 1.7;
+}
+details .answer p { margin-bottom: 10px; }
+details .answer p:last-child { margin-bottom: 0; }
+details .answer strong { color: #EEF1F5; font-weight: 600; }
+details .answer ul { margin: 8px 0 10px 18px; }
+details .answer li { margin-bottom: 6px; }
+.intro-section {
+  margin-bottom: 24px;
+  padding: 18px;
+  border-radius: 12px;
+  background: #14181F;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.intro-section h3 {
+  font-size: 15px;
+  font-weight: 700;
+  color: #EEF1F5;
+  margin-bottom: 10px;
+}
+.intro-section p {
+  font-size: 13px;
+  color: #8A93A2;
+  line-height: 1.7;
+  margin-bottom: 10px;
+}
+.intro-section p:last-child { margin-bottom: 0; }
+.intro-section strong { color: #EEF1F5; font-weight: 600; }
+nav {
+  margin-bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+nav a {
+  font-size: 12px;
+  color: #8A93A2;
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.07);
+}
+nav a:hover { color: #EEF1F5; border-color: rgba(255,255,255,0.15); }
+.back-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: #8A93A2;
+  text-decoration: none;
+}
+.back-link:hover { color: #EEF1F5; }
+@media (prefers-color-scheme: light) {
+  body { background: #0A0C10 !important; color: #EEF1F5 !important; }
+}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<a href="/" class="back-link">‹ Volver a Crescen</a>
+<h1>Preguntas frecuentes</h1>
+<p class="subtitle">Última actualización: agosto 2026</p>
+
+<nav>
+<a href="#antes-de-empezar">Antes de empezar</a>
+<a href="#el-modelo">El modelo</a>
+<a href="#el-dia">El día</a>
+<a href="#el-wearable">El wearable</a>
+<a href="#los-alimentos">Los alimentos</a>
+<a href="#el-progreso">El progreso</a>
+<a href="#composicion">Composición corporal</a>
+<a href="#el-coach">El coach</a>
+<a href="#cuenta">Cuenta</a>
+</nav>
+
+<!-- ═══ ANTES DE EMPEZAR (no colapsable) ═══ -->
+<h2 id="antes-de-empezar">Antes de empezar</h2>
+
+<div class="intro-section">
+<h3>¿Qué es Crescen?</h3>
+<p>Una app que te muestra tres números al día: cuánto gastaste según tu wearable —reloj, banda o anillo—, cuánto comiste, y la diferencia entre los dos.</p>
+<p><strong>No es una app de salud ni reemplaza a un nutricionista o a un médico.</strong> No arma planes, no diagnostica y no te dice qué comer.</p>
+</div>
+
+<div class="intro-section">
+<h3>¿Los objetivos que trae la app son una recomendación?</h3>
+<p>No. Son un punto de partida, y <strong>puedes cambiarlos todos</strong>.</p>
+<p>Cada persona necesita cosas distintas. Esos números los defines tú, y si no sabes cuáles te corresponden, consúltalo con un profesional.</p>
+</div>
+
+<div class="intro-section">
+<h3>¿Para quién no está pensada?</h3>
+<p>Crescen no está pensada para el embarazo, la lactancia, menores de edad, ni para personas con alguna condición médica o antecedentes de trastornos alimentarios.</p>
+<p>Si es tu caso, consulta a un profesional antes de usarla.</p>
+</div>
+
+<!-- ═══ EL MODELO ═══ -->
+<h2 id="el-modelo">El modelo</h2>
+
+<details><summary>¿Por qué no puedo poner un objetivo de calorías?</summary><div class="answer">
+<p>Porque Crescen no compara lo que comes contra un número fijo, sino contra lo que gastaste ese día según tu wearable. Como el gasto cambia de un día a otro, el objetivo también.</p>
+<p>Lo que tú defines es el <strong>rango</strong>: qué parte de tu gasto quieres comer.</p>
+</div></details>
+
+<details><summary>¿Qué significa el rango en porcentaje?</summary><div class="answer">
+<p>Es la parte de tu gasto que quieres comer.</p>
+<p>Si eliges 70–90 % y hoy gastas 2.000 kcal, tu objetivo es comer entre 1.400 y 1.800. Si mañana gastas 2.400, el rango pasa a 1.680–2.160.</p>
+<p>Los valores que vienen por defecto son solo un punto de partida. Puedes cambiar el rango cuando quieras.</p>
+</div></details>
+
+<details><summary>¿Por qué la proteína va en gramos y las calorías en porcentaje?</summary><div class="answer">
+<p>Las calorías se calculan como un porcentaje de tu gasto, que cambia cada día. La proteína es un objetivo fijo en gramos.</p>
+<p>La app propone un valor según tu peso, y tú puedes cambiarlo.</p>
+</div></details>
+
+<!-- ═══ EL DÍA ═══ -->
+<h2 id="el-dia">El día</h2>
+
+<details><summary>¿Cuándo termina mi día?</summary><div class="answer">
+<p>Depende de tu wearable, porque no todos miden el día igual.</p>
+<p><strong>Whoop</strong> empieza un día nuevo cuando detecta que despertaste. Así que a las 00:30 todavía estás registrando en el día anterior.</p>
+<p><strong>Los demás</strong> empiezan a medianoche. Lo que registres después de las 00:00 cuenta para el día nuevo.</p>
+<p>Crescen usa el mismo día que tu wearable, para que el gasto y las comidas queden siempre juntos.</p>
+</div></details>
+
+<details><summary>¿Qué significa que un día se "cierre"?</summary><div class="answer">
+<p>Que sus datos quedan fijos: el gasto, lo que comiste, y también los objetivos que tenías ese día.</p>
+<p>Si mañana cambias tu objetivo de proteína, los días ya cerrados conservan el que tenían. Tu historial no cambia.</p>
+</div></details>
+
+<details><summary>¿Por qué mi día de ayer se cerró recién hoy en la mañana?</summary><div class="answer">
+<p>Porque el gasto del día termina de calcularse un rato después de que despiertas. La app lo toma la primera vez que la abres.</p>
+</div></details>
+
+<details><summary>¿Puedo editar un día cerrado?</summary><div class="answer">
+<p>No. Un día cerrado queda como quedó. Puedes cambiar tus objetivos de aquí en adelante, pero no el pasado.</p>
+</div></details>
+
+<!-- ═══ EL WEARABLE ═══ -->
+<h2 id="el-wearable">El wearable</h2>
+
+<details><summary>¿Qué lee Crescen de mi wearable?</summary><div class="answer">
+<p>Tu wearable —reloj, banda o anillo— es el que mide cuánto gastas.</p>
+<p>Crescen lee de ahí tus calorías, tu sueño, tu frecuencia cardíaca, tu variabilidad cardíaca y tu oxígeno en sangre. Solo lee: nunca escribe nada en la app de salud de tu teléfono.</p>
+<p>Las calorías tienen dos partes: lo que quemas moviéndote y lo que tu cuerpo gasta en reposo, que suele ser la mayor parte del total.</p>
+</div></details>
+
+<details><summary>Mi wearable aparece conectado pero no veo el gasto</summary><div class="answer">
+<p>Que esté conectado a tu teléfono no quiere decir que esté compartiendo sus datos con otras apps.</p>
+<p>Abre la app de tu wearable —Garmin Connect, Huawei Health, Samsung Health— y revisa que esté compartiendo las calorías. Si no las comparte, Crescen no tiene qué leer.</p>
+</div></details>
+
+<details><summary>¿Por qué a veces dice "gasto parcial"?</summary><div class="answer">
+<p>Porque tu wearable envió solo una parte del gasto: lo que quemaste moviéndote, pero no lo que gastaste en reposo.</p>
+<p>Como falta la mayor parte, el balance saldría muy equivocado y preferimos no mostrarlo. Ves el gasto que sí llegó, con el aviso de que está incompleto.</p>
+</div></details>
+
+<details><summary>¿Por qué dice que mi balance puede estar por debajo de lo real?</summary><div class="answer">
+<p>Porque no hay registro de tu sueño, y esas horas no se contaron en el gasto.</p>
+</div></details>
+
+<details><summary>¿Puedo cambiar de wearable o desconectarlo?</summary><div class="answer">
+<p>Sí, desde Configuración. Los días anteriores conservan el gasto que ya tenían.</p>
+</div></details>
+
+<details><summary>¿Puedo usar Crescen sin wearable?</summary><div class="answer">
+<p>Puedes registrar lo que comes y seguir tus macros. Pero el balance —que es lo principal de la app— necesita saber cuánto gastaste, y ese dato solo lo da un wearable.</p>
+</div></details>
+
+<!-- ═══ LOS ALIMENTOS ═══ -->
+<h2 id="los-alimentos">Los alimentos</h2>
+
+<details><summary>¿De cuántas formas puedo registrar un alimento?</summary><div class="answer">
+<p>Cuatro:</p>
+<ul>
+<li><strong>Buscarlo</strong> en la lista de la app, que trae los alimentos más comunes.</li>
+<li><strong>Escanear</strong> el código de barras del envase.</li>
+<li><strong>Describirlo</strong> para que la IA lo calcule, cuando no lo encuentras o comiste algo preparado.</li>
+<li><strong>Escribir los datos de la etiqueta</strong> a mano, si el escáner no lo reconoce.</li>
+</ul>
+</div></details>
+
+<details><summary>¿Y si registro algo que no estaba en la app?</summary><div class="answer">
+<p>Lo que registres escaneando, describiendo o escribiendo la etiqueta queda guardado en MIS ALIMENTOS. La próxima vez lo encuentras buscándolo, sin volver a escanear ni describir.</p>
+<p>Los alimentos de la lista de la app ya están ahí para todos, así que no hace falta guardarlos.</p>
+</div></details>
+
+<details><summary>¿Qué es "lo de siempre"?</summary><div class="answer">
+<p>Los alimentos que marcaste con la estrella. Aparecen arriba de todo al abrir el registro, para agregarlos de un toque.</p>
+</div></details>
+
+<details><summary>La IA calculó algo que no me cuadra, ¿puedo cambiarlo?</summary><div class="answer">
+<p>Sí, antes de registrarlo. Toca el valor que quieras corregir.</p>
+</div></details>
+
+<details><summary>Escaneé un producto y los datos no coinciden con la etiqueta</summary><div class="answer">
+<p>Puede pasar. Toca el valor equivocado y corrígelo antes de registrar.</p>
+<p>La corrección queda guardada, así que la próxima vez que escanees ese producto ya estará bien.</p>
+</div></details>
+
+<details><summary>Registré el mismo alimento dos veces, ¿está mal?</summary><div class="answer">
+<p>No. Cada registro es una comida. Si comiste dos yogures, van dos registros.</p>
+</div></details>
+
+<details><summary>¿Cómo borro algo que registré mal?</summary><div class="answer">
+<p>Con la X que está a la derecha de cada alimento. Solo se puede mientras el día esté abierto.</p>
+</div></details>
+
+<!-- ═══ EL PROGRESO ═══ -->
+<h2 id="el-progreso">El progreso</h2>
+
+<details><summary>¿Qué muestran Semana y Mensual?</summary><div class="answer">
+<p><strong>Semana</strong> muestra los días de esta semana, uno por uno.</p>
+<p><strong>Mensual</strong> muestra el mes completo, con una barra por métrica que reparte tus días en tres partes: en objetivo, fuera de objetivo, y sin registro.</p>
+</div></details>
+
+<details><summary>¿Cómo se calcula el porcentaje de días en objetivo?</summary><div class="answer">
+<p>Solo cuentan los días cerrados que tienen ese dato. Un día que no registraste no te baja el porcentaje: queda fuera del cálculo.</p>
+<p>Los días con gasto parcial tampoco cuentan, porque el dato está incompleto.</p>
+</div></details>
+
+<!-- ═══ COMPOSICIÓN CORPORAL ═══ -->
+<h2 id="composicion">Composición corporal</h2>
+
+<details><summary>¿Qué puedo registrar ahí?</summary><div class="answer">
+<p>Tu peso y las mediciones que te dé tu balanza: masa grasa, masa muscular y las demás. Quedan guardadas con su fecha para que veas cómo cambian en el tiempo.</p>
+</div></details>
+
+<details><summary>¿Necesito una balanza especial?</summary><div class="answer">
+<p>Para el peso, no. Para el resto de las mediciones sí: las calcula una balanza de bioimpedancia.</p>
+</div></details>
+
+<!-- ═══ EL COACH ═══ -->
+<h2 id="el-coach">El coach</h2>
+
+<details><summary>¿Con qué datos me responde?</summary><div class="answer">
+<p>Con los tuyos: lo que comiste, tu gasto y tus objetivos. Si un dato no existe, te lo dice en vez de inventarlo.</p>
+</div></details>
+
+<details><summary>¿Puede reemplazar a un nutricionista?</summary><div class="answer">
+<p>No. Te ayuda a entender tus propios números. Para un plan de alimentación o cualquier tema de salud, consulta a un profesional.</p>
+</div></details>
+
+<!-- ═══ CUENTA ═══ -->
+<h2 id="cuenta">Cuenta</h2>
+
+<details><summary>Entré con Google o Apple, ¿cómo cambio mi contraseña?</summary><div class="answer">
+<p>No tienes contraseña: entras con Google o con Apple. Si quieres una, puedes crearla desde Configuración y te queda como segunda forma de entrar.</p>
+</div></details>
+
+<details><summary>Entré con Apple y oculté mi correo, ¿pasa algo?</summary><div class="answer">
+<p>No. Apple te da una dirección que reenvía a tu correo real y funciona igual.</p>
+<p>Eso sí: si más adelante entras con Google usando tu correo verdadero, quedarán como dos cuentas separadas, cada una con sus propios datos.</p>
+</div></details>
+
+<details><summary>Olvidé mi contraseña</summary><div class="answer">
+<p>Pídela desde la pantalla de inicio de sesión. Te llega un correo con un enlace que abre el navegador: ahí creas la contraseña nueva y después entras con ella en la app.</p>
+</div></details>
+
+<details><summary>¿La app y la web son lo mismo?</summary><div class="answer">
+<p>Sí. Misma cuenta y mismos datos: lo que registras en una lo ves en la otra.</p>
+</div></details>
+
+<details><summary>¿Qué pasa si borro mi cuenta?</summary><div class="answer">
+<p>Se borra todo: tu perfil, lo que registraste, tu progreso y la conexión con tu wearable. La suscripción se cancela. No se puede recuperar.</p>
+</div></details>
+
+</body>
+</html>

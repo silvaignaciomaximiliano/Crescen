@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl, Animated, AppState, Platform } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl, Animated, AppState, Platform, Linking } from 'react-native';
 import { colors, radius, space } from '../theme';
 import { Card } from '../ui/Card';
 import { fmtNum } from '../utils/format';
@@ -131,7 +131,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   }, []);
 
   // Whether wearable has provided calorie data (used by syncMessage and balance display)
-  const hasWearableData = (source !== null || whoopStatus === 'connected') && metrics.kcalBurned > 0;
+  const hasWearableData = (source !== null || whoopStatus === 'connected') && (metrics.kcalBurned ?? 0) > 0;
   // Partial calories: wearable only sent active (no basal). Balance would be wildly wrong.
   const isPartialCalories = calorieCompleteness === 'partial_no_basal' || calorieCompleteness === 'partial_no_active';
 
@@ -208,7 +208,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const totalIng = foods.reduce((s, f) => s + f.kcal, 0);
   const totalProt = foods.reduce((s, f) => s + f.prot, 0);
   const totalCarb = foods.reduce((s, f) => s + f.carb, 0);
-  const balance = totalIng - metrics.kcalBurned;
+  const balance = totalIng - (metrics.kcalBurned ?? 0);
   const protPct = protGoal && protGoal > 0 ? Math.round(totalProt / protGoal * 100) : null;
   const carbPct = carbGoal && carbGoal > 0 ? Math.round(totalCarb / carbGoal * 100) : null;
 
@@ -221,7 +221,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const dataReady = hasWearableData && foodsLoaded && !isPartialCalories;
   // Display guard: if foods haven't loaded yet, show "—" for food-dependent numbers
   const showFoodNumbers = foodsLoaded;
-  const rawBalancePct = dataReady ? (totalIng / metrics.kcalBurned) * 100 : 0;
+  const rawBalancePct = dataReady ? (totalIng / (metrics.kcalBurned || 1)) * 100 : 0;
 
   // Classify using single source of truth
   const userRanges = parseUserRanges(profile?.balanceMin, profile?.balanceMax);
@@ -297,9 +297,14 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             <Text style={s.headerTitle}>Hoy</Text>
             <Text style={s.headerDate}>{dateStr}</Text>
           </View>
-          <Pressable style={s.configBtn} onPress={onOpenConfig}>
-            <View style={s.configIcon} />
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable style={s.configBtn} onPress={() => Linking.openURL('https://crescen.app/ayuda')}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textMuted }}>?</Text>
+            </Pressable>
+            <Pressable style={s.configBtn} onPress={onOpenConfig}>
+              <View style={s.configIcon} />
+            </Pressable>
+          </View>
         </View>
 
         {/* Banner reconexión — gated by source */}
@@ -359,7 +364,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           )}
           <View style={s.equation}>
             <View style={s.eqItem}>
-              <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{hasWearableData ? fmtNum(metrics.kcalBurned) : '—'}</Text>
+              <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{hasWearableData ? fmtNum(metrics.kcalBurned ?? 0) : '—'}</Text>
               <Text style={s.eqLabel}>{isPartialCalories ? 'ACTIVIDAD' : 'GASTO'}</Text>
             </View>
             <Text style={s.eqOp}>−</Text>

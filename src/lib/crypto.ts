@@ -23,6 +23,16 @@ function keyBytes(userId: string): Uint8Array {
   return new TextEncoder().encode(userId.padEnd(32, '0').slice(0, 32));
 }
 
+/** Extract a plain ArrayBuffer from a Uint8Array.
+ * Works around TS 5.6 where Uint8Array.buffer.slice() returns ArrayBuffer | SharedArrayBuffer.
+ * In practice, TextEncoder always backs with ArrayBuffer (never Shared), so this is just
+ * satisfying the type system without runtime cost beyond the slice copy that was already there. */
+function toArrayBuffer(arr: Uint8Array): ArrayBuffer {
+  const ab = new ArrayBuffer(arr.byteLength);
+  new Uint8Array(ab).set(arr);
+  return ab;
+}
+
 /**
  * Detect if Web Crypto is available (web browsers, Node 20+, Deno).
  * NOT available in React Native/Hermes.
@@ -42,7 +52,7 @@ export async function aesEncrypt(text: string, userId: string): Promise<string> 
     // Web: use native Web Crypto API
     const keyData = keyBytes(userId);
     const key = await crypto.subtle.importKey(
-      'raw', keyData.buffer.slice(keyData.byteOffset, keyData.byteOffset + keyData.byteLength),
+      'raw', toArrayBuffer(keyData),
       { name: 'AES-GCM' }, false, ['encrypt']
     );
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -83,7 +93,7 @@ export async function aesDecrypt(b64: string, userId: string): Promise<string> {
     // Web: use native Web Crypto API
     const keyData = keyBytes(userId);
     const key = await crypto.subtle.importKey(
-      'raw', keyData.buffer.slice(keyData.byteOffset, keyData.byteOffset + keyData.byteLength),
+      'raw', toArrayBuffer(keyData),
       { name: 'AES-GCM' }, false, ['decrypt']
     );
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);

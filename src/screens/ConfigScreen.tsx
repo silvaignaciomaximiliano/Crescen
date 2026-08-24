@@ -732,6 +732,12 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           </Card>
         )}
 
+        {/* AYUDA */}
+        <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 4, marginTop: 14 }} onPress={() => Linking.openURL('https://crescen.app/ayuda')}>
+          <Text style={{ fontSize: 15, fontWeight: '500', color: colors.textPrimary, fontFamily: 'Inter' }}>Preguntas frecuentes</Text>
+          <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+        </Pressable>
+
         {/* DESTRUCTIVOS — mensajes adaptados al rol */}
         <Card style={{ padding: 2, paddingHorizontal: 16, marginTop: 14, borderColor: 'rgba(226,35,26,0.25)' }}>
           <Pressable style={s.dangerRow} onPress={() => setConfirmAction('cerrar')}>

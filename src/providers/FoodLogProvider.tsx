@@ -82,7 +82,6 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
   // Sync with cycleDateKey when it becomes available or changes
   useEffect(() => {
     if (cycleDateKey && cycleDateKey !== dateKey) {
-      Sentry.captureMessage(`[midnight-diag] FoodLogProvider: cycleDateKey changed ${dateKey} → ${cycleDateKey}`, 'info');
       setDateKey(cycleDateKey);
     }
   }, [cycleDateKey]);
@@ -95,7 +94,6 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
     if (cycleDateKey) return; // Wearable will provide it
     if (metricsLoading) return; // Still loading — wait for wearable to resolve
     // Wearable resolved without providing a dateKey — use calendar date
-    Sentry.captureMessage(`[midnight-diag] FoodLogProvider fallback: metricsLoading=false, no cycleDateKey, using todayKey=${todayKey()}`, 'info');
     setDateKey(todayKey());
   }, [dateKey, cycleDateKey, metricsLoading]);
 

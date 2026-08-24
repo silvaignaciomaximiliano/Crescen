@@ -100,7 +100,6 @@ function useWearableMetricsInternal(): WearableMetricsState {
       // A stale cache (2+ days old) should never display — the sync will provide fresh data.
       const yesterday = todayKeyWithOffset(1);
       const cacheValid = cached && (cached.dateKey === today || cached.dateKey === yesterday);
-      Sentry.captureMessage(`[midnight-diag] loadCacheFirst: cached?.dateKey=${cached?.dateKey}, today=${today}, yesterday=${yesterday}, valid=${!!cacheValid}, source=${source}`, 'info');
       if (cacheValid) {
         setMetrics({
           recovery: cached.recovery,
@@ -115,7 +114,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         // Restore cycleStart/End from cache (prevents currentDay null between cache load and API sync)
         if (cached.cycleStart) setCycleStart(cached.cycleStart);
         if (cached.cycleEnd !== undefined) setCycleEnd(cached.cycleEnd);
-        if (cached.kcalBurned > 0) hadDataBeforeRef.current = true;
+        if ((cached.kcalBurned ?? 0) > 0) hadDataBeforeRef.current = true;
         initialLoadDoneRef.current = true;
       }
 
@@ -150,8 +149,6 @@ function useWearableMetricsInternal(): WearableMetricsState {
             .maybeSingle();
           data = res.data;
         }
-
-        Sentry.captureMessage(`[midnight-diag] DB read: targetDate=${targetDate}, yesterdayDate=${yesterdayDate}, found=${!!data}, metric_date=${data?.metric_date ?? 'null'}, kcal=${data?.calories_burned ?? 'null'}, cycle_ended=${data?.cycle_ended_at ?? 'null'}`, 'info');
 
         if (data) {
           const m: WhoopData = {
@@ -338,7 +335,6 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
       if (activeCycle?.start) {
         const dateKey = cycleToDateKey(activeCycle.start);
-        Sentry.captureMessage(`[midnight-diag] Whoop sync: activeCycle.start=${activeCycle.start}, derived dateKey=${dateKey}, todayKey=${todayKey()}, activeCycle.end=${activeCycle.end}`, 'info');
         setCycleDateKey(dateKey);
         setCycleStart(activeCycle.start);
         setCycleEnd(activeCycle.end ?? null);
@@ -474,7 +470,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       if (Platform.OS === 'android') {
         const { initHealthConnect } = require('../services/healthConnectService');
         const initialized = await initHealthConnect();
-        Sentry.captureMessage(`[HC] initHealthConnect on sync: ${initialized}`, initialized ? 'info' : 'warning');
+        addBreadcrumb({ category: 'sync', message: `[HC] initHealthConnect on sync: ${initialized}`, level: initialized ? 'info' : 'warning' });
         if (!initialized) {
           captureError('Health Connect initialization failed on sync', {
             level: 'warning',
@@ -552,7 +548,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           totalRecords: 0, activeRecords: active > 0 ? 1 : 0, bmrRecords: basal > 0 ? 1 : 0,
           totalKcalRaw: 0, activeKcalRaw: active, bmrPerDayRaw: null, bmrProrated: basal,
           decisionBranch: (active > 0 && basal > 0) ? 'active_bmr' : active > 0 ? 'active_only' : basal > 0 ? 'bmr_only' : 'none',
-          bmrDiscardedReason: null, hoursElapsed,
+          bmrDiscardedReason: null, hoursElapsed, dataOriginPackage: null,
         };
         // Write last-data timestamp if we got real data (BMR alone > 0 for any living person)
         if (totalBurned > 0) {
@@ -1068,7 +1064,7 @@ async function persistActiveCycle(
     strain_available: (metrics.strain ?? 0) > 0,
     calories_burned: metrics.kcalBurned || null,
     calories_source: metrics.kcalBurned ? 'official' : null,
-    calories_available: metrics.kcalBurned > 0,
+    calories_available: (metrics.kcalBurned ?? 0) > 0,
     cycle_ended_at: null,              // Still active
     whoop_cycle_id: cycle.id,
     raw_payload: { cycle_id: cycle.id, start: cycle.start, end: cycle.end, kilojoule: cycle.score?.kilojoule },
@@ -1142,7 +1138,7 @@ async function persistMetrics(
     strain_available: (metrics.strain ?? 0) > 0,
     calories_burned: metrics.kcalBurned || null,
     calories_source: metrics.kcalBurned ? 'official' : null,
-    calories_available: metrics.kcalBurned > 0,
+    calories_available: (metrics.kcalBurned ?? 0) > 0,
     raw_payload: rawPayload,
     updated_at: new Date().toISOString(),
   };

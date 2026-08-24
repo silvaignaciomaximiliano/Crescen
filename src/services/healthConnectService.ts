@@ -44,13 +44,22 @@ export async function initHealthConnect(): Promise<boolean> {
 }
 
 /**
- * Request permissions for all required record types.
- * Returns true if permissions were granted.
+ * Permission result from Health Connect request + verification.
+ * 'all' = critical calorie perms + others granted
+ * 'partial' = some perms granted but NO calorie perms (can't read expenditure)
+ * 'denied' = nothing granted or request failed
  */
-export async function requestHealthConnectPermissions(): Promise<boolean> {
-  if (Platform.OS !== 'android') return false;
+export type HCPermissionResult = 'all' | 'partial' | 'denied';
+
+/**
+ * Request permissions for all required record types, then VERIFY what was actually granted.
+ * The verification step (getGrantedPermissions) is critical: requestPermission returns
+ * after the dialog closes regardless of user action, and may include stale grants.
+ */
+export async function requestHealthConnectPermissions(): Promise<HCPermissionResult> {
+  if (Platform.OS !== 'android') return 'denied';
   const HC = getHC();
-  if (!HC) return false;
+  if (!HC) return 'denied';
   try {
     const permissions = [
       { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
@@ -60,9 +69,24 @@ export async function requestHealthConnectPermissions(): Promise<boolean> {
       { accessType: 'read', recordType: 'HeartRate' },
       { accessType: 'read', recordType: 'Steps' },
     ];
-    const granted = await HC.requestPermission(permissions);
-    crumb('sync', `[HC] requestPermission: granted ${granted?.length ?? 0} permissions`);
-    return granted && granted.length > 0;
+    await HC.requestPermission(permissions);
+
+    // POST-VERIFICATION: don't trust the return of requestPermission.
+    // Read actual granted permissions to confirm critical ones are present.
+    const granted: { accessType: string; recordType: string }[] = await HC.getGrantedPermissions();
+    crumb('sync', `[HC] requestPermission + verify: ${granted?.length ?? 0} permissions granted`);
+
+    if (!granted || granted.length === 0) return 'denied';
+
+    // Critical: at least one calorie read permission (Total OR Active)
+    const hasCalories = granted.some(
+      (p) => p.accessType === 'read' && (p.recordType === 'TotalCaloriesBurned' || p.recordType === 'ActiveCaloriesBurned')
+    );
+
+    if (hasCalories) return 'all';
+
+    // Has SOME permissions but not calories → partial
+    return 'partial';
   } catch (e) {
     reportEvent({
       flow: 'sync', level: 'warning',
@@ -71,7 +95,7 @@ export async function requestHealthConnectPermissions(): Promise<boolean> {
       fingerprint: ['hc-permission-error'],
       extra: { error: (e as any)?.message },
     });
-    return false;
+    return 'denied';
   }
 }
 
@@ -166,6 +190,8 @@ export interface CalorieReadDiagnostics {
   decisionBranch: 'total' | 'active_bmr' | 'active_only' | 'bmr_only' | 'none';
   bmrDiscardedReason: string | null;
   hoursElapsed: number;
+  /** Package name of the app that wrote the data (e.g. com.huawei.health, com.garmin.android.apps.connectmobile) */
+  dataOriginPackage: string | null;
 }
 
 export interface CalorieReadResult {
@@ -197,7 +223,7 @@ export interface CalorieReadResult {
  * ─────────────────────────────────────────────────────────────────────────
  */
 export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<CalorieReadResult> {
-  const emptyDiag: CalorieReadDiagnostics = { totalRecords: 0, activeRecords: 0, bmrRecords: 0, totalKcalRaw: 0, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null, decisionBranch: 'none', bmrDiscardedReason: null, hoursElapsed: 0 };
+  const emptyDiag: CalorieReadDiagnostics = { totalRecords: 0, activeRecords: 0, bmrRecords: 0, totalKcalRaw: 0, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null, decisionBranch: 'none', bmrDiscardedReason: null, hoursElapsed: 0, dataOriginPackage: null };
   if (Platform.OS !== 'android') return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
   const HC = getHC();
   if (!HC) return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
@@ -219,6 +245,10 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
     const hasTotal = totalRecords.length > 0;
     const hasActive = activeRecords.length > 0;
     const hasBmr = bmrRecords.length > 0;
+
+    // Extract dataOrigin from the first available record (identifies which app wrote the data)
+    const firstRecord = totalRecords[0] || activeRecords[0] || bmrRecords[0];
+    const dataOriginPackage: string | null = firstRecord?.metadata?.dataOrigin?.packageName ?? null;
     const hoursElapsed = (end.getTime() - start.getTime()) / 3600_000;
 
     // === Decision table ===
@@ -234,7 +264,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
       const diagnostics: CalorieReadDiagnostics = {
         totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
         totalKcalRaw, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null,
-        decisionBranch: 'total', bmrDiscardedReason: null, hoursElapsed,
+        decisionBranch: 'total', bmrDiscardedReason: null, hoursElapsed, dataOriginPackage,
       };
       return { total, recordCount: totalRecords.length, completeness: 'complete', diagnostics };
     }
@@ -263,19 +293,20 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
         bmrDiscardedReason = 'record_count_12+';
       } else {
         const latestBmr = bmrRecords[bmrRecords.length - 1];
-        bmrPerDayRaw = latestBmr.basalMetabolicRate?.inKilocaloriesPerDay || 0;
+        const bmrValue = latestBmr.basalMetabolicRate?.inKilocaloriesPerDay || 0;
+        bmrPerDayRaw = bmrValue;
 
         // Guard 2: Range. Human BMR is 800–3000 kcal/day.
         // < 800 → likely pre-divided (manufacturer divided by 24 before writing)
         // > 3000 → likely absolute kcal written into a rate field
-        if (bmrPerDayRaw < 800 || bmrPerDayRaw > 3000) {
-          crumb('sync', `[HC] BMR DISCARDED: value ${bmrPerDayRaw} kcal/day outside plausible range [800–3000]`, {
-            start: start.toISOString(), end: end.toISOString(), bmrPerDay: bmrPerDayRaw, recordCount: bmrRecords.length,
+        if (bmrValue < 800 || bmrValue > 3000) {
+          crumb('sync', `[HC] BMR DISCARDED: value ${bmrValue} kcal/day outside plausible range [800–3000]`, {
+            start: start.toISOString(), end: end.toISOString(), bmrPerDay: bmrValue, recordCount: bmrRecords.length,
           });
           bmrPlausible = false;
           bmrDiscardedReason = 'range_outside_800_3000';
         } else {
-          basalEstimate = Math.round(bmrPerDayRaw * hoursElapsed / 24);
+          basalEstimate = Math.round(bmrValue * hoursElapsed / 24);
           bmrPlausible = true;
         }
       }
@@ -299,7 +330,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
     const diagnostics: CalorieReadDiagnostics = {
       totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
       totalKcalRaw: 0, activeKcalRaw, bmrPerDayRaw, bmrProrated: bmrPlausible ? basalEstimate : null,
-      decisionBranch, bmrDiscardedReason, hoursElapsed,
+      decisionBranch, bmrDiscardedReason, hoursElapsed, dataOriginPackage,
     };
     return { total: combined, recordCount, completeness, diagnostics };
   } catch (e) {

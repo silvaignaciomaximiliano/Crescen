@@ -1075,13 +1075,46 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               setDeleteLoading(true);
               try {
                 const res = await authFetch('/functions/v1/delete-account', {});
-                if (!res) { setDeleteLoading(false); setDeleteModal(false); return; }
+                if (!res) {
+                  // authFetch returned null — session dead, can't proceed
+                  Alert.alert('Error', 'Tu sesión expiró. Volvé a iniciar sesión e intentá de nuevo.');
+                  setDeleteLoading(false);
+                  setDeleteModal(false);
+                  return;
+                }
                 const data = await res.json();
                 if (data.ok) {
-                  // Account deleted server-side, sign out locally
+                  // Account deleted server-side — clean local data before signing out
+                  if (user) {
+                    // Clean per-user SecureStore keys
+                    const secureKeys = [
+                      'whoop_tokens', 'whoop_client_id', 'whoop_client_secret',
+                      `crescen_hc_last_data_${user.id}`,
+                      `crescen_whoop_last_data_${user.id}`,
+                      'crescen_wearable_source', 'crescen_wearable_brand',
+                      'crescen_biometric_enabled',
+                    ];
+                    for (const k of secureKeys) {
+                      try { await SecureStore.deleteItemAsync(k); } catch {}
+                    }
+                    // Clean AsyncStorage caches
+                    try { const { clearUserCache } = require('../lib/offlineCache'); await clearUserCache(user.id); } catch {}
+                  }
+                  // Clean web localStorage
+                  if (Platform.OS === 'web') {
+                    Object.keys(localStorage)
+                      .filter(k => k.includes('whoop') || k.includes('crescen') || k.includes('sb-'))
+                      .forEach(k => localStorage.removeItem(k));
+                  }
                   await signOut();
+                } else {
+                  // Server returned an error — show it to user
+                  Alert.alert('Error', data.error || 'No pudimos eliminar tu cuenta. Intentá de nuevo.');
                 }
-              } catch (e) { console.error('Delete account error:', e); }
+              } catch (e) {
+                console.error('Delete account error:', e);
+                Alert.alert('Error', 'No pudimos eliminar tu cuenta. Intentá de nuevo.');
+              }
               setDeleteLoading(false);
               setDeleteModal(false);
             }} />

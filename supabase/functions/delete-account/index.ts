@@ -1,8 +1,24 @@
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+/**
+ * Edge function: delete-account
+ *
+ * Two-phase deletion:
+ * PHASE 1: Cancel external subscriptions (MercadoPago). Abort if this fails.
+ * PHASE 2: admin.deleteUser — cascades all data via FK ON DELETE CASCADE.
+ *          payments/feedback are anonimized (SET NULL) by the FK constraint.
+ *          If this fails, return explicit error. NEVER ok:true on failure.
+ *
+ * No manual table deletes needed — CASCADE handles:
+ * profiles, food_logs, food_favorites, body_composition, daily_energy_summaries,
+ * wearable_daily_metrics, user_wearable_connections, user_foods, app_events,
+ * ai_estimates_cache, subscriptions, nutri_patients, nutri_subscriptions.
+ *
+ * SET NULL (anonimized, records preserved):
+ * payments, feedback, telemetry_config.
+ */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
-const SUPABASE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const MP_ACCESS_TOKEN = Deno.env.get('MP_ACCESS_TOKEN') ?? '';
 
 function getCorsHeaders(req: Request) {
@@ -16,7 +32,7 @@ function getCorsHeaders(req: Request) {
   };
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   const CORS = getCorsHeaders(req);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
 
@@ -24,10 +40,9 @@ serve(async (req) => {
     const authHeader = req.headers.get('authorization') ?? '';
     const token = authHeader.replace('Bearer ', '');
 
-    // Use service_role client for admin operations
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
-    // Verify user identity
+    // Verify user identity from their access token
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
     if (authError || !user) {
       return new Response(JSON.stringify({ error: 'No autenticado' }), {
@@ -37,10 +52,10 @@ serve(async (req) => {
 
     const uid = user.id;
     const email = user.email ?? '';
+    console.log(`[delete-account] START: uid=${uid}, email=${email}`);
 
-    console.log(`Deleting account for user ${uid} (${email})`);
+    // ═══ PHASE 1: Cancel external subscriptions (reversible — abort on failure) ═══
 
-    // 1. Cancel MercadoPago subscription if exists
     const { data: sub } = await supabase
       .from('subscriptions')
       .select('mp_preapproval_id')
@@ -48,43 +63,53 @@ serve(async (req) => {
       .maybeSingle();
 
     if (sub?.mp_preapproval_id && MP_ACCESS_TOKEN) {
-      await fetch(`https://api.mercadopago.com/preapproval/${sub.mp_preapproval_id}`, {
+      console.log(`[delete-account] Cancelling MP subscription: ${sub.mp_preapproval_id}`);
+      const mpRes = await fetch(`https://api.mercadopago.com/preapproval/${sub.mp_preapproval_id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${MP_ACCESS_TOKEN}`,
         },
         body: JSON.stringify({ status: 'cancelled' }),
-      }).catch(() => {});
+      });
+      if (!mpRes.ok) {
+        const mpBody = await mpRes.text().catch(() => '');
+        console.error(`[delete-account] MP cancellation failed: ${mpRes.status} ${mpBody}`);
+        return new Response(JSON.stringify({ error: 'No pudimos cancelar tu suscripción. Intentá de nuevo.' }), {
+          status: 502, headers: { ...CORS, 'Content-Type': 'application/json' },
+        });
+      }
+      console.log(`[delete-account] MP subscription cancelled`);
     }
 
-    // 2. Delete all user data from tables
-    await Promise.all([
-      supabase.from('food_logs').delete().eq('user_id', uid),
-      supabase.from('body_composition').delete().eq('user_id', uid),
-      supabase.from('wearable_daily_metrics').delete().eq('user_id', uid),
-      supabase.from('user_wearable_connections').delete().eq('user_id', uid),
-      supabase.from('food_favorites').delete().eq('user_id', uid),
-      supabase.from('ai_estimates_cache').delete().eq('user_id', uid),
-      supabase.from('subscriptions').delete().eq('user_id', uid),
-      supabase.from('profiles').delete().eq('id', uid),
-    ]);
+    // ═══ PHASE 2: Delete user from auth.users (cascades all data) ═══
+    // FK CASCADE removes: profiles, food_logs, food_favorites, body_composition,
+    // daily_energy_summaries, wearable_daily_metrics, user_wearable_connections,
+    // user_foods, app_events, ai_estimates_cache, subscriptions,
+    // nutri_patients, nutri_subscriptions.
+    // FK SET NULL anonimizes: payments, feedback, telemetry_config.
 
-    // 3. Delete user from auth.users (requires service_role)
+    console.log(`[delete-account] Calling admin.deleteUser(${uid})`);
     const { error: deleteError } = await supabase.auth.admin.deleteUser(uid);
+
     if (deleteError) {
-      console.error('Error deleting auth user:', deleteError);
-      // Data already deleted, log but don't fail
+      console.error(`[delete-account] FAILED admin.deleteUser: ${deleteError.message}`, deleteError);
+      return new Response(JSON.stringify({
+        error: 'No pudimos eliminar tu cuenta. Intentá de nuevo.',
+        code: 'AUTH_DELETE_FAILED',
+        detail: deleteError.message,
+      }), {
+        status: 500, headers: { ...CORS, 'Content-Type': 'application/json' },
+      });
     }
 
-    console.log(`Account deleted: ${uid} (${email})`);
-
+    console.log(`[delete-account] SUCCESS: uid=${uid}, email=${email}`);
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...CORS, 'Content-Type': 'application/json' },
     });
   } catch (e) {
-    console.error('Delete account error:', e);
-    return new Response(JSON.stringify({ error: 'Error al eliminar la cuenta' }), {
+    console.error('[delete-account] Unhandled exception:', e);
+    return new Response(JSON.stringify({ error: 'Error al eliminar la cuenta. Intentá de nuevo.' }), {
       status: 500, headers: { ...CORS, 'Content-Type': 'application/json' },
     });
   }

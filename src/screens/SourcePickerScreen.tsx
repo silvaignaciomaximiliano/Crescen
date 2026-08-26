@@ -29,32 +29,18 @@ const OPTIONS_IOS: Option[] = [
   // The selector doesn't communicate this — consider adding a subtitle like "Requiere cuenta
   // Whoop y autorización externa" or reordering so the simpler options appear first.
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Apple Watch', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Garmin', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Samsung Galaxy Watch', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Fitbit', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Oura', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Xiaomi / Amazfit', sub: 'Disponible', available: true },
+  { id: 'apple', label: 'Apple Salud', sub: 'Apple Watch, Garmin, Oura y más', available: true },
 ];
 
-// ─── DESIGN NOTE: BRAND SELECTOR SHOULD BE ELIMINATED ────────────────────────
-// All Health Connect options read from the same source. The brand selection does
-// NOT verify against reality — user can pick "Samsung" with a Huawei watch and
-// the app accepts it. Health Connect exposes dataOrigin.packageName on every
-// record, which identifies the actual writing app (e.g. com.huawei.health).
-// The correct approach: remove brand selection, detect brand from the packageName
-// of the first record in the initial sync, and store it in profile.wearableModel.
-// Until then, the selector provides a cosmetic label with no verification.
-// See read_diagnostics.dataOriginPackage for detection data.
+// ─── BRAND DETECTION IS NOW AUTOMATIC ─────────────────────────────────────────
+// The brand is detected from dataOrigin.packageName in the first sync with data.
+// The selector only needs one "Health Connect" option — the specific wearable app
+// is identified automatically and stored in profile.wearable_data_origin.
+// See healthConnectService.ts for why dataOriginFilter exists (deduplication).
 // ─────────────────────────────────────────────────────────────────────────────
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'health_connect', label: 'Samsung Galaxy Watch', sub: 'Vía Health Connect', available: true },
-  { id: 'health_connect', label: 'Garmin', sub: 'Vía Health Connect', available: true },
-  { id: 'health_connect', label: 'Huawei Watch', sub: 'Vía Health Connect', available: true },
-  { id: 'health_connect', label: 'Fitbit', sub: 'Vía Health Connect', available: true },
-  { id: 'health_connect', label: 'Xiaomi / Amazfit', sub: 'Vía Health Connect', available: true },
-  { id: 'health_connect', label: 'Oura', sub: 'Vía Health Connect', available: true },
+  { id: 'health_connect', label: 'Health Connect', sub: 'Samsung, Garmin, Fitbit, Xiaomi, Oura', available: true },
 ];
 
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
@@ -204,12 +190,7 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
               <View style={st.iconWrap}>
                 {opt.label === 'Whoop' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
                 {opt.label === 'Apple Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Path d="M12 8v4l2 2" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.label === 'Garmin' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} /><Path d="M12 7v5l3 3" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.label === 'Samsung Galaxy Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} /><Path d="M8 12h8M12 8v8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.label === 'Fitbit' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M4 14l4-6 4 4 6-8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Circle cx={18} cy={4} r={1.5} fill={isActive ? colors.ok : colors.textMuted} /></Svg>}
-                {opt.label === 'Oura' && <Svg width={22} height={22} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} /><Circle cx={12} cy={12} r={4} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} /></Svg>}
-                {opt.label === 'Xiaomi / Amazfit' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
-                {opt.label === 'Huawei Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2v20M2 12h20" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" /><Circle cx={12} cy={12} r={3} fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} /></Svg>}
+                {opt.label === 'Health Connect' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={st.optLabel}>{opt.label}</Text>

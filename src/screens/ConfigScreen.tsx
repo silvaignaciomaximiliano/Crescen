@@ -12,7 +12,7 @@ import { useAppStorage } from '../hooks/useAppStorage';
 import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { utcToLocalDateKey } from '../utils/dateKeys';
-import { useWearableMetrics } from '../hooks/useWearableMetrics';
+import { useWearableMetrics, BRAND_BY_PACKAGE } from '../hooks/useWearableMetrics';
 import { useSubscription } from '../hooks/useSubscription';
 import { useNutriSubscription } from '../hooks/useNutriSubscription';
 import { useDayClosure } from '../providers/DayClosureProvider';
@@ -131,7 +131,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const { profile, saveProfile } = useAppStorage();
   const { signOut, user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
-  const { lastUpdated, needsReconnect, connectionState } = useWearableMetrics();
+  const { lastUpdated, needsReconnect, connectionState, originConflict } = useWearableMetrics();
   const { sub, checkout, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, refresh: refreshSub } = useSubscription();
   const nutri = useNutriSubscription();
   const { runClosureSweep } = useDayClosure();
@@ -178,6 +178,9 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [confirmAction, setConfirmAction] = useState<'cerrar' | 'reconectar' | 'cancelar' | null>(null);
   const [passModal, setPassModal] = useState(false);
   const [emailModal, setEmailModal] = useState(false);
+  const [originModal, setOriginModal] = useState(false);
+  // Auto-open origin modal when there's a conflict (user arrived from HOY "Seleccionar fuente")
+  useEffect(() => { if (wearableState === 'origin_conflict' && originConflict) setOriginModal(true); }, []);
   const [planModal, setPlanModal] = useState(false);
   const [newPass, setNewPass] = useState('');
   const [newPassRepeat, setNewPassRepeat] = useState('');
@@ -292,23 +295,25 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 </Pressable>
               </Card>
             ) : (
-              /* CONNECTED / STALE / OFFLINE / LOADING — all non-error states */
+              /* CONNECTED / STALE / OFFLINE / NO_DATA / LOADING — all non-error states */
               <Card style={{ padding: 16 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                  <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: wearableState === 'stale' ? 'rgba(245,165,36,0.12)' : wearableState === 'offline' ? 'rgba(138,147,162,0.12)' : 'rgba(47,191,113,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-                    <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : '#2FBF71'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+                  <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: wearableState === 'no_data' ? 'rgba(245,165,36,0.12)' : wearableState === 'stale' ? 'rgba(245,165,36,0.12)' : wearableState === 'offline' ? 'rgba(138,147,162,0.12)' : 'rgba(47,191,113,0.12)', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                    <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : '#2FBF71'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>
                       {healthBrand || (healthSource === 'apple' ? 'Apple Salud' : healthSource === 'health_connect' ? 'Health Connect' : 'Whoop')}
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : colors.ok, fontFamily: 'Inter' }}>
-                    {wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : 'Conectado ✓'}
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : colors.ok, fontFamily: 'Inter' }}>
+                    {wearableState === 'no_data' ? 'Sin datos' : wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : 'Conectado ✓'}
                   </Text>
                 </View>
                 <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
-                  {wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : healthSource === 'apple' ? 'Sincronizado vía Apple Salud · solo lectura' : healthSource === 'health_connect' ? 'Sincronizado vía Health Connect · solo lectura' : 'Conexión directa · solo lectura'}
+                  {wearableState === 'no_data'
+                    ? `${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'} no recibe calorías de tu wearable. Revisa en ${healthBrand || 'la app de tu wearable'} que esté compartiendo.`
+                    : wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : healthSource === 'apple' ? 'Sincronizado vía Apple Salud · solo lectura' : healthSource === 'health_connect' ? 'Sincronizado vía Health Connect · solo lectura' : 'Conexión directa · solo lectura'}
                 </Text>
                 <Pressable onPress={onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
                   <Text style={{ fontSize: 14, color: colors.textPrimary, fontFamily: 'Inter' }}>Cambiar o desconectar</Text>
@@ -333,14 +338,19 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           ((!profile?.isNutri || profile?.wearableModel) ? (
             <Card style={{ padding: 14, gap: 10 }}>
               <View style={s.row}>
-                <View style={[s.dot, { backgroundColor: wearableState === 'connected' ? colors.ok : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }]} />
+                <View style={[s.dot, { backgroundColor: wearableState === 'connected' ? colors.ok : wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }]} />
                 <Text style={{ flex: 1, fontSize: 16, color: colors.textPrimary }}>
                   {whoopStatus === 'connected' || whoopStatus === 'error' ? 'Whoop' : profile?.wearableModel || 'Sin conexión'}
                 </Text>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: wearableState === 'connected' ? colors.ok : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }}>
-                  {wearableState === 'connected' ? 'Conectado' : wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : (healthSource && healthSource !== 'whoop') ? 'Sin permisos' : 'Reconectar'}
+                <Text style={{ fontSize: 14, fontWeight: '600', color: wearableState === 'connected' ? colors.ok : wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }}>
+                  {wearableState === 'connected' ? 'Conectado' : wearableState === 'no_data' ? 'Sin datos' : wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : (healthSource && healthSource !== 'whoop') ? 'Sin permisos' : 'Reconectar'}
                 </Text>
               </View>
+              {wearableState === 'no_data' && (
+                <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter' }}>
+                  {`Health Connect no recibe calorías de tu wearable. Revisa en ${profile?.wearableModel ? `${profile.wearableModel}` : 'la app de tu wearable'} que esté compartiendo con Health Connect.`}
+                </Text>
+              )}
               <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', paddingTop: 10, gap: 4 }}>
                 <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }} onPress={wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? openHealthSettings : onReconectarWhoop}>
                   <Text style={{ fontSize: 15, color: wearableState === 'disconnected' ? colors.brand : colors.textPrimary }}>
@@ -364,6 +374,22 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               </Pressable>
             </Card>
           ))
+        )}
+
+        {/* FUENTE DE CALORÍAS — only for Health Connect, allows user to pick/change origin */}
+        {healthSource === 'health_connect' && (
+          <Pressable
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4, marginTop: 10 }}
+            onPress={() => setOriginModal(true)}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '500', color: colors.textPrimary, fontFamily: 'Inter' }}>Fuente de calorías</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter' }}>
+                {profile?.wearableDataOrigin ? (BRAND_BY_PACKAGE[profile.wearableDataOrigin] || profile.wearableDataOrigin) : 'Automático'}
+              </Text>
+              <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+            </View>
+          </Pressable>
         )}
 
         {/* DATOS PERSONALES — solo si tiene wearable (deportista activo) */}
@@ -1124,6 +1150,44 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               setDeleteLoading(false);
               setDeleteModal(false);
             }} />
+      </BottomSheetModal>
+
+      {/* Origin selection modal — fuente de calorías */}
+      <BottomSheetModal visible={originModal} onClose={() => setOriginModal(false)}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <Text style={s.modalTitle}>Fuente de calorías</Text>
+          <Pressable onPress={() => setOriginModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+        </View>
+        <Text style={{ fontSize: 13, color: colors.textMuted, lineHeight: 19, marginBottom: 16, fontFamily: 'Inter' }}>
+          {originConflict && originConflict.length > 1
+            ? 'Hay más de una app enviando calorías a Health Connect. Elige cuál corresponde a tu wearable para no contarlas dos veces.'
+            : 'Elige la app de tu wearable que escribe en Health Connect.'}
+        </Text>
+        {/* Options: detected origins (if conflict) or current + auto */}
+        {(originConflict && originConflict.length > 1 ? originConflict : (profile?.wearableDataOrigin ? [profile.wearableDataOrigin] : [])).map((pkg) => (
+          <Pressable
+            key={pkg}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}
+            onPress={async () => {
+              saveProfile({ ...profile!, wearableDataOrigin: pkg, wearableModel: BRAND_BY_PACKAGE[pkg] || pkg });
+              setOriginModal(false);
+            }}
+          >
+            <Text style={{ fontSize: 15, color: colors.textPrimary, fontFamily: 'Inter' }}>{BRAND_BY_PACKAGE[pkg] || pkg}</Text>
+            {profile?.wearableDataOrigin === pkg && <Text style={{ fontSize: 14, color: colors.ok }}>✓</Text>}
+          </Pressable>
+        ))}
+        {/* Option: auto-detect (clear filter) */}
+        <Pressable
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 }}
+          onPress={async () => {
+            saveProfile({ ...profile!, wearableDataOrigin: undefined, wearableModel: undefined });
+            setOriginModal(false);
+          }}
+        >
+          <Text style={{ fontSize: 15, color: colors.textPrimary, fontFamily: 'Inter' }}>Detectar automáticamente</Text>
+          {!profile?.wearableDataOrigin && <Text style={{ fontSize: 14, color: colors.ok }}>✓</Text>}
+        </Pressable>
       </BottomSheetModal>
 
       {/* Nutri vinculacion modal */}

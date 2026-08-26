@@ -195,7 +195,26 @@ export async function getSleep(start: Date, end: Date): Promise<SleepSample[]> {
 
 /**
  * Get total active calories burned in the date range using HealthKit statistics.
- * Uses cumulativeSum which handles deduplication across sources (iPhone + Watch).
+ *
+ * ─── WHY queryStatisticsForQuantity AND NOT queryQuantitySamples ──────────
+ * HKStatisticsQuery with cumulativeSum DEDUPLICATES across sources automatically.
+ * It respects the priority order the user configures in Settings → Health → Data
+ * Sources, and discards overlapping calories from lower-priority apps.
+ *
+ * If we used HKSampleQuery instead, we'd get ALL samples from ALL apps
+ * (Apple Watch, Garmin Connect, any third-party) and summing them would
+ * INFLATE the total — the same bug we confirmed in Health Connect on Android.
+ *
+ * DO NOT migrate to queryQuantitySamples (raw samples) or add a manual source
+ * filter. The statistics API already handles deduplication correctly, and
+ * filtering manually would be redundant and could exclude valid data from
+ * the user's preferred source.
+ *
+ * This is the OPPOSITE strategy from Android Health Connect, where readRecords
+ * does NOT deduplicate and we MUST apply dataOriginFilter manually. The
+ * difference exists because HealthKit's statistics layer deduplicates;
+ * Health Connect's does not (not even aggregate() for TotalCaloriesBurned).
+ * ─────────────────────────────────────────────────────────────────────────
  */
 export async function getActiveCalories(start: Date, end: Date): Promise<number> {
   if (Platform.OS !== 'ios') return 0;
@@ -232,7 +251,7 @@ export async function getActiveCalories(start: Date, end: Date): Promise<number>
 
 /**
  * Get total basal calories burned in the date range using HealthKit statistics.
- * Uses cumulativeSum which handles deduplication across sources.
+ * Uses cumulativeSum — see getActiveCalories doc for why this is critical.
  */
 export async function getBasalCalories(start: Date, end: Date): Promise<number> {
   if (Platform.OS !== 'ios') return 0;

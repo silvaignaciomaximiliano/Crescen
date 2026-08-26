@@ -212,9 +212,14 @@ nav a:hover { color: #EEF1F5; border-color: rgba(255,255,255,0.15); }
 <p>Las calorías tienen dos partes: lo que quemas moviéndote y lo que tu cuerpo gasta en reposo, que suele ser la mayor parte del total.</p>
 </div></details>
 
-<details><summary>Mi wearable aparece conectado pero no veo el gasto</summary><div class="answer">
+<details id="wearable-sin-datos"><summary>Mi wearable aparece conectado pero no veo el gasto</summary><div class="answer">
 <p>Que esté conectado a tu teléfono no quiere decir que esté compartiendo sus datos con otras apps.</p>
-<p>Abre la app de tu wearable —Garmin Connect, Huawei Health, Samsung Health— y revisa que esté compartiendo las calorías. Si no las comparte, Crescen no tiene qué leer.</p>
+<p>Abre la app de tu wearable —Garmin Connect, Samsung Health, Fitbit— y revisa que esté compartiendo las calorías. Si no las comparte, Crescen no tiene qué leer.</p>
+</div></details>
+
+<details id="huawei"><summary>Tengo un Huawei Watch, ¿puedo usar Crescen?</summary><div class="answer">
+<p>Parcialmente. Huawei Health solo comparte las calorías de actividad con Health Connect, no el gasto en reposo. Como el gasto en reposo suele ser la mayor parte del total, Crescen no puede calcular tu balance calórico.</p>
+<p>Puedes registrar lo que comes y seguir tus macros de proteína y carbohidratos. Pero la función principal de la app —el balance entre lo que gastas y lo que comes— no estará disponible.</p>
 </div></details>
 
 <details><summary>¿Por qué a veces dice "gasto parcial"?</summary><div class="answer">
@@ -332,5 +337,17 @@ nav a:hover { color: #EEF1F5; border-color: rgba(255,255,255,0.15); }
 <p>Se borra todo: tu perfil, lo que registraste, tu progreso y la conexión con tu wearable. La suscripción se cancela. No se puede recuperar.</p>
 </div></details>
 
+<script>
+// Open the targeted <details> when navigating via hash anchor
+(function() {
+  var hash = window.location.hash;
+  if (!hash) return;
+  var target = document.querySelector(hash);
+  if (target && target.tagName === 'DETAILS') {
+    target.setAttribute('open', '');
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+})();
+</script>
 </body>
 </html>

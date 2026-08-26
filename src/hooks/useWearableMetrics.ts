@@ -18,6 +18,17 @@ import { reportEvent, crumb } from '../lib/sentryReport';
 import { readCachedMetrics, writeCachedMetrics, todayDateKey } from '../lib/offlineCache';
 import Constants from 'expo-constants';
 
+/** Map Health Connect dataOrigin packageName to human-readable brand name */
+export const BRAND_BY_PACKAGE: Record<string, string> = {
+  'com.huawei.health': 'Huawei Health',
+  'com.garmin.android.apps.connectmobile': 'Garmin',
+  'com.samsung.android.shealth': 'Samsung Health',
+  'com.fitbit.FitbitMobile': 'Fitbit',
+  'com.xiaomi.wearable': 'Xiaomi',
+  'com.google.android.apps.fitness': 'Google Fit',
+  'com.oura.android': 'Oura',
+};
+
 function todayKey(): string {
   const d = new Date();
   const offset = d.getTimezoneOffset();
@@ -25,7 +36,7 @@ function todayKey(): string {
   return local.toISOString().split('T')[0];
 }
 
-export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected';
+export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected' | 'no_data' | 'origin_conflict';
 
 export interface WearableMetricsState {
   metrics: WhoopData;
@@ -42,6 +53,8 @@ export interface WearableMetricsState {
   cycleEnd: string | null;
   /** Calorie data completeness — 'partial_no_basal' means balance is unreliable */
   calorieCompleteness: CalorieCompleteness;
+  /** Non-null when multiple HC apps write calories — user must choose. Contains packageNames. */
+  originConflict: string[] | null;
   refresh: () => void;
   refreshing: boolean;
 }
@@ -64,6 +77,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
   const [metrics, setMetrics] = useState<WhoopData>({ recovery: null, sleep: null, strain: null, kcalBurned: null, hrv: 0, restingHr: 0 });
   const [calorieCompleteness, setCalorieCompleteness] = useState<CalorieCompleteness>('complete');
+  /** Multiple apps writing to HC detected — user must choose which is their wearable */
+  const [originConflict, setOriginConflict] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -79,6 +94,10 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
   // ─── Mutex: prevent concurrent sync executions ──────────────────────────────
   const syncInProgressRef = useRef(false);
+
+  // Tracks whether the first API sync (not DB cache read) has completed this session.
+  // Used to prevent 'no_data' flash during startup: "leí y no había" vs "todavía no leí".
+  const firstSyncDoneRef = useRef(false);
 
   // Network connectivity — ref to trigger resync on reconnection (set up later)
   const wasOfflineRef = useRef(false);
@@ -422,6 +441,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setLoading(false);
       setRefreshing(false);
       syncInProgressRef.current = false;
+      firstSyncDoneRef.current = true;
 
       // ═══ CLOSING EVENT — always sent, carries all breadcrumbs ═══
       const title = syncOutcome === 'ok' ? `[SYNC OK] Whoop sync complete — ${finalKcal}kcal`
@@ -548,7 +568,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           totalRecords: 0, activeRecords: active > 0 ? 1 : 0, bmrRecords: basal > 0 ? 1 : 0,
           totalKcalRaw: 0, activeKcalRaw: active, bmrPerDayRaw: null, bmrProrated: basal,
           decisionBranch: (active > 0 && basal > 0) ? 'active_bmr' : active > 0 ? 'active_only' : basal > 0 ? 'bmr_only' : 'none',
-          bmrDiscardedReason: null, hoursElapsed, dataOriginPackage: null,
+          bmrDiscardedReason: null, hoursElapsed, dataOrigins: {}, appliedFilter: null,
         };
         // Write last-data timestamp if we got real data (BMR alone > 0 for any living person)
         if (totalBurned > 0) {
@@ -556,10 +576,46 @@ function useWearableMetricsInternal(): WearableMetricsState {
         }
       } else {
         // Android: Health Connect
-        const hcResult = await getHCTotalCalories(todayStart, now);
+        // Read the configured dataOrigin filter from profile (prevents calorie duplication)
+        let hcOriginFilter: string[] | undefined;
+        try {
+          const { data: profRow } = await supabase
+            .from('profiles')
+            .select('wearable_data_origin')
+            .eq('id', user.id)
+            .maybeSingle();
+          if (profRow?.wearable_data_origin) {
+            hcOriginFilter = [profRow.wearable_data_origin];
+          }
+        } catch {}
+
+        const hcResult = await getHCTotalCalories(todayStart, now, hcOriginFilter);
         totalBurned = hcResult.total;
         setCalorieCompleteness(hcResult.completeness);
         hcDiagnostics = hcResult.diagnostics;
+
+        // ─── Origin discovery: auto-detect or signal conflict ─────────────────
+        if (!hcOriginFilter && hcResult.recordCount > 0) {
+          const origins = Object.keys(hcResult.diagnostics.dataOrigins);
+          if (origins.length === 1) {
+            // Single origin — auto-save as filter. No user interaction needed.
+            const detectedOrigin = origins[0];
+            crumb('sync', `[HC] Auto-detected single origin: ${detectedOrigin}`);
+            setOriginConflict(null);
+            await supabase
+              .from('profiles')
+              .update({ wearable_data_origin: detectedOrigin, wearable_model: BRAND_BY_PACKAGE[detectedOrigin] || detectedOrigin, updated_at: new Date().toISOString() })
+              .eq('id', user.id);
+          } else if (origins.length > 1) {
+            // Multiple origins — data may be duplicated. DON'T use these values.
+            crumb('sync', `[HC] CONFLICT: ${origins.length} origins detected: ${origins.join(', ')}`);
+            setOriginConflict(origins);
+            totalBurned = 0; // Discard — could be inflated
+          }
+        } else if (hcOriginFilter) {
+          setOriginConflict(null); // Filter active, no conflict
+        }
+
         Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${hcResult.total} kcal, ${hcResult.recordCount} records, completeness=${hcResult.completeness}`, 'info');
         // Write last-data timestamp if we got actual records (not just 0 from empty)
         if (hcResult.recordCount > 0) {
@@ -723,6 +779,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setLoading(false);
       setRefreshing(false);
       syncInProgressRef.current = false;
+      firstSyncDoneRef.current = true;
     }
   }, [user]);
 
@@ -817,10 +874,14 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Derive connection state — single source of truth for ConfigScreen and Dashboard
   const connectionState: WearableConnectionState = (() => {
     if (!initialLoadDoneRef.current) return 'loading';
+    if (originConflict && originConflict.length > 1) return 'origin_conflict';
     if (needsReconnect) return 'disconnected';
     if (source === 'whoop' && whoopStatus === 'error') return 'disconnected';
     if (isOffline) return 'offline';
     if (!lastUpdated) return 'loading';
+    // Source configured, sync completed, but no calorie data arrived → 'no_data'
+    // Guard: only after first API sync completed this session (prevents flash during startup)
+    if (source !== null && !metrics.kcalBurned && firstSyncDoneRef.current) return 'no_data';
     const elapsed = Date.now() - lastUpdated.getTime();
     if (elapsed > STALE_THRESHOLD_MS) return 'stale';
     return 'connected';
@@ -882,7 +943,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
     return () => clearInterval(heartbeat);
   }, [user, source, isOffline]);
 
-  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, refresh, refreshing };
+  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, originConflict, refresh, refreshing };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
@@ -892,7 +953,7 @@ const defaultState: WearableMetricsState = {
   loading: true, lastUpdated: null, needsReconnect: false,
   connectionState: 'loading', cycleDateKey: undefined,
   cycleDateKeyConfirmed: false, cycleStart: null, cycleEnd: null,
-  calorieCompleteness: 'complete',
+  calorieCompleteness: 'complete', originConflict: null,
   refresh: () => {}, refreshing: false,
 };
 

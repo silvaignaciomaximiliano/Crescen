@@ -293,6 +293,18 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
   const removeFood = useCallback(async (id: string) => {
     if (!user || !dateKey) return;
 
+    // Guard: only allow removing from the current (open) day.
+    // A closed day's food_logs must not be modified — the summary is frozen.
+    // In practice the UI only shows foods for dateKey (open day), but this
+    // prevents any code path from accidentally deleting a closed day's record.
+    const { data: logRow } = await supabase
+      .from('food_logs')
+      .select('date')
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (!logRow || logRow.date !== dateKey) return;
+
     // Optimistic remove
     setFoods(prev => prev.filter(f => f.id !== id));
 

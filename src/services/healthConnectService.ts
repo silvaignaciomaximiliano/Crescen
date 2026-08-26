@@ -190,8 +190,10 @@ export interface CalorieReadDiagnostics {
   decisionBranch: 'total' | 'active_bmr' | 'active_only' | 'bmr_only' | 'none';
   bmrDiscardedReason: string | null;
   hoursElapsed: number;
-  /** Package name of the app that wrote the data (e.g. com.huawei.health, com.garmin.android.apps.connectmobile) */
-  dataOriginPackage: string | null;
+  /** Map of dataOrigin packageName → record count. Multiple entries = potential duplication. */
+  dataOrigins: Record<string, number>;
+  /** The filter applied (null = discovery mode, no filter) */
+  appliedFilter: string | null;
 }
 
 export interface CalorieReadResult {
@@ -204,6 +206,28 @@ export interface CalorieReadResult {
 /**
  * Read calorie expenditure from Health Connect.
  * Reads all 3 record types in parallel and applies the decision table.
+ *
+ * ─── WHY dataOriginFilter EXISTS ─────────────────────────────────────────
+ * Health Connect's readRecords returns ALL records from ALL apps that wrote
+ * that record type, WITHOUT deduplication. The user-configured priority in
+ * Health Connect settings does NOT apply to direct reads.
+ *
+ * WORSE: for TotalCaloriesBurned, even aggregate() does NOT deduplicate —
+ * it SUMS across origins. If Garmin and Samsung both write 2400 kcal for the
+ * same day, readRecords returns both and our sum would be 4800.
+ *
+ * The dataOriginFilter prevents this by restricting reads to a single source.
+ * It is set after the discovery read identifies which apps are writing.
+ * DO NOT remove the filter thinking it's unnecessary — it prevents calorie
+ * inflation that leads to real-world overconsumption based on false data.
+ *
+ * NOTE: iOS (HealthKit) uses the OPPOSITE strategy ON PURPOSE. There, we use
+ * queryStatisticsForQuantity with cumulativeSum, which deduplicates across
+ * sources automatically using the user's configured priority. We do NOT filter
+ * by source on iOS because HealthKit already handles it. These are different
+ * strategies for the same problem, driven by platform capability differences.
+ * DO NOT unify them — the platforms behave differently at the API level.
+ * ─────────────────────────────────────────────────────────────────────────
  *
  * ─── WHY BMR IS PRORATED ────────────────────────────────────────────────
  * BasalMetabolicRate in Health Connect is an InstantRecord (single point in
@@ -222,8 +246,8 @@ export interface CalorieReadResult {
  * will catch it and mark the day as partial instead of showing a wrong number.
  * ─────────────────────────────────────────────────────────────────────────
  */
-export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<CalorieReadResult> {
-  const emptyDiag: CalorieReadDiagnostics = { totalRecords: 0, activeRecords: 0, bmrRecords: 0, totalKcalRaw: 0, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null, decisionBranch: 'none', bmrDiscardedReason: null, hoursElapsed: 0, dataOriginPackage: null };
+export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginFilter?: string[]): Promise<CalorieReadResult> {
+  const emptyDiag: CalorieReadDiagnostics = { totalRecords: 0, activeRecords: 0, bmrRecords: 0, totalKcalRaw: 0, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null, decisionBranch: 'none', bmrDiscardedReason: null, hoursElapsed: 0, dataOrigins: {}, appliedFilter: dataOriginFilter?.[0] ?? null };
   if (Platform.OS !== 'android') return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
   const HC = getHC();
   if (!HC) return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
@@ -231,11 +255,17 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
   const timeFilter = { operator: 'between' as const, startTime: start.toISOString(), endTime: end.toISOString() };
 
   try {
+    // Build read options — include dataOriginFilter if provided
+    const readOpts: any = { timeRangeFilter: timeFilter };
+    if (dataOriginFilter && dataOriginFilter.length > 0) {
+      readOpts.dataOriginFilter = dataOriginFilter;
+    }
+
     // Read all 3 types in parallel (Health Connect is on-device, negligible cost)
     const [totalResult, activeResult, bmrResult] = await Promise.all([
-      HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter }).catch(() => ({ records: [] })),
-      HC.readRecords('ActiveCaloriesBurned', { timeRangeFilter: timeFilter }).catch(() => ({ records: [] })),
-      HC.readRecords('BasalMetabolicRate', { timeRangeFilter: timeFilter }).catch(() => ({ records: [] })),
+      HC.readRecords('TotalCaloriesBurned', readOpts).catch(() => ({ records: [] })),
+      HC.readRecords('ActiveCaloriesBurned', readOpts).catch(() => ({ records: [] })),
+      HC.readRecords('BasalMetabolicRate', readOpts).catch(() => ({ records: [] })),
     ]);
 
     const totalRecords = totalResult?.records || [];
@@ -246,9 +276,14 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
     const hasActive = activeRecords.length > 0;
     const hasBmr = bmrRecords.length > 0;
 
-    // Extract dataOrigin from the first available record (identifies which app wrote the data)
-    const firstRecord = totalRecords[0] || activeRecords[0] || bmrRecords[0];
-    const dataOriginPackage: string | null = firstRecord?.metadata?.dataOrigin?.packageName ?? null;
+    // Build map of all dataOrigins with record counts (for deduplication detection)
+    const dataOrigins: Record<string, number> = {};
+    const allRecords = [...totalRecords, ...activeRecords, ...bmrRecords];
+    for (const r of allRecords) {
+      const pkg = r?.metadata?.dataOrigin?.packageName;
+      if (pkg) dataOrigins[pkg] = (dataOrigins[pkg] || 0) + 1;
+    }
+
     const hoursElapsed = (end.getTime() - start.getTime()) / 3600_000;
 
     // === Decision table ===
@@ -264,7 +299,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
       const diagnostics: CalorieReadDiagnostics = {
         totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
         totalKcalRaw, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null,
-        decisionBranch: 'total', bmrDiscardedReason: null, hoursElapsed, dataOriginPackage,
+        decisionBranch: 'total', bmrDiscardedReason: null, hoursElapsed, dataOrigins, appliedFilter: dataOriginFilter?.[0] ?? null,
       };
       return { total, recordCount: totalRecords.length, completeness: 'complete', diagnostics };
     }
@@ -330,7 +365,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date): Promise<Ca
     const diagnostics: CalorieReadDiagnostics = {
       totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
       totalKcalRaw: 0, activeKcalRaw, bmrPerDayRaw, bmrProrated: bmrPlausible ? basalEstimate : null,
-      decisionBranch, bmrDiscardedReason, hoursElapsed, dataOriginPackage,
+      decisionBranch, bmrDiscardedReason, hoursElapsed, dataOrigins, appliedFilter: dataOriginFilter?.[0] ?? null,
     };
     return { total: combined, recordCount, completeness, diagnostics };
   } catch (e) {

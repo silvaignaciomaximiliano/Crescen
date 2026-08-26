@@ -29,7 +29,7 @@ interface Props {
 export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpenPaywall }: Props) {
   const { profile } = useAppStorage();
   const { status: whoopStatus } = useWhoopAuth();
-  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, calorieCompleteness, refresh } = useWearableMetrics();
+  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, calorieCompleteness, originConflict, refresh } = useWearableMetrics();
   const { foods, foodsLoaded, removeFood, addFood, addFoodToHistory, getUserFoods } = useFoodLogProvider();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { source } = useHealthKitShared();
@@ -354,7 +354,27 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             {dataReady && <Text style={s.balanceUnit}>kcal hoy</Text>}
           </View>
           {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 10 }]}>{balanceSub}</Text> : null}
-          {!hasWearableData && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {!hasWearableData && connectionState !== 'no_data' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {connectionState === 'no_data' && (
+            <View style={{ marginBottom: 14 }}>
+              <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
+                {`Tu wearable no está enviando datos a ${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'}. Revisa en su app que esté compartiendo las calorías. Algunos wearables, como los Huawei, no comparten el gasto en reposo — en ese caso el balance no estará disponible.`}
+              </Text>
+              <Pressable onPress={() => Linking.openURL('https://crescen.app/ayuda#wearable-sin-datos')} style={{ marginTop: 6 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Cómo solucionarlo</Text>
+              </Pressable>
+            </View>
+          )}
+          {connectionState === 'origin_conflict' && originConflict && (
+            <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
+              <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
+                Hay más de una app enviando calorías. Selecciona cuál es tu wearable para ver el balance.
+              </Text>
+              <Pressable onPress={onOpenConfig} style={{ marginTop: 6 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Seleccionar fuente</Text>
+              </Pressable>
+            </View>
+          )}
           {hasWearableData && isPartialCalories && (
             <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
               <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>

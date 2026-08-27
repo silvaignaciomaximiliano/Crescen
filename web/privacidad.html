@@ -39,7 +39,7 @@ footer a { color:var(--t3); margin:0 12px; }
 <a class="back" href="/">‹ Volver a Crescen</a>
 <div class="eyebrow">POLÍTICA DE PRIVACIDAD</div>
 <h1>Tus datos, bajo tu control</h1>
-<div class="chip"><div class="chip-dot"></div><span>Última actualización · 26 jun 2026</span></div>
+<div class="chip"><div class="chip-dot"></div><span>Última actualización · 27 ago 2026</span></div>
 
 <h2>1. Quién opera Crescen</h2>
 <p>Crescen es operada por Ignacio Silva ("nosotros"), con domicilio en Santiago, Chile. Contacto: <a href="mailto:contact@crescen.app">contact@crescen.app</a>.</p>
@@ -50,14 +50,14 @@ footer a { color:var(--t3); margin:0 12px; }
 <h3>Datos de perfil</h3>
 <p>Peso, altura, edad y objetivo nutricional que ingresas voluntariamente para calcular tus metas.</p>
 <h3>Datos de salud (wearable)</h3>
-<p>Métricas de recuperación, sueño, frecuencia cardíaca, HRV, calorías y SpO₂ que tu wearable comparte. <strong>Solo lectura</strong> — nunca escribimos en tu dispositivo.</p>
+<p>Métricas de gasto calórico (activo y en reposo) y horas de sueño desde Apple Salud o Health Connect. Con Whoop, además: recovery y strain. <strong>Solo lectura</strong> — nunca escribimos en tu dispositivo ni en la app de tu wearable.</p>
 <h3>Registro nutricional</h3>
 <p>Las comidas que registrás (nombre, macros, gramos). Quedan asociadas a tu cuenta.</p>
 
 <h2>3. Cómo usamos tus datos</h2>
 <ul>
 <li>Calcular tu balance calórico y proteico diario.</li>
-<li>Alimentar al Coach IA con contexto de tu día (recovery, kcal, proteína).</li>
+<li>Alimentar al Coach IA con contexto de tu día (calorías, proteína y, si usas Whoop, recovery y strain). Este envío ocurre solo cuando usas el Coach.</li>
 <li>Mejorar las estimaciones nutricionales de la IA (datos anonimizados y agregados).</li>
 </ul>
 <p><strong>Nunca vendemos, alquilamos ni compartimos tus datos de salud o nutrición con terceros para publicidad ni fines comerciales.</strong></p>
@@ -65,9 +65,10 @@ footer a { color:var(--t3); margin:0 12px; }
 <h2>4. Integraciones con terceros</h2>
 <ul>
 <li><strong>Supabase</strong> — almacenamiento y autenticación (datos cifrados en tránsito y reposo).</li>
-<li><strong>Whoop API / Apple HealthKit</strong> — lectura de métricas bajo tu autorización explícita.</li>
+<li><strong>Whoop API / Apple HealthKit / Health Connect</strong> — lectura de métricas bajo tu autorización explícita.</li>
 <li><strong>Anthropic (Claude)</strong> — estimación nutricional y coach IA. Los datos enviados no se usan para entrenar modelos.</li>
 <li><strong>MercadoPago</strong> — procesamiento de pagos. No almacenamos datos de tarjeta.</li>
+<li><strong>Sentry</strong> — reportes de errores y estabilidad. Recibe ID de usuario y contexto técnico, sin datos de salud ni nutrición.</li>
 <li><strong>Cloudflare</strong> — hosting y CDN.</li>
 </ul>
 
@@ -75,10 +76,10 @@ footer a { color:var(--t3); margin:0 12px; }
 <p>Tus datos se almacenan en Supabase (infraestructura AWS, región US). Credenciales de wearable cifradas con AES-GCM. Conexiones siempre via HTTPS/TLS. Acceso a la base de datos restringido por Row Level Security (RLS).</p>
 
 <h2>6. Datos de salud</h2>
-<p>Los datos de Apple HealthKit y Whoop se leen solo cuando autorizás cada tipo individualmente. No almacenamos datos de salud en servidores más allá de lo necesario para calcular tu balance del día. Los datos nunca salen de tu cuenta.</p>
+<p>Los datos de Apple Salud, Health Connect y Whoop se leen solo cuando autorizás cada tipo individualmente. Almacenamos tus métricas diarias (gasto calórico, sueño y, con Whoop, recovery y strain) para calcular tu balance y mostrar tu historial de progreso. Solo tu cuenta puede acceder a ellos — ningún otro usuario los ve. El único tercero que recibe datos de salud es Anthropic, y solo cuando usás el Coach IA.</p>
 
 <h2>7. Retención de datos</h2>
-<p>Mantenemos tus datos mientras tu cuenta esté activa. Si la eliminas, borramos toda tu información personal y registros en un plazo de 30 días.</p>
+<p>Mantenemos tus datos mientras tu cuenta esté activa. Si la eliminas, borramos toda tu información identificable y registros en un plazo de 30 días. Los alimentos que hayas aportado al catálogo compartido son anónimos y no se vinculan a tu cuenta.</p>
 
 <h2>8. Cookies y tracking</h2>
 <p>La app nativa no usa cookies. La web usa analytics propio (tabla interna, sin terceros) para contar sesiones y pantallas visitadas. No usamos Google Analytics ni pixels de Facebook.</p>
@@ -89,9 +90,9 @@ footer a { color:var(--t3); margin:0 12px; }
 <h2>10. Derechos del usuario</h2>
 <p>Tenés derecho a:</p>
 <ul>
-<li><strong>Acceder</strong> a todos tus datos (exportar desde Configuración).</li>
-<li><strong>Rectificar</strong> tu perfil en cualquier momento.</li>
-<li><strong>Eliminar</strong> tu cuenta y todos tus datos escribiendo a <a href="mailto:contact@crescen.app">contact@crescen.app</a>.</li>
+<li><strong>Acceder</strong> a tus datos solicitando una copia por email a <a href="mailto:contact@crescen.app">contact@crescen.app</a>.</li>
+<li><strong>Rectificar</strong> tu perfil en cualquier momento desde Configuración.</li>
+<li><strong>Eliminar</strong> tu cuenta y todos tus datos identificables desde el botón "Eliminar mi cuenta" en Configuración, o escribiendo a <a href="mailto:contact@crescen.app">contact@crescen.app</a>.</li>
 <li><strong>Revocar</strong> acceso al wearable en cualquier momento desde Configuración.</li>
 </ul>
 

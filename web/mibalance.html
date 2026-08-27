@@ -506,21 +506,23 @@ footer { border-top: 1px solid var(--bd); padding: 48px 24px; max-width: 1100px;
               </div>
             </div>
 
-            <!-- protein inline compact -->
-            <div style="background:#14181F;border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:13px 18px;display:flex;align-items:center;gap:14px">
-              <div style="flex:1"><div style="font-size:10px;letter-spacing:0.08em;color:#565E6E;font-family:'JetBrains Mono',monospace;margin-bottom:7px">PROTEÍNA</div><div style="height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden"><div style="width:14%;height:100%;background:#F5A524;border-radius:3px"></div></div></div>
-              <div style="font-family:'JetBrains Mono',monospace;text-align:right"><span style="font-size:19px;font-weight:700;color:#EEF1F5">21</span><span style="font-size:12px;color:#8A93A2">/148g</span></div>
-            </div>
-
-            <!-- TU DÍA context strip — datos que todos los wearables aportan -->
-            <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:13px 16px">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:11px">
-                <div style="font-size:10px;letter-spacing:0.08em;color:var(--t4);font-family:'JetBrains Mono',monospace">TU DÍA</div>
+            <!-- macros card: proteína + carbohidratos en una sola card -->
+            <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px 18px;display:flex;flex-direction:column;gap:12px">
+              <!-- proteína -->
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="flex:1">
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><span style="font-size:10px;letter-spacing:0.08em;color:var(--t4);font-family:'JetBrains Mono',monospace">PROTEÍNA</span><span style="font-size:9px;font-weight:700;color:var(--green);background:rgba(47,191,113,.15);padding:2px 6px;border-radius:4px">EN OBJETIVO</span></div>
+                  <div style="height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden"><div style="width:72%;height:100%;background:var(--green);border-radius:3px"></div></div>
+                </div>
+                <div style="font-family:'JetBrains Mono',monospace;text-align:right;white-space:nowrap"><span style="font-size:19px;font-weight:700;color:var(--t1)">107</span><span style="font-size:12px;color:var(--t3)">/148g</span></div>
               </div>
-              <div style="display:flex;gap:0">
-                <div style="flex:1;text-align:center;border-right:1px solid var(--bd)"><div style="font-size:16px;font-weight:700;color:var(--blue);font-family:'JetBrains Mono',monospace">708</div><div style="font-size:9px;color:var(--t4);font-family:'JetBrains Mono',monospace;margin-top:3px">GASTO KCAL</div></div>
-                <div style="flex:1;text-align:center;border-right:1px solid var(--bd)"><div style="font-size:16px;font-weight:700;color:var(--t3);font-family:'JetBrains Mono',monospace">7h 12m</div><div style="font-size:9px;color:var(--t4);font-family:'JetBrains Mono',monospace;margin-top:3px">SUEÑO</div></div>
-                <div style="flex:1;text-align:center"><div style="font-size:16px;font-weight:700;color:var(--t3);font-family:'JetBrains Mono',monospace">3</div><div style="font-size:9px;color:var(--t4);font-family:'JetBrains Mono',monospace;margin-top:3px">COMIDAS</div></div>
+              <!-- carbohidratos -->
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="flex:1">
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px"><span style="font-size:10px;letter-spacing:0.08em;color:var(--t4);font-family:'JetBrains Mono',monospace">CARBOHIDRATOS</span><span style="font-size:9px;font-weight:700;color:var(--green);background:rgba(47,191,113,.15);padding:2px 6px;border-radius:4px">EN OBJETIVO</span></div>
+                  <div style="height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden"><div style="width:65%;height:100%;background:var(--green);border-radius:3px"></div></div>
+                </div>
+                <div style="font-family:'JetBrains Mono',monospace;text-align:right;white-space:nowrap"><span style="font-size:19px;font-weight:700;color:var(--t1)">130</span><span style="font-size:12px;color:var(--t3)">/200g</span></div>
               </div>
             </div>
 
@@ -629,75 +631,61 @@ footer { border-top: 1px solid var(--bd); padding: 48px 24px; max-width: 1100px;
 
             <!-- selector de período -->
             <div style="display:flex;gap:6px">
-              <div style="flex:1;text-align:center;padding:9px 0;border-radius:10px;background:#14181F;border:1px solid #E2231A;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:#EEF1F5">Semana</div>
-              <div style="flex:1;text-align:center;padding:9px 0;border-radius:10px;background:#14181F;border:1px solid rgba(255,255,255,.08);font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">Mes</div>
-              <div style="flex:1;text-align:center;padding:9px 0;border-radius:10px;background:#14181F;border:1px solid rgba(255,255,255,.08);font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">3M</div>
-              <div style="flex:1;text-align:center;padding:9px 0;border-radius:10px;background:#14181F;border:1px solid rgba(255,255,255,.08);font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">6M</div>
+              <div style="flex:1;text-align:center;padding:9px 0;border-radius:10px;background:var(--card);border:1px solid var(--red);font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:var(--t1)">Semana</div>
+              <div style="flex:1;text-align:center;padding:9px 0;border-radius:10px;background:var(--card);border:1px solid var(--bd);font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">Mensual</div>
             </div>
 
             <!-- acordeón · calorías (desplegado) -->
-            <div style="background:#14181F;border:1px solid rgba(255,255,255,.07);border-radius:18px">
+            <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px">
               <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px">
-                <div>
-                  <div style="font-size:16px;font-weight:700;color:#EEF1F5">Calorías</div>
-                  <div style="font-size:10px;letter-spacing:0.08em;color:#565E6E;font-family:'JetBrains Mono',monospace;margin-top:3px">DÍAS EN OBJETIVO</div>
-                </div>
-                <div style="display:flex;align-items:center;gap:12px">
-                  <span style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:800;color:#EEF1F5">3<span style="color:#565E6E;font-weight:400;font-size:15px">/7</span></span>
-                  <span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#2FBF71">43%</span>
-                  <svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="#8A93A2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                <div style="font-size:16px;font-weight:700;color:var(--t1)">Calorías</div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:800;color:var(--t1)">4<span style="color:var(--t4);font-weight:400;font-size:15px">/4</span></span>
+                  <svg width="14" height="14" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="var(--t3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                 </div>
               </div>
               <div style="padding:0 18px 4px;border-top:1px solid rgba(255,255,255,.06)">
                   <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-                    <div style="width:64px;font-size:14px;color:#EEF1F5;font-weight:500">Sáb 13</div>
-                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">1.781 / 1.786</div>
-                    <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#F5A524;min-width:46px;text-align:right">−5</span><span style="font-size:12px;font-weight:600;color:#F5A524;min-width:74px;text-align:right">Mantención</span></div>
+                    <div style="width:56px;font-size:14px;color:var(--t1);font-weight:500">Lun 24</div>
+                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">1.834 / 2.237</div>
+                    <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--green);min-width:42px;text-align:right">−403</span><span style="font-size:11px;font-weight:600;color:var(--green)">Déficit</span></div>
                   </div>
                   <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-                    <div style="width:64px;font-size:14px;color:#EEF1F5;font-weight:500">Dom 14</div>
-                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">1.834 / 2.237</div>
-                    <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#2FBF71;min-width:46px;text-align:right">−403</span><span style="font-size:12px;font-weight:600;color:#2FBF71;min-width:74px;text-align:right">Déficit</span></div>
+                    <div style="width:56px;font-size:14px;color:var(--t1);font-weight:500">Mar 25</div>
+                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">1.960 / 2.262</div>
+                    <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--green);min-width:42px;text-align:right">−302</span><span style="font-size:11px;font-weight:600;color:var(--green)">Déficit</span></div>
                   </div>
                   <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-                    <div style="width:64px;font-size:14px;color:#EEF1F5;font-weight:500">Lun 15</div>
-                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">1.488 / 1.600</div>
-                    <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#F5A524;min-width:46px;text-align:right">−112</span><span style="font-size:12px;font-weight:600;color:#F5A524;min-width:74px;text-align:right">Mantención</span></div>
+                    <div style="width:56px;font-size:14px;color:var(--t1);font-weight:500">Mié 26</div>
+                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">2.043 / 2.292</div>
+                    <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--green);min-width:42px;text-align:right">−249</span><span style="font-size:11px;font-weight:600;color:var(--green)">Déficit</span></div>
                   </div>
-                  <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-                    <div style="width:64px;font-size:14px;color:#EEF1F5;font-weight:500">Mar 16</div>
-                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">1.516 / 2.184</div>
-                    <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#2FBF71;min-width:46px;text-align:right">−668</span><span style="font-size:12px;font-weight:600;color:#2FBF71;min-width:74px;text-align:right">Déficit</span></div>
-                  </div>
-                  <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-                    <div style="width:64px;font-size:14px;color:#EEF1F5;font-weight:500">Mié 17</div>
-                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">1.755 / 1.752</div>
-                    <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#F5A524;min-width:46px;text-align:right">+3</span><span style="font-size:12px;font-weight:600;color:#F5A524;min-width:74px;text-align:right">Mantención</span></div>
-                  </div>
-                  <div style="display:flex;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-                    <div style="width:64px;font-size:14px;color:#EEF1F5;font-weight:500">Jue 18</div>
-                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A93A2">1.915 / 2.400</div>
-                    <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#2FBF71;min-width:46px;text-align:right">−485</span><span style="font-size:12px;font-weight:600;color:#2FBF71;min-width:74px;text-align:right">Déficit</span></div>
-                  </div>
-                  <div style="display:flex;align-items:center;padding:12px 0;">
-                    <div style="width:64px;font-size:14px;color:#565E6E;font-weight:500">Vie 19</div>
-                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:#565E6E">gasto 1.561</div>
-                    <div style="font-size:12px;color:#565E6E;font-style:italic">sin registro</div>
+                  <div style="display:flex;align-items:center;padding:12px 0">
+                    <div style="width:56px;font-size:14px;color:var(--t1);font-weight:500">Hoy</div>
+                    <div style="flex:1;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t3)">1.516 / 2.184</div>
+                    <div style="display:flex;align-items:baseline;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--green);min-width:42px;text-align:right">−668</span><span style="font-size:11px;font-weight:600;color:var(--green)">Déficit</span></div>
                   </div>
               </div>
             </div>
 
             <!-- acordeón · proteína (colapsado) -->
-            <div style="background:#14181F;border:1px solid rgba(255,255,255,.07);border-radius:18px">
+            <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px">
               <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px">
-                <div>
-                  <div style="font-size:16px;font-weight:700;color:#EEF1F5">Proteína</div>
-                  <div style="font-size:10px;letter-spacing:0.08em;color:#565E6E;font-family:'JetBrains Mono',monospace;margin-top:3px">DÍAS EN OBJETIVO</div>
+                <div style="font-size:16px;font-weight:700;color:var(--t1)">Proteína</div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:800;color:var(--t1)">3<span style="color:var(--t4);font-weight:400;font-size:15px">/4</span></span>
+                  <svg width="14" height="14" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="var(--t3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                 </div>
-                <div style="display:flex;align-items:center;gap:12px">
-                  <span style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:800;color:#EEF1F5">3<span style="color:#565E6E;font-weight:400;font-size:15px">/7</span></span>
-                  <span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#2FBF71">43%</span>
-                  <svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="#8A93A2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </div>
+            </div>
+
+            <!-- acordeón · carbohidratos (colapsado) -->
+            <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px">
+                <div style="font-size:16px;font-weight:700;color:var(--t1)">Carbohidratos</div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <span style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:800;color:var(--t1)">4<span style="color:var(--t4);font-weight:400;font-size:15px">/4</span></span>
+                  <svg width="14" height="14" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="var(--t3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
                 </div>
               </div>
             </div>
@@ -748,12 +736,12 @@ footer { border-top: 1px solid var(--bd); padding: 48px 24px; max-width: 1100px;
             </div>
             <!-- coach factual -->
             <div style="background:var(--card);border:1px solid var(--bd);border-radius:18px;border-bottom-left-radius:6px;padding:15px 17px;margin-bottom:14px;align-self:flex-start;max-width:312px">
-              <div style="font-size:15px;color:var(--t1);line-height:1.55">Vas en un déficit de <b style="color:#fff">301 kcal</b> y dormiste <b style="color:#fff">7h 12m</b> — bajo tu promedio de 7h 40m.</div>
-              <div style="font-size:15px;color:var(--t2);line-height:1.55;margin-top:9px">Llevas 21g de proteína de 148 — un buen momento para sumar una comida con proteína.</div>
+              <div style="font-size:15px;color:var(--t1);line-height:1.55">Vas en un déficit de <b style="color:#fff">301 kcal</b>, dentro de tu rango objetivo.</div>
+              <div style="font-size:15px;color:var(--t2);line-height:1.55;margin-top:9px">Llevas 107g de proteína de 148 — buen ritmo, una comida más te deja en objetivo.</div>
             </div>
             <!-- chips -->
             <div style="display:flex;flex-wrap:wrap;gap:10px">
-              <div style="padding:11px 15px;background:rgba(226,35,26,.06);border:1px solid rgba(226,35,26,.5);border-radius:13px;font-size:14px;font-weight:500;color:var(--t1)">Ver mi sueño de la semana</div>
+              <div style="padding:11px 15px;background:rgba(226,35,26,.06);border:1px solid rgba(226,35,26,.5);border-radius:13px;font-size:14px;font-weight:500;color:var(--t1)">¿Debería entrenar hoy?</div>
               <div style="padding:11px 15px;background:rgba(226,35,26,.06);border:1px solid rgba(226,35,26,.5);border-radius:13px;font-size:14px;font-weight:500;color:var(--t1)">¿Cómo viene mi proteína?</div>
             </div>
             <!-- input -->

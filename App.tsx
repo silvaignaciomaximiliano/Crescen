@@ -1045,10 +1045,15 @@ function AppInner() {
           return <HealthConnectedScreen onContinue={() => {
             const provider = Platform.OS === 'android' ? 'health_connect' : 'apple';
             const brandName = selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud');
+            // Capture previous source BEFORE changing anything — closures may have stale values
+            const wasWhoop = healthKit.source === 'whoop';
             healthKit.setSource(provider as any);
             healthKit.setBrand(brandName);
-            // Revoke Whoop tokens if switching FROM Whoop (check live state, not stale profile)
-            if (healthKit.source === 'whoop' || appWhoopStatus === 'connected') whoopDisconnectFn();
+            // Revoke Whoop tokens: use captured previous source (not closure-stale appWhoopStatus)
+            if (wasWhoop) {
+              Sentry.addBreadcrumb({ category: 'provider-write', message: `onContinue: REVOKING Whoop tokens (wasWhoop=true)`, level: 'warning' });
+              whoopDisconnectFn();
+            }
             // Write activeProvider to DB — explicit user choice
             // TEMPORARY INSTRUMENTATION — remove after confirming active_provider write works
             Sentry.addBreadcrumb({ category: 'provider-write', message: `onContinue: provider=${provider}, profile.activeProvider=${profile?.activeProvider}, profile.wearableModel=${profile?.wearableModel}`, level: 'info' });

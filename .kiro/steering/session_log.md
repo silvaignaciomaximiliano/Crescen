@@ -2,6 +2,13 @@
 
 ## Deuda técnica pendiente
 
+### Tokens de Whoop huérfanos en SecureStore (conocida, no pendiente)
+- **Manifestación:** El selector de fuente muestra "Vinculado" para Whoop en usuarios que cambiaron de fuente antes del fix `wasWhoop` (build 110).
+- **Causa:** La revocación no corría porque el guard leía estado stale. Los tokens quedaron en SecureStore.
+- **Impacto funcional:** Ninguno. Whoop no sincroniza (active_provider governa el sync). Solo cosmético en el selector.
+- **Autocorrección:** Al elegir cualquier fuente en el selector, el guard `wasWhoop` ahora revoca correctamente.
+- **Decisión:** No limpiar defensivamente. El riesgo de borrar tokens válidos durante la ventana de carga del perfil (active_provider = null transitorio) supera el beneficio de eliminar un "Vinculado" que solo se ve al entrar al selector.
+
 ### PROGRESO: filtro `d.prot > 0` elimina días sin registro de la sección Proteína
 - **Archivo:** `src/screens/ProgresoScreen.tsx`, línea ~279 y ~411
 - **Problema:** `data.filter(d => d.prot > 0)` descarta días con 0g de proteína (sin registro o comida sin proteína). El denominador del porcentaje "días en objetivo" se reduce, inflando el resultado. Ej: 2/5 (40%) en vez de 2/7 (29%).

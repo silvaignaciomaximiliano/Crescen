@@ -210,8 +210,8 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
       {/* Compatibility note — lists brands that work with the platform's health source */}
       <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 17, marginBottom: 16 }}>
         {Platform.OS === 'ios'
-          ? 'Compatible con Apple Watch, Garmin, Oura, Fitbit y Xiaomi.'
-          : 'Compatible con Samsung, Garmin, Fitbit, Xiaomi y Oura.'}
+          ? 'Compatible con Apple Watch, Garmin, Oura y Fitbit.'
+          : 'Compatible con Samsung, Garmin, Fitbit y Xiaomi.'}
       </Text>
 
       {extraFooter}

@@ -41,7 +41,7 @@ import { useSubscription, SubscriptionProvider } from './src/hooks/useSubscripti
 import { DayClosureProvider } from './src/providers/DayClosureProvider';
 import { FoodLogProvider } from './src/providers/FoodLogProvider';
 import { useIAP } from './src/hooks/useIAP';
-import { initSentry, setSentryUser, clearSentryUser, captureError, Sentry } from './src/lib/sentry';
+import { initSentry, setSentryUser, clearSentryUser, captureError } from './src/lib/sentry';
 import { loadTelemetryConfig, startTelemetryRefresh, setTelemetryUserId } from './src/lib/telemetryConfig';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { SOCIAL_LOGIN_ENABLED } from './src/config/featureFlags';
@@ -1050,13 +1050,8 @@ function AppInner() {
             healthKit.setSource(provider as any);
             healthKit.setBrand(brandName);
             // Revoke Whoop tokens: use captured previous source (not closure-stale appWhoopStatus)
-            if (wasWhoop) {
-              Sentry.addBreadcrumb({ category: 'provider-write', message: `onContinue: REVOKING Whoop tokens (wasWhoop=true)`, level: 'warning' });
-              whoopDisconnectFn();
-            }
+            if (wasWhoop) whoopDisconnectFn();
             // Write activeProvider to DB — explicit user choice
-            // TEMPORARY INSTRUMENTATION — remove after confirming active_provider write works
-            Sentry.addBreadcrumb({ category: 'provider-write', message: `onContinue: provider=${provider}, profile.activeProvider=${profile?.activeProvider}, profile.wearableModel=${profile?.wearableModel}`, level: 'info' });
             if (profile) saveProfile({ ...profile, activeProvider: provider as any, wearableModel: brandName });
             setHealthCompletedOk(true);
             setHealthStep('none');

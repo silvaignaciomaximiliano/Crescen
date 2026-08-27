@@ -6,7 +6,7 @@ import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBal
 import { useAuth } from './useAuth';
 import { aesEncrypt as encrypt, aesDecrypt as decrypt } from '../lib/crypto';
 import { parseDecimal } from '../utils/parseDecimal';
-import { captureError, addBreadcrumb, Sentry } from '../lib/sentry';
+import { captureError } from '../lib/sentry';
 
 export interface AppProfile {
   name?:    string;
@@ -371,8 +371,6 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     if (prof.balanceMin) payload.balance_min = parseInt(prof.balanceMin);
     if (prof.balanceMax) payload.balance_max = parseInt(prof.balanceMax);
 
-    // TEMPORARY INSTRUMENTATION — remove after confirming active_provider write works
-    addBreadcrumb({ category: 'provider-write', message: `saveProfile PAYLOAD: active_provider=${payload.active_provider}, wearable_model=${payload.wearable_model}, keys=${Object.keys(payload).join(',')}`, level: 'info' });
     const { error: upsertError } = await supabase.from('profiles').upsert(payload);
     if (upsertError) {
       captureError(`saveProfile upsert failed: ${upsertError.message}`, {
@@ -380,9 +378,6 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         tags: { source: 'profile_save' },
         extra: { code: upsertError.code, details: upsertError.details, hint: upsertError.hint, payload_keys: Object.keys(payload), active_provider_value: payload.active_provider },
       });
-    } else if (payload.active_provider !== undefined) {
-      // Capture as message so it creates a Sentry issue on first occurrence (visible without digging into breadcrumbs)
-      Sentry.captureMessage(`[provider-write] saveProfile OK: active_provider=${payload.active_provider}`, 'info');
     }
     setProfile(prof);
   }, [user]);

@@ -21,9 +21,10 @@
 ### Landing pages implementadas
 - **mibalance.html** — landing consumer, se sirve como `index.html` en producción (ruta `/`)
 - **nutricionistas.html** — landing B2B nutricionista (ruta `/nutricionistas`)
-- Ambas copiadas 1:1 desde `web/dev/` (archivos autocontenidos con CSS+JS inline)
+- Fuente de verdad: `web/mibalance.html` y `web/nutricionistas.html` (de donde publica `deploy.ps1`)
 - Cross-links: mibalance → `/nutricionistas`, nutricionistas → `/`
 - Cloudflare Pages sirve `nutricionistas.html` automáticamente en `/nutricionistas` (sin regla explícita)
+- `web/dev/` eliminado (2026-08-27): estaba obsoleto y divergido de producción
 
 ### Fixes aplicados en las landing
 - Eliminadas todas las flechas `→` de botones en ambas páginas
@@ -54,10 +55,8 @@
 - Build exitoso, subido a prueba cerrada (12 testers, día 5/14 — no se reinicia con nueva versión)
 
 ### Archivos nuevos
-- `web/dev/mibalance.html` (fuente de verdad)
-- `web/dev/nutricionistas.html` (fuente de verdad)
-- `web/mibalance.html` (producción, con links ajustados)
-- `web/nutricionistas.html` (producción, con links ajustados)
+- `web/mibalance.html` (fuente de verdad, landing consumer)
+- `web/nutricionistas.html` (fuente de verdad, landing B2B)
 - `web/terminos-nutricionista.html`
 - `web/privacidad-nutricionista.html`
 

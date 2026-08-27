@@ -20,12 +20,9 @@ interface Props {
 type MetricRow = { id: keyof HealthPerms; label: string; core?: boolean };
 
 const METRICS: MetricRow[] = [
-  { id: 'hr', label: 'Frecuencia cardíaca' },
-  { id: 'hrv', label: 'Variabilidad cardíaca' },
   { id: 'sleep', label: 'Sueño' },
   { id: 'active', label: 'Gasto por movimiento', core: true },
   { id: 'basal', label: 'Gasto en reposo', core: true },
-  { id: 'spo2', label: 'SpO\u2082' },
 ];
 
 export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onContinue, onChangeWearable, onSkip, onRevalidate }: Props) {

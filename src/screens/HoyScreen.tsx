@@ -553,7 +553,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter' }}>Toca + para registrar tu primera comida del día</Text>
             {/* Caloric context — explains the balance concept with a fixed example */}
             <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
-              Balance calórico: define el rango que quieres consumir respecto a las calorías que gastas. Por ejemplo, si eliges 70% a 90%, cumplirás tu objetivo si tu ingesta diaria se mantiene dentro de ese rango.{'\n\n'}Ejemplo: si gastas 2.000 kcal en el día, tu objetivo será consumir entre 1.400 y 1.800 kcal.
+              Tu rango define cuánto comer respecto a tu gasto. Ejemplo: si gastas 2.000 kcal y tu rango es 70–90%, tu objetivo queda entre 1.400 y 1.800 kcal.
             </Text>
             {!isNutriPatient && !profile?.goalsCustomized && protGoal && (
               <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>

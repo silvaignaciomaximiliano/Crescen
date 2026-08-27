@@ -16,12 +16,9 @@ interface Props {
 
 type MetricDef = { id: keyof HealthPerms; label: string };
 const ALL_METRICS: MetricDef[] = [
-  { id: 'hr', label: 'Frecuencia cardíaca' },
-  { id: 'hrv', label: 'Variabilidad cardíaca' },
   { id: 'sleep', label: 'Sueño' },
   { id: 'active', label: 'Gasto por movimiento' },
   { id: 'basal', label: 'Gasto en reposo' },
-  { id: 'spo2', label: 'SpO\u2082' },
 ];
 
 export function HealthConnectedScreen({ onContinue, brand, perms }: Props) {

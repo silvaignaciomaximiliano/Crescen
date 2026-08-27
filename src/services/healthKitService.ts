@@ -49,12 +49,9 @@ export async function requestAuthorization(): Promise<boolean> {
   try {
     const result = await hk.requestAuthorization({
       toRead: [
-        'HKQuantityTypeIdentifierHeartRate',
-        'HKQuantityTypeIdentifierHeartRateVariabilitySDNN',
         'HKCategoryTypeIdentifierSleepAnalysis',
         'HKQuantityTypeIdentifierActiveEnergyBurned',
         'HKQuantityTypeIdentifierBasalEnergyBurned',
-        'HKQuantityTypeIdentifierOxygenSaturation',
       ],
       toShare: [],
     });

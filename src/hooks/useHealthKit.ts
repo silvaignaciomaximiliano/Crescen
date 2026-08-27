@@ -224,7 +224,7 @@ export function useHealthKit() {
    */
   const startSync = useCallback(async () => {
     if (Platform.OS !== 'ios') return;
-    setSyncProgress({ phase: 'syncing', completed: [], total: 6 });
+    setSyncProgress({ phase: 'syncing', completed: [], total: 3 });
 
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400000);
@@ -232,41 +232,23 @@ export function useHealthKit() {
     const newPerms: HealthPerms = { ...DEFAULT_PERMS };
 
     try {
-      // Heart Rate
-      const hr = await getHeartRate(thirtyDaysAgo, now);
-      newPerms.hr = hr.length > 0 ? 'active' : 'no_data';
-      completed.push('hr');
-      setSyncProgress({ phase: 'syncing', completed: [...completed], total: 6 });
-
-      // HRV
-      const hrv = await getHRV(thirtyDaysAgo, now);
-      newPerms.hrv = hrv.length > 0 ? 'active' : 'no_data';
-      completed.push('hrv');
-      setSyncProgress({ phase: 'syncing', completed: [...completed], total: 6 });
-
       // Sleep
       const sleep = await getSleep(thirtyDaysAgo, now);
       newPerms.sleep = sleep.length > 0 ? 'active' : 'no_data';
       completed.push('sleep');
-      setSyncProgress({ phase: 'syncing', completed: [...completed], total: 6 });
+      setSyncProgress({ phase: 'syncing', completed: [...completed], total: 3 });
 
       // Active calories
       const active = await getActiveCalories(thirtyDaysAgo, now);
       newPerms.active = active > 0 ? 'active' : 'no_data';
       completed.push('active');
-      setSyncProgress({ phase: 'syncing', completed: [...completed], total: 6 });
+      setSyncProgress({ phase: 'syncing', completed: [...completed], total: 3 });
 
       // Basal calories
       const basal = await getBasalCalories(thirtyDaysAgo, now);
       newPerms.basal = basal > 0 ? 'active' : 'no_data';
       completed.push('basal');
-      setSyncProgress({ phase: 'syncing', completed: [...completed], total: 6 });
-
-      // SpO2
-      const spo2 = await getSpO2(thirtyDaysAgo, now);
-      newPerms.spo2 = spo2.length > 0 ? 'active' : 'no_data';
-      completed.push('spo2');
-      setSyncProgress({ phase: 'done', completed: [...completed], total: 6 });
+      setSyncProgress({ phase: 'done', completed: [...completed], total: 3 });
 
       setPerms(newPerms);
     } catch {

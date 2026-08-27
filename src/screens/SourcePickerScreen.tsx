@@ -100,8 +100,8 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         </Pressable>
       )}
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 80 }} showsVerticalScrollIndicator={false}>
-        <Text style={st.title}>¿Qué usas para medir tu recuperación?</Text>
-        <Text style={st.subtitle}>Sincronizamos tu gasto calórico, sueño y métricas de recuperación.</Text>
+        <Text style={st.title}>¿Qué wearable usas?</Text>
+        <Text style={st.subtitle}>Leemos tu gasto calórico y tu sueño para calcular el balance.</Text>
 
       {/* Health Connect not available banner (Android only) */}
       {hcBlocked && (
@@ -189,8 +189,8 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
             >
               <View style={st.iconWrap}>
                 {opt.label === 'Whoop' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
-                {opt.label === 'Apple Watch' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Path d="M12 8v4l2 2" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.label === 'Health Connect' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
+                {opt.id === 'apple' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Path d="M12 8v4l2 2" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
+                {opt.id === 'health_connect' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={st.optLabel}>{opt.label}</Text>

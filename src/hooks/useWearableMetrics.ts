@@ -148,21 +148,24 @@ function useWearableMetricsInternal(): WearableMetricsState {
         // but it's still the active "day" until the user wakes up).
         const targetDate = todayDateKey();
         const yesterdayDate = todayKeyWithOffset(1);
-        let { data } = await supabase
+        // Filter by active provider (source) — deterministic read even with multiple providers in DB
+        const activeProvider = source;
+        let { data } = activeProvider ? await supabase
           .from('wearable_daily_metrics')
           .select('*')
           .eq('user_id', user!.id)
           .eq('metric_date', targetDate)
-          .limit(1)
-          .maybeSingle();
+          .eq('provider', activeProvider)
+          .maybeSingle() : { data: null };
 
         // If no row for today, try yesterday (Whoop open cycle case)
-        if (!data) {
+        if (!data && activeProvider) {
           const res = await supabase
             .from('wearable_daily_metrics')
             .select('*')
             .eq('user_id', user!.id)
             .eq('metric_date', yesterdayDate)
+            .eq('provider', activeProvider)
             .is('cycle_ended_at', null) // Only accept if cycle is still open
             .limit(1)
             .maybeSingle();

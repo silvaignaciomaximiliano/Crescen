@@ -728,37 +728,31 @@ function AppInner() {
       whoopConnectInitiatedRef.current = false;
       healthKit.setSource('whoop');
       healthKit.setBrand('Whoop');
-      if (profile && !profile.wearableModel) {
-        // saveProfile only writes non-empty fields via conditionals — safe for partial updates.
-        // name='' in profile → name not in payload → DB name untouched.
-        saveProfile({ ...profile, wearableModel: 'Whoop' });
-      }
+      // Write activeProvider to DB — explicit user choice
+      if (profile) saveProfile({ ...profile, activeProvider: 'whoop', wearableModel: 'Whoop' });
     }
-    // Repair: if Whoop connected and profile.wearableModel is empty, fill it (non-destructive)
-    if (appWhoopStatus === 'connected' && healthKit.source === 'whoop' && profile && !profile.wearableModel) {
-      saveProfile({ ...profile, wearableModel: 'Whoop' });
-    }
-  }, [appWhoopStatus, profile?.wearableModel]);
+  }, [appWhoopStatus]);
 
-  // Derive source from profile.wearableModel — profile is authoritative.
-  // If healthKit.source contradicts profile (e.g., stale key from another account),
-  // the profile wins. This resolves the contamination bug where a per-device key
-  // from Account B overrode Account A's wearable choice.
+  // Derive source from profile.activeProvider — DB is authoritative.
+  // active_provider is only written on explicit user choice. Never inferred.
+  // If null: source = null (no wearable), user sees prompt to select.
   React.useEffect(() => {
-    if (!profile?.wearableModel) return;
-    const model = profile.wearableModel.toLowerCase();
-    const expectedSource: HealthSource = model.includes('whoop')
-      ? 'whoop'
-      : Platform.OS === 'android' ? 'health_connect' : 'apple';
-    const expectedBrand = model.includes('whoop') ? 'Whoop' : profile.wearableModel;
-
-    // Only set if source is null (first load) OR contradicts profile
-    if (!healthKit.source || healthKit.source !== expectedSource) {
-      if (__DEV__) console.log(`[source-derive] correcting: source=${healthKit.source} → ${expectedSource} (profile=${profile.wearableModel})`);
-      healthKit.setSource(expectedSource);
-      healthKit.setBrand(expectedBrand);
+    if (!profile) return;
+    const dbProvider = profile.activeProvider;
+    if (!dbProvider) {
+      // No provider configured — clear source if it was set from stale SecureStore
+      if (healthKit.source) {
+        healthKit.setSource(null);
+        healthKit.setBrand(null);
+      }
+      return;
     }
-  }, [healthKit.source, profile?.wearableModel]);
+    // Set source to match DB provider
+    if (healthKit.source !== dbProvider) {
+      healthKit.setSource(dbProvider as any);
+      healthKit.setBrand(profile.wearableModel || null);
+    }
+  }, [profile?.activeProvider]);
 
   // Magic link session: Supabase handles the token exchange via hash fragment
   // automatically through onAuthStateChange (SIGNED_IN event).
@@ -969,13 +963,11 @@ function AppInner() {
                 </Pressable>
               ) : undefined}
               onDisconnect={(onboarded && (healthKit.source || appWhoopStatus === 'connected')) ? () => {
-                // Disconnect current wearable
+                // Disconnect current wearable — clear everything
                 healthKit.setSource(null);
                 healthKit.setBrand(null);
                 whoopDisconnectFn(); // Clear Whoop tokens
-                if (profile?.wearableModel) {
-                  saveProfile({ ...profile, wearableModel: '' });
-                }
+                if (profile) saveProfile({ ...profile, activeProvider: null, wearableModel: undefined });
                 setHealthStep('none');
                 setConfigOpen(true);
               } : undefined}
@@ -989,9 +981,7 @@ function AppInner() {
                 if (appWhoopStatus === 'connected') {
                   healthKit.setSource('whoop');
                   healthKit.setBrand('Whoop');
-                  if (profile && profile.wearableModel !== 'Whoop') {
-                    saveProfile({ ...profile, wearableModel: 'Whoop' });
-                  }
+                  if (profile) saveProfile({ ...profile, activeProvider: 'whoop', wearableModel: 'Whoop' });
                   setHealthStep('none');
                 } else {
                   // No tokens: start OAuth flow
@@ -1052,7 +1042,18 @@ function AppInner() {
         case 'syncing':
           return <HealthSyncingScreen syncProgress={healthKit.syncProgress} brand={selectedBrand} />;
         case 'connected':
-          return <HealthConnectedScreen onContinue={() => { healthKit.setSource(Platform.OS === 'android' ? 'health_connect' : 'apple'); healthKit.setBrand(selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud')); setHealthCompletedOk(true); setHealthStep('none'); }} brand={selectedBrand} perms={healthKit.perms} />;
+          return <HealthConnectedScreen onContinue={() => {
+            const provider = Platform.OS === 'android' ? 'health_connect' : 'apple';
+            const brandName = selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud');
+            healthKit.setSource(provider as any);
+            healthKit.setBrand(brandName);
+            // Revoke Whoop tokens if switching FROM Whoop
+            if (profile?.activeProvider === 'whoop') whoopDisconnectFn();
+            // Write activeProvider to DB — explicit user choice
+            if (profile) saveProfile({ ...profile, activeProvider: provider as any, wearableModel: brandName });
+            setHealthCompletedOk(true);
+            setHealthStep('none');
+          }} brand={selectedBrand} perms={healthKit.perms} />;
         case 'partial':
           return (
             <HealthPartialScreen
@@ -1484,7 +1485,16 @@ function AppInner() {
               trackEvent('wearable_connect_started', 'config', { provider: healthKit.source || 'unknown' });
               // Always go to source picker — user can change wearable or reconnect
               setHealthStep('source');
-            }} onDisconnectWearable={() => { trackEvent('wearable_disconnected', 'config', { provider: healthKit.source || 'unknown' }); healthKit.setSource(null); healthKit.setBrand(null); setConfigOpen(false); }} onOpenPrivacy={() => { setConfigOpen(false); setLegalScreen('privacy'); }} onOpenTerms={() => { setConfigOpen(false); setLegalScreen('terms'); }} />
+            }} onDisconnectWearable={() => {
+              trackEvent('wearable_disconnected', 'config', { provider: healthKit.source || 'unknown' });
+              // Revoke Whoop tokens if disconnecting Whoop
+              if (healthKit.source === 'whoop') whoopDisconnectFn();
+              healthKit.setSource(null);
+              healthKit.setBrand(null);
+              // Clear activeProvider and wearableModel in DB
+              if (profile) saveProfile({ ...profile, activeProvider: null, wearableModel: undefined });
+              setConfigOpen(false);
+            }} onOpenPrivacy={() => { setConfigOpen(false); setLegalScreen('privacy'); }} onOpenTerms={() => { setConfigOpen(false); setLegalScreen('terms'); }} />
           </SafeAreaView>
         </View>
       </View>

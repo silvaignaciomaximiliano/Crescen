@@ -281,7 +281,13 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             .select('calories_burned')
             .eq('user_id', user.id)
             .eq('metric_date', row.derived_date)
+            .eq('provider', row.provider)
             .maybeSingle();
+
+          // Log if filtered query returns null for a wearable provider (indicates missing data, not expected)
+          if (!wearableData && row.provider !== 'manual') {
+            addBreadcrumb({ category: 'day-closure', message: `closeDay: no wearable_daily_metrics for provider=${row.provider}, date=${row.derived_date}`, level: 'warning' });
+          }
 
           const finalBurned = wearableData?.calories_burned ?? row.kcal_burned;
 
@@ -482,6 +488,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             .select('calories_burned')
             .eq('user_id', user.id)
             .eq('metric_date', stale.derived_date)
+            .eq('provider', resolveProvider(source) || 'whoop')
             .maybeSingle();
           const finalBurned = freshMetric?.calories_burned != null ? Math.round(Number(freshMetric.calories_burned)) : (stale.kcal_burned != null ? Math.round(stale.kcal_burned) : null);
 

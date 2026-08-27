@@ -15,12 +15,9 @@ interface Props {
 // Android hints: confirmed on Samsung Android 15 (build 48 capture).
 // iOS hints: PENDING verification — left without hint until confirmed in device.
 const METRICS = [
-  { icon: 'heart', label: 'Frecuencia cardíaca', desc: 'Ritmo del día', hintAndroid: 'Frecuencia cardíaca' },
-  { icon: 'hrv', label: 'Variabilidad cardíaca', desc: 'Señal de recuperación', hintAndroid: null },
   { icon: 'sleep', label: 'Sueño', desc: 'Horas y calidad', hintAndroid: 'Sueño' },
   { icon: 'active', label: 'Gasto por movimiento', desc: 'Calorías de actividad', hintAndroid: 'Calorías activas quemadas' },
   { icon: 'basal', label: 'Gasto en reposo', desc: 'Metabolismo basal', hintAndroid: 'Total de calorías quemadas' },
-  { icon: 'spo2', label: 'SpO\u2082', desc: 'Oxígeno en sangre', hintAndroid: null },
 ];
 
 function MetricIcon({ type }: { type: string }) {

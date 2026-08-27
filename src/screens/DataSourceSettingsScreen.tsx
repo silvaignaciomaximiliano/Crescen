@@ -24,12 +24,9 @@ const WHOOP_METRICS = [
 ];
 
 const APPLE_METRICS: { id: keyof HealthPerms; label: string }[] = [
-  { id: 'hr', label: 'Frecuencia cardíaca' },
-  { id: 'hrv', label: 'HRV' },
   { id: 'sleep', label: 'Sueño' },
   { id: 'active', label: 'Calorías activas' },
   { id: 'basal', label: 'Calorías basales' },
-  { id: 'spo2', label: 'SpO\u2082' },
 ];
 
 export function DataSourceSettingsScreen({ source, wearableModel, perms, activeCount, onBack, onSyncNow, onDisconnect }: Props) {

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
-import { MetricId, METRIC_IDS } from '../services/healthKitService';
+import { MetricId } from '../services/healthKitService';
 import { SyncProgress } from '../hooks/useHealthKit';
 
 interface Props {
@@ -19,6 +19,9 @@ const METRIC_LABELS: Record<MetricId, string> = {
   basal: 'Gasto en reposo',
   spo2: 'SpO\u2082',
 };
+
+/** Only show the metrics that startSync actually processes (iOS: 3, Android: varies) */
+const SYNCED_METRICS: MetricId[] = ['sleep', 'active', 'basal'];
 
 export function HealthSyncingScreen({ syncProgress, brand }: Props) {
   const pct = Math.round((syncProgress.completed.length / syncProgress.total) * 100);
@@ -40,10 +43,10 @@ export function HealthSyncingScreen({ syncProgress, brand }: Props) {
 
       {/* Checklist */}
       <View style={st.card}>
-        {METRIC_IDS.map((id, i) => {
+        {SYNCED_METRICS.map((id, i) => {
           const done = syncProgress.completed.includes(id);
           return (
-            <View key={id} style={[st.row, i < METRIC_IDS.length - 1 && st.rowBorder]}>
+            <View key={id} style={[st.row, i < SYNCED_METRICS.length - 1 && st.rowBorder]}>
               <View style={[st.badge, done && st.badgeDone]}>
                 {done ? <Text style={st.badgeCheck}>✓</Text> : <View style={st.badgeRing} />}
               </View>

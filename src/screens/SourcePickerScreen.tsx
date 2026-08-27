@@ -29,7 +29,7 @@ const OPTIONS_IOS: Option[] = [
   // The selector doesn't communicate this — consider adding a subtitle like "Requiere cuenta
   // Whoop y autorización externa" or reordering so the simpler options appear first.
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Apple Salud', sub: 'Apple Watch, Garmin, Oura y más', available: true },
+  { id: 'apple', label: 'Apple Salud', sub: 'Disponible', available: true },
 ];
 
 // ─── BRAND DETECTION IS NOW AUTOMATIC ─────────────────────────────────────────
@@ -40,7 +40,7 @@ const OPTIONS_IOS: Option[] = [
 // ─────────────────────────────────────────────────────────────────────────────
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'health_connect', label: 'Health Connect', sub: 'Samsung, Garmin, Fitbit, Xiaomi, Oura', available: true },
+  { id: 'health_connect', label: 'Health Connect', sub: 'Disponible', available: true },
 ];
 
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
@@ -189,8 +189,7 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
             >
               <View style={st.iconWrap}>
                 {opt.label === 'Whoop' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
-                {opt.id === 'apple' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /><Path d="M12 8v4l2 2" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={1.5} strokeLinecap="round" /></Svg>}
-                {opt.id === 'health_connect' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
+                {(opt.id === 'apple' || opt.id === 'health_connect') && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={st.optLabel}>{opt.label}</Text>
@@ -207,6 +206,13 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M19 11H5V21H19V11Z" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinejoin="round" /><Path d="M17 11V7A5 5 0 007 7v4" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
         <Text style={{ flex: 1, fontSize: 13, color: '#2FBF71', lineHeight: 19, fontFamily: 'Inter' }}>Solo lectura · tus datos no salen de tu dispositivo.</Text>
       </View>
+
+      {/* Compatibility note — lists brands that work with the platform's health source */}
+      <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 17, marginBottom: 16 }}>
+        {Platform.OS === 'ios'
+          ? 'Compatible con Apple Watch, Garmin, Oura, Fitbit y Xiaomi.'
+          : 'Compatible con Samsung, Garmin, Fitbit, Xiaomi y Oura.'}
+      </Text>
 
       {extraFooter}
 

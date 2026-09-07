@@ -296,7 +296,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         );
       } catch (normErr) {
         addBreadcrumb({ category: 'barcode', message: `normalizeProductName/getQualityMessage threw: ${normErr instanceof Error ? normErr.message : normErr}`, level: 'warning' });
-        displayName = getProductDisplayName(product) || 'Producto';
+        // Align fallback with normalizeProductName: raw name → brand → generic.
+        displayName = getProductDisplayName(product) || getProductBrand(product) || 'Producto sin nombre';
         qMsg = 'Revisa los valores antes de registrar';
       }
 
@@ -410,9 +411,11 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   }, [favorites, pendingFavAction]);
 
   /** Register product from ProductFoundCard */
-  const handleBarcodeRegister = useCallback(async (gramos: number, adjustedMacros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean) => {
+  const handleBarcodeRegister = useCallback(async (gramos: number, adjustedMacros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean, editedName?: string) => {
     if (!barcodeProduct) return;
-    const { name, brand, kcal100: origKcal, prot100: origProt, carb100: origCarb, fat100: origFat, nutritionBase, gtin, source, porcionG } = barcodeProduct;
+    const { name: origName, brand, kcal100: origKcal, prot100: origProt, carb100: origCarb, fat100: origFat, nutritionBase, gtin, source, porcionG } = barcodeProduct;
+    // Use the name the user edited in the card, if any; otherwise the derived one.
+    const name = editedName?.trim() || origName;
     
     // Use adjusted macros if user edited them, otherwise original
     const kcal100 = adjustedMacros?.kcal100 ?? origKcal;

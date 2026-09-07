@@ -27,7 +27,7 @@ interface Props {
   porcionDefaultG: number;
   qualityMessage: string;
   source: 'off' | 'cache';
-  onRegister: (gramos: number, macros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean) => void;
+  onRegister: (gramos: number, macros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean, editedName?: string) => void;
   onClose: () => void;
   /** Favorite star state */
   isFavorite: boolean;
@@ -52,6 +52,11 @@ export function ProductFoundCard({
 }: Props) {
   const [cantidad, setCantidad] = useState(String(porcionDefaultG));
   const unit = nutritionBase === '100ml' ? 'ml' : 'g';
+
+  // Editable name — same tap-to-edit pattern as the macros. No extra step: if the
+  // name is fine the user ignores it. Useful when OFF/brand yielded a poor name.
+  const [name, setName] = useState(productName);
+  const [editingName, setEditingName] = useState(false);
 
   // Editable macros
   const [kcal100, setKcal100] = useState(String(initialKcal));
@@ -82,7 +87,10 @@ export function ProductFoundCard({
 
   const handleRegister = () => {
     const macros = userAdjusted ? { kcal100: kcalNum, prot100: protNum, carb100: carbNum, fat100: fatNum } : undefined;
-    onRegister(gramos, macros, userAdjusted);
+    const trimmed = name.trim();
+    // Only pass an edited name if it actually changed and is non-empty.
+    const editedName = trimmed && trimmed !== productName.trim() ? trimmed : undefined;
+    onRegister(gramos, macros, userAdjusted, editedName);
   };
 
   const handleToggleFav = () => {
@@ -94,9 +102,26 @@ export function ProductFoundCard({
 
   return (
     <View style={st.container}>
-      {/* Header: name + brand */}
+      {/* Header: name (tap to edit, same pattern as macros) + brand */}
       <View style={st.header}>
-        <Text style={st.productName} numberOfLines={2}>{productName}</Text>
+        {editingName ? (
+          <TextInput
+            style={[st.productName, st.productNameInput]}
+            value={name}
+            onChangeText={setName}
+            onBlur={() => { if (!name.trim()) setName(productName); setEditingName(false); }}
+            autoFocus
+            selectTextOnFocus
+            returnKeyType="done"
+            onSubmitEditing={() => { if (!name.trim()) setName(productName); setEditingName(false); }}
+            maxLength={60}
+          />
+        ) : (
+          <Pressable style={st.nameRow} onPress={() => setEditingName(true)}>
+            <Text style={st.productName} numberOfLines={2}>{name}</Text>
+            <Text style={st.namePencil}>✎</Text>
+          </Pressable>
+        )}
         {brand && <Text style={st.brand}>{brand}</Text>}
       </View>
 
@@ -220,11 +245,27 @@ const st = StyleSheet.create({
   header: {
     gap: 2,
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+  },
   productName: {
+    flex: 1,
     fontSize: 17,
     fontWeight: '700',
     color: colors.textPrimary,
     fontFamily: 'Inter',
+  },
+  productNameInput: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.brandBlue,
+    paddingBottom: 2,
+  },
+  namePencil: {
+    fontSize: 12,
+    color: colors.textFaint,
+    marginTop: 3,
   },
   brand: {
     fontSize: 13,

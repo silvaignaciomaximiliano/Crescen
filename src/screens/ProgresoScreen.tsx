@@ -14,6 +14,10 @@ import { fmtNum } from '../utils/format';
 import Svg, { Path } from 'react-native-svg';
 import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
+import {
+  computeCalBreakdown, computeMacroBreakdown, classifyProtDay, classifyCarbDay,
+  type CalBreakdown, type MacroBreakdown,
+} from '../domain/progreso/dayBreakdown';
 import { classifyMonthPct } from '../domain/nutrition/monthThreshold';
 import { Sentry } from '../lib/sentry';
 import { SyncBanner } from '../ui/SyncBanner';
@@ -24,7 +28,7 @@ import { utcToLocalDateKey } from '../utils/dateKeys';
 const DAY_NAMES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MONTH_NAMES_UPPER = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
 const MONTH_NAMES_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const TABS = ['Semana', 'Mensual'];
+const TABS = ['Semana', 'Mensual', 'Histórico'];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -264,6 +268,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const [expandedWeekCal, setExpandedWeekCal] = useState<string | null>(null);
   const [expandedWeekProt, setExpandedWeekProt] = useState<string | null>(null);
   const [expandedWeekCarb, setExpandedWeekCarb] = useState<string | null>(null);
+  // Histórico: per-month-per-metric expanded week, keyed "YYYY-MM-<metric>".
+  const [histExpanded, setHistExpanded] = useState<Record<string, string | null>>({});
 
   // Navigate to specific section from Hoy
   React.useEffect(() => {
@@ -294,8 +300,11 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
       const { from: weekFrom, to: weekTo } = getCurrentWeekRange();
       const { from: monthFrom, to: monthTo } = getCurrentMonthRange();
 
-      // Fetch the widest range needed: from month start to today
-      const fromKey = monthFrom < weekFrom ? monthFrom : weekFrom;
+      // Fetch the widest range needed. The Histórico tab needs ALL closed months,
+      // so fetch from account creation (bounded) rather than just the current month.
+      const monthOrWeekFrom = monthFrom < weekFrom ? monthFrom : weekFrom;
+      const accountStart = user?.created_at ? utcToLocalDateKey(user.created_at) : null;
+      const fromKey = accountStart && accountStart < monthOrWeekFrom ? accountStart : monthOrWeekFrom;
       const today = localDateKey();
 
       const summaries = await getSummaries(fromKey, today);
@@ -506,6 +515,42 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const carbClassify = (d: DayMetric) => classifyDayCarb(d, carbGoal, carbRangeMin, carbRangeMax);
   const carbMonthStats = computeMonthStats(monthDays, carbClassify);
 
+  // ─── Fine-grained breakdowns (uses per-day snapshot goal/ranges) ──────────────
+  const calBreakdownFor = (days: DayMetric[]) => computeCalBreakdown(days.map(d => ({
+    kcalIng: d.kcalIng, kcalBurned: d.kcalBurned,
+    goal: d._goal || goal,
+    ranges: (d._balanceMin != null && d._balanceMax != null)
+      ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges,
+    completeness: d._caloriesCompleteness,
+  })));
+  const protBreakdownFor = (days: DayMetric[]) => computeMacroBreakdown(days.map(d => ({
+    value: d.prot, goalG: d._protGoal ?? protGoal,
+    rangeMin: d._protRangeMin ?? protRangeMin, rangeMax: d._protRangeMax ?? protRangeMax,
+  })), classifyProtDay, true);
+  const carbBreakdownFor = (days: DayMetric[]) => computeMacroBreakdown(days.map(d => ({
+    value: d.carb, goalG: d._carbGoal ?? carbGoal,
+    rangeMin: d._carbRangeMin ?? carbRangeMin, rangeMax: d._carbRangeMax ?? carbRangeMax,
+  })), classifyCarbDay, false);
+
+  // ─── Histórico: past months with ≥1 closed day, current month excluded ───────
+  const currentMonthKey = `${currentYear}-${String(currentMonthIdx + 1).padStart(2, '0')}`;
+  const histMonths = React.useMemo(() => {
+    const byMonth = new Map<string, DayMetric[]>();
+    for (const d of data) {
+      const mk = d.date.slice(0, 7); // YYYY-MM
+      if (mk === currentMonthKey) continue;          // current month lives in Mensual
+      if (!byMonth.has(mk)) byMonth.set(mk, []);
+      byMonth.get(mk)!.push(d);
+    }
+    return Array.from(byMonth.entries())
+      .filter(([, days]) => days.some(d => d._isClosed !== false)) // ≥1 closed day
+      .map(([mk, days]) => {
+        const [y, m] = mk.split('-').map(Number);
+        return { key: mk, year: y, monthIdx: m - 1, label: `${MONTH_NAMES_UPPER[m - 1]} ${y}`, days };
+      })
+      .sort((a, b) => b.key.localeCompare(a.key)); // newest first
+  }, [data, currentMonthKey]);
+
   // Week-level helper: compute "X/Y" for a week slice (denominator excludes nodata)
   function weekRatio(week: WeekSlice, classifyFn: (d: DayMetric) => DayStatus): { inGoal: number; denom: number } {
     let inGoal = 0, withData = 0;
@@ -663,6 +708,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   title="Calorías"
                   monthName={monthName}
                   stats={calMonthStats}
+                  fineBreakdown={{ kind: 'cal', data: calBreakdownFor(monthDays) }}
                   pctColor={calPctColor(calMonthStats.pct)}
                   showBar={true}
                   expandedWeek={expandedWeekCal}
@@ -692,6 +738,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         title="Proteína"
                         monthName={monthName}
                         stats={protMonthStats}
+                        fineBreakdown={{ kind: 'macro', data: protBreakdownFor(monthDays) }}
                         pctColor={(() => { const r = classifyMonthPct(protMonthStats.pct, protMonthThreshold, protMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
                         showBar={true}
                         expandedWeek={expandedWeekProt}
@@ -718,6 +765,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         title="Carbohidratos"
                         monthName={monthName}
                         stats={carbMonthStats}
+                        fineBreakdown={{ kind: 'macro', data: carbBreakdownFor(monthDays) }}
                         pctColor={(() => { const r = classifyMonthPct(carbMonthStats.pct, carbMonthThreshold, carbMonthStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
                         showBar={true}
                         expandedWeek={expandedWeekCarb}
@@ -738,6 +786,99 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                       <NoGoalCard title="Carbohidratos" onOpenConfig={onOpenConfig} />
                     )}
               </>
+            )}
+
+            {/* ═══ TAB HISTÓRICO ═══ */}
+            {tab === 2 && (
+              histMonths.length === 0 ? (
+                <Card style={{ padding: 0 }}>
+                  <View style={[st.cardBody, { alignItems: 'center', paddingVertical: 24 }]}>
+                    <Text style={{ fontSize: 13, color: colors.textFaint }} maxFontSizeMultiplier={1.2}>
+                      Cuando cierre tu primer mes, lo verás acá.
+                    </Text>
+                  </View>
+                </Card>
+              ) : (
+                histMonths.map((hm) => {
+                  const hmDays = hm.days;
+                  const hmWeeks = buildMonthWeeks(hmDays, hm.year, hm.monthIdx, todayDate);
+                  const calStats = { ...computeMonthStats(hmDays, calClassify), weeks: hmWeeks };
+                  const protStats = { ...computeMonthStats(hmDays, protClassify), weeks: hmWeeks };
+                  const carbStats = { ...computeMonthStats(hmDays, carbClassify), weeks: hmWeeks };
+                  const hmWeekRatio = (week: WeekSlice, fn: (d: DayMetric) => DayStatus) => {
+                    let inG = 0, den = 0;
+                    for (const d of week.days) { const s = fn(d); if (s === 'goal') { inG++; den++; } else if (s === 'out') den++; }
+                    return { inGoal: inG, denom: den };
+                  };
+                  return (
+                    <View key={hm.key} style={{ marginBottom: 8 }}>
+                      <Text style={st.histMonthLabel} maxFontSizeMultiplier={1.2}>{hm.label}</Text>
+                      <MonthCard
+                        title="Calorías" monthName={hm.label} stats={calStats}
+                        fineBreakdown={{ kind: 'cal', data: calBreakdownFor(hmDays) }}
+                        pctColor={calPctColor(calStats.pct)} showBar={true}
+                        expandedWeek={histExpanded[`${hm.key}-cal`] ?? null}
+                        onToggleWeek={(label) => setHistExpanded(p => ({ ...p, [`${hm.key}-cal`]: p[`${hm.key}-cal`] === label ? null : label }))}
+                        weekRatioFn={(week) => hmWeekRatio(week, calClassify)}
+                        renderDayDetail={(d) => {
+                          if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
+                          const burned = d.kcalBurned;
+                          if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                          if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto parcial', statusColor: colors.warn };
+                          const bal = d.kcalIng - burned;
+                          const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;
+                          const classified = dayRanges ? classifyEnergyBalance((d.kcalIng / burned) * 100, dayRanges) : null;
+                          const c = dayCalInGoal(d, goal, userRanges) ? colors.ok : colors.warn;
+                          return { value: `${fmtNum(d.kcalIng)} / ${fmtNum(burned)}`, status: classified?.label ?? '—', statusColor: c, badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`, badgeColor: c };
+                        }}
+                        todayDate={todayDate}
+                      />
+                      {protGoal > 0 && (
+                        <MonthCard
+                          title="Proteína" monthName={hm.label} stats={protStats}
+                          fineBreakdown={{ kind: 'macro', data: protBreakdownFor(hmDays) }}
+                          pctColor={(() => { const r = classifyMonthPct(protStats.pct, protMonthThreshold, protStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
+                          showBar={true}
+                          expandedWeek={histExpanded[`${hm.key}-prot`] ?? null}
+                          onToggleWeek={(label) => setHistExpanded(p => ({ ...p, [`${hm.key}-prot`]: p[`${hm.key}-prot`] === label ? null : label }))}
+                          weekRatioFn={(week) => hmWeekRatio(week, protClassify)}
+                          renderDayDetail={(d) => {
+                            if (d.prot == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
+                            const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
+                            const pct = Math.round(d.prot / g.protGoal * 100);
+                            const cls = classifyProtein(pct, g.protMin, g.protMax);
+                            if (!cls) return { value: `${fmtNum(d.prot)}g`, status: 'rango inválido', statusColor: colors.textFaint };
+                            const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
+                            return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                          }}
+                          todayDate={todayDate}
+                        />
+                      )}
+                      {carbGoal > 0 && (
+                        <MonthCard
+                          title="Carbohidratos" monthName={hm.label} stats={carbStats}
+                          fineBreakdown={{ kind: 'macro', data: carbBreakdownFor(hmDays) }}
+                          pctColor={(() => { const r = classifyMonthPct(carbStats.pct, carbMonthThreshold, carbStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
+                          showBar={true}
+                          expandedWeek={histExpanded[`${hm.key}-carb`] ?? null}
+                          onToggleWeek={(label) => setHistExpanded(p => ({ ...p, [`${hm.key}-carb`]: p[`${hm.key}-carb`] === label ? null : label }))}
+                          weekRatioFn={(week) => hmWeekRatio(week, carbClassify)}
+                          renderDayDetail={(d) => {
+                            if (d.carb == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
+                            const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
+                            const pct = Math.round(d.carb / g.carbGoal * 100);
+                            const cls = classifyCarbs(pct, g.carbMin, g.carbMax);
+                            if (!cls) return { value: `${fmtNum(d.carb)}g`, status: 'rango inválido', statusColor: colors.textFaint };
+                            const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
+                            return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
+                          }}
+                          todayDate={todayDate}
+                        />
+                      )}
+                    </View>
+                  );
+                })
+              )
             )}
           </>
         )}
@@ -848,9 +989,80 @@ interface MonthCardProps {
   weekRatioFn: (week: WeekSlice) => { inGoal: number; denom: number };
   renderDayDetail: (d: DayMetric) => DayRender;
   todayDate: string;
+  /** Fine-grained breakdown (calories or macro). When present, renders the
+   *  detailed segmented bar + breakdown line instead of the 3-way one. */
+  fineBreakdown?: FineBreakdown;
 }
 
-function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate }: MonthCardProps) {
+/** Discriminated breakdown passed to MonthCard for the detailed line. */
+type FineBreakdown =
+  | { kind: 'cal'; data: CalBreakdown }
+  | { kind: 'macro'; data: MacroBreakdown };
+
+/**
+ * Renders the detailed segmented bar + breakdown line for a fine breakdown.
+ * - Calories: en objetivo (ok) · por encima (warn) · bajo (warn) · muy bajo (alert)
+ *   · gasto parcial (faint, its own line) · sin registro (faint).
+ * - Protein: "por encima" is COMPLIANT → shown with the ok/positive treatment,
+ *   grouped with "en objetivo", never as a failure.
+ * - Carbs: "por encima" invalidates → shown as warn (out of goal).
+ */
+function FineBreakdownView({ fb }: { fb: FineBreakdown }) {
+  if (fb.kind === 'cal') {
+    const b = fb.data;
+    const segs: { n: number; color: string }[] = [
+      { n: b.inGoal, color: colors.ok },
+      { n: b.above, color: colors.warn },
+      { n: b.below, color: colors.warn },
+      { n: b.criticalLow, color: colors.alert },
+      { n: b.partial, color: colors.textFaint },
+      { n: b.noData, color: 'rgba(255,255,255,0.08)' },
+    ];
+    return (
+      <>
+        <View style={st.segBar}>
+          {segs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
+        </View>
+        <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
+          {b.inGoal} en objetivo · {b.above} por encima · {b.below} bajo · {b.criticalLow} muy bajo
+        </Text>
+        {(b.partial > 0 || b.noData > 0) && (
+          <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
+            {b.partial} gasto parcial · {b.noData} sin registro
+          </Text>
+        )}
+      </>
+    );
+  }
+  // Macro
+  const b = fb.data;
+  // Protein: "above" is compliant → paint it ok (grouped with in_goal). Carbs: warn.
+  const aboveColor = b.aboveIsCompliant ? colors.ok : colors.warn;
+  const segs: { n: number; color: string }[] = [
+    { n: b.inGoal, color: colors.ok },
+    { n: b.above, color: aboveColor },
+    { n: b.low, color: colors.warn },
+    { n: b.criticalLow, color: colors.alert },
+    { n: b.noData, color: 'rgba(255,255,255,0.08)' },
+  ];
+  return (
+    <>
+      <View style={st.segBar}>
+        {segs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
+      </View>
+      <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
+        {b.inGoal} en objetivo · {b.above} por encima{b.aboveIsCompliant ? ' (ok)' : ''} · {b.low} bajo · {b.criticalLow} muy bajo
+      </Text>
+      {b.noData > 0 && (
+        <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
+          {b.noData} sin registro
+        </Text>
+      )}
+    </>
+  );
+}
+
+function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate, fineBreakdown }: MonthCardProps) {
   const [expanded, setExpanded] = useState(false);
   const { inGoal, outOfGoal, noData, total, denom, pct, weeks } = stats;
 
@@ -896,19 +1108,23 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
             <Text style={st.monthCount} maxFontSizeMultiplier={1.2}>  {inGoal} de {denom} días</Text>
           </View>
 
-          {/* Segmented bar */}
-          {showBar && total > 0 && (
-            <View style={st.segBar}>
-              {inGoal > 0 && <View style={[st.segBarSlice, { flex: inGoal, backgroundColor: colors.ok }]} />}
-              {outOfGoal > 0 && <View style={[st.segBarSlice, { flex: outOfGoal, backgroundColor: colors.warn }]} />}
-              {noData > 0 && <View style={[st.segBarSlice, { flex: noData, backgroundColor: 'rgba(255,255,255,0.08)' }]} />}
-            </View>
+          {/* Detailed breakdown (fine) when provided; otherwise the legacy 3-way. */}
+          {fineBreakdown ? (
+            <FineBreakdownView fb={fineBreakdown} />
+          ) : (
+            <>
+              {showBar && total > 0 && (
+                <View style={st.segBar}>
+                  {inGoal > 0 && <View style={[st.segBarSlice, { flex: inGoal, backgroundColor: colors.ok }]} />}
+                  {outOfGoal > 0 && <View style={[st.segBarSlice, { flex: outOfGoal, backgroundColor: colors.warn }]} />}
+                  {noData > 0 && <View style={[st.segBarSlice, { flex: noData, backgroundColor: 'rgba(255,255,255,0.08)' }]} />}
+                </View>
+              )}
+              <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
+                {inGoal} en objetivo · {outOfGoal} fuera · {noData} sin registro
+              </Text>
+            </>
           )}
-
-          {/* Breakdown line */}
-          <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
-            {inGoal} en objetivo · {outOfGoal} fuera · {noData} sin registro
-          </Text>
 
           {/* Separator */}
           <View style={st.monthSep} />
@@ -1260,6 +1476,7 @@ const st = StyleSheet.create({
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingHorizontal: 18 },
   monthSubHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   monthName: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.6, color: colors.textPrimary },
+  histMonthLabel: { fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.8, color: colors.textFaint, textTransform: 'uppercase', marginTop: 14, marginBottom: 6 },
   monthBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
   monthStatsRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
   monthPct: { fontSize: 28, fontFamily: 'JetBrains Mono', fontWeight: '700' },

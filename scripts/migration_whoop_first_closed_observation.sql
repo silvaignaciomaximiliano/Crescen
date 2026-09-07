@@ -29,11 +29,15 @@
 -- ============================================================
 
 ALTER TABLE wearable_daily_metrics
-  ADD COLUMN IF NOT EXISTS first_closed_seen_at     TIMESTAMPTZ,
-  ADD COLUMN IF NOT EXISTS first_closed_score_state TEXT;
+  ADD COLUMN IF NOT EXISTS first_closed_seen_at          TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS first_closed_score_state      TEXT,
+  ADD COLUMN IF NOT EXISTS first_closed_cycle_updated_at TIMESTAMPTZ;
 
 COMMENT ON COLUMN wearable_daily_metrics.first_closed_seen_at IS
   'Write-once. When our app FIRST persisted this cycle as closed (cycle.end != null). NOT when Whoop scored it — biased by when the user opened the app. Compare against cycle_ended_at (delta) to judge if the observation was early enough to be meaningful.';
 
 COMMENT ON COLUMN wearable_daily_metrics.first_closed_score_state IS
   'Write-once. The Whoop score_state (SCORED / PENDING_SCORE / UNSCORABLE) at the moment of first_closed_seen_at. Answers: was the cycle already scored when we first saw it closed?';
+
+COMMENT ON COLUMN wearable_daily_metrics.first_closed_cycle_updated_at IS
+  'Write-once. Whoop''s own cycle.updated_at at first_closed_seen_at. Separates WHEN WHOOP scored/touched the cycle from WHEN WE observed it. Corrects the open-late bias: even on a day observed late (large seen_at - ended_at delta), this reveals when Whoop actually scored, so the day is still usable.';

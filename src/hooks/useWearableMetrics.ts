@@ -1058,6 +1058,10 @@ async function persistClosedCycle(
     // Never overwritten — consolidation/freeze updates target the other branch.
     first_closed_seen_at: new Date().toISOString(),
     first_closed_score_state: cycle.score_state ?? null,
+    // Whoop's own updated_at for the cycle: separates "when WHOOP scored/touched
+    // it" from first_closed_seen_at ("when WE looked"). Corrects the open-late
+    // bias — even if we observe late, this tells us when Whoop actually scored.
+    first_closed_cycle_updated_at: cycle.updated_at ?? null,
     updated_at: new Date().toISOString(),
   };
 

@@ -40,6 +40,13 @@ export interface WhoopCycle {
   start: string;
   end:   string | null;
   /**
+   * When Whoop last updated the cycle (score, recalculation, etc.).
+   * Documented in the cycle data model. Captured alongside score_state to
+   * separate "when WHOOP scored/touched it" from "when WE first observed it"
+   * (first_closed_seen_at), which corrects the open-late sampling bias.
+   */
+  updated_at?: string;
+  /**
    * Whoop scoring state for the cycle.
    * - 'SCORED': scoring complete; `score` (incl. kilojoule) is present.
    * - 'PENDING_SCORE': Whoop still evaluating; `score` is ABSENT.

@@ -498,3 +498,13 @@ Estado actual: funciona, devuelve preguntas de clarificación o estimación dire
 ---
 
 **Razón de Checkout Pro en sandbox:** La API de Preapproval (suscripciones) da error 500 en sandbox para CLP. Funciona correctamente en producción.
+
+---
+
+## #56-20 — Webhook de Whoop para cierre del ciclo → DESCARTADO (no reabrir)
+
+- **Qué pedía:** un webhook de Whoop del tipo "el ciclo del día terminó y ya tiene su valor" para cerrar el día por evento en vez de por polling/ventana.
+- **Motivo del descarte (verificado en docs, 2026-09-07):** Whoop **NO emite webhook de cycle**. Los únicos eventos son `workout.updated/deleted`, `sleep.updated/deleted`, `recovery.updated/deleted` (developer.whoop.com/docs/developing/webhooks). La FAQ oficial dice explícitamente que **no hay webhooks para Day Strain, cycles ni body measurements**. El gasto calórico vive en `cycle.score.kilojoule`, o sea en el recurso que no tiene webhook. No es viable de raíz como se planteó.
+- **`sleep.updated` como señal indirecta:** existe y correlaciona con el cierre del ciclo (el ciclo Whoop gira en torno al sueño), PERO no trae `kilojoule` — habría que llamar a `/cycle` igual. No ahorra nada sobre el polling que ya hacemos en el sync. **No redefinir como tarea.**
+- **Estado del criterio por evidencia (score_state):** sigue en pie como COMPLEMENTO de la ventana de consolidación, no como reemplazo (ver comentario en `constants/sync.ts` sobre `WHOOP_CONSOLIDATION_GRACE_MS`). Un ciclo `SCORED` puede cambiar después (el modelo de ciclo tiene `updated_at`), así que la ventana protege del reajuste post-SCORED.
+- **Instrumentación de medición en curso:** columnas write-once `first_closed_seen_at` / `first_closed_score_state` / `first_closed_cycle_updated_at` en `wearable_daily_metrics` (migración `migration_whoop_first_closed_observation.sql`, consulta `query_whoop_score_timing.sql`). Objetivo: medir cuándo Whoop puntúa realmente tras cerrar el ciclo, antes de tocar la ventana.

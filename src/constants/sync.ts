@@ -36,6 +36,24 @@ export const CLOSURE_GRACE_MS = 48 * 60 * 60 * 1000; // 48 hours
  * Only applies to Whoop. Apple Health / Health Connect use calendar days and
  * don't have deferred consolidation.
  *
- * Set to 8 hours initially. Will be tuned based on instrumented delta data.
+ * ─── DO NOT LOWER OR REMOVE THIS WITHOUT MEASURING — READ THIS ────────────────
+ * This window is NOT an arbitrary number. It is the PROTECTION against a Whoop
+ * cycle changing value AFTER it first reports score_state = SCORED.
+ *
+ * Verified against Whoop's own docs (developer.whoop.com/docs/developing/user-data/cycle):
+ * the cycle data model has an `updated_at` field, and Whoop documents that
+ * resources get reprocessed/updated after first scoring. So "SCORED" is NOT
+ * proven to be terminal — the kilojoule can still move. There is also NO webhook
+ * for cycles (only workout/sleep/recovery), so we cannot be notified when it
+ * settles; we only learn by polling.
+ *
+ * Therefore: closing by evidence (score_state = SCORED) does NOT replace this
+ * window — it COMPLEMENTS it. SCORED tells us a value exists; the window guards
+ * against that value being revised right after. A measurement of 17 days showed
+ * the value at ≥8h matched the current value, i.e. the window is SUFFICIENT — it
+ * did NOT prove a shorter window is safe. Before shortening: measure real scoring
+ * timing (first_closed_score_state / first_closed_cycle_updated_at in
+ * wearable_daily_metrics) AND confirm the value is stable post-SCORED. Swapping
+ * this for a smaller number without that evidence just trades one guess for another.
  */
 export const WHOOP_CONSOLIDATION_GRACE_MS = 8 * 60 * 60 * 1000; // 8 hours

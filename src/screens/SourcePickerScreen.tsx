@@ -7,6 +7,7 @@ import { colors, radius, space } from '../theme';
 import { HealthSource } from '../hooks/useHealthKit';
 import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
+import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { getHealthConnectAvailability, HCAvailability } from '../services/healthConnectService';
 
 interface Props {
@@ -48,6 +49,7 @@ const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.goo
 export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
   const { user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
+  const { connectionState } = useWearableMetrics();
   const insets = useSafeAreaInsets();
   const [hcAvailability, setHcAvailability] = React.useState<HCAvailability | null>(null);
 
@@ -150,7 +152,21 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
           let statusColor: string | undefined;
           let borderHighlight: string | undefined;
 
-          if (isActive) {
+          // Credential/token validity OVERRIDES data recency. A dead token or
+          // revoked permission can never read "Activo" no matter how recent the
+          // last data was — that was the bug: recent data + dead token showed "Activo".
+          //   - Whoop: dead token → whoopStatus 'error'
+          //   - Apple / Health Connect: permissions revoked → connectionState 'disconnected'
+          const credentialInvalid = isActive && (
+            (opt.id === 'whoop' && whoopStatus === 'error') ||
+            (opt.id !== 'whoop' && connectionState === 'disconnected')
+          );
+
+          if (credentialInvalid) {
+            statusText = 'Desconectado · reconecta';
+            statusColor = colors.brand;
+            borderHighlight = 'rgba(226,35,26,0.3)';
+          } else if (isActive) {
             // Source is configured — check evidence via last-data timestamp.
             // All sources (Whoop, Apple, HC) use the same criteria.
             if (lastDataAgeHours !== null && lastDataAgeHours < 24) {

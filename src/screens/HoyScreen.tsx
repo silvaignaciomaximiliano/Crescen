@@ -134,6 +134,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const hasWearableData = (source !== null || whoopStatus === 'connected') && (metrics.kcalBurned ?? 0) > 0;
   // Partial calories: wearable only sent active (no basal). Balance would be wildly wrong.
   const isPartialCalories = calorieCompleteness === 'partial_no_basal' || calorieCompleteness === 'partial_no_active';
+  // Connection lost with a frozen last value: the gasto is stale and no longer updates.
+  // Same risk as partial calories — a frozen gasto makes the deficit look larger than
+  // it is, which can lead to under-eating. Covers all three sources:
+  //   - Whoop: dead token → whoopStatus 'error'
+  //   - Apple / Health Connect: permissions revoked → connectionState 'disconnected'
+  const connectionLost = connectionState === 'disconnected' || (source === 'whoop' && whoopStatus === 'error');
 
   // Sync status — only show message when something is wrong, NEVER during loading
   const syncMessage = (() => {
@@ -216,9 +222,11 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const protClass = protPct != null ? classifyProtein(protPct, protRangeMin, protRangeMax) : null;
   const carbClass = carbPct != null ? classifyCarbs(carbPct, carbRangeMin, carbRangeMax) : null;
 
-  // Balance state — only classify when BOTH insumos are loaded AND calorie data is complete.
-  // partial_no_basal underestimates by ~60% — showing a balance on that is worse than showing nothing.
-  const dataReady = hasWearableData && foodsLoaded && !isPartialCalories;
+  // Balance state — only classify when BOTH insumos are loaded AND calorie data is complete
+  // AND the connection is live. A stale/partial gasto makes the balance misleading.
+  // partial_no_basal underestimates by ~60%; a frozen value (lost connection) drifts
+  // as the day goes on — both suppress the balance rather than show a wrong deficit.
+  const dataReady = hasWearableData && foodsLoaded && !isPartialCalories && !connectionLost;
   // Display guard: if foods haven't loaded yet, show "—" for food-dependent numbers
   const showFoodNumbers = foodsLoaded;
   const rawBalancePct = dataReady ? (totalIng / (metrics.kcalBurned || 1)) * 100 : 0;
@@ -379,6 +387,15 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
               <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
                 {`Tu ${profile?.wearableModel || 'wearable'} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`}
+              </Text>
+            </View>
+          )}
+          {hasWearableData && connectionLost && !isPartialCalories && (
+            <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
+              <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
+                {source === 'whoop'
+                  ? 'La conexión con Whoop se perdió. El gasto que ves quedó congelado en la última sincronización y no se actualiza, así que no calculamos el balance. Reconecta desde Configuración.'
+                  : 'La conexión con tu wearable se perdió. El gasto que ves quedó congelado en la última sincronización y no se actualiza, así que no calculamos el balance. Revisa la conexión en Configuración.'}
               </Text>
             </View>
           )}

@@ -90,6 +90,55 @@ async function getTokensFromDB(): Promise<{ accessToken: string; refreshToken: s
   }
 }
 
+// ─── Cross-device rotation lock ──────────────────────────────────────────────
+// Whoop rotates+invalidates the refresh token on every refresh (single-use). With
+// one token slot per user, two devices refreshing concurrently invalidate each
+// other and take turns logging out. These helpers serialize rotation across
+// devices via an advisory lock column (profiles.whoop_token_rotating_at) and let
+// a device that got displaced recover the newer token instead of hard-failing.
+
+// TTL: how long another device's rotation lock is respected before we ignore it.
+// Safety net for a HARD process crash only — the normal path clears the lock in a
+// finally within tens of ms. 8s matches the network-timeout budget elsewhere.
+const TOKEN_ROTATION_LOCK_TTL_MS = 8000;
+
+// Re-read backoff after a 400: give a concurrently-rotating device time to write
+// its new token to the DB, then adopt it. NOT MEASURED — a read-after-write on a
+// single profiles row by PK should be tens of ms (Supabase reads hit the primary,
+// no replica lag on the standard plan). These are a conservative guess; if a
+// device still sees the stale token after this window, widen it. Do NOT treat as
+// a validated number. Total worst case ≈ 1.05s, in background, showing last value.
+const TOKEN_RECOVERY_REREAD_DELAYS_MS = [150, 300, 600];
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Read the rotation lock timestamp (ms epoch) or null. */
+async function readRotationLock(userId: string): Promise<number | null> {
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('whoop_token_rotating_at')
+      .eq('id', userId)
+      .single();
+    if (!data?.whoop_token_rotating_at) return null;
+    return new Date(data.whoop_token_rotating_at).getTime();
+  } catch {
+    return null;
+  }
+}
+
+/** Set/clear the rotation lock. Pass null to release. */
+async function setRotationLock(userId: string, value: string | null): Promise<void> {
+  try {
+    await supabase
+      .from('profiles')
+      .update({ whoop_token_rotating_at: value })
+      .eq('id', userId);
+  } catch {
+    // Best-effort: a failed lock write must not break rotation. The TTL covers it.
+  }
+}
+
 // ─── Hook (internal — use via Provider) ──────────────────────────────────────
 function useWhoopAuthInternal() {
   const [status, setStatus] = useState<WhoopAuthStatus>('idle');
@@ -358,13 +407,42 @@ function useWhoopAuthInternal() {
 
     // We are the first — take ownership of the refresh
     refreshPromise = (async (): Promise<string | null> => {
-      const fresh = dbTokens || stored; // Use DB token if available (most recent)
+      let fresh = dbTokens || stored; // Use DB token if available (most recent)
 
       // If someone else already refreshed while we waited to start, use their result
       if (fresh.expiresAt > Date.now() + THIRTY_MIN) {
         if (status === 'error') { setStatus('connected'); setError(null); }
         return fresh.accessToken;
       }
+
+      const { data: { user } } = await supabase.auth.getUser();
+
+      // ─── Cross-device rotation lock ──────────────────────────────────────
+      // If another device is rotating right now (recent lock), do NOT rotate —
+      // that would invalidate its token and start the mutual-invalidation cycle.
+      // Instead, wait a short backoff and adopt whatever fresher token it writes.
+      if (user) {
+        const lockAt = await readRotationLock(user.id);
+        const lockActive = lockAt !== null && (Date.now() - lockAt) < TOKEN_ROTATION_LOCK_TTL_MS;
+        if (lockActive) {
+          for (const delay of TOKEN_RECOVERY_REREAD_DELAYS_MS) {
+            await sleep(delay);
+            const other = await getTokensFromDB();
+            if (other && other.refreshToken !== fresh.refreshToken && other.expiresAt > Date.now()) {
+              await setStoredTokens(other);
+              if (status === 'error') { setStatus('connected'); setError(null); }
+              addBreadcrumb({ category: 'whoop', message: `Rotation lock: adopted token from concurrently-rotating device`, level: 'info' });
+              return other.accessToken;
+            }
+          }
+          // Lock was set but no new token appeared within the window — fall through
+          // and rotate ourselves (the other device may have crashed mid-rotation).
+        }
+      }
+
+      // Take the lock (best-effort). Cleared in finally so a handled error releases
+      // it immediately; the TTL is only the safety net for a hard process crash.
+      if (user) await setRotationLock(user.id, new Date().toISOString());
 
       try {
         const res = await fetch(PROXY_URL, {
@@ -382,20 +460,52 @@ function useWhoopAuthInternal() {
           try { responseBody = await res.text(); } catch {}
 
           if (responseStatus === 400 || responseStatus === 401) {
-            // TERMINAL: refresh token is dead — may have been rotated by another device
-            // Check DB: the other device may have written a newer token
-            const recoveryTokens = await getTokensFromDB();
-
-            if (recoveryTokens && recoveryTokens.refreshToken !== fresh.refreshToken) {
-              // DB has DIFFERENT tokens (written by another session) — store locally.
-              // Don't mark error: next sync cycle will use these tokens.
-              await setStoredTokens(recoveryTokens);
-              addBreadcrumb({ category: 'whoop', message: `Refresh recovery: found different tokens in DB, stored for next sync. expiresAt=${new Date(recoveryTokens.expiresAt).toISOString()}`, level: 'info' });
-              if (__DEV__) console.log(`[wearable-sync] getValidToken: recovered different tokens from DB — will retry on next cycle`);
-              return null; // Transient: next sync will use recovered tokens
+            // The refresh token is dead. Before declaring terminal, re-read the DB
+            // with a short backoff: another device may be mid-rotation and about to
+            // write a fresher token. Adopt it and retry the refresh in-place.
+            for (const delay of TOKEN_RECOVERY_REREAD_DELAYS_MS) {
+              const recovery = await getTokensFromDB();
+              if (recovery && recovery.refreshToken !== fresh.refreshToken) {
+                if (recovery.expiresAt > Date.now()) {
+                  // Fresher token already valid — adopt and use immediately.
+                  await setStoredTokens(recovery);
+                  if (status === 'error') { setStatus('connected'); setError(null); }
+                  addBreadcrumb({ category: 'whoop', message: `Refresh recovery: adopted valid token from DB after 400`, level: 'info' });
+                  return recovery.accessToken;
+                }
+                // Different but also near/expired — retry the refresh with it once.
+                fresh = recovery;
+                await setStoredTokens(recovery);
+                const retry = await fetch(PROXY_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: recovery.refreshToken }),
+                });
+                if (retry.ok) {
+                  const rdata = await retry.json();
+                  const rrefreshed = {
+                    accessToken: rdata.access_token,
+                    refreshToken: rdata.refresh_token || recovery.refreshToken,
+                    expiresAt: Date.now() + rdata.expires_in * 1000,
+                  };
+                  await setStoredTokens(rrefreshed);
+                  setStatus('connected'); setError(null);
+                  if (user) {
+                    try {
+                      const tokensEnc = await aesEncrypt(JSON.stringify(rrefreshed), user.id);
+                      await supabase.from('profiles').update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() }).eq('id', user.id);
+                    } catch {}
+                  }
+                  addBreadcrumb({ category: 'whoop', message: `Refresh recovery: rotated successfully with DB token after 400`, level: 'info' });
+                  return rrefreshed.accessToken;
+                }
+                break; // recovered token also failed → genuinely terminal
+              }
+              await sleep(delay);
             }
 
-            // True terminal: either no tokens in DB, or DB has the same dead token
+            // Genuinely terminal: DB never produced a working different token.
+            const recoveryTokens = await getTokensFromDB();
             const recoveryReason = !recoveryTokens
               ? 'no_tokens_in_db'
               : recoveryTokens.refreshToken === fresh.refreshToken
@@ -435,7 +545,6 @@ function useWhoopAuthInternal() {
 
         // Sync to Supabase — BLOCKING, not fire-and-forget, so other devices see the new token
         try {
-          const { data: { user } } = await supabase.auth.getUser();
           if (user) {
             const tokensEnc = await aesEncrypt(JSON.stringify(refreshed), user.id);
             await supabase.from('profiles')
@@ -455,6 +564,10 @@ function useWhoopAuthInternal() {
         // Return existing token — caller's API call will fail with network error
         // and the sync will be retried when connectivity returns
         return fresh.accessToken;
+      } finally {
+        // Release the rotation lock regardless of success/error. The TTL only
+        // covers a hard crash where this finally never runs.
+        if (user) await setRotationLock(user.id, null);
       }
     })();
 

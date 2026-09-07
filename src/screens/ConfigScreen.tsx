@@ -19,6 +19,8 @@ import { useDayClosure } from '../providers/DayClosureProvider';
 import { useSummaryService } from '../hooks/useSummaryService';
 import { supabase } from '../lib/supabaseClient';
 import { authFetch } from '../lib/authFetch';
+import { buildUserDataExport } from '../lib/dataExport';
+import { deliverExport } from '../lib/dataExportShare';
 import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
 import Svg, { Path } from 'react-native-svg';
 import { trackEvent } from '../lib/analytics';
@@ -195,6 +197,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [cancelModal, setCancelModal] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [nutriModal, setNutriModal] = useState(false);
   const [nutriCode, setNutriCode] = useState('');
   const [nutriLoading, setNutriLoading] = useState(false);
@@ -761,6 +764,35 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         {/* AYUDA */}
         <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 4, marginTop: 14 }} onPress={() => Linking.openURL('https://crescen.app/ayuda')}>
           <Text style={{ fontSize: 15, fontWeight: '500', color: colors.textPrimary, fontFamily: 'Inter' }}>Preguntas frecuentes</Text>
+          <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+        </Pressable>
+
+        {/* EXPORTAR DATOS — fila neutra, separada de la zona destructiva (no roja) */}
+        <Pressable
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 4, marginTop: 14 }}
+          disabled={exporting}
+          onPress={async () => {
+            if (!user) return;
+            setExporting(true);
+            try {
+              const { json, filename, failedSections } = await buildUserDataExport(user.id, user.email ?? null);
+              const shared = await deliverExport(json, filename);
+              trackEvent('data_exported', undefined, { failed: failedSections.length });
+              if (!shared) {
+                Alert.alert('No disponible', 'Tu dispositivo no permite compartir archivos.');
+              } else if (failedSections.length > 0) {
+                Alert.alert('Exportado con avisos', `No pudimos incluir: ${failedSections.join(', ')}. El resto de tus datos se exportó.`);
+              }
+            } catch (e) {
+              Alert.alert('Error', 'No pudimos exportar tus datos. Intentá de nuevo.');
+            }
+            setExporting(false);
+          }}
+        >
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={{ fontSize: 15, fontWeight: '500', color: colors.textPrimary, fontFamily: 'Inter' }}>{exporting ? 'Exportando…' : 'Exportar mis datos'}</Text>
+            <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: 'Inter', marginTop: 2 }}>Descarga un archivo JSON con tu información</Text>
+          </View>
           <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
         </Pressable>
 

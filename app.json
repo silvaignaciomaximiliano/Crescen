@@ -13,7 +13,9 @@
       "buildNumber": "110",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "es",
-        "CFBundleLocalizations": ["es"],
+        "CFBundleLocalizations": [
+          "es"
+        ],
         "NSFaceIDUsageDescription": "Usa Face ID para acceder a Crescen de forma rápida y segura.",
         "NSHealthShareUsageDescription": "Crescen lee tu actividad desde Apple Salud para calcular tu balance energético diario (gasto vs comidas). Solo lectura.",
         "NSHealthUpdateUsageDescription": "Crescen no escribe datos en Apple Salud. Este permiso es requerido por el sistema pero no se utiliza.",
@@ -21,7 +23,9 @@
       },
       "entitlements": {
         "com.apple.developer.healthkit": true,
-        "com.apple.developer.applesignin": ["Default"]
+        "com.apple.developer.applesignin": [
+          "Default"
+        ]
       }
     },
     "android": {
@@ -43,22 +47,39 @@
       "expo-web-browser",
       "expo-localization",
       "@kingstinct/react-native-healthkit",
-      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
       "./plugins/withHealthConnect",
       "./plugins/withIAPPlayStore",
       "@sentry/react-native/expo",
-      ["expo-camera", {
-        "cameraPermission": "Crescen usa la cámara para escanear códigos de barras de productos alimenticios y obtener su información nutricional."
-      }],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Crescen usa la cámara para escanear códigos de barras de productos alimenticios y obtener su información nutricional."
+        }
+      ],
       "expo-apple-authentication",
-      ["@react-native-google-signin/google-signin", {
-        "iosUrlScheme": "com.googleusercontent.apps.461548684483-hjdvketnqhkammho7l7vt64k4j1b2cnh"
-      }],
-      ["expo-splash-screen", {
-        "backgroundColor": "#0A0C10",
-        "image": "./assets/splash-icon.png",
-        "imageWidth": 200
-      }]
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.461548684483-hjdvketnqhkammho7l7vt64k4j1b2cnh"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A0C10",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200
+        }
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "eas": {

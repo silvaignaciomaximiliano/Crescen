@@ -193,6 +193,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const [showAdjust, setShowAdjust] = useState(false);
   const [aiError, setAiError] = useState(false);
   const [aiUserAdjusted, setAiUserAdjusted] = useState(false);
+  // Save AI-estimated food to "mis alimentos"? Default ON. Reset in resetAI.
+  const [saveAiToMyFoods, setSaveAiToMyFoods] = useState(true);
 
   // Toast
   const [toast, setToast] = useState<string | null>(null);
@@ -329,7 +331,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   const resetAI = useCallback(() => {
     setAiLoading(false); setAiQuestions([]); setAiAnswers({});
     setAiEstimate(null); setAiAssumptions(''); setShowAdjust(false); setAiError(false);
-    setAiUserAdjusted(false);
+    setAiUserAdjusted(false); setSaveAiToMyFoods(true);
   }, []);
 
   const handleClose = useCallback(() => {
@@ -411,7 +413,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   }, [favorites, pendingFavAction]);
 
   /** Register product from ProductFoundCard */
-  const handleBarcodeRegister = useCallback(async (gramos: number, adjustedMacros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean, editedName?: string) => {
+  const handleBarcodeRegister = useCallback(async (gramos: number, adjustedMacros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean, editedName?: string, saveToMyFoods: boolean = true) => {
     if (!barcodeProduct) return;
     const { name: origName, brand, kcal100: origKcal, prot100: origProt, carb100: origCarb, fat100: origFat, nutritionBase, gtin, source, porcionG } = barcodeProduct;
     // Use the name the user edited in the card, if any; otherwise the derived one.
@@ -441,15 +443,18 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     handleClose();
     trackEvent('barcode_registered', 'registrar', { gtin, name, gramos, source });
 
-    // 3. Persist to user_foods + favorites AFTER close (non-blocking for UX).
-    // These update cache/favorites — the food_log is already saved above.
-    // setState calls post-unmount are no-ops in React.
+    // 3. Persist to user_foods (only if the user kept "Guardar en mis alimentos")
+    // + favorites AFTER close (non-blocking for UX). The food_log is already saved
+    // above. If not saved, the next scan of this GTIN re-queries Open Food Facts —
+    // fine, OFF is the source. setState calls post-unmount are no-ops in React.
     Promise.all([
-      upsertFoodByGtin({
-        gtin, tipo: null, subtipo: name, preparacion: 'Estándar',
-        marca: brand, porcion_default_g: gramos, kcal100, prot100, carb100, fat100,
-        origen, nutrition_base: nutritionBase,
-      }),
+      saveToMyFoods
+        ? upsertFoodByGtin({
+            gtin, tipo: null, subtipo: name, preparacion: 'Estándar',
+            marca: brand, porcion_default_g: gramos, kcal100, prot100, carb100, fat100,
+            origen, nutrition_base: nutritionBase,
+          })
+        : Promise.resolve(null),
       commitPendingFav(),
     ]).catch((err) => {
       captureError(err instanceof Error ? err : new Error(String(err)), {
@@ -1423,6 +1428,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   <Text style={{ fontSize: 11, color: colors.textMuted, fontFamily: 'Inter', textAlign: 'center', marginBottom: 12 }}>
                     Estimado — no verificado
                   </Text>
+                  {/* Save to "mis alimentos" toggle — default ON, tap to opt out */}
+                  <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, marginBottom: 10 }} onPress={() => setSaveAiToMyFoods(v => !v)}>
+                    <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: saveAiToMyFoods ? colors.brand : colors.textFaint, backgroundColor: saveAiToMyFoods ? colors.brand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                      {saveAiToMyFoods && <Text style={{ fontSize: 12, color: '#fff', fontWeight: '700' }}>✓</Text>}
+                    </View>
+                    <Text style={{ fontSize: 14, color: colors.textSecondary, fontFamily: 'Inter' }}>Guardar en mis alimentos</Text>
+                  </Pressable>
                   {/* CTA: Agregar full-width */}
                   <Pressable style={st.primaryBtn} onPress={() => {
                     // Build name from structured fields, same format as catalog
@@ -1431,10 +1443,14 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     const aiPrep = est.preparacion || 'Estándar';
                     const aiName = `${aiSubtipo} · ${aiPrep} · ${aiEstimate.grams}${aiEstimate.unit === 'ml' ? ' ml' : 'g'}`;
                     addItem(aiName, aiEstimate.kcal, aiEstimate.protein, aiEstimate.carbs, aiEstimate.fat, aiEstimate.grams, aiEstimate.unit || undefined);
-                    // Save as structured user_food (ai_estimate)
-                    if (aiEstimate.tipo) {
+                    // Save to "mis alimentos" only if the toggle is on. tipo may be
+                    // null: upsertFood accepts it (validates only if present) and
+                    // triggers background classification. The old `if (aiEstimate.tipo)`
+                    // gate silently dropped unclassified foods — removed; the toggle
+                    // is now the only criterion.
+                    if (saveAiToMyFoods) {
                       upsertFood({
-                        tipo: aiEstimate.tipo, subtipo: aiEstimate.subtipo || query.trim(),
+                        tipo: aiEstimate.tipo ?? null, subtipo: aiEstimate.subtipo || query.trim(),
                         preparacion: aiEstimate.preparacion || 'Estándar', marca: aiEstimate.marca || null,
                         porcion_default_g: aiEstimate.grams, kcal100: aiEstimate.kcal100 || Math.round(aiEstimate.kcal / aiEstimate.grams * 100),
                         prot100: aiEstimate.prot100 || Math.round(aiEstimate.protein / aiEstimate.grams * 100),
@@ -1581,7 +1597,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         setBarcodeLabelGtin(undefined); setBarcodeLabelBrand(undefined); setBarcodeLabelNutrBase(undefined); setBarcodeOfflineMsg(undefined);
         trackEvent('food_registered', 'registrar', { name, kcal, source: data.gtin ? 'label_barcode' : 'label' });
 
-        // 2. Persist to user_foods AFTER close (cache for future lookups)
+        // 2. Persist to user_foods AFTER close (only if the user kept the toggle on)
+        if (!data.saveToMyFoods) return;
         const persistPromise = data.gtin
           ? upsertFoodByGtin({
               gtin: data.gtin, tipo: null, subtipo: data.subtipo, preparacion: data.preparacion,
@@ -1628,7 +1645,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         setManualEntryOpen(false);
         trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });
 
-        // 2. Persist to user_foods AFTER close (cache for future lookups)
+        // 2. Persist to user_foods AFTER close (only if the user kept the toggle on)
+        if (!data.saveToMyFoods) return;
         upsertFood({
           tipo: null,
           subtipo: data.subtipo,

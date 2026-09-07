@@ -36,6 +36,8 @@ interface Props {
     porcion_default_g: number;
     gramos: number;
     gtin?: string;
+    /** Whether to persist this food to "mis alimentos" (default true). */
+    saveToMyFoods: boolean;
   }) => void;
   /** Optional GTIN to persist with the food (from barcode scan) */
   gtin?: string;
@@ -105,6 +107,9 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
   const [warning, setWarning] = useState<string | null>(null);
   const [forceAllowed, setForceAllowed] = useState(false);
 
+  // Save to "mis alimentos"? Default ON. Off for one-offs (restaurant dish, etc.).
+  const [saveToMyFoods, setSaveToMyFoods] = useState(true);
+
   const handleSave = useCallback(() => {
     const kcalNum = parseFloat(kcal) || 0;
     const protNum = parseFloat(prot) || 0;
@@ -149,8 +154,9 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
       porcion_default_g: porcionG,
       gramos: gramosNum,
       gtin: gtin || undefined,
+      saveToMyFoods,
     });
-  }, [kcal, prot, carb, fat, gramos, base, porcionSize, tipo, subtipo, preparacion, marca, forceAllowed, onSave, gtin]);
+  }, [kcal, prot, carb, fat, gramos, base, porcionSize, tipo, subtipo, preparacion, marca, forceAllowed, onSave, gtin, saveToMyFoods]);
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -274,6 +280,14 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
               </View>
             )}
 
+            {/* Save to "mis alimentos" toggle — default ON, tap to opt out */}
+            <Pressable style={s.saveMyFoodsRow} onPress={() => setSaveToMyFoods(v => !v)}>
+              <View style={[s.checkbox, saveToMyFoods && s.checkboxOn]}>
+                {saveToMyFoods && <Text style={s.checkboxTick}>✓</Text>}
+              </View>
+              <Text style={s.saveMyFoodsLabel}>Guardar en mis alimentos</Text>
+            </Pressable>
+
             {/* Save button */}
             <Pressable style={s.saveBtn} onPress={handleSave}>
               <Text style={s.saveBtnText}>Guardar</Text>
@@ -313,6 +327,11 @@ const s = StyleSheet.create({
   warningBox: { marginTop: 16, backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.2)', borderRadius: 12, padding: 14 },
   warningText: { fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 18 },
   warningAction: { fontSize: 13, fontWeight: '600', color: colors.warn, fontFamily: 'Inter', marginTop: 8 },
-  saveBtn: { marginTop: 24, backgroundColor: colors.brand, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  saveBtn: { marginTop: 16, backgroundColor: colors.brand, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   saveBtnText: { fontSize: 16, fontWeight: '700', color: '#fff', fontFamily: 'Inter' },
+  saveMyFoodsRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, marginTop: 20 },
+  checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.textFaint, alignItems: 'center', justifyContent: 'center' },
+  checkboxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  checkboxTick: { fontSize: 12, color: '#fff', fontWeight: '700' },
+  saveMyFoodsLabel: { fontSize: 14, color: colors.textSecondary, fontFamily: 'Inter' },
 });

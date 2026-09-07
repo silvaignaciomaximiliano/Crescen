@@ -27,7 +27,7 @@ interface Props {
   porcionDefaultG: number;
   qualityMessage: string;
   source: 'off' | 'cache';
-  onRegister: (gramos: number, macros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean, editedName?: string) => void;
+  onRegister: (gramos: number, macros?: { kcal100: number; prot100: number; carb100: number; fat100: number }, userAdjusted?: boolean, editedName?: string, saveToMyFoods?: boolean) => void;
   onClose: () => void;
   /** Favorite star state */
   isFavorite: boolean;
@@ -57,6 +57,10 @@ export function ProductFoundCard({
   // name is fine the user ignores it. Useful when OFF/brand yielded a poor name.
   const [name, setName] = useState(productName);
   const [editingName, setEditingName] = useState(false);
+
+  // Save to "mis alimentos"? Default ON (common case is to keep it for reuse).
+  // OFF when the user registers a one-off (a birthday cake, a restaurant dish).
+  const [saveToMyFoods, setSaveToMyFoods] = useState(true);
 
   // Editable macros
   const [kcal100, setKcal100] = useState(String(initialKcal));
@@ -90,7 +94,7 @@ export function ProductFoundCard({
     const trimmed = name.trim();
     // Only pass an edited name if it actually changed and is non-empty.
     const editedName = trimmed && trimmed !== productName.trim() ? trimmed : undefined;
-    onRegister(gramos, macros, userAdjusted, editedName);
+    onRegister(gramos, macros, userAdjusted, editedName, saveToMyFoods);
   };
 
   const handleToggleFav = () => {
@@ -181,6 +185,14 @@ export function ProductFoundCard({
           {initialQualityMessage}
         </Text>
       )}
+
+      {/* Save to "mis alimentos" toggle — default ON, tap to opt out for one-offs */}
+      <Pressable style={st.saveRow} onPress={() => setSaveToMyFoods(v => !v)}>
+        <View style={[st.checkbox, saveToMyFoods && st.checkboxOn]}>
+          {saveToMyFoods && <Text style={st.checkboxTick}>✓</Text>}
+        </View>
+        <Text style={st.saveLabel}>Guardar en mis alimentos</Text>
+      </Pressable>
 
       {/* Primary action: ONE TAP = registered */}
       <Pressable style={st.registerBtn} onPress={handleRegister}>
@@ -399,6 +411,35 @@ const st = StyleSheet.create({
     fontFamily: 'Inter',
     color: colors.textFaint,
     textAlign: 'center',
+  },
+  saveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.textFaint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: {
+    backgroundColor: colors.brand,
+    borderColor: colors.brand,
+  },
+  checkboxTick: {
+    fontSize: 12,
+    color: '#fff',
+    fontWeight: '700',
+  },
+  saveLabel: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    fontFamily: 'Inter',
   },
   registerBtn: {
     height: 52,

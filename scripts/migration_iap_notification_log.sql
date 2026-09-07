@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS iap_notification_log (
   environment              TEXT,           -- Sandbox | Production (de payload.data.environment)
   outcome                  TEXT NOT NULL,  -- notificaciones: processed, ignored_type, rejected_jws, rejected_bundle, rejected_product, apple_not_found, user_not_found, config_error, transient_error
                                            -- reconstrucción: reconstruct_dry_run, reconstruct_applied, reconstruct_unchanged, reconstruct_apple_not_found, reconstruct_error
+                                           -- revalidación cliente (notification_type=REVALIDATE): revalidate_active, revalidate_expired, revalidate_not_found, revalidate_error
   new_status               TEXT,           -- active, expired, cancelled (si se determinó)
   expires_at               TIMESTAMPTZ,    -- expiración extraída de la notificación
   detail                   TEXT            -- mensaje libre para diagnóstico

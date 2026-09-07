@@ -67,6 +67,8 @@ interface AuthFetchOptions {
   body?: any;
   /** If true, falls back to SUPABASE_ANON when no session (for public endpoints like ai-estimate) */
   allowAnonymous?: boolean;
+  /** Optional AbortSignal for caller-controlled timeouts. Aborting rejects the fetch. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -78,7 +80,7 @@ interface AuthFetchOptions {
  * @returns Response object, or null if session is invalid and no anonymous fallback
  */
 export async function authFetch(path: string, options: AuthFetchOptions = {}): Promise<Response | null> {
-  const { method = 'POST', body, allowAnonymous = false } = options;
+  const { method = 'POST', body, allowAnonymous = false, signal } = options;
 
   // Step 1: Get a valid token (refreshing if needed)
   let token = await getValidToken();
@@ -99,6 +101,7 @@ export async function authFetch(path: string, options: AuthFetchOptions = {}): P
       'Authorization': `Bearer ${auth}`,
     },
     body: body ? JSON.stringify(body) : undefined,
+    signal,
   });
 
   // Step 3: If 401, attempt ONE refresh + retry
@@ -118,6 +121,7 @@ export async function authFetch(path: string, options: AuthFetchOptions = {}): P
         'Authorization': `Bearer ${refreshed.session.access_token}`,
       },
       body: body ? JSON.stringify(body) : undefined,
+      signal,
     });
 
     if (retryRes.status === 401) {

@@ -5,9 +5,10 @@ import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '../lib/supabaseClient';
 import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
+import { shouldRevalidate, resolveRevalidation } from '../domain/subscription/revalidationDecision';
 
 export type PlanType = 'pro' | 'coach' | 'byo' | null;
-export type SubStatus = 'active' | 'expired' | 'trial' | 'none';
+export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating';
 
 export interface Subscription {
   plan: PlanType;
@@ -34,12 +35,46 @@ export interface Payment {
 
 const TRIAL_DAYS = 7;
 
+type RevalidateResponse =
+  | { revalidated: true; status: 'active' | 'expired'; expiresAt: string | null }
+  | { revalidated: false; reason: 'not_iap' | 'unverifiable' | string; detail?: string };
+
+/**
+ * Ask the server to revalidate the CURRENT user's own IAP subscription against
+ * Apple. The server reads the originalTransactionId from the user's own row —
+ * never from the request. Timeout of 8s → treated as unverifiable (do not block).
+ */
+async function revalidateMine(): Promise<RevalidateResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await authFetch('/functions/v1/iap-revalidate-mine', { body: {}, signal: controller.signal });
+    if (!res) return { revalidated: false, reason: 'unverifiable', detail: 'no session' };
+    if (!res.ok) return { revalidated: false, reason: 'unverifiable', detail: `http ${res.status}` };
+    return await res.json();
+  } catch {
+    // Abort (timeout) or network error → unverifiable.
+    return { revalidated: false, reason: 'unverifiable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ─── Internal hook (use via Provider) ────────────────────────────────────────
 function useSubscriptionInternal() {
   const { user } = useAuth();
   const [sub, setSub] = useState<Subscription>({ plan: null, status: 'trial', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: TRIAL_DAYS, source: null });
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // ─── IAP revalidation safety net ─────────────────────────────────────────
+  // Session-only memory (NOT persisted): once Apple confirms expired, don't
+  // re-query on every load. Invalidated on foreground-after-5min and on
+  // checkout / restore purchases so a renewal isn't masked by a stale "expired".
+  const confirmedExpiredRef = useRef(false);
+  // Tracks when the app went to background, to measure the ≥5min invalidation window.
+  const backgroundedAtRef = useRef<number | null>(null);
+  const REVALIDATION_MEMORY_RESET_MS = 5 * 60 * 1000; // 5 min
 
   useEffect(() => {
     if (!user) { setSub({ plan: null, status: 'none', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: 0, source: null }); setLoading(false); return; }
@@ -85,7 +120,7 @@ function useSubscriptionInternal() {
       const GRACE_MS = 24 * 60 * 60 * 1000; // 24 hours grace
       const isActive = data.status === 'active' && msOverdue < GRACE_MS;
 
-      setSub({
+      const baseSub: Subscription = {
         plan: data.plan as PlanType,
         status: isActive ? 'active' : 'expired',
         expiresAt: data.expires_at,
@@ -97,7 +132,22 @@ function useSubscriptionInternal() {
         amount: data.amount || null,
         daysLeft,
         source: data.source || null,
-      });
+      };
+
+      // ─── SAFETY NET: revalidate against Apple before blocking an IAP user ───
+      // Gate (Req 1): channel check happens inside shouldRevalidate, BEFORE any fetch.
+      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current)) {
+        // Show a distinct loading state — never the paywall while revalidating (Req 4).
+        setSub({ ...baseSub, status: 'revalidating' });
+        const result = await revalidateMine();
+        const resolved = resolveRevalidation(result);
+        if (resolved.rememberExpired) confirmedExpiredRef.current = true;
+        const resolvedExpiresAt = result.revalidated ? (result.expiresAt ?? baseSub.expiresAt) : baseSub.expiresAt;
+        setSub({ ...baseSub, status: resolved.status, expiresAt: resolvedExpiresAt });
+      } else {
+        // MP, trial, active-and-valid, or already-confirmed-expired → current behavior.
+        setSub(baseSub);
+      }
 
       // Cargar historial de pagos
       const { data: paymentsData } = await supabase
@@ -125,10 +175,22 @@ function useSubscriptionInternal() {
   }, [user]);
 
   /**
+   * Clears the session memory of "Apple confirmed expired" so the next block
+   * transition revalidates fresh. Call after a purchase attempt or "restore
+   * purchases" — a renewal must never be masked by a stale expired result.
+   */
+  const clearRevalidationMemory = useCallback(() => {
+    confirmedExpiredRef.current = false;
+  }, []);
+
+  /**
    * Inicia el checkout para un plan.
    * Web: abre MercadoPago. Android: abre link a web. iOS: BLOQUEADO (usar IAP paywall).
    */
   const checkout = useCallback(async (plan: 'pro' | 'coach' | 'byo') => {
+    // A purchase attempt could change the state — allow a fresh revalidation.
+    confirmedExpiredRef.current = false;
+
     // iOS: NEVER open MercadoPago. All purchases must go through StoreKit IAP.
     // Callers on iOS should use onOpenPaywall() instead.
     if (Platform.OS === 'ios') {
@@ -187,7 +249,7 @@ function useSubscriptionInternal() {
       const msOverdue = now.getTime() - expires.getTime();
       const GRACE_MS = 24 * 60 * 60 * 1000;
       const isActive = data.status === 'active' && msOverdue < GRACE_MS;
-      setSub({
+      const baseSub: Subscription = {
         plan: data.plan as PlanType,
         status: isActive ? 'active' : 'expired',
         expiresAt: data.expires_at,
@@ -199,14 +261,37 @@ function useSubscriptionInternal() {
         amount: data.amount || null,
         daysLeft,
         source: data.source || null,
-      });
+      };
+
+      // Same safety net as load(): revalidate IAP before blocking.
+      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current)) {
+        setSub({ ...baseSub, status: 'revalidating' });
+        const result = await revalidateMine();
+        const resolved = resolveRevalidation(result);
+        if (resolved.rememberExpired) confirmedExpiredRef.current = true;
+        const resolvedExpiresAt = result.revalidated ? (result.expiresAt ?? baseSub.expiresAt) : baseSub.expiresAt;
+        setSub({ ...baseSub, status: resolved.status, expiresAt: resolvedExpiresAt });
+      } else {
+        setSub(baseSub);
+      }
     }
   }, [user]);
 
-  // Auto-refresh: when app comes to foreground or every 5s while expired
+  // Auto-refresh: when app comes to foreground or every 5s while expired.
+  // Also: if the app was backgrounded ≥5min, invalidate the "confirmed expired"
+  // memory so a renewal done outside the app (e.g. iOS Settings) can be picked up.
   useEffect(() => {
     const handleAppState = (nextState: string) => {
-      if (nextState === 'active') refresh();
+      if (nextState === 'active') {
+        const bgAt = backgroundedAtRef.current;
+        if (bgAt !== null && Date.now() - bgAt >= REVALIDATION_MEMORY_RESET_MS) {
+          confirmedExpiredRef.current = false;
+        }
+        backgroundedAtRef.current = null;
+        refresh();
+      } else if (nextState === 'background' || nextState === 'inactive') {
+        if (backgroundedAtRef.current === null) backgroundedAtRef.current = Date.now();
+      }
     };
     const subscription = AppState.addEventListener('change', handleAppState);
     return () => subscription.remove();
@@ -225,10 +310,12 @@ function useSubscriptionInternal() {
   }, [sub.status, user, refresh]);
 
   // Helpers
-  const hasCoach = sub.status === 'active' && (sub.plan === 'coach' || sub.plan === 'byo');
+  // While 'revalidating' we have NOT confirmed expiry — keep access (don't gate).
+  const isRevalidating = sub.status === 'revalidating';
+  const hasCoach = (sub.status === 'active' || isRevalidating) && (sub.plan === 'coach' || sub.plan === 'byo');
   const hasTrial = sub.status === 'trial';
   const canUseCoach = hasCoach || hasTrial;
-  const isActive = sub.status === 'active' || sub.status === 'trial';
+  const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating;
   const isNutriPatient = sub.source === 'nutri' && sub.status === 'active';
 
   // Detect if patient was recently unlinked by nutri
@@ -246,7 +333,7 @@ function useSubscriptionInternal() {
     await supabase.from('profiles').update({ nutri_unlinked_at: null, updated_at: new Date().toISOString() }).eq('id', user.id);
   }, [user]);
 
-  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked };
+  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isRevalidating, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, clearRevalidationMemory };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
@@ -256,8 +343,9 @@ type SubscriptionCtx = ReturnType<typeof useSubscriptionInternal>;
 const defaultCtx: SubscriptionCtx = {
   sub: { plan: null, status: 'trial', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: 7, source: null },
   payments: [], loading: true, checkout: async () => {}, refresh: async () => {},
-  hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false,
+  hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false, isRevalidating: false,
   isNutriPatient: false, wasNutriUnlinked: false, dismissNutriUnlinked: async () => {},
+  clearRevalidationMemory: () => {},
 };
 
 const SubscriptionContext = createContext<SubscriptionCtx>(defaultCtx);

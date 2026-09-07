@@ -1051,7 +1051,13 @@ async function persistClosedCycle(
     strain_available: (cycle.score?.strain ?? 0) > 0,
     cycle_ended_at: cycle.end,
     whoop_cycle_id: cycle.id,
-    raw_payload: { cycle_id: cycle.id, start: cycle.start, end: cycle.end, kilojoule: cycle.score?.kilojoule },
+    raw_payload: { cycle_id: cycle.id, start: cycle.start, end: cycle.end, kilojoule: cycle.score?.kilojoule, score_state: cycle.score_state ?? null },
+    // Write-once measurement: this branch runs only the FIRST time we persist the
+    // cycle as closed (the already-closed branch above returns early and never
+    // reaches here). Records WHEN we first saw it closed and its score_state then.
+    // Never overwritten — consolidation/freeze updates target the other branch.
+    first_closed_seen_at: new Date().toISOString(),
+    first_closed_score_state: cycle.score_state ?? null,
     updated_at: new Date().toISOString(),
   };
 
@@ -1134,7 +1140,7 @@ async function persistActiveCycle(
     calories_available: (metrics.kcalBurned ?? 0) > 0,
     cycle_ended_at: null,              // Still active
     whoop_cycle_id: cycle.id,
-    raw_payload: { cycle_id: cycle.id, start: cycle.start, end: cycle.end, kilojoule: cycle.score?.kilojoule },
+    raw_payload: { cycle_id: cycle.id, start: cycle.start, end: cycle.end, kilojoule: cycle.score?.kilojoule, score_state: cycle.score_state ?? null },
     updated_at: new Date().toISOString(),
   };
 

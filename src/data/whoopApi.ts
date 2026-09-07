@@ -39,6 +39,16 @@ export interface WhoopCycle {
   id:    number;
   start: string;
   end:   string | null;
+  /**
+   * Whoop scoring state for the cycle.
+   * - 'SCORED': scoring complete; `score` (incl. kilojoule) is present.
+   * - 'PENDING_SCORE': Whoop still evaluating; `score` is ABSENT.
+   * - 'UNSCORABLE': could not be scored (insufficient data); `score` absent.
+   * Source: developer.whoop.com/docs/developing/user-data/cycle
+   * Captured to measure real consolidation timing (when kilojoule stops moving)
+   * instead of relying on the fixed WHOOP_CONSOLIDATION_GRACE_MS window.
+   */
+  score_state?: 'SCORED' | 'PENDING_SCORE' | 'UNSCORABLE';
   score?: {
     strain:             number;
     kilojoule:          number;

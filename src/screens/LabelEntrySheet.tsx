@@ -155,6 +155,11 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* Scrim — tap outside closes. Same behavior as "Cancelar" and swipe:
+            calls onClose directly (no confirmation, no reset — parent re-inits
+            prefill state on next open). Sits BEHIND the sheet in render order,
+            so it never covers the inputs or intercepts their taps. */}
+        <Pressable style={s.scrim} onPress={onClose} />
         <Animated.View style={[s.sheet, Platform.OS === 'android' && { paddingBottom: insets.bottom }, { transform: [{ translateY: sheetTranslateY }] }]}>
           {/* Handle — swipe-to-dismiss zone (does NOT conflict with ScrollView below) */}
           <View style={s.handleZone} {...panResponder.panHandlers}>
@@ -283,7 +288,8 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
 }
 
 const s = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { backgroundColor: colors.bgCard, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '92%', flex: 1 },
   handleZone: { width: '100%', height: 28, alignItems: 'center', justifyContent: 'center' },
   handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' },

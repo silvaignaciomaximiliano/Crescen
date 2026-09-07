@@ -46,3 +46,38 @@ export const NUTRI_ROLE_ENABLED = false;
  * Reactivate: set to true, rebuild/deploy.
  */
 export const SOCIAL_LOGIN_ENABLED = true;
+
+/**
+ * NON_WHOOP_SOURCES_ENABLED
+ *
+ * When `false`, the wearable source picker offers ONLY Whoop as selectable.
+ * Apple Salud / Health Connect still appear, but disabled with the subtitle
+ * "Pronto" — so users see they exist and are on the way, without being able to
+ * pick them yet. The compatibility note (brand list) is also hidden while the
+ * flag is off, to avoid promising brands that aren't selectable.
+ *
+ * When `true`, all platform sources are selectable again (Whoop + Apple on iOS,
+ * Whoop + Health Connect on Android) and the compatibility note shows.
+ *
+ * Does NOT touch the database: active_provider still accepts 'whoop' | 'apple' |
+ * 'health_connect'. This is pure product availability, reversible with one boolean.
+ * Existing accounts on any source keep working — nothing is migrated.
+ *
+ * Location: src/config/featureFlags.ts
+ * Controls (in-app, gated by this flag):
+ *   - SourcePickerScreen: option availability, title/subtitle, compatibility note,
+ *     HC-not-installed banner.
+ *   - ConfigScreen.tsx (~L333): "Conecta tu wearable" source list text.
+ *
+ * ⚠ LANDING IS NOT GATED BY THIS FLAG (it's static HTML, no build-time constant).
+ * When you set this to true, you MUST manually revert the landing copy that was
+ * narrowed to "Whoop hoy, el resto muy pronto":
+ *   - web/mibalance.html  hero badge-sub (~L444-445)  → restore both platform brand lists
+ *   - web/mibalance.html  FAQ "dispositivos compatibles" (~L912) → restore full brand lists
+ *   - web/ayuda.html      "¿Cuándo termina mi día?" (~L188) → restore "los demás" (midnight) text
+ *   - web/ayuda.html      "no veo el gasto" (~L217) → restore Garmin/Samsung/Fitbit troubleshooting
+ * Otherwise the app will offer the sources but the landing won't mention them.
+ *
+ * Reactivate: set to true, rebuild/deploy the app, AND revert the landing files above.
+ */
+export const NON_WHOOP_SOURCES_ENABLED = false;

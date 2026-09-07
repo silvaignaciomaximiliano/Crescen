@@ -546,7 +546,17 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
       .filter(([, days]) => days.some(d => d._isClosed !== false)) // ≥1 closed day
       .map(([mk, days]) => {
         const [y, m] = mk.split('-').map(Number);
-        return { key: mk, year: y, monthIdx: m - 1, label: `${MONTH_NAMES_UPPER[m - 1]} ${y}`, days };
+        // Partial = the days present do NOT span the full calendar month. Verifiable
+        // fact (coverage), not an invented day threshold: if the first day > 01 or the
+        // last day < the month's last day, the month didn't cover the whole calendar
+        // (e.g. account created mid-month). The "N de M días" already shows the count;
+        // this flag lets the % be read with that context instead of at face value.
+        const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
+        const firstDay = Number(sorted[0].date.slice(8, 10));
+        const lastDay = Number(sorted[sorted.length - 1].date.slice(8, 10));
+        const daysInMonth = new Date(y, m, 0).getDate();
+        const isPartial = firstDay > 1 || lastDay < daysInMonth;
+        return { key: mk, year: y, monthIdx: m - 1, label: `${MONTH_NAMES_UPPER[m - 1]} ${y}`, days, isPartial };
       })
       .sort((a, b) => b.key.localeCompare(a.key)); // newest first
   }, [data, currentMonthKey]);
@@ -812,7 +822,10 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   };
                   return (
                     <View key={hm.key} style={{ marginBottom: 8 }}>
-                      <Text style={st.histMonthLabel} maxFontSizeMultiplier={1.2}>{hm.label}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 6 }}>
+                        <Text style={st.histMonthLabel} maxFontSizeMultiplier={1.2}>{hm.label}</Text>
+                        {hm.isPartial && <Text style={st.histPartialTag} maxFontSizeMultiplier={1.2}>mes parcial</Text>}
+                      </View>
                       <MonthCard
                         title="Calorías" monthName={hm.label} stats={calStats}
                         fineBreakdown={{ kind: 'cal', data: calBreakdownFor(hmDays) }}
@@ -1476,7 +1489,8 @@ const st = StyleSheet.create({
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, paddingHorizontal: 18 },
   monthSubHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   monthName: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.6, color: colors.textPrimary },
-  histMonthLabel: { fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.8, color: colors.textFaint, textTransform: 'uppercase', marginTop: 14, marginBottom: 6 },
+  histMonthLabel: { fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.8, color: colors.textFaint, textTransform: 'uppercase' },
+  histPartialTag: { fontSize: 10, fontFamily: 'Inter', color: colors.warn, backgroundColor: 'rgba(245,165,36,0.10)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   monthBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
   monthStatsRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
   monthPct: { fontSize: 28, fontFamily: 'JetBrains Mono', fontWeight: '700' },

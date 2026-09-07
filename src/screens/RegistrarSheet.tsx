@@ -923,15 +923,20 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 onClose={() => { setBarcodeProduct(null); setBarcodeStep('idle'); }}
                 isFavorite={isEffectiveFav(`${barcodeProduct.name} · Estándar`)}
                 onToggleFavorite={() => {
-                  const g = barcodeProduct.porcionG;
-                  const factor = g / 100;
+                  // Save with a NEUTRAL default quantity (100g/ml), not the product's
+                  // serving size. Barcode products are always g/ml (never 'porcion'),
+                  // so neutral is 100. Macros recomputed from per-100g source (exact).
+                  const favGr = 100;
+                  const favUnit = barcodeProduct.nutritionBase === '100ml' ? 'ml' : 'g';
+                  const factor = favGr / 100;
                   toggleFav({
                     name: `${barcodeProduct.name} · Estándar`,
                     kcal: Math.round(barcodeProduct.kcal100 * factor),
                     prot: Math.round(barcodeProduct.prot100 * factor),
                     carb: Math.round(barcodeProduct.carb100 * factor),
                     fat: Math.round(barcodeProduct.fat100 * factor),
-                    gr: g,
+                    gr: favGr,
+                    unit: favUnit,
                   });
                 }}
               />
@@ -1277,8 +1282,12 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 const isFav = isEffectiveFav(favName) || isEffectiveFav(`${favName} · ${g}g`) || isEffectiveFav(`${favName} · ${g} ml`);
                 return (
                   <Pressable style={st.favRegisterRow} onPress={() => {
-                    const m = calcMacros(selectedPrep, g);
-                    toggleFav({ name: favName, kcal: m.kcal, prot: Math.round(m.prot), carb: Math.round(m.carb), fat: Math.round(m.fat), gr: g, unit: favUnit });
+                    // Save with a NEUTRAL default quantity, not the current registration amount.
+                    // g/ml → 100; porcion → one portion (porcion_default_g). Macros are
+                    // recomputed at that neutral quantity from the per-100g source (exact here).
+                    const favGr = selectedPrep.unidad === 'porcion' ? selectedPrep.porcion_default_g : 100;
+                    const fm = calcMacros(selectedPrep, favGr);
+                    toggleFav({ name: favName, kcal: fm.kcal, prot: Math.round(fm.prot), carb: Math.round(fm.carb), fat: Math.round(fm.fat), gr: favGr, unit: favUnit });
                   }}>
                     <Text style={{ fontSize: 18, color: isFav ? AMBER : '#565E6E', transform: [{ scale: isFav ? 1.15 : 1 }] }}>★</Text>
                     <Text style={{ fontSize: 13, color: '#8A93A2', fontFamily: 'Inter' }}>
@@ -1457,7 +1466,27 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                       const favSubtipo = est.subtipo || query.trim();
                       const favPrep = est.preparacion || 'Estándar';
                       const favName = `${favSubtipo} · ${favPrep}`;
-                      toggleFav({ name: favName, kcal: aiEstimate.kcal, prot: aiEstimate.protein, carb: aiEstimate.carbs, fat: aiEstimate.fat, gr: aiEstimate.grams, unit: aiEstimate.unit || 'g' });
+                      // Save with a NEUTRAL default quantity (100), not the estimate's grams.
+                      // AI estimates are always g/ml (never 'porcion'), so neutral is 100.
+                      // NOTE ON PRECISION (do not "fix" this thinking it's a bug): unlike the
+                      // catalog and barcode paths, the AI estimate only gives ABSOLUTE macros
+                      // for est.grams — there is no exact per-100g source. Rescaling to 100
+                      // here (macro / grams * 100) amplifies the estimate's own rounding
+                      // (e.g. a 30g estimate is multiplied by 3.33). The per-100g value of an
+                      // AI-created favorite is DERIVED and less precise than a catalog one by
+                      // design; that is accepted, not a defect.
+                      const favGr = 100;
+                      const srcGr = aiEstimate.grams > 0 ? aiEstimate.grams : 100; // guard div-by-zero
+                      const factor = favGr / srcGr;
+                      toggleFav({
+                        name: favName,
+                        kcal: Math.round(aiEstimate.kcal * factor),
+                        prot: Math.round(aiEstimate.protein * factor),
+                        carb: Math.round(aiEstimate.carbs * factor),
+                        fat: Math.round(aiEstimate.fat * factor),
+                        gr: favGr,
+                        unit: aiEstimate.unit || 'g',
+                      });
                       showToast('Fijado en lo de siempre', 1500);
                     }} hitSlop={8}>
                       <Text style={st.aiSecondaryLink}>★ Fijar en lo de siempre</Text>

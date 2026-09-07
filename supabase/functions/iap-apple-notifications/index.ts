@@ -1,8 +1,32 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { getSubscriptionStatus } from '../_shared/appleServerApi.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+// REQUIRED — no fallback. A missing bundle ID must fail loudly, not silently
+// degrade to a hardcode (that silent degradation is what caused the renewal bug).
+const APPLE_BUNDLE_ID = Deno.env.get('APPLE_BUNDLE_ID') ?? '';
+
+// App Store Server API credentials. The notification is only a trigger; the
+// status/expiry we persist come from an authenticated query to Apple, not from
+// the (unverified) JWS payload. This closes the signature-forgery vector.
+const APPLE_ISSUER_ID = Deno.env.get('APPLE_ISSUER_ID') ?? '';
+const APPLE_KEY_ID = Deno.env.get('APPLE_KEY_ID') ?? '';
+const APPLE_PRIVATE_KEY = Deno.env.get('APPLE_PRIVATE_KEY') ?? '';
+
+// Apple subscription status codes → our status
+// 1=active, 2=expired, 3=billing retry, 4=grace period, 5=revoked
+function mapAppleStatus(appleStatus: number | null): string | null {
+  switch (appleStatus) {
+    case 1: return 'active';
+    case 4: return 'active';   // grace period — still has access
+    case 3: return 'active';   // billing retry — keep access during retry window
+    case 2: return 'expired';
+    case 5: return 'expired';  // revoked
+    default: return null;
+  }
+}
 
 // Map product IDs to plan info
 const PRODUCT_MAP: Record<string, { role: string; plan: string; max_patients?: number }> = {
@@ -20,30 +44,92 @@ const PRODUCT_MAP: Record<string, { role: string; plan: string; max_patients?: n
  * For now we decode + validate basic structure. For production hardening,
  * implement full JWKS verification.
  */
+/**
+ * Pure decoder — decodes base64url and validates JWS structure only.
+ * Does NOT check bundle ID (that's a separate, caller-level concern so the
+ * two distinct failure causes — malformed JWS vs. wrong bundle — never get
+ * collapsed into one ambiguous outcome). Returns null only for structural JWS
+ * problems.
+ */
 function decodeJWSPayload(signedPayload: string): any {
   try {
     const parts = signedPayload.split('.');
     if (parts.length !== 3) return null;
-    
+
     // Decode header to verify it looks like an Apple JWT
     const header = JSON.parse(atob(parts[0].replace(/-/g, '+').replace(/_/g, '/')));
     if (header.alg !== 'ES256' || !header.x5c || !Array.isArray(header.x5c)) {
       console.error('Invalid JWS header — not from Apple');
       return null;
     }
-    
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-    
-    // Verify bundle ID matches our app
-    if (payload.data?.bundleId && payload.data.bundleId !== 'app.crescen') {
-      console.error('Bundle ID mismatch:', payload.data.bundleId);
-      return null;
-    }
-    
-    return payload;
+
+    return JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
   } catch {
     return null;
   }
+}
+
+/**
+ * Response criterion:
+ * - 200 for processed OK and for deterministic rejections (bundle mismatch,
+ *   bad JWS, unknown product/type, user not found) — Apple retrying won't help.
+ * - 5xx ONLY for transient failures (DB down, unexpected exception) — Apple
+ *   should retry those, and a retry may succeed.
+ *
+ * Every outcome is written to iap_notification_log (successes included) so we
+ * can confirm renewals arrive, not just discover failures.
+ */
+
+type Outcome =
+  | 'processed'         // 200 — update applied
+  | 'ignored_type'      // 200 — notification type not actionable
+  | 'rejected_jws'      // 200 — malformed/undecodable JWS (structural)
+  | 'rejected_bundle'   // 200 — valid JWS but bundle ID is another app's
+  | 'rejected_product'  // 200 — unknown productId
+  | 'apple_not_found'   // 200 — Apple Server API has no such transaction (fake/forged id)
+  | 'user_not_found'    // 200 — no matching subscription row
+  | 'config_error'      // 500 — server misconfiguration (missing env)
+  | 'transient_error';  // 500 — DB/unexpected failure or Apple API transport error
+
+/**
+ * Writes one row to iap_notification_log. Returns true on success, false if the
+ * write failed. The caller decides what to do with a false — we do NOT swallow
+ * the failure silently (that silent-failure pattern is what hid the original bug).
+ *
+ * A failure is surfaced two ways: console.error for the edge logs, and the
+ * boolean return so the handler can respond 5xx and let Apple retry — we would
+ * rather reprocess a notification than lose the only record that it arrived.
+ */
+async function logNotification(
+  supabase: any,
+  fields: {
+    notification_type?: string | null;
+    subtype?: string | null;
+    original_transaction_id?: string | null;
+    product_id?: string | null;
+    environment?: string | null;
+    outcome: Outcome;
+    new_status?: string | null;
+    expires_at?: string | null;
+    detail?: string | null;
+  }
+): Promise<boolean> {
+  const { error } = await supabase.from('iap_notification_log').insert({
+    notification_type: fields.notification_type ?? null,
+    subtype: fields.subtype ?? null,
+    original_transaction_id: fields.original_transaction_id ?? null,
+    product_id: fields.product_id ?? null,
+    environment: fields.environment ?? null,
+    outcome: fields.outcome,
+    new_status: fields.new_status ?? null,
+    expires_at: fields.expires_at ?? null,
+    detail: fields.detail ?? null,
+  });
+  if (error) {
+    console.error('iap_notification_log insert failed:', error.message, '| intended outcome:', fields.outcome);
+    return false;
+  }
+  return true;
 }
 
 serve(async (req) => {
@@ -52,130 +138,183 @@ serve(async (req) => {
     return new Response('method not allowed', { status: 405 });
   }
 
+  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // respond() logs the outcome and returns the HTTP response. If the log write
+  // fails, a deterministic (200) outcome is escalated to 500 so Apple retries —
+  // we never silently drop the only record that a notification arrived.
+  // Genuine 5xx outcomes (config/transient) stay 5xx regardless.
+  const respond = async (
+    intendedStatus: 200 | 500,
+    bodyText: string,
+    fields: Parameters<typeof logNotification>[1],
+  ): Promise<Response> => {
+    const logged = await logNotification(supabase, fields);
+    if (!logged && intendedStatus === 200) {
+      // Could not record a would-be-200 outcome → make Apple retry.
+      return new Response('log write failed', { status: 500 });
+    }
+    return new Response(bodyText, { status: intendedStatus });
+  };
+
+  // Config guard: all required env is present. Fail loudly (500) instead of
+  // silently degrading — a missing config is exactly what caused the original bug.
+  const missingEnv = [
+    !APPLE_BUNDLE_ID && 'APPLE_BUNDLE_ID',
+    !APPLE_ISSUER_ID && 'APPLE_ISSUER_ID',
+    !APPLE_KEY_ID && 'APPLE_KEY_ID',
+    !APPLE_PRIVATE_KEY && 'APPLE_PRIVATE_KEY',
+  ].filter(Boolean);
+  if (missingEnv.length > 0) {
+    console.error('Missing env:', missingEnv.join(', '));
+    return respond(500, 'server misconfigured', { outcome: 'config_error', detail: `missing env: ${missingEnv.join(', ')}` });
+  }
+
   try {
     const body = await req.json();
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // V2 notifications come as a signed JWS
     const signedPayload = body.signedPayload;
     if (!signedPayload) {
-      console.error('No signedPayload in request');
-      return new Response('ok', { status: 200 });
+      return respond(200, 'ok', { outcome: 'rejected_jws', detail: 'no signedPayload in request body' });
     }
 
     const notification = decodeJWSPayload(signedPayload);
     if (!notification) {
-      console.error('Failed to decode JWS payload');
-      return new Response('ok', { status: 200 });
+      // Structural JWS failure only — bundle is checked separately below.
+      return respond(200, 'ok', { outcome: 'rejected_jws', detail: 'signedPayload malformed or not a valid Apple JWS' });
     }
 
     const { notificationType, subtype, data } = notification;
+    const environment = data?.environment ?? null;
 
-    // Decode the transaction info
+    // Bundle check — distinct outcome from JWS failure. The received bundle goes
+    // in detail so a single query answers "was it a bundle mismatch, and against what".
+    const receivedBundle = data?.bundleId ?? null;
+    if (receivedBundle && receivedBundle !== APPLE_BUNDLE_ID) {
+      return respond(200, 'ok', {
+        notification_type: notificationType, subtype, environment,
+        outcome: 'rejected_bundle',
+        detail: `bundle mismatch: received "${receivedBundle}", expected "${APPLE_BUNDLE_ID}"`,
+      });
+    }
+
     const signedTransactionInfo = data?.signedTransactionInfo;
-    const signedRenewalInfo = data?.signedRenewalInfo;
-
     let transactionInfo: any = null;
     if (signedTransactionInfo) {
       transactionInfo = decodeJWSPayload(signedTransactionInfo);
     }
 
     if (!transactionInfo) {
-      console.error('No transaction info decoded');
-      return new Response('ok', { status: 200 });
+      return respond(200, 'ok', {
+        notification_type: notificationType, subtype, environment,
+        outcome: 'rejected_jws', detail: 'signedTransactionInfo malformed or not a valid Apple JWS',
+      });
     }
 
-    const {
-      originalTransactionId,
-      productId,
-      expiresDate,
-      appAccountToken, // We'll use this to identify the user (set during purchase)
-    } = transactionInfo;
+    const { originalTransactionId, productId, expiresDate } = transactionInfo;
 
     const planInfo = PRODUCT_MAP[productId];
     if (!planInfo) {
-      console.error('Unknown product:', productId);
-      return new Response('ok', { status: 200 });
+      return respond(200, 'ok', {
+        notification_type: notificationType, subtype, environment,
+        original_transaction_id: originalTransactionId, product_id: productId,
+        outcome: 'rejected_product', detail: `unknown product ${productId}`,
+      });
     }
 
-    const expiresAt = expiresDate ? new Date(expiresDate).toISOString() : null;
-    const isActive = expiresDate ? expiresDate > Date.now() : false;
+    // ─── The notification is only a trigger. The status/expiry we persist come
+    // from an authenticated query to the App Store Server API, NOT from the
+    // (unverified) JWS payload. A forged notification with a fake transaction id
+    // gets a 404 from Apple and writes nothing. ───────────────────────────────
+    const appleState = await getSubscriptionStatus(originalTransactionId, {
+      issuerId: APPLE_ISSUER_ID, keyId: APPLE_KEY_ID, privateKeyPem: APPLE_PRIVATE_KEY, bundleId: APPLE_BUNDLE_ID,
+    });
+    // getSubscriptionStatus throws on transport/auth errors → caught below → 5xx.
 
-    // Determine new status based on notification type
-    let newStatus: string | null = null;
-
-    switch (notificationType) {
-      case 'SUBSCRIBED':
-      case 'DID_RENEW':
-        newStatus = 'active';
-        break;
-      case 'DID_CHANGE_RENEWAL_STATUS':
-        // subtype: AUTO_RENEW_DISABLED or AUTO_RENEW_ENABLED
-        if (subtype === 'AUTO_RENEW_DISABLED') {
-          newStatus = 'cancelled'; // Will expire at end of period
-        } else {
-          newStatus = 'active';
-        }
-        break;
-      case 'EXPIRED':
-        newStatus = 'expired';
-        break;
-      case 'DID_FAIL_TO_RENEW':
-        // Billing retry — keep active for grace period
-        if (subtype === 'GRACE_PERIOD') {
-          newStatus = 'active';
-        } else {
-          newStatus = 'expired';
-        }
-        break;
-      case 'REVOKE':
-      case 'REFUND':
-        newStatus = 'expired';
-        break;
-      default:
-        // Unknown type — log and skip
-        console.log('Unhandled notification type:', notificationType, subtype);
-        return new Response('ok', { status: 200 });
+    if (!appleState.found) {
+      // Apple has no such transaction. Deterministic (forged/unknown id) — 200.
+      return respond(200, 'ok', {
+        notification_type: notificationType, subtype, environment,
+        original_transaction_id: originalTransactionId, product_id: productId,
+        outcome: 'apple_not_found',
+        detail: 'App Store Server API returned no transaction for this id',
+      });
     }
 
-    if (!newStatus) return new Response('ok', { status: 200 });
+    // Special case: cancellation is a renewal-intent change, not an expiry.
+    // Apple keeps status active until the period ends; we mark 'cancelled' but
+    // keep the real expiry from Apple so access continues until then.
+    let newStatus = mapAppleStatus(appleState.status);
+    if (notificationType === 'DID_CHANGE_RENEWAL_STATUS' && subtype === 'AUTO_RENEW_DISABLED') {
+      newStatus = 'cancelled';
+    }
+    if (!newStatus) {
+      // Apple returned a status we don't map — record and skip (deterministic).
+      return respond(200, 'ok', {
+        notification_type: notificationType, subtype, environment,
+        original_transaction_id: originalTransactionId, product_id: productId,
+        outcome: 'ignored_type', detail: `unmapped Apple status ${appleState.status}`,
+      });
+    }
 
-    // Find the user by their apple_original_transaction_id
+    const expiresAt = appleState.expiresDate ? new Date(appleState.expiresDate).toISOString() : null;
+
+    // Apply the update. Any throw here is transient (DB) → 5xx so Apple retries.
+    let matched = false;
     if (planInfo.role === 'user') {
-      // Look up in subscriptions table
       const { data: existingSub } = await supabase
         .from('subscriptions')
         .select('user_id')
         .eq('apple_original_transaction_id', originalTransactionId)
         .maybeSingle();
-
       if (existingSub) {
-        await supabase.from('subscriptions').update({
-          status: newStatus,
-          expires_at: expiresAt,
-          updated_at: new Date().toISOString(),
+        matched = true;
+        const { error } = await supabase.from('subscriptions').update({
+          status: newStatus, expires_at: expiresAt, updated_at: new Date().toISOString(),
         }).eq('apple_original_transaction_id', originalTransactionId);
+        if (error) throw new Error(`subscriptions update failed: ${error.message}`);
       }
     } else {
-      // Look up in nutri_subscriptions table
       const { data: existingSub } = await supabase
         .from('nutri_subscriptions')
         .select('nutri_id')
         .eq('mp_preapproval_id', `apple_${originalTransactionId}`)
         .maybeSingle();
-
       if (existingSub) {
-        await supabase.from('nutri_subscriptions').update({
-          status: newStatus,
-          expires_at: expiresAt,
-          updated_at: new Date().toISOString(),
+        matched = true;
+        const { error } = await supabase.from('nutri_subscriptions').update({
+          status: newStatus, expires_at: expiresAt, updated_at: new Date().toISOString(),
         }).eq('mp_preapproval_id', `apple_${originalTransactionId}`);
+        if (error) throw new Error(`nutri_subscriptions update failed: ${error.message}`);
       }
     }
 
-    return new Response('ok', { status: 200 });
+    if (!matched) {
+      // No row for this transaction. Deterministic — retrying won't create the user.
+      return respond(200, 'ok', {
+        notification_type: notificationType, subtype, environment,
+        original_transaction_id: originalTransactionId, product_id: productId,
+        new_status: newStatus, expires_at: expiresAt,
+        outcome: 'user_not_found', detail: 'no subscription row for originalTransactionId',
+      });
+    }
+
+    // Update already applied. If the log write fails, respond() escalates to 500
+    // and Apple retries — the update is idempotent (same status/expires_at), so
+    // reprocessing is safe and we recover the missing log row.
+    return respond(200, 'ok', {
+      notification_type: notificationType, subtype, environment,
+      original_transaction_id: originalTransactionId, product_id: productId,
+      new_status: newStatus, expires_at: expiresAt, outcome: 'processed',
+    });
   } catch (e) {
-    console.error('iap-apple-notifications error:', e);
-    return new Response('ok', { status: 200 }); // Always return 200 to Apple
+    // Transient: DB failure or unexpected exception. Return 5xx so Apple retries.
+    console.error('iap-apple-notifications transient error:', e);
+    // Best-effort log; if this write also fails, logNotification logs to console.
+    await logNotification(supabase, {
+      outcome: 'transient_error',
+      detail: e instanceof Error ? e.message : String(e),
+    });
+    return new Response('internal error', { status: 500 });
   }
 });

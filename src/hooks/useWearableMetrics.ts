@@ -793,9 +793,12 @@ function useWearableMetricsInternal(): WearableMetricsState {
     if (source === 'apple' || source === 'health_connect') {
       syncFromHealthPlatform(false);
     } else if (source === 'whoop') {
-      // Whoop: sync unless actively loading (allow retry on error)
-      if (whoopStatus === 'loading') {
-        if (__DEV__) console.log(`[wearable-sync] Trigger: source=whoop but whoopStatus=loading, skipping`);
+      // Whoop: sync unless loading OR already in error (dead token).
+      // Retrying on 'error' just re-hits the terminal refresh failure and logs
+      // the same "TERMINAL failure" twice per load. The reconnect flow (which
+      // sets status back to 'connected'/'loading') is what should re-trigger a sync.
+      if (whoopStatus === 'loading' || whoopStatus === 'error') {
+        if (__DEV__) console.log(`[wearable-sync] Trigger: source=whoop but whoopStatus=${whoopStatus}, skipping`);
         return;
       }
       if (__DEV__) console.log(`[wearable-sync] Trigger: calling syncFromWhoop, whoopStatus=${whoopStatus}`);

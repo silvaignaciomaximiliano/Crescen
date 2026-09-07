@@ -8,6 +8,7 @@ import { useHealthKitShared } from '../hooks/useHealthKit';
 import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useSubscription } from '../hooks/useSubscription';
 import { authFetch } from '../lib/authFetch';
+import { MarkdownText } from '../ui/MarkdownText';
 import Svg, { Path } from 'react-native-svg';
 
 type Msg = { id: string; role: 'user' | 'ai'; text: string };
@@ -170,7 +171,9 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
       <ScrollView ref={scrollRef} style={{ flex: 1, paddingHorizontal: 16 }} showsVerticalScrollIndicator={false} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}>
         {messages.map(m => (
           <View key={m.id} style={[st.bubble, m.role === 'user' ? st.bubbleUser : st.bubbleAi]}>
-            <Text style={[st.bubbleText, m.role === 'user' && { color: colors.white }]}>{m.text}</Text>
+            {m.role === 'user'
+              ? <Text style={[st.bubbleText, { color: colors.white }]}>{m.text}</Text>
+              : <MarkdownText text={m.text} style={st.bubbleText} />}
           </View>
         ))}
         {loading && <View style={st.bubbleAi}><ActivityIndicator size="small" color={colors.textMuted} /></View>}

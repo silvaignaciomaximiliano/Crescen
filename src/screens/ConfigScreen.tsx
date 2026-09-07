@@ -804,9 +804,19 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           </View>
         </View>
 
-        {/* Version */}
+        {/* Version — build number only exists on native; omit the empty parens on web */}
         <View style={{ alignItems: 'center', marginTop: 20 }}>
-          <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }}>v{Constants.expoConfig?.version ?? '?'} ({Platform.OS === 'ios' ? Constants.expoConfig?.ios?.buildNumber : Constants.expoConfig?.android?.versionCode})</Text>
+          <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'JetBrains Mono' }}>
+            {(() => {
+              const version = Constants.expoConfig?.version ?? '?';
+              const build = Platform.OS === 'ios'
+                ? Constants.expoConfig?.ios?.buildNumber
+                : Platform.OS === 'android'
+                  ? Constants.expoConfig?.android?.versionCode
+                  : null;
+              return build != null ? `v${version} (${build})` : `v${version}`;
+            })()}
+          </Text>
         </View>
 
         <View style={{ height: 40 }} />

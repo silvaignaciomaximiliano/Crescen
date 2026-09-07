@@ -460,6 +460,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   // Keyboard height (Android fix — Modal doesn't respect windowSoftInputMode)
   const [kbHeight, setKbHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
+  // Refs to focus the amount/portions inputs when their wrapper is tapped (RN Web dead-zone fix)
+  const gramsInputRef = useRef<TextInput>(null);
+  const portionsInputRef = useRef<TextInput>(null);
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -1103,7 +1106,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     }}>
                       <View style={st.rowContent}>
                         <Text style={st.rowName}>{item.subtipo}</Text>
-                        <Text style={st.rowMeta}>{item.preparaciones} preparacion{item.preparaciones !== 1 ? 'es' : ''}</Text>
+                        <Text style={st.rowMeta}>{item.preparaciones} {item.preparaciones !== 1 ? 'preparaciones' : 'preparación'}</Text>
                       </View>
                       <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
                     </Pressable>
@@ -1196,20 +1199,23 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               ) : null}
 
               {/* Amount input + Portions */}
+              {/* Wrappers are Pressable so tapping the label/padding (RN Web dead zone) focuses the input */}
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
-                <View style={{ flex: 1 }}>
+                <Pressable style={{ flex: 1 }} onPress={() => gramsInputRef.current?.focus()}>
                   <Text style={st.sectionLabel}>{selectedPrep.unidad === 'ml' ? 'ML' : 'GRAMOS'}</Text>
                   <TextInput
+                    ref={gramsInputRef}
                     style={{ backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 14, height: 50, color: '#EEF1F5', fontSize: 18, fontWeight: '700', fontFamily: 'JetBrains Mono', textAlign: 'center' }}
                     value={regAmount}
                     onChangeText={setRegAmount}
                     keyboardType="numeric"
                     selectTextOnFocus
                   />
-                </View>
-                <View style={{ flex: 1 }}>
+                </Pressable>
+                <Pressable style={{ flex: 1 }} onPress={() => portionsInputRef.current?.focus()}>
                   <Text style={st.sectionLabel}>PORCIONES</Text>
                   <TextInput
+                    ref={portionsInputRef}
                     style={{ backgroundColor: '#0A0C10', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 14, height: 50, color: '#EEF1F5', fontSize: 18, fontWeight: '700', fontFamily: 'JetBrains Mono', textAlign: 'center' }}
                     value={regAmount ? String(Math.round((parseInt(regAmount) || 0) / selectedPrep.porcion_default_g * 10) / 10) : '1'}
                     onChangeText={(v) => {
@@ -1220,7 +1226,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     selectTextOnFocus
                   />
                   <Text style={{ fontSize: 10, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', marginTop: 4 }} maxFontSizeMultiplier={1.2}>1 porción = {selectedPrep.porcion_default_g}{selectedPrep.unidad === 'ml' ? ' ml' : 'g'}</Text>
-                </View>
+                </Pressable>
               </View>
 
               {/* Macros preview */}

@@ -354,7 +354,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             {dataReady && <Text style={s.balanceUnit}>kcal hoy</Text>}
           </View>
           {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 10 }]}>{balanceSub}</Text> : null}
-          {!hasWearableData && connectionState !== 'no_data' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {!hasWearableData && connectionState !== 'no_data' && connectionState !== 'loading' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
           {connectionState === 'no_data' && (
             <View style={{ marginBottom: 14 }}>
               <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>

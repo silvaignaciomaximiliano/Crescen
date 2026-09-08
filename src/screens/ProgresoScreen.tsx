@@ -12,7 +12,7 @@ import { useSummaryService } from '../hooks/useSummaryService';
 import { useDayClosure } from '../providers/DayClosureProvider';
 import { fmtNum } from '../utils/format';
 import Svg, { Path } from 'react-native-svg';
-import { classifyEnergyBalance, parseUserRanges, ZONE_LABELS } from '../domain/energyBalance/classifyEnergyBalance';
+import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
 import {
   computeCalBreakdown, computeMacroBreakdown, classifyProtDay, classifyCarbDay,
@@ -813,16 +813,18 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   const calStats = computeMonthStats(hmDays, calClassify);
                   const protStats = computeMonthStats(hmDays, protClassify);
                   const carbStats = computeMonthStats(hmDays, carbClassify);
+                  // Fine breakdowns — SAME functions Mensual uses. Only feed the bar +
+                  // legend; the % still comes from stats (invariant).
                   const rows: HistMetricRow[] = [
-                    { title: 'Calorías', stats: calStats, pctColor: calPctColor(calStats.pct) },
+                    { title: 'Calorías', stats: calStats, pctColor: calPctColor(calStats.pct), fineBreakdown: { kind: 'cal', data: calBreakdownFor(hmDays) } },
                   ];
                   if (protGoal > 0) {
                     const r = classifyMonthPct(protStats.pct, protMonthThreshold, protStats.denom);
-                    rows.push({ title: 'Proteína', stats: protStats, pctColor: r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary });
+                    rows.push({ title: 'Proteína', stats: protStats, pctColor: r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary, fineBreakdown: { kind: 'macro', data: protBreakdownFor(hmDays) } });
                   }
                   if (carbGoal > 0) {
                     const r = classifyMonthPct(carbStats.pct, carbMonthThreshold, carbStats.denom);
-                    rows.push({ title: 'Carbohidratos', stats: carbStats, pctColor: r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary });
+                    rows.push({ title: 'Carbohidratos', stats: carbStats, pctColor: r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary, fineBreakdown: { kind: 'macro', data: carbBreakdownFor(hmDays) } });
                   }
                   return (
                     <HistoryMonthCard key={hm.key} label={hm.label} isPartial={hm.isPartial} rows={rows} />
@@ -957,102 +959,82 @@ type FineBreakdown =
  *   grouped with "en objetivo", never as a failure.
  * - Carbs: "por encima" invalidates → shown as warn (out of goal).
  */
+/** A breakdown category: count, its bar color, and its label. */
+interface LegendItem { n: number; color: string; label: string; }
+
+/**
+ * Segmented bar + a color-dotted legend. The dot before each label uses the EXACT
+ * same color as that category's bar segment, so color↔label is unambiguous (no
+ * "deduce by order"). Categories with n===0 are dropped from both bar and legend.
+ * Used by BOTH tabs (Mensual + Histórico) so the reading is identical.
+ */
+function BreakdownBarAndLegend({ items }: { items: LegendItem[] }) {
+  const shown = items.filter(it => it.n > 0);
+  return (
+    <>
+      <View style={st.segBar}>
+        {shown.map((it, i) => <View key={i} style={[st.segBarSlice, { flex: it.n, backgroundColor: it.color }]} />)}
+      </View>
+      <View style={st.legendWrap}>
+        {shown.map((it, i) => (
+          <View key={i} style={st.legendItem}>
+            <View style={[st.legendDot, { backgroundColor: it.color }]} />
+            <Text style={st.legendText} maxFontSizeMultiplier={1.2}>{it.n} {it.label}</Text>
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
 function FineBreakdownView({ fb }: { fb: FineBreakdown }) {
   if (fb.kind === 'cal') {
     const b = fb.data;
     // ABSOLUTE zones (point 1): real classifier labels, not a translation to macro
     // categories. A surplus day reads "Superávit" even if the goal was deficit.
-    // Colors communicate STATE, in 4 distinct tones (point 3):
-    //   Déficit agresivo → alert (RED): carries a distinct warning weight — it's the
-    //     state the app flags on HOY (eating too little). It must NOT read as a
-    //     generic "out of range". It's the only red.
-    //   Superávit        → burn (orange, the system's "excess/effort" color)
-    //   Mantención       → warn (amber)
-    //   Déficit          → ok (green) — a healthy deficit is a good state
-    // The % still measures adherence to the goal (inGoal/denom), a separate reading;
-    // the objective zone is marked with a footnote, not color (color is taken by state).
-    const zoneSegs: { n: number; color: string }[] = [
-      { n: b.zoneAggressive, color: colors.alert },
-      { n: b.zoneDeficit, color: colors.ok },
-      { n: b.zoneManten, color: colors.warn },
-      { n: b.zoneSuper, color: colors.burn },
-      { n: b.partial, color: colors.textFaint },
-      { n: b.noData, color: 'rgba(255,255,255,0.08)' },
+    // Colors communicate STATE, in 4 distinct tones:
+    //   Déficit agresivo → alert (RED): distinct warning weight — the state the app
+    //     flags on HOY (eating too little). Must NOT read as a generic "out of range".
+    //   Superávit → burn (orange), Mantención → warn (amber), Déficit → ok (green).
+    // "gasto parcial" and "sin registro" carry their own faint dot (same as their bar
+    // tramo) so they read as categories of the same breakdown, not visual exceptions.
+    // The % measures adherence to the goal (inGoal/denom), a separate reading. The
+    // "tu objetivo: X" footnote was removed — the user knows their own goal.
+    const items: LegendItem[] = [
+      { n: b.zoneDeficit, color: colors.ok, label: 'Déficit' },
+      { n: b.zoneManten, color: colors.warn, label: 'Mantención' },
+      { n: b.zoneSuper, color: colors.burn, label: 'Superávit' },
+      { n: b.zoneAggressive, color: colors.alert, label: 'Déficit agresivo' },
+      { n: b.partial, color: colors.textFaint, label: 'gasto parcial' },
+      { n: b.noData, color: 'rgba(255,255,255,0.08)', label: 'sin registro' },
     ];
-    const goalLabel = ZONE_LABELS[b.goalZone];
-    return (
-      <>
-        <View style={st.segBar}>
-          {zoneSegs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
-        </View>
-        <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
-          {b.zoneDeficit} Déficit · {b.zoneManten} Mantención · {b.zoneSuper} Superávit · {b.zoneAggressive} Déficit agresivo
-        </Text>
-        {(b.partial > 0 || b.noData > 0) && (
-          <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
-            {b.partial} gasto parcial · {b.noData} sin registro
-          </Text>
-        )}
-        <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
-          tu objetivo: {goalLabel}
-        </Text>
-      </>
-    );
+    return <BreakdownBarAndLegend items={items} />;
   }
   // Macro
   const b = fb.data;
   if (b.aboveIsCompliant) {
-    // PROTEIN (point 2): "above" is compliant — passing your protein target is NOT a
-    // failure. inGoal and above are the SAME state, so they MUST NOT be two categories.
-    // Merge them into a single "en objetivo" (ok), in the bar and the text. This does
+    // PROTEIN: "above" is compliant — passing your protein target is NOT a failure.
+    // inGoal and above are the SAME state → merged into one "en objetivo" (ok). Does
     // not change the % (computeMacroBreakdown already counts inGoal+above as compliant).
     const enObjetivo = b.inGoal + b.above;
-    const segs: { n: number; color: string }[] = [
-      { n: enObjetivo, color: colors.ok },
-      { n: b.low, color: colors.warn },
-      { n: b.criticalLow, color: colors.alert },
-      { n: b.noData, color: 'rgba(255,255,255,0.08)' },
+    const items: LegendItem[] = [
+      { n: enObjetivo, color: colors.ok, label: 'en objetivo' },
+      { n: b.low, color: colors.warn, label: 'bajo' },
+      { n: b.criticalLow, color: colors.alert, label: 'muy bajo' },
+      { n: b.noData, color: 'rgba(255,255,255,0.08)', label: 'sin registro' },
     ];
-    return (
-      <>
-        <View style={st.segBar}>
-          {segs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
-        </View>
-        <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
-          {enObjetivo} en objetivo · {b.low} bajo · {b.criticalLow} muy bajo
-        </Text>
-        {b.noData > 0 && (
-          <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
-            {b.noData} sin registro
-          </Text>
-        )}
-      </>
-    );
+    return <BreakdownBarAndLegend items={items} />;
   }
-  // CARBS: "above" invalidates → stays a separate category. 4 states / 4 colors (point 3):
+  // CARBS: "above" invalidates → stays a separate category. 4 states / 4 colors:
   //   por encima → burn (excess), bajo → warn (short), muy bajo → alert (red).
-  const segs: { n: number; color: string }[] = [
-    { n: b.inGoal, color: colors.ok },
-    { n: b.above, color: colors.burn },
-    { n: b.low, color: colors.warn },
-    { n: b.criticalLow, color: colors.alert },
-    { n: b.noData, color: 'rgba(255,255,255,0.08)' },
+  const items: LegendItem[] = [
+    { n: b.inGoal, color: colors.ok, label: 'en objetivo' },
+    { n: b.above, color: colors.burn, label: 'por encima' },
+    { n: b.low, color: colors.warn, label: 'bajo' },
+    { n: b.criticalLow, color: colors.alert, label: 'muy bajo' },
+    { n: b.noData, color: 'rgba(255,255,255,0.08)', label: 'sin registro' },
   ];
-  return (
-    <>
-      <View style={st.segBar}>
-        {segs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
-      </View>
-      <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
-        {b.inGoal} en objetivo · {b.above} por encima · {b.low} bajo · {b.criticalLow} muy bajo
-      </Text>
-      {b.noData > 0 && (
-        <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
-          {b.noData} sin registro
-        </Text>
-      )}
-    </>
-  );
+  return <BreakdownBarAndLegend items={items} />;
 }
 
 function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate, fineBreakdown }: MonthCardProps) {
@@ -1174,8 +1156,9 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
 /** One metric row inside the expanded history card: title + % + count + simple bar. */
 interface HistMetricRow {
   title: string;
-  stats: MonthStats;        // inGoal / outOfGoal / noData / denom / pct (same source as Mensual)
+  stats: MonthStats;          // inGoal / denom / pct — SAME source as Mensual (computeMonthStats)
   pctColor: string;
+  fineBreakdown: FineBreakdown; // fine bar + legend, same component Mensual uses
 }
 
 interface HistoryMonthCardProps {
@@ -1186,14 +1169,14 @@ interface HistoryMonthCardProps {
 
 /**
  * Collapsed-by-month view for the Histórico tab. A single accordion at the MONTH
- * level (not per metric). Expanded → ONE card with a row per metric showing the
- * simple 3-way bar + % + count. No week drill-down, no FineBreakdownView — that
- * detail lives in the Mensual tab. The "mes parcial" tag sits in the collapsed
- * header so the context is visible before expanding.
+ * level (not per metric). Expanded → ONE card with a row per metric that renders
+ * the SAME format as the Mensual tab: big % + "N de M días" + the fine segmented
+ * bar with color-dotted legend (FineBreakdownView). So switching tabs never means
+ * relearning the reading. The "mes parcial" tag sits in the collapsed header.
  *
- * The % here comes from computeMonthStats (the SAME source Mensual uses), so a
- * given month never shows two different numbers across tabs. See the test
- * "Histórico % equals Mensual %" guarding this invariant.
+ * INVARIANT: the % and count come from stats (computeMonthStats — the SAME source
+ * Mensual uses), NOT from the fineBreakdown's internal pct. A given month shows the
+ * same number in both tabs. See the test "Histórico % equals Mensual %".
  */
 function HistoryMonthCard({ label, isPartial, rows }: HistoryMonthCardProps) {
   const [expanded, setExpanded] = useState(false);
@@ -1212,20 +1195,16 @@ function HistoryMonthCard({ label, isPartial, rows }: HistoryMonthCardProps) {
       {expanded && (
         <View style={st.monthBody}>
           {rows.map((r, i) => (
-            <View key={r.title} style={i < rows.length - 1 ? { marginBottom: 16 } : undefined}>
-              <View style={st.histRowHeader}>
-                <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{r.title}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                  <Text style={[st.histRowPct, { color: r.pctColor }]} maxFontSizeMultiplier={1.2}>{r.stats.pct} %</Text>
-                  <Text style={st.monthCount} maxFontSizeMultiplier={1.2}>{r.stats.inGoal}/{r.stats.denom} días</Text>
-                </View>
+            <View key={r.title} style={i < rows.length - 1 ? { marginBottom: 18 } : undefined}>
+              {/* Metric title */}
+              <Text style={[st.cardTitle, { marginBottom: 6 }]} maxFontSizeMultiplier={1.2}>{r.title}</Text>
+              {/* Big % + "N de M días" — SAME layout as Mensual. From stats (invariant). */}
+              <View style={st.monthStatsRow}>
+                <Text style={[st.monthPct, { color: r.pctColor }]} maxFontSizeMultiplier={1.2}>{r.stats.pct} %</Text>
+                <Text style={st.monthCount} maxFontSizeMultiplier={1.2}>  {r.stats.inGoal} de {r.stats.denom} días</Text>
               </View>
-              {/* Simple 3-way bar (en objetivo / fuera / sin registro) — no fine breakdown. */}
-              <View style={st.segBar}>
-                {r.stats.inGoal > 0 && <View style={[st.segBarSlice, { flex: r.stats.inGoal, backgroundColor: colors.ok }]} />}
-                {r.stats.outOfGoal > 0 && <View style={[st.segBarSlice, { flex: r.stats.outOfGoal, backgroundColor: colors.warn }]} />}
-                {r.stats.noData > 0 && <View style={[st.segBarSlice, { flex: r.stats.noData, backgroundColor: 'rgba(255,255,255,0.08)' }]} />}
-              </View>
+              {/* Fine bar + color-dotted legend — SAME component as Mensual. */}
+              <FineBreakdownView fb={r.fineBreakdown} />
             </View>
           ))}
         </View>
@@ -1538,8 +1517,11 @@ const st = StyleSheet.create({
   monthName: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.6, color: colors.textPrimary },
   histMonthLabel: { fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.8, color: colors.textFaint, textTransform: 'uppercase' },
   histPartialTag: { fontSize: 10, fontFamily: 'Inter', color: colors.warn, backgroundColor: 'rgba(245,165,36,0.10)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
-  histRowHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 },
-  histRowPct: { fontSize: 20, fontFamily: 'JetBrains Mono', fontWeight: '700' },
+  // Breakdown legend: color dot + label, wraps. Dot color === bar segment color.
+  legendWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 2 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', marginRight: 12, marginBottom: 2 },
+  legendDot: { width: 8, height: 8, borderRadius: 4, marginRight: 5 },
+  legendText: { fontSize: 12, color: colors.textMuted, fontFamily: 'Inter' },
   monthBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
   monthStatsRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
   monthPct: { fontSize: 28, fontFamily: 'JetBrains Mono', fontWeight: '700' },

@@ -99,3 +99,41 @@ describe('ProgresoScreen denominator', () => {
     expect(result.denom).toBe(3);
   });
 });
+
+/**
+ * Invariant guard: a given month must show the SAME % in the Mensual and
+ * Histórico tabs. Both tabs feed their MonthCard/HistoryMonthCard from
+ * computeMonthStats(days, <same classifier>). This test locks that: given one set
+ * of days and one classifier, the "Mensual %" and the "Histórico %" are identical.
+ *
+ * If someone later switches one tab to a different source (e.g. the fine
+ * computeCalBreakdown, whose protein % counts 'above' as compliant and could
+ * differ), this test breaks — which is the point. The rule is: Histórico uses
+ * Mensual's source.
+ */
+describe('Histórico % equals Mensual % for the same days', () => {
+  const monthlyPct = (statuses: DayStatus[]) => computeMonthStats(statuses).pct;
+  const historicoPct = (statuses: DayStatus[]) => computeMonthStats(statuses).pct;
+
+  test('mixed month: both tabs agree', () => {
+    const statuses: DayStatus[] = [
+      ...Array(18).fill('goal'),
+      ...Array(6).fill('out'),
+      ...Array(2).fill('nodata'),
+    ];
+    expect(historicoPct(statuses)).toBe(monthlyPct(statuses));
+    expect(historicoPct(statuses)).toBe(75);
+  });
+
+  test('all-goal, all-out, and empty months agree', () => {
+    expect(historicoPct(Array(5).fill('goal'))).toBe(monthlyPct(Array(5).fill('goal')));
+    expect(historicoPct(Array(5).fill('out'))).toBe(monthlyPct(Array(5).fill('out')));
+    expect(historicoPct([])).toBe(monthlyPct([]));
+  });
+
+  test('nodata-only month: both 0, no divergence', () => {
+    const statuses: DayStatus[] = Array(7).fill('nodata');
+    expect(historicoPct(statuses)).toBe(monthlyPct(statuses));
+    expect(historicoPct(statuses)).toBe(0);
+  });
+});

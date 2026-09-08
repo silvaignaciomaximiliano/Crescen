@@ -268,8 +268,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const [expandedWeekCal, setExpandedWeekCal] = useState<string | null>(null);
   const [expandedWeekProt, setExpandedWeekProt] = useState<string | null>(null);
   const [expandedWeekCarb, setExpandedWeekCarb] = useState<string | null>(null);
-  // Histórico: per-month-per-metric expanded week, keyed "YYYY-MM-<metric>".
-  const [histExpanded, setHistExpanded] = useState<Record<string, string | null>>({});
 
   // Navigate to specific section from Hoy
   React.useEffect(() => {
@@ -811,84 +809,23 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
               ) : (
                 histMonths.map((hm) => {
                   const hmDays = hm.days;
-                  const hmWeeks = buildMonthWeeks(hmDays, hm.year, hm.monthIdx, todayDate);
-                  const calStats = { ...computeMonthStats(hmDays, calClassify), weeks: hmWeeks };
-                  const protStats = { ...computeMonthStats(hmDays, protClassify), weeks: hmWeeks };
-                  const carbStats = { ...computeMonthStats(hmDays, carbClassify), weeks: hmWeeks };
-                  const hmWeekRatio = (week: WeekSlice, fn: (d: DayMetric) => DayStatus) => {
-                    let inG = 0, den = 0;
-                    for (const d of week.days) { const s = fn(d); if (s === 'goal') { inG++; den++; } else if (s === 'out') den++; }
-                    return { inGoal: inG, denom: den };
-                  };
+                  // Same % source as Mensual (computeMonthStats + the shared classifiers).
+                  const calStats = computeMonthStats(hmDays, calClassify);
+                  const protStats = computeMonthStats(hmDays, protClassify);
+                  const carbStats = computeMonthStats(hmDays, carbClassify);
+                  const rows: HistMetricRow[] = [
+                    { title: 'Calorías', stats: calStats, pctColor: calPctColor(calStats.pct) },
+                  ];
+                  if (protGoal > 0) {
+                    const r = classifyMonthPct(protStats.pct, protMonthThreshold, protStats.denom);
+                    rows.push({ title: 'Proteína', stats: protStats, pctColor: r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary });
+                  }
+                  if (carbGoal > 0) {
+                    const r = classifyMonthPct(carbStats.pct, carbMonthThreshold, carbStats.denom);
+                    rows.push({ title: 'Carbohidratos', stats: carbStats, pctColor: r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary });
+                  }
                   return (
-                    <View key={hm.key} style={{ marginBottom: 8 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, marginBottom: 6 }}>
-                        <Text style={st.histMonthLabel} maxFontSizeMultiplier={1.2}>{hm.label}</Text>
-                        {hm.isPartial && <Text style={st.histPartialTag} maxFontSizeMultiplier={1.2}>mes parcial</Text>}
-                      </View>
-                      <MonthCard
-                        title="Calorías" monthName={hm.label} stats={calStats}
-                        fineBreakdown={{ kind: 'cal', data: calBreakdownFor(hmDays) }}
-                        pctColor={calPctColor(calStats.pct)} showBar={true}
-                        expandedWeek={histExpanded[`${hm.key}-cal`] ?? null}
-                        onToggleWeek={(label) => setHistExpanded(p => ({ ...p, [`${hm.key}-cal`]: p[`${hm.key}-cal`] === label ? null : label }))}
-                        weekRatioFn={(week) => hmWeekRatio(week, calClassify)}
-                        renderDayDetail={(d) => {
-                          if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
-                          const burned = d.kcalBurned;
-                          if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
-                          if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto parcial', statusColor: colors.warn };
-                          const bal = d.kcalIng - burned;
-                          const dayRanges = (d._balanceMin != null && d._balanceMax != null) ? parseUserRanges(String(d._balanceMin), String(d._balanceMax)) : userRanges;
-                          const classified = dayRanges ? classifyEnergyBalance((d.kcalIng / burned) * 100, dayRanges) : null;
-                          const c = dayCalInGoal(d, goal, userRanges) ? colors.ok : colors.warn;
-                          return { value: `${fmtNum(d.kcalIng)} / ${fmtNum(burned)}`, status: classified?.label ?? '—', statusColor: c, badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`, badgeColor: c };
-                        }}
-                        todayDate={todayDate}
-                      />
-                      {protGoal > 0 && (
-                        <MonthCard
-                          title="Proteína" monthName={hm.label} stats={protStats}
-                          fineBreakdown={{ kind: 'macro', data: protBreakdownFor(hmDays) }}
-                          pctColor={(() => { const r = classifyMonthPct(protStats.pct, protMonthThreshold, protStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
-                          showBar={true}
-                          expandedWeek={histExpanded[`${hm.key}-prot`] ?? null}
-                          onToggleWeek={(label) => setHistExpanded(p => ({ ...p, [`${hm.key}-prot`]: p[`${hm.key}-prot`] === label ? null : label }))}
-                          weekRatioFn={(week) => hmWeekRatio(week, protClassify)}
-                          renderDayDetail={(d) => {
-                            if (d.prot == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
-                            const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
-                            const pct = Math.round(d.prot / g.protGoal * 100);
-                            const cls = classifyProtein(pct, g.protMin, g.protMax);
-                            if (!cls) return { value: `${fmtNum(d.prot)}g`, status: 'rango inválido', statusColor: colors.textFaint };
-                            const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
-                            return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
-                          }}
-                          todayDate={todayDate}
-                        />
-                      )}
-                      {carbGoal > 0 && (
-                        <MonthCard
-                          title="Carbohidratos" monthName={hm.label} stats={carbStats}
-                          fineBreakdown={{ kind: 'macro', data: carbBreakdownFor(hmDays) }}
-                          pctColor={(() => { const r = classifyMonthPct(carbStats.pct, carbMonthThreshold, carbStats.denom); return r.isGoodMonth === true ? colors.ok : r.isGoodMonth === false ? colors.warn : colors.textSecondary; })()}
-                          showBar={true}
-                          expandedWeek={histExpanded[`${hm.key}-carb`] ?? null}
-                          onToggleWeek={(label) => setHistExpanded(p => ({ ...p, [`${hm.key}-carb`]: p[`${hm.key}-carb`] === label ? null : label }))}
-                          weekRatioFn={(week) => hmWeekRatio(week, carbClassify)}
-                          renderDayDetail={(d) => {
-                            if (d.carb == null) return { value: '—', status: d.kcalIng != null ? 'sin dato' : 'sin registro', statusColor: colors.textFaint };
-                            const g = resolveDayGoals(d, protGoal, protRangeMin, protRangeMax, carbGoal, carbRangeMin, carbRangeMax);
-                            const pct = Math.round(d.carb / g.carbGoal * 100);
-                            const cls = classifyCarbs(pct, g.carbMin, g.carbMax);
-                            if (!cls) return { value: `${fmtNum(d.carb)}g`, status: 'rango inválido', statusColor: colors.textFaint };
-                            const color = cls.inCompliance ? colors.ok : pct >= 50 ? colors.warn : colors.alert;
-                            return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
-                          }}
-                          todayDate={todayDate}
-                        />
-                      )}
-                    </View>
+                    <HistoryMonthCard key={hm.key} label={hm.label} isPartial={hm.isPartial} rows={rows} />
                   );
                 })
               )
@@ -1231,6 +1168,73 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// HISTORY MONTH CARD (Histórico tab)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/** One metric row inside the expanded history card: title + % + count + simple bar. */
+interface HistMetricRow {
+  title: string;
+  stats: MonthStats;        // inGoal / outOfGoal / noData / denom / pct (same source as Mensual)
+  pctColor: string;
+}
+
+interface HistoryMonthCardProps {
+  label: string;            // "SEPTIEMBRE 2026"
+  isPartial: boolean;
+  rows: HistMetricRow[];    // cal / prot / carb (carb/prot omitted upstream when goal is 0)
+}
+
+/**
+ * Collapsed-by-month view for the Histórico tab. A single accordion at the MONTH
+ * level (not per metric). Expanded → ONE card with a row per metric showing the
+ * simple 3-way bar + % + count. No week drill-down, no FineBreakdownView — that
+ * detail lives in the Mensual tab. The "mes parcial" tag sits in the collapsed
+ * header so the context is visible before expanding.
+ *
+ * The % here comes from computeMonthStats (the SAME source Mensual uses), so a
+ * given month never shows two different numbers across tabs. See the test
+ * "Histórico % equals Mensual %" guarding this invariant.
+ */
+function HistoryMonthCard({ label, isPartial, rows }: HistoryMonthCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <Card style={{ padding: 0, marginBottom: 8 }}>
+      <Pressable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+          <Text style={st.histMonthLabel} maxFontSizeMultiplier={1.2}>{label}</Text>
+          {isPartial && <Text style={st.histPartialTag} maxFontSizeMultiplier={1.2}>mes parcial</Text>}
+        </View>
+        <Svg width={14} height={14} viewBox="0 0 16 16">
+          <Path d={expanded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      </Pressable>
+
+      {expanded && (
+        <View style={st.monthBody}>
+          {rows.map((r, i) => (
+            <View key={r.title} style={i < rows.length - 1 ? { marginBottom: 16 } : undefined}>
+              <View style={st.histRowHeader}>
+                <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{r.title}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+                  <Text style={[st.histRowPct, { color: r.pctColor }]} maxFontSizeMultiplier={1.2}>{r.stats.pct} %</Text>
+                  <Text style={st.monthCount} maxFontSizeMultiplier={1.2}>{r.stats.inGoal}/{r.stats.denom} días</Text>
+                </View>
+              </View>
+              {/* Simple 3-way bar (en objetivo / fuera / sin registro) — no fine breakdown. */}
+              <View style={st.segBar}>
+                {r.stats.inGoal > 0 && <View style={[st.segBarSlice, { flex: r.stats.inGoal, backgroundColor: colors.ok }]} />}
+                {r.stats.outOfGoal > 0 && <View style={[st.segBarSlice, { flex: r.stats.outOfGoal, backgroundColor: colors.warn }]} />}
+                {r.stats.noData > 0 && <View style={[st.segBarSlice, { flex: r.stats.noData, backgroundColor: 'rgba(255,255,255,0.08)' }]} />}
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // NO GOAL CARD
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -1534,6 +1538,8 @@ const st = StyleSheet.create({
   monthName: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.6, color: colors.textPrimary },
   histMonthLabel: { fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.8, color: colors.textFaint, textTransform: 'uppercase' },
   histPartialTag: { fontSize: 10, fontFamily: 'Inter', color: colors.warn, backgroundColor: 'rgba(245,165,36,0.10)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  histRowHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 },
+  histRowPct: { fontSize: 20, fontFamily: 'JetBrains Mono', fontWeight: '700' },
   monthBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
   monthStatsRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
   monthPct: { fontSize: 28, fontFamily: 'JetBrains Mono', fontWeight: '700' },

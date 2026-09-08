@@ -1,13 +1,13 @@
 # Crescen — Documento de traspaso
 
-> Última actualización: 2026-09-07
+> Última actualización: 2026-09-08
 
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "111" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 57 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 110/56.
+- **iOS**: buildNumber "112" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 58 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 111/57 (sin compilar). Antes: 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -50,8 +50,47 @@ set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform android --profile 
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas submit --platform ios --profile production --latest
 ```
 
-
 ---
+
+## Sesión 2026-09-08 (fixes probando el 111 → build 112/58)
+
+Ronda de bugs y ajustes de UX encontrados probando el build 111 en dispositivo. Builds bumpeados a iOS 112 / Android 58, sin compilar todavía.
+
+### Freeze de iOS al registrar comida desde ingreso manual / etiqueta
+- **Síntoma:** al registrar un alimento por ingreso manual (o label desde escáner) la app se congelaba al volver a HOY; requería matar y reabrir. No reproducible siempre.
+- **Causa:** en los `onSave` de manual/label (`RegistrarSheet.tsx`), se llamaba a `addItem` (async, con `await NetInfo.fetch()`) SIN await y en paralelo se cerraba el sheet interno (`setManualEntryOpen(false)`/`setLabelSheetVisible(false)`). Resultado: dos transiciones de Modal UIKit anidadas dismisseándose con solape temporal → `UITransitionView` residual capturando toques = freeze. Probabilístico según latencia de red (el `await` variaba el timing). Específico de iOS (Android usa Dialog distinto; web es overlay DOM).
+- **El patrón correcto YA existía** en `handleBarcodeRegister` (escáner con producto encontrado), con el comentario "Close FIRST — prevents Modal dismiss race condition on iOS". Los caminos manual/label habían quedado atrás con el patrón viejo.
+- **Fix:** los dos `onSave` replican `handleBarcodeRegister`: chequeo NetInfo AL INICIO (sin red → toast + no cierra, conservando lo tipeado; el await solo bloquea el camino de fallo, donde no se cierra ningún Modal); en éxito, `onAddFood` directo + un único `handleClose()` (que ya resetea la visibilidad del sheet interno) + persistencia a user_foods post-cierre en `.catch`. Sanitización extraída a helper puro `sanitizeMacros.ts` (con tests). Comentario "Close FIRST" agregado en ambos `onSave` para que nadie vuelva a encadenar cierres.
+- **Confirmado bajo riesgo:** camino IA (un solo Modal) y escáner-producto-encontrado (ProductFoundCard NO es Modal separado, se renderiza dentro del `<Modal>` del RegistrarSheet).
+- **Archivos:** `src/screens/RegistrarSheet.tsx`, `src/utils/sanitizeMacros.ts` (nuevo), `src/__tests__/sanitizeMacros.test.ts` (nuevo).
+
+### Desglose de Progreso (Mensual) — tres correcciones
+- **Calorías con zonas absolutas:** el desglose de calorías usaba las categorías de macros ("en objetivo/por encima/bajo/muy bajo"). Ahora muestra las zonas reales del clasificador (Déficit / Mantención / Superávit / Déficit agresivo) con una nota al pie "tu objetivo: X". El % sigue midiendo adherencia al goal (in_goal/denom) — es un dato distinto y se lee distinto. `classifyCalZone` nuevo en `dayBreakdown.ts` expone la zona absoluta SIN tocar el cálculo del %.
+- **Cuatro colores:** "por encima" y "bajo" compartían `warn` (naranja). Ahora `above=burn` (#FF6B35, exceso), `below=warn` (ámbar), `criticalLow=alert` (rojo). Aplica a calorías y carbos. "Déficit agresivo" queda en rojo (`alert`), el único rojo, reflejando su carga distinta (es lo que la app avisa en HOY). Token `burn` agregado al theme nuevo (`src/theme/colors.ts`).
+- **Fusión en proteína:** "en objetivo" y "por encima" eran dos categorías pero en proteína `above` cuenta como cumplido. Fusionadas en una sola "en objetivo" (barra + texto) cuando `aboveIsCompliant`. En carbos NO se fusiona (ahí `above` invalida).
+- **Archivos:** `src/domain/progreso/dayBreakdown.ts`, `src/screens/ProgresoScreen.tsx`, `src/theme/colors.ts`, `src/__tests__/dayBreakdown.test.ts`.
+
+### Rediseño del tab Histórico — una tarjeta por mes
+- Antes: cada mes mostraba tres `MonthCard` con su propio acordeón + drill-down por semana. Demasiado detalle para "meses cerrados de un vistazo".
+- Ahora: un desplegable por mes (nivel del NOMBRE del mes). Al desplegar, UNA sola tarjeta con una fila por métrica (Calorías/Proteína/Carbos): barra simple 3-way + % + conteo. Sin drill-down, sin `FineBreakdownView` (ese detalle vive solo en Mensual).
+- **% unificado (requisito):** Histórico y Mensual usan la misma fuente (`computeMonthStats` + los mismos clasificadores) → el mismo mes nunca muestra dos números distintos. Test de invariante agregado que rompe si alguien bifurca la fuente.
+- "mes parcial" en el header colapsado (visible antes de desplegar). `histExpanded` y helpers de drill-down del Histórico eliminados (verificado que Mensual no los usaba).
+- **Archivos:** `src/screens/ProgresoScreen.tsx` (nuevo `HistoryMonthCard`), `src/__tests__/progresoDenom.test.ts`.
+
+### Unidad g/ml coherente en el sheet de etiqueta
+- El toggle g/ml (junto a "¿cuánto comiste?") funcionaba, pero el control de arriba ("BASE DE LOS VALORES → Por 100g") no reaccionaba: leía la prop estática `nutritionBase` en vez del estado `unit`. Dos fuentes desconectadas.
+- **Fix:** el control lee `unit` (`Por 100{unit}`) — fuente única. "Tamaño de la porción (g)" también sigue `unit`. Los macros (proteína/carbo/grasa) quedan en "g" SIEMPRE (son gramos de macronutriente aunque el alimento sea líquido) con comentario explicándolo. Sugerencia de autocomplete: quitada la base "/ 100g" (podía ser falsa para un alimento guardado en ml), dejado "g prot". Limpiado un `useState` con ternario de ramas iguales.
+- **Archivo:** `src/screens/LabelEntrySheet.tsx`.
+
+### Paywall B2C — badge "Recomendado" + línea de plan anterior
+- El resaltado rojo de la tarjeta Pro+Coach parecía indicar selección o plan actual, pero no hay selección (compra directa por botón). Se agregó badge "RECOMENDADO" y se bajó la intensidad del rojo (fondo → bgCard, borde más tenue): el badge explica el acento, ya no se lee como estado. "Recomendado" y no "Más popular" (falso con pocos usuarios).
+- **Línea de plan anterior:** el paywall no mostraba qué plan tenía el usuario. Se agregó una línea de contexto arriba (sin fetch, datos ya en `sub`): "Tu plan anterior: X · venció el <fecha>" (suscripción vencida), variantes para nutri-desvinculado y preview de trial. En **trial vencido se OMITE a propósito** (ahí `sub.plan='coach'` es default del trial, no un plan pagado — afirmarlo sería mentir; comentario en el código).
+- Aplica a iOS, web y Android (la línea; el badge/tarjetas solo iOS+web, Android no tiene tarjetas).
+- **Archivo:** `App.tsx`.
+
+### Verificación de la ronda
+- `tsc --noEmit` exit 0 en cada cambio. Suite unitaria: 212 tests (agregados: sanitizeMacros 7, zonas absolutas de calorías, invariante % Histórico==Mensual 3). Las 4 suites e2e de Playwright fallan bajo Jest por config preexistente (no relacionado).
+- No commiteado. Migraciones/deploys/rotación de tokens siguen pendientes del usuario (ver rondas anteriores).
 
 ## Sesión 2026-09-07 (build 111/57 — pre-lanzamiento)
 

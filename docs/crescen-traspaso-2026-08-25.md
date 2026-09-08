@@ -5,9 +5,9 @@
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "112" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 58 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 111/57 (sin compilar). Antes: 110/56.
+- **iOS**: buildNumber "113" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 59 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 112/58 (sin compilar). Antes: 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -91,6 +91,35 @@ Ronda de bugs y ajustes de UX encontrados probando el build 111 en dispositivo. 
 ### Verificación de la ronda
 - `tsc --noEmit` exit 0 en cada cambio. Suite unitaria: 212 tests (agregados: sanitizeMacros 7, zonas absolutas de calorías, invariante % Histórico==Mensual 3). Las 4 suites e2e de Playwright fallan bajo Jest por config preexistente (no relacionado).
 - No commiteado. Migraciones/deploys/rotación de tokens siguen pendientes del usuario (ver rondas anteriores).
+
+## Sesión 2026-09-08 (ronda 2 — pulido UX → build 113/59)
+
+Segunda tanda de ajustes de UX sobre el 112. Builds bumpeados a iOS 113 / Android 59, sin compilar.
+
+### Toggle g/ml movido a la fila del label "BASE DE LOS VALORES"
+- El toggle g/ml estaba abajo, junto a "¿cuánto comiste?", pero el usuario llena el formulario de arriba a abajo: cuando llegaba al toggle ya había pasado por "Por 100g" y por los macros. La unidad debe decidirse ANTES de los campos que afecta.
+- **Fix:** el toggle se movió a la misma fila del label "BASE DE LOS VALORES" (label izquierda `flexShrink:1`, toggle derecha `flexShrink:0` → si aprieta en 280dp, el label envuelve, no clipea el toggle). El toggle de abajo se eliminó; "¿cuánto comiste?" muestra la unidad como sufijo reactivo. Descartadas: bloque "UNIDAD" propio (suma altura) y segmentado unificado de 3 "Por 100g/Por 100ml/Por porción" (deja "porción + ml" sin expresar — lata de 350 ml). El sufijo reactivo comunica que la unidad aplica a todo el formulario sin copy nuevo.
+- **Archivo:** `src/screens/LabelEntrySheet.tsx`.
+
+### Histórico unificado al formato de Mensual
+- Reemplazada la barra simple de 3 tramos del Histórico por el MISMO formato de Mensual: % grande + "N de M días" + `FineBreakdownView` (barra fina de 4 zonas + leyenda), reusando el componente. Así no hay que reaprender la lectura al cambiar de pestaña.
+- **Invariante preservado:** % y conteo vienen de `computeMonthStats` (misma fuente que Mensual), NO del `pct` interno del fine breakdown. Test `Histórico % equals Mensual %` sigue verde. Se mantiene el desplegable por mes y "mes parcial" en el header.
+- **Archivo:** `src/screens/ProgresoScreen.tsx`.
+
+### Nota "tu objetivo: X" quitada de los dos tabs
+- La nota al pie del desglose de calorías ("tu objetivo: Déficit") se quitó — el usuario sabe su propio objetivo. Al ser el mismo `FineBreakdownView`, desaparece en Mensual e Histórico a la vez. Import de `ZONE_LABELS` removido (quedó sin uso).
+
+### Leyenda con punto de color (conecta etiqueta ↔ tramo de barra)
+- La barra tenía 4 colores y el texto 4 etiquetas, pero nada los conectaba (había que deducir por orden). Nuevo `BreakdownBarAndLegend`: cada etiqueta lleva un punto (`●`) del color EXACTO de su tramo. El punto va también en "gasto parcial" y "sin registro" (con su color tenue), para que sean categorías del mismo desglose y no excepciones visuales. Se descartó colorear el texto (ámbar/naranja en 12px sobre fondo oscuro se lee mal). Aplica a las 3 métricas y los 2 tabs (mismo componente).
+- **Archivo:** `src/screens/ProgresoScreen.tsx`.
+
+### Backlog diagnosticado (no corregido) — descripciones corregidas
+- **Heartbeat:** NO es "descontar tiempo" (el descuento del nivel de alerta funciona). Lo que se infla es `minutes_since_last_success` reportado a Sentry (~480 min tras una noche). Solo ruido de telemetría, impacto nulo en usuario. No se corrige.
+- **decisionBranch='none':** el copy no es genérico, FALTA. Usuario con Health Connect conectado y sin datos de gasto ve la misma pantalla que quien no conectó nada (`HoyScreen.tsx:136` solo maneja `partial_*`). Solo Android/HC → deshabilitado por `NON_WHOOP_SOURCES_ENABLED`. Anotado junto al flag para agregarlo al reactivar. Detalle en `session_log.md`.
+
+### Verificación de la ronda
+- `tsc --noEmit` exit 0 en cada cambio. Suite unitaria: 212 tests, todos verdes (incluida la invariante % Histórico==Mensual). Cobertura web/iOS/Android (render puro).
+- No commiteado.
 
 ## Sesión 2026-09-07 (build 111/57 — pre-lanzamiento)
 

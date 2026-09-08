@@ -5,9 +5,9 @@
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "113" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 59 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 112/58 (sin compilar). Antes: 111/57, 110/56.
+- **iOS**: buildNumber "114" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 60 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 113/59 (sin compilar). Antes: 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -91,6 +91,42 @@ Ronda de bugs y ajustes de UX encontrados probando el build 111 en dispositivo. 
 ### Verificación de la ronda
 - `tsc --noEmit` exit 0 en cada cambio. Suite unitaria: 212 tests (agregados: sanitizeMacros 7, zonas absolutas de calorías, invariante % Histórico==Mensual 3). Las 4 suites e2e de Playwright fallan bajo Jest por config preexistente (no relacionado).
 - No commiteado. Migraciones/deploys/rotación de tokens siguen pendientes del usuario (ver rondas anteriores).
+
+## Sesión 2026-09-08 (ronda 3 — Android + onboarding Whoop → build 114/60)
+
+Tercera tanda, mayormente encontrada probando en Android con cuenta nueva. Builds bumpeados a iOS 114 / Android 60, sin compilar.
+
+### Onboarding no persistía la fuente al conectar Whoop (bug de raíz)
+- **Síntoma:** cuenta nueva conecta Whoop, el sync funciona (fila en `wearable_daily_metrics` con provider='whoop', kcal reales), pero el dashboard muestra banner rojo "Sin wearable conectado", la pantalla de éxito dice "Wearable: No conectado", y Config dice "Whoop · Conectado". Cuatro pantallas, tres estados. **No se autocorregía ni cerrando sesión ni reabriendo** — verificado en dispositivo y en la base: `profiles.active_provider=NULL` y `wearable_model=NULL`.
+- **Causa:** el único código que escribe `active_provider='whoop'` está en efectos de `App.tsx` gateados por `if (profile)` (o en el selector). En el onboarding `profile` es `null` (aún no existe), así que ese `saveProfile` NO corre. Y `completeOnboarding` (el que sí corre al terminar) NO incluía `active_provider` en su payload, y recibía `wearableModel=''` para Whoop (nunca se setea en ese flujo). Como el derive-effect trata la DB como autoritativa, cada arranque releía NULL → `source=null` → banner rojo permanente.
+- **Fix (opción a, general — no Whoop-only):** `completeOnboarding` ahora persiste `active_provider` y `wearable_model` desde `prof`. El `onComplete` de App.tsx resuelve el provider del flujo real: Whoop por evidencia de tokens (`appWhoopStatus==='connected'`), Apple/HC por el brand + plataforma, null si no hay wearable. Cuando se reactiven Apple/HC quedan cubiertos sin caso especial.
+- **Pantalla de éxito:** verificado que NO se resolvía sola — lee el estado local `wearableModel` del onboarding, no la DB, y el flujo Whoop nunca lo seteaba. Agregado `setWearableModel('Whoop')` en `onWhoopConnected`.
+- **Usuarios ya afectados:** el fix cubre a los nuevos; los que pasaron por el onboarding roto siguen con NULL (el guard anti-sobrescritura no los toca). Decisión: NO autoreparar (reintroduciría escritura automática de active_provider que el diseño evita); backfill SQL puntual en su lugar. Query: `update profiles set active_provider='whoop', wearable_model='Whoop' where whoop_tokens_enc is not null and active_provider is null;`. **Pendiente correrlo (usuario).**
+- **Archivos:** `src/hooks/useAppStorage.tsx`, `App.tsx`, `src/components/ScreenOnboarding.tsx`.
+
+### Login social movido arriba + errores en español
+- El login social (Google/Apple) estaba debajo del formulario, fuera del condicional de las pestañas, y creaba cuenta estando en "Iniciar sesión" (OAuth es unificado: crea o inicia según exista). Decisión de producto: se acepta que el social es unificado; se arregla que la UI no sugiera una distinción que el social no hace.
+- Social movido ARRIBA, antes de las pestañas, con divisor "o con tu email". Las pestañas quedan claramente gobernando solo el email/password. Botones sin cambio de texto (ya neutros). Apple sigue oculto en Android.
+- Errores del social centralizados en un helper `socialErrorMessage` (useAuth) que mapea a español en el tono del email/password (red → "Sin conexión..."; otros → "No pudimos conectar con Google/Apple..."). Antes se mostraban crudos en inglés.
+- **Archivos:** `App.tsx`, `src/hooks/useAuth.tsx`.
+
+### Progreso: estado crítico como línea de aviso (arregla el salto a dos líneas)
+- La leyenda de calorías con 4 categorías + puntos no entraba en una línea en 280dp (carbos también saltaba). El estado crítico (déficit agresivo / muy bajo — mismo umbral, ya marcado rojo en HOY) salió de la leyenda a una línea aparte con ⚠, mostrada solo si su conteo > 0. Leyenda queda con 3 ítems → entra en una línea. Copy: calorías "N día(s) en déficit agresivo"; macros "N día(s) muy por debajo de proteína/carbohidratos". "en objetivo" → "objetivo". El % no cambia. Componente compartido → aplica a las 3 métricas y los 2 tabs.
+- **Archivo:** `src/screens/ProgresoScreen.tsx`.
+
+### Fix teclado Android (hook useKeyboardHeight)
+- En Android el teclado tapaba los campos (behavior undefined en el KAV no hace nada; adjustResize no aplica dentro de Modales RN). iOS funcionaba y quedó IDÉNTICO (verificado por grep: ninguna rama iOS cambió).
+- Hook `useKeyboardHeight` extraído de RegistrarSheet (única pantalla que andaba bien en Android). RegistrarSheet NO migrado (comentario apuntando al hook).
+- **Modal (LabelEntrySheet):** spacer = altura del teclado solo Android (aditivo, iOS mantiene su KAV 'padding').
+- **Pantallas normales:** las que tenían KAV (CoachScreen, Auth) → Android `undefined→'height'`. Las que no (Onboarding profile, ComposiciónTab, ConfigScreen) → KAV nuevo con `ios?undefined:'height'` (inerte en iOS, activo en Android — opción conservadora, iOS sin cambio este ciclo).
+- **NO VERIFICADO EN DISPOSITIVO:** el `keyboardVerticalOffset` de CoachScreen en Android quedó en **0** (iOS sigue en 100). Es el valor razonado por defecto (con 'height' no hay header dentro del KAV que descontar), pero si la BottomNav/SafeArea deja hueco o sobre-empuja, ajustar con la medición real en vez de adivinar. Anotado en el código.
+- **Fuera de este ciclo:** NutriPatientDetail e InviteCodeModal (rol nutri apagado por NUTRI_ROLE_ENABLED). No se tocó `windowSoftInputMode`/expo-build-properties (habría exigido recompilar; el fix es solo JS).
+- **Archivos:** `src/hooks/useKeyboardHeight.ts` (nuevo), `LabelEntrySheet.tsx`, `CoachScreen.tsx`, `ScreenOnboarding.tsx`, `ProgresoScreen.tsx`, `ConfigScreen.tsx`, `App.tsx`, `RegistrarSheet.tsx` (comentario).
+
+### Verificación de la ronda
+- `tsc --noEmit` exit 0 en cada cambio. Suite unitaria: 212 tests, todos verdes (incluida la invariante % Histórico==Mensual). Cobertura web/iOS/Android declarada por pantalla.
+- Pendiente del usuario: backfill SQL de active_provider para cuentas ya afectadas; verificar el offset de teclado de CoachScreen en Android real.
+- No commiteado.
 
 ## Sesión 2026-09-08 (ronda 2 — pulido UX → build 113/59)
 

@@ -41,6 +41,7 @@ import { useSubscription, SubscriptionProvider } from './src/hooks/useSubscripti
 import { DayClosureProvider } from './src/providers/DayClosureProvider';
 import { FoodLogProvider } from './src/providers/FoodLogProvider';
 import { useIAP } from './src/hooks/useIAP';
+import { utcToLocalDateKey } from './src/utils/dateKeys';
 import { initSentry, setSentryUser, clearSentryUser, captureError } from './src/lib/sentry';
 import { loadTelemetryConfig, startTelemetryRefresh, setTelemetryUserId } from './src/lib/telemetryConfig';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
@@ -1267,6 +1268,41 @@ function AppInner() {
               {message}
             </Text>
 
+            {/* Current-plan context line — sits above the cards (not in them, so it
+                never reads as a selectable option). Uses data already in `sub`; no
+                fetch. Shown on iOS, web AND Android (Android has no cards but the user
+                is about to leave to the web to pay — knowing their plan matters more
+                there). Variants:
+                  - hadPaidPlan:   they paid before → show plan + expiry date.
+                  - isNutriUnlinked: they were on a nutritionist (no own paid plan).
+                  - isManualPreview: active trial preview → show trial + days left.
+                  - "trial terminó" (else): OMITTED ON PURPOSE. In that branch sub.plan
+                    defaults to 'coach' from the no-row path of useSubscription, but the
+                    user NEVER paid for it — it was the trial default. Saying "tu plan
+                    anterior: Pro + Coach" would be a lie. Someone who just used the app
+                    for 7 days already knows what they tried; there's nothing to recall.
+                    DO NOT "complete" this line for the trial-expired case. */}
+            {(() => {
+              const planLabel = sub.plan === 'coach' || sub.plan === 'byo' ? 'Pro + Coach' : sub.plan === 'pro' ? 'Pro' : null;
+              let contextLine: string | null = null;
+              if (hadPaidPlan && planLabel) {
+                contextLine = sub.expiresAt
+                  ? `Tu plan anterior: ${planLabel} · venció el ${utcToLocalDateKey(sub.expiresAt)}`
+                  : `Tu plan anterior: ${planLabel}`;
+              } else if (isNutriUnlinked) {
+                contextLine = 'Estabas con tu nutricionista';
+              } else if (isManualPreview && planLabel) {
+                contextLine = `Estás en tu trial · ${planLabel} · quedan ${sub.daysLeft} días`;
+              }
+              // else ("trial terminó"): intentionally no line — see comment above.
+              if (!contextLine) return null;
+              return (
+                <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', marginBottom: 20, fontFamily: 'Inter' }}>
+                  {contextLine}
+                </Text>
+              );
+            })()}
+
             {Platform.OS === 'web' ? (
               <>
                 {/* Plan Pro */}
@@ -1285,8 +1321,11 @@ function AppInner() {
                     <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>Elegir Pro</Text>
                   </Pressable>
                 </View>
-                {/* Plan Pro + Coach */}
-                <View style={{ width: '100%', backgroundColor: 'rgba(226,35,26,0.08)', borderWidth: 1.5, borderColor: 'rgba(226,35,26,0.5)', borderRadius: 18, padding: 18 }}>
+                {/* Plan Pro + Coach — lighter red than before: the "Recomendado" badge
+                    now explains the accent, so the strong fill (that read like a
+                    selected state) is dialed down. Border stays as a subtle accent. */}
+                <View style={{ width: '100%', backgroundColor: colors.bgCard, borderWidth: 1.5, borderColor: 'rgba(226,35,26,0.28)', borderRadius: 18, padding: 18 }}>
+                  <Text style={s.recommendedBadge}>RECOMENDADO</Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                     <View>
                       <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>Pro + Coach</Text>
@@ -1311,8 +1350,14 @@ function AppInner() {
                   <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', marginVertical: 20, fontFamily: 'Inter' }}>No se pudieron cargar los planes. Intenta de nuevo más tarde.</Text>
                 ) : (
                   <>
-                    {userIAP.products.map(product => (
-                      <View key={product.productId} style={{ width: '100%', backgroundColor: product.productId === 'crescen_pro_coach_monthly' ? 'rgba(226,35,26,0.08)' : colors.bgCard, borderWidth: product.productId === 'crescen_pro_coach_monthly' ? 1.5 : 1, borderColor: product.productId === 'crescen_pro_coach_monthly' ? 'rgba(226,35,26,0.5)' : colors.borderStrong, borderRadius: 18, padding: 18, marginBottom: 12 }}>
+                    {userIAP.products.map(product => {
+                      const isRecommended = product.productId === 'crescen_pro_coach_monthly';
+                      return (
+                      // Lighter red than before: the "Recomendado" badge explains the
+                      // accent, so the strong fill (that read like a selected state) is
+                      // dialed down. Border stays a subtle accent. Same as web.
+                      <View key={product.productId} style={{ width: '100%', backgroundColor: colors.bgCard, borderWidth: isRecommended ? 1.5 : 1, borderColor: isRecommended ? 'rgba(226,35,26,0.28)' : colors.borderStrong, borderRadius: 18, padding: 18, marginBottom: 12 }}>
+                        {isRecommended && <Text style={s.recommendedBadge}>RECOMENDADO</Text>}
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                           <View>
                             <Text style={{ fontSize: 17, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>{product.productId === 'crescen_pro_monthly' ? 'Pro' : 'Pro + Coach'}</Text>
@@ -1330,7 +1375,8 @@ function AppInner() {
                           <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>{userIAP.purchasing && purchasingId === product.productId ? 'Procesando...' : `Suscribirse a ${product.productId === 'crescen_pro_monthly' ? 'Pro' : 'Pro + Coach'}`}</Text>
                         </Pressable>
                       </View>
-                    ))}
+                      );
+                    })}
                   </>
                 )}
                 {/* Auto-renew + legal disclosure — required by Apple Guideline 3.1.2(c) */}
@@ -1604,6 +1650,15 @@ const s = StyleSheet.create({
   tabItemActive: { backgroundColor: Colors.brand + '1A' },
   tabLabel: { fontSize: 10, color: Colors.t2 },
   tabLabelActive: { color: Colors.brand, fontWeight: '600' },
+  // Paywall: "Recomendado" tag on the Pro+Coach card. Labels the red accent as a
+  // recommendation (ours, and true) — NOT "Más popular" (false with few users) and
+  // NOT a selected/current-plan state.
+  recommendedBadge: {
+    alignSelf: 'flex-start', fontSize: 10, fontWeight: '700', color: Colors.brand,
+    fontFamily: 'JetBrains Mono', letterSpacing: 0.8, textTransform: 'uppercase',
+    backgroundColor: 'rgba(226,35,26,0.10)', paddingHorizontal: 8, paddingVertical: 3,
+    borderRadius: 6, overflow: 'hidden', marginBottom: 10,
+  },
 });
 
 const auth = StyleSheet.create({

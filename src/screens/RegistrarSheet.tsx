@@ -1588,7 +1588,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         const prot = Math.round(data.prot100 * factor);
         const carb = Math.round(data.carb100 * factor);
         const fat = Math.round(data.fat100 * factor);
-        const labelUnit: 'g' | 'ml' = barcodeLabelNutrBase === '100ml' ? 'ml' : 'g';
+        // Unit comes from the sheet (prefilled from OFF nutritionBase, user-overridable).
+        const labelUnit: 'g' | 'ml' = data.unit;
         const name = `${data.subtipo} · ${data.preparacion} · ${data.gramos}${labelUnit === 'ml' ? ' ml' : 'g'}`;
 
         // 1. Add to today's food log + close FIRST (prevents Modal dismiss race)
@@ -1599,18 +1600,19 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
 
         // 2. Persist to user_foods AFTER close (only if the user kept the toggle on)
         if (!data.saveToMyFoods) return;
+        const nutritionBase: '100g' | '100ml' = data.unit === 'ml' ? '100ml' : '100g';
         const persistPromise = data.gtin
           ? upsertFoodByGtin({
               gtin: data.gtin, tipo: null, subtipo: data.subtipo, preparacion: data.preparacion,
               marca: data.marca, porcion_default_g: data.porcion_default_g,
               kcal100: data.kcal100, prot100: data.prot100, carb100: data.carb100, fat100: data.fat100,
-              origen: 'label', nutrition_base: barcodeLabelNutrBase || '100g',
+              origen: 'label', nutrition_base: nutritionBase,
             })
           : upsertFood({
               tipo: data.tipo, subtipo: data.subtipo, preparacion: data.preparacion,
               marca: data.marca, porcion_default_g: data.porcion_default_g,
               kcal100: data.kcal100, prot100: data.prot100, carb100: data.carb100, fat100: data.fat100,
-              origen: 'label',
+              origen: 'label', nutrition_base: nutritionBase,
             });
         persistPromise.catch((err) => {
           captureError(err instanceof Error ? err : new Error(String(err)), {
@@ -1636,12 +1638,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         const fat = Math.round(data.fat100 * factor);
         // Normalize name: only Title Case + collapse (no word removal for user-written names)
         const normalizedName = normalizeManualName(data.subtipo);
+        const unitSfx = data.unit === 'ml' ? ' ml' : 'g';
         const name = data.preparacion && data.preparacion !== 'Estándar'
-          ? `${normalizedName} · ${data.preparacion} · ${data.gramos}g`
-          : `${normalizedName} · ${data.gramos}g`;
+          ? `${normalizedName} · ${data.preparacion} · ${data.gramos}${unitSfx}`
+          : `${normalizedName} · ${data.gramos}${unitSfx}`;
 
         // 1. Add to food log + close FIRST (prevents Modal dismiss race)
-        addItem(name, kcal, prot, carb, fat, data.gramos);
+        addItem(name, kcal, prot, carb, fat, data.gramos, data.unit);
         setManualEntryOpen(false);
         trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });
 
@@ -1658,6 +1661,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           carb100: data.carb100,
           fat100: data.fat100,
           origen: 'manual',
+          nutrition_base: data.unit === 'ml' ? '100ml' : '100g',
         }).catch((err) => {
           captureError(err instanceof Error ? err : new Error(String(err)), {
             level: 'warning', tags: { source: 'manual_entry', action: 'post_close_persist' },

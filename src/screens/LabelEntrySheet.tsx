@@ -38,6 +38,8 @@ interface Props {
     gtin?: string;
     /** Whether to persist this food to "mis alimentos" (default true). */
     saveToMyFoods: boolean;
+    /** Measurement unit chosen by the user (g default, ml for drinkable liquids). */
+    unit: 'g' | 'ml';
   }) => void;
   /** Optional GTIN to persist with the food (from barcode scan) */
   gtin?: string;
@@ -103,6 +105,11 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
   // How much they ate
   const [gramos, setGramos] = useState('100');
 
+  // Measurement unit: g default. Prefilled to 'ml' when the source (OFF via
+  // nutritionBase) already told us it's a per-100ml product — don't make the user
+  // re-state what we know. User can still override with the toggle.
+  const [unit, setUnit] = useState<'g' | 'ml'>(nutritionBase === '100ml' ? 'ml' : 'g');
+
   // Validation
   const [warning, setWarning] = useState<string | null>(null);
   const [forceAllowed, setForceAllowed] = useState(false);
@@ -155,8 +162,9 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
       gramos: gramosNum,
       gtin: gtin || undefined,
       saveToMyFoods,
+      unit,
     });
-  }, [kcal, prot, carb, fat, gramos, base, porcionSize, tipo, subtipo, preparacion, marca, forceAllowed, onSave, gtin, saveToMyFoods]);
+  }, [kcal, prot, carb, fat, gramos, base, porcionSize, tipo, subtipo, preparacion, marca, forceAllowed, onSave, gtin, saveToMyFoods, unit]);
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -267,7 +275,15 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
             <Text style={[s.label, { marginTop: 20 }]}>¿CUÁNTO COMISTE?</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TextInput style={[s.input, { flex: 1 }]} value={gramos} onChangeText={setGramos} keyboardType="numeric" placeholder="100" placeholderTextColor={colors.textFaint} />
-              <Text style={s.macroUnit}>g</Text>
+              {/* g / ml toggle — default g, tap to switch (líquidos que se beben → ml). */}
+              <View style={s.unitToggle}>
+                <Pressable style={[s.unitOpt, unit === 'g' && s.unitOptActive]} onPress={() => setUnit('g')}>
+                  <Text style={[s.unitOptText, unit === 'g' && s.unitOptTextActive]}>g</Text>
+                </Pressable>
+                <Pressable style={[s.unitOpt, unit === 'ml' && s.unitOptActive]} onPress={() => setUnit('ml')}>
+                  <Text style={[s.unitOptText, unit === 'ml' && s.unitOptTextActive]}>ml</Text>
+                </Pressable>
+              </View>
             </View>
 
             {/* Warning */}
@@ -324,6 +340,11 @@ const s = StyleSheet.create({
   macroLabel: { width: 100, fontSize: 13, color: colors.textSecondary, fontFamily: 'Inter' },
   macroField: { flex: 1, backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 13, height: 46, paddingHorizontal: 14, color: colors.textPrimary, fontSize: 16, fontFamily: 'JetBrains Mono', fontWeight: '700', textAlign: 'right' },
   macroUnit: { fontSize: 12, color: colors.textFaint, fontFamily: 'JetBrains Mono', width: 30 },
+  unitToggle: { flexDirection: 'row', backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 13, padding: 3, gap: 2 },
+  unitOpt: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  unitOptActive: { backgroundColor: colors.brand },
+  unitOptText: { fontSize: 14, color: colors.textMuted, fontFamily: 'JetBrains Mono', fontWeight: '700' },
+  unitOptTextActive: { color: '#fff' },
   warningBox: { marginTop: 16, backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.2)', borderRadius: 12, padding: 14 },
   warningText: { fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 18 },
   warningAction: { fontSize: 13, fontWeight: '600', color: colors.warn, fontFamily: 'Inter', marginTop: 8 },

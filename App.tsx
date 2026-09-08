@@ -1170,7 +1170,19 @@ function AppInner() {
                 const cid    = Platform.OS === 'web' ? localStorage.getItem('whoop_client_id')     ?? '' : '';
                 const cs     = Platform.OS === 'web' ? localStorage.getItem('whoop_client_secret') ?? '' : '';
                 const tokens = Platform.OS === 'web' ? localStorage.getItem('whoop_tokens')        ?? '' : '';
-                completeOnboarding({ name, weight, height, age, goal, protGoal, wearableModel: wearableModel || pendingOnboarding?.wearableModel || '' }, cid, cs, tokens, isNutri, specialties);
+                // Resolve the active provider from the ACTUAL connection, so completeOnboarding
+                // persists it (the fix for active_provider=NULL after Whoop onboarding). General,
+                // not Whoop-only: Whoop is evidenced by live tokens (appWhoopStatus), Apple/HC by
+                // the picked brand + platform. null when no wearable (nutri / skipped).
+                const resolvedBrand = wearableModel || pendingOnboarding?.wearableModel || '';
+                const resolvedProvider: 'whoop' | 'apple' | 'health_connect' | null =
+                  appWhoopStatus === 'connected'
+                    ? 'whoop'
+                    : resolvedBrand
+                      ? (Platform.OS === 'android' ? 'health_connect' : 'apple')
+                      : null;
+                const resolvedModel = resolvedProvider === 'whoop' ? 'Whoop' : resolvedBrand;
+                completeOnboarding({ name, weight, height, age, goal, protGoal, wearableModel: resolvedModel, activeProvider: resolvedProvider }, cid, cs, tokens, isNutri, specialties);
                 setPendingOnboarding(null);
                 setHealthFlowDone(false);
                 setConfigOpen(false);

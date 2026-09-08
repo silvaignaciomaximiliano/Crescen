@@ -312,6 +312,15 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     if (prof.goal) payload.goal = prof.goal;
     if (prof.protGoal && parseInt(prof.protGoal)) payload.prot_goal = parseInt(prof.protGoal);
     if (prof.wearableModel) payload.wearable_model = prof.wearableModel;
+    // Persist the chosen wearable source at onboarding completion. GENERAL (not
+    // Whoop-specific): whichever provider the user connected. Without this, a fresh
+    // Whoop user ended up with active_provider=NULL in the DB — and since the derive
+    // effect (App.tsx) treats the DB as authoritative, every launch re-read NULL,
+    // cleared `source`, and showed "Sin wearable conectado" in red despite live data.
+    // The caller (App.tsx onComplete) sets prof.activeProvider from the actual flow
+    // (Whoop via tokens, Apple/HC via the picked brand). When Apple/HC get re-enabled
+    // behind NON_WHOOP_SOURCES_ENABLED, this covers them too — no special case.
+    if (prof.activeProvider) payload.active_provider = prof.activeProvider;
     if (specialties && specialties.length) payload.specialties = specialties;
     if (cid) payload.whoop_client_id = cid;
     if (tokensEnc) payload.whoop_tokens_enc = tokensEnc;
@@ -320,8 +329,9 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     const { error: upsertError } = await supabase.from('profiles').upsert(payload);
 
     if (upsertError) {
-      // Retry without wearable_model (column might not exist yet in older DBs)
+      // Retry without the newer columns (might not exist yet in older DBs)
       delete payload.wearable_model;
+      delete payload.active_provider;
       await supabase.from('profiles').upsert(payload);
     }
 

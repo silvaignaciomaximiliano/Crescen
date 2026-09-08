@@ -216,6 +216,10 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         onWhoopConnected={() => {
           trackEvent('wearable_connect_completed', 'onboarding', { provider: 'whoop' });
           trackEvent('onboarding_step', 'onboarding', { step: 'wearable', step_number: 3 });
+          // Set the local model so the "¡Todo listo!" summary reads "Whoop" (it renders
+          // from wearableModel). Whoop connects via OAuth and previously never set this,
+          // so the summary showed "No conectado" even with a working connection.
+          setWearableModel('Whoop');
           if (isNutri) { setStep('profile'); }
           else if (reconectarMode) { setStep('success'); }
           else { setStep('profile'); }

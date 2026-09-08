@@ -23,6 +23,7 @@ import { ManualGtinEntry } from './ManualGtinEntry';
 import { ProductFoundCard } from './ProductFoundCard';
 import { fetchProductByBarcode, hasCompleteMacros, getProductDisplayName, getProductBrand, extractMacros } from '../lib/openFoodFacts';
 import { normalizeProductName, normalizeManualName } from '../utils/normalizeProductName';
+import { sanitizeMacros } from '../utils/sanitizeMacros';
 import { getQualityMessage } from '../utils/qualitySignals';
 import { Sentry, captureError, addBreadcrumb } from '../lib/sentry';
 
@@ -1582,23 +1583,40 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       nutritionBase={barcodeLabelNutrBase}
       offlineMessage={barcodeOfflineMsg}
       onSave={async (data) => {
-        // Calculate macros for the consumed portion
+        // Offline gate FIRST — before touching anything. If there's no network we
+        // do NOT close the sheet, so the user keeps everything they typed (name,
+        // macros, grams). The await only blocks the FAILURE path, where no Modal
+        // is dismissed — so it can't collide with a close animation.
+        const netState = await NetInfo.fetch();
+        if (!(netState.isConnected && netState.isInternetReachable !== false)) {
+          showToast('Sin conexión. No se pudo guardar el registro.');
+          return;
+        }
+
+        // Calculate macros for the consumed portion, then clamp to valid ranges
+        // (same clamps addItem applied — we bypass addItem to avoid a SECOND Modal
+        // close; see below).
         const factor = data.gramos / 100;
-        const kcal = Math.round(data.kcal100 * factor);
-        const prot = Math.round(data.prot100 * factor);
-        const carb = Math.round(data.carb100 * factor);
-        const fat = Math.round(data.fat100 * factor);
+        const { kcal, prot, carb, fat, gramos } = sanitizeMacros(
+          data.kcal100 * factor, data.prot100 * factor, data.carb100 * factor, data.fat100 * factor, data.gramos,
+        );
         // Unit comes from the sheet (prefilled from OFF nutritionBase, user-overridable).
         const labelUnit: 'g' | 'ml' = data.unit;
-        const name = `${data.subtipo} · ${data.preparacion} · ${data.gramos}${labelUnit === 'ml' ? ' ml' : 'g'}`;
+        const name = `${data.subtipo} · ${data.preparacion} · ${gramos}${labelUnit === 'ml' ? ' ml' : 'g'}`;
 
-        // 1. Add to today's food log + close FIRST (prevents Modal dismiss race)
-        addItem(name, kcal, prot, carb, fat, data.gramos, labelUnit);
-        setLabelSheetVisible(false);
-        setBarcodeLabelGtin(undefined); setBarcodeLabelBrand(undefined); setBarcodeLabelNutrBase(undefined); setBarcodeOfflineMsg(undefined);
+        // Close FIRST — prevents Modal dismiss race condition on iOS. We do NOT call
+        // addItem here: addItem ends in handleClose(), which would be a SECOND close
+        // stacked on top of dismissing this inner sheet → two nested UIKit Modal
+        // transitions overlapping = the freeze. Instead we replicate handleBarcodeRegister:
+        // register via onAddFood, then a SINGLE handleClose(). Do NOT re-introduce a
+        // second setLabelSheetVisible(false)/close here.
+        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, labelUnit);
+        onAddToHistory(name, kcal, prot, carb, fat, gramos);
+        commitPendingFav();
         trackEvent('food_registered', 'registrar', { name, kcal, source: data.gtin ? 'label_barcode' : 'label' });
+        handleClose(); // single close — resets labelSheetVisible + barcode label state internally
 
-        // 2. Persist to user_foods AFTER close (only if the user kept the toggle on)
+        // Persist to user_foods AFTER close (only if the user kept the toggle on)
         if (!data.saveToMyFoods) return;
         const nutritionBase: '100g' | '100ml' = data.unit === 'ml' ? '100ml' : '100g';
         const persistPromise = data.gtin
@@ -1631,24 +1649,41 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       title="Ingresar alimento"
       onSearch={(q) => searchUserFoods(q).map(uf => ({ subtipo: uf.subtipo, marca: uf.marca, preparacion: uf.preparacion, kcal100: uf.kcal100, prot100: uf.prot100, carb100: uf.carb100, fat100: uf.fat100, porcion_default_g: uf.porcion_default_g }))}
       onSave={async (data) => {
+        // Offline gate FIRST — before touching anything. If there's no network we
+        // do NOT close the sheet, so the user keeps everything they typed (name,
+        // macros, grams). In manual entry the user typed the most, so losing it
+        // hurts more than losing a scan. The await only blocks the FAILURE path,
+        // where no Modal is dismissed — so it can't collide with a close animation.
+        const netState = await NetInfo.fetch();
+        if (!(netState.isConnected && netState.isInternetReachable !== false)) {
+          showToast('Sin conexión. No se pudo guardar el registro.');
+          return;
+        }
+
         const factor = data.gramos / 100;
-        const kcal = Math.round(data.kcal100 * factor);
-        const prot = Math.round(data.prot100 * factor);
-        const carb = Math.round(data.carb100 * factor);
-        const fat = Math.round(data.fat100 * factor);
+        const { kcal, prot, carb, fat, gramos } = sanitizeMacros(
+          data.kcal100 * factor, data.prot100 * factor, data.carb100 * factor, data.fat100 * factor, data.gramos,
+        );
         // Normalize name: only Title Case + collapse (no word removal for user-written names)
         const normalizedName = normalizeManualName(data.subtipo);
         const unitSfx = data.unit === 'ml' ? ' ml' : 'g';
         const name = data.preparacion && data.preparacion !== 'Estándar'
-          ? `${normalizedName} · ${data.preparacion} · ${data.gramos}${unitSfx}`
-          : `${normalizedName} · ${data.gramos}${unitSfx}`;
+          ? `${normalizedName} · ${data.preparacion} · ${gramos}${unitSfx}`
+          : `${normalizedName} · ${gramos}${unitSfx}`;
 
-        // 1. Add to food log + close FIRST (prevents Modal dismiss race)
-        addItem(name, kcal, prot, carb, fat, data.gramos, data.unit);
-        setManualEntryOpen(false);
+        // Close FIRST — prevents Modal dismiss race condition on iOS. We do NOT call
+        // addItem here: addItem ends in handleClose(), which would be a SECOND close
+        // stacked on top of dismissing this inner sheet → two nested UIKit Modal
+        // transitions overlapping = the freeze. Instead we replicate handleBarcodeRegister:
+        // register via onAddFood, then a SINGLE handleClose(). Do NOT re-introduce a
+        // second setManualEntryOpen(false)/close here.
+        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, data.unit);
+        onAddToHistory(name, kcal, prot, carb, fat, gramos);
+        commitPendingFav();
         trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });
+        handleClose(); // single close — resets manualEntryOpen internally
 
-        // 2. Persist to user_foods AFTER close (only if the user kept the toggle on)
+        // Persist to user_foods AFTER close (only if the user kept the toggle on)
         if (!data.saveToMyFoods) return;
         upsertFood({
           tipo: null,

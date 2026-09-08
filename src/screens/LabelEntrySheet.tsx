@@ -92,8 +92,9 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
   const [preparacion, setPreparacion] = useState(prefill.preparacion);
   const [marca, setMarca] = useState(brandPrefill || prefill.marca || '');
 
-  // Base selector
-  const [base, setBase] = useState<Base>(nutritionBase === '100ml' ? 'per100' : 'per100');
+  // Base selector — always starts on "per100" (per-100 unit). The per-100 vs
+  // per-porción choice is independent of the g/ml unit (that lives in `unit`).
+  const [base, setBase] = useState<Base>('per100');
   const [porcionSize, setPorcionSize] = useState('');
 
   // Nutrition values (as entered by user — empty until they type)
@@ -218,7 +219,11 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
                       }}
                     >
                       <Text style={{ fontSize: 13, color: colors.textPrimary, fontFamily: 'Inter' }}>{sg.subtipo}{sg.marca ? ` (${sg.marca})` : ''}</Text>
-                      <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'Inter', marginTop: 2 }}>{sg.kcal100} kcal · {sg.prot100}g prot / 100g</Text>
+                      {/* Base unit (100g/100ml) omitted on purpose: this suggestion is
+                          another saved food whose own unit isn't known in this map —
+                          showing "/ 100g" could be false for a food stored in ml.
+                          "g prot" is always correct (protein is grams regardless). */}
+                      <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'Inter', marginTop: 2 }}>{sg.kcal100} kcal · {sg.prot100}g prot</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -232,7 +237,10 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
             <Text style={[s.label, { marginTop: 20 }]}>BASE DE LOS VALORES</Text>
             <View style={s.segmented}>
               <Pressable style={[s.seg, base === 'per100' && s.segActive]} onPress={() => setBase('per100')}>
-                <Text style={[s.segText, base === 'per100' && s.segTextActive]}>Por {nutritionBase || '100g'}</Text>
+                {/* Reads the reactive `unit` state (single source of truth), not the
+                    static nutritionBase prop — so this label stays coherent with the
+                    g/ml toggle below. `unit` is prefilled from nutritionBase on open. */}
+                <Text style={[s.segText, base === 'per100' && s.segTextActive]}>Por 100{unit}</Text>
               </Pressable>
               <Pressable style={[s.seg, base === 'perPorcion' && s.segActive]} onPress={() => setBase('perPorcion')}>
                 <Text style={[s.segText, base === 'perPorcion' && s.segTextActive]}>Por porción</Text>
@@ -241,12 +249,17 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
 
             {base === 'perPorcion' && (
               <View style={{ marginTop: 10 }}>
-                <Text style={s.sublabel}>Tamaño de la porción (g)</Text>
+                <Text style={s.sublabel}>Tamaño de la porción ({unit})</Text>
                 <TextInput style={s.input} value={porcionSize} onChangeText={setPorcionSize} keyboardType="numeric" placeholder="ej. 170" placeholderTextColor={colors.textFaint} />
               </View>
             )}
 
-            {/* Nutrition inputs */}
+            {/* Nutrition inputs.
+                NOTE: protein / carbs / fat are ALWAYS in grams, even for liquids.
+                A drinkable yogurt has "5 g protein per 100 ml" — the macro is grams,
+                only the serving base (100 ml) is ml. Do NOT switch these macro units
+                to 'ml' with the g/ml toggle; that would be nutritionally wrong.
+                The g/ml unit applies to the serving size, not to the macronutrients. */}
             <Text style={[s.label, { marginTop: 20 }]}>VALORES NUTRICIONALES</Text>
             <View style={s.macroGrid}>
               <View style={s.macroInput}>

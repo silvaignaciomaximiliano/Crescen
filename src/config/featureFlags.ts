@@ -78,6 +78,17 @@ export const SOCIAL_LOGIN_ENABLED = true;
  *   - web/ayuda.html      "no veo el gasto" (~L217) → restore Garmin/Samsung/Fitbit troubleshooting
  * Otherwise the app will offer the sources but the landing won't mention them.
  *
- * Reactivate: set to true, rebuild/deploy the app, AND revert the landing files above.
+ * ⚠ MISSING COPY TO ADD BEFORE REACTIVATING (Health Connect / Android):
+ * When Health Connect returns no usable expenditure for the day, the read produces
+ * completeness='none' (decisionBranch='none' in healthConnectService.ts:358). HoyScreen
+ * has NO branch for 'none' — it only handles partial_no_basal/partial_no_active
+ * (HoyScreen.tsx:136). So an Android user WITH Health Connect connected but no gasto data
+ * yet sees the SAME "sin wearable" screen as someone who never connected — no explanation.
+ * Before reactivating HC as a selectable source, add a copy/state that distinguishes
+ * "conectado, sync OK, pero sin datos de gasto hoy" from "no conectaste nada". iOS/web
+ * are unaffected (decisionBranch is Health-Connect-only, Android). See session_log.md.
+ *
+ * Reactivate: set to true, rebuild/deploy the app, revert the landing files above,
+ * AND add the missing completeness='none' copy for Android/HC.
  */
 export const NON_WHOOP_SOURCES_ENABLED = false;

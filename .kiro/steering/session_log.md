@@ -554,3 +554,24 @@ Estado actual: funciona, devuelve preguntas de clarificación o estimación dire
 - `useSubscription.ts:91-94` y `ai-coach:170` calculan `daysLeft = 7 - daysSince(created_at)`. Con confirm email activo, un usuario que tarda en confirmar pierde días de trial sin usarlos (confirma al día 3 → le quedan 4; al día 8 → 0).
 - Afecta solo a usuarios email/contraseña que no confirman al instante. Login social no (email_confirmed_at ≈ created_at).
 - Candidato de ancla: `auth.users.email_confirmed_at` (existe). Diagnóstico de opciones en curso.
+
+
+---
+
+## Backlog — dos ítems diagnosticados (2026-09-08), descripciones corregidas
+
+Las descripciones originales del backlog eran engañosas. Diagnóstico real y decisión (ninguno se corrige ahora):
+
+### Heartbeat — NO es "descontar tiempo", el descuento funciona
+- **Descripción vieja (engañosa):** "heartbeat descontando tiempo con la app suspendida".
+- **Real:** el heartbeat (`src/hooks/useWearableMetrics.ts:896-951`) es un `setInterval` de 10 min que detecta si el sync del wearable dejó de correr. NO mide tiempo de uso. Emite a **Sentry** (`reportEvent` → `captureMessage`, `src/lib/sentryReport.ts`), no a `app_events` ni a nada que mire el usuario.
+- **El descuento del tiempo suspendido SÍ funciona** para el NIVEL de alerta: `lastForegroundRef` evita falsos warnings tras reabrir (guard en `:927-929`, requiere que la app haya estado en foreground >15min).
+- **Lo que se infla:** el número `minutes_since_last_success` REPORTADO en el título del evento (`:921`) se calcula contra `lastUpdated` sin descontar suspensión → tras una noche reporta hasta ~480 min aunque el sync esté sano. Solo afecta la **lectura de la telemetría en Sentry** (ruido), no al usuario ni al nivel de alerta.
+- **Decisión:** no corregir. Ruido de telemetría, impacto nulo en usuario. Más visible en iOS (suspensión agresiva) que en Android; en web casi no aplica.
+
+### decisionBranch='none' — el copy no es genérico, FALTA
+- **Descripción vieja (engañosa):** "copy cuando decisionBranch='none'" (sugería que hay un copy y hay que mejorarlo).
+- **Real:** `decisionBranch` es diagnóstico interno de la lectura de calorías de **Health Connect (Android)** (`src/services/healthConnectService.ts:190,358`). Toma `'none'` (junto con `completeness='none'`) cuando HC no devuelve ni actividad ni BMR plausible. Nunca se muestra al usuario (solo va a Sentry).
+- **El hueco:** lo que el usuario ve depende de `completeness='none'`, y HoyScreen NO tiene rama para ese caso — solo maneja `partial_no_basal`/`partial_no_active` (`HoyScreen.tsx:136`). Un usuario con **HC conectado y sync OK pero sin datos de gasto hoy** ve la MISMA pantalla que quien no conectó nada. El copy no es genérico: **falta**. `syncMessage` tampoco lo cubre (cae en `return null`).
+- **Situación real:** Android/HC conectado, temprano en el día o wearable que aún no escribió a HC. Solo Android — `decisionBranch` es Health-Connect-only (iOS retorna temprano, `:252`; web no aplica).
+- **Decisión:** no corregir ahora — Health Connect está deshabilitado por `NON_WHOOP_SOURCES_ENABLED`. Nadie llega a ese estado hasta reactivarlo. **Anotado junto al flag** (`src/config/featureFlags.ts`, lista "MISSING COPY TO ADD BEFORE REACTIVATING") para que no se pierda: cuando se quite el flag, este copy tiene que existir.

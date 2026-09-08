@@ -44,3 +44,5 @@ yarn-error.*
 
 # Dashboard local (contiene service_role key en memoria, no commitear)
 scripts/dashboard_monitoreo.html
+.kiro/settings/mcp.json 
+.kiro/mcp.json 

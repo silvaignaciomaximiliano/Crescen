@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { authFetch } from '../lib/authFetch';
 
 export interface SharedFood {
   name: string;
@@ -48,48 +49,23 @@ export function useSharedFoods() {
   ) => {
     const normalizedName = name.trim().toLowerCase();
 
-    // Buscar si ya existe
-    const { data: existing } = await supabase
-      .from('shared_foods')
-      .select('id, usage_count')
-      .eq('normalized_name', normalizedName)
-      .single();
+    // Writes go through the edge function (service role) — the client no longer
+    // writes shared_foods directly. The function only increments usage_count on
+    // existing rows and validates macros on insert. Fire-and-forget for UX.
+    try {
+      await authFetch('/functions/v1/shared-food-contribute', {
+        body: { name: name.trim(), kcal, prot, carb, fat, gr },
+      });
+    } catch { /* non-blocking: contributing to the shared catalog is best-effort */ }
 
-    if (existing) {
-      // Incrementar uso
-      await supabase
-        .from('shared_foods')
-        .update({
-          usage_count: existing.usage_count + 1,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', existing.id);
-    } else {
-      // Crear nuevo
-      await supabase
-        .from('shared_foods')
-        .insert({
-          name: name.trim(),
-          normalized_name: normalizedName,
-          kcal, prot, carb, fat, gr,
-          usage_count: 1,
-          source: 'ai',
-        });
-    }
-
-    // Refrescar si ahora tiene >=2 usos
-    if (existing && existing.usage_count + 1 >= 2) {
-      const updated = foods.find(f => f.name.toLowerCase() === normalizedName);
-      if (updated) {
-        setFoods(prev => prev.map(f =>
-          f.name.toLowerCase() === normalizedName
-            ? { ...f, usage_count: f.usage_count + 1 }
-            : f
-        ));
-      } else {
-        // Agregar a la lista local
-        setFoods(prev => [...prev, { name: name.trim(), kcal, prot, carb, fat, gr, usage_count: 2 }]);
-      }
+    // Optimistic local refresh (the catalog list is cosmetic until reloaded).
+    const updated = foods.find(f => f.name.toLowerCase() === normalizedName);
+    if (updated) {
+      setFoods(prev => prev.map(f =>
+        f.name.toLowerCase() === normalizedName
+          ? { ...f, usage_count: f.usage_count + 1 }
+          : f
+      ));
     }
   }, [foods]);
 

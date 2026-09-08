@@ -72,3 +72,35 @@
 - Verificar fixes internamente antes de pedir testeo al usuario
 - No preguntar clarificación si la intención es clara
 - Maximizar densidad de información útil por token
+
+
+## Seguridad SQL — funciones y grants (REGLA CRÍTICA)
+
+Aprendido de un incidente real: `close_and_update_patient_ranges` era `SECURITY DEFINER`
+y quedó con `EXECUTE` para `PUBLIC` y `anon` (el default de Postgres al crear una función).
+Con la anon key —que viaja en el bundle— cualquiera podía invocarla por RPC y reescribir
+`goal`/rangos de cualquier usuario por su UUID, sin siquiera estar logueado.
+
+**Reglas para toda función nueva en una migración:**
+
+1. **Postgres otorga `EXECUTE` a `PUBLIC` por defecto.** Toda función debe REVOCAR ese
+   default explícitamente antes de otorgar acceso puntual:
+   ```sql
+   REVOKE ALL ON FUNCTION <fn>(<args>) FROM PUBLIC;
+   REVOKE ALL ON FUNCTION <fn>(<args>) FROM anon;
+   REVOKE ALL ON FUNCTION <fn>(<args>) FROM authenticated;  -- salvo que el cliente DEBA llamarla
+   GRANT EXECUTE ON FUNCTION <fn>(<args>) TO service_role;   -- normalmente solo la edge function
+   ```
+2. **`SECURITY DEFINER` bypassea RLS** → la función DEBE autorizar al caller internamente.
+   Patrón: `SET search_path = public` + guard con `auth.uid()`:
+   - `auth.uid() IS NULL` → viene de service_role (edge function que ya validó) → permitir.
+   - `auth.uid()` presente → verificar ownership (ej. vínculo activo) o `RAISE EXCEPTION`.
+   Nunca confiar en que "solo la edge function la llama" — el grant es la barrera, el guard
+   interno es la segunda.
+3. **Preferir `SECURITY INVOKER`** (el default) salvo que se necesite bypassear RLS a
+   propósito. Si es INVOKER, RLS protege igual y el riesgo baja.
+4. **Vistas:** crear con `WITH (security_invoker = true)` si consultan tablas con RLS, y
+   `REVOKE ... FROM anon, authenticated` si no deben ser públicas (las vistas de monitoreo
+   ya se revocaron tras un incidente previo).
+5. Al auditar: leer el `.sql` NO alcanza — el grant a PUBLIC es implícito y no aparece en el
+   archivo. Verificar en la base con `\df+` o `information_schema.routine_privileges`.

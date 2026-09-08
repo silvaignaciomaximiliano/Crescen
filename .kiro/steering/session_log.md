@@ -508,3 +508,49 @@ Estado actual: funciona, devuelve preguntas de clarificación o estimación dire
 - **`sleep.updated` como señal indirecta:** existe y correlaciona con el cierre del ciclo (el ciclo Whoop gira en torno al sueño), PERO no trae `kilojoule` — habría que llamar a `/cycle` igual. No ahorra nada sobre el polling que ya hacemos en el sync. **No redefinir como tarea.**
 - **Estado del criterio por evidencia (score_state):** sigue en pie como COMPLEMENTO de la ventana de consolidación, no como reemplazo (ver comentario en `constants/sync.ts` sobre `WHOOP_CONSOLIDATION_GRACE_MS`). Un ciclo `SCORED` puede cambiar después (el modelo de ciclo tiene `updated_at`), así que la ventana protege del reajuste post-SCORED.
 - **Instrumentación de medición en curso:** columnas write-once `first_closed_seen_at` / `first_closed_score_state` / `first_closed_cycle_updated_at` en `wearable_daily_metrics` (migración `migration_whoop_first_closed_observation.sql`, consulta `query_whoop_score_timing.sql`). Objetivo: medir cuándo Whoop puntúa realmente tras cerrar el ciclo, antes de tocar la ventana.
+
+
+---
+
+## Auditoría de seguridad pre-lanzamiento (2026-09-07) — pendientes
+
+### CERRADO — M2: `close_and_update_patient_ranges` (SECURITY DEFINER) escritura cross-user
+- Tenía `EXECUTE` para PUBLIC + anon (default de Postgres, no visible en el .sql). Con la anon key del bundle, cualquiera reescribía goal/rangos de cualquier usuario por UUID, sin login.
+- Segunda función SECURITY DEFINER abierta a PUBLIC/anon: `handle_new_user` (trigger, bajo riesgo, igual revocada).
+- **Fix aplicado en base** (revoke a PUBLIC/anon, solo postgres + service_role quedan) **y en el archivo** `scripts/migration_nutri_patient_ranges.sql`: guard de ownership interno con `auth.uid()` + `SET search_path = public` + `REVOKE ... FROM PUBLIC/anon/authenticated` + `GRANT ... TO service_role`. `nutri-invite` corre como service_role (no rompe: usa el JWT solo para `getUser`, el cliente es service-role).
+- Convención agregada en `conventions.md` ("Seguridad SQL — funciones y grants").
+
+### CERRADO — C1/C2/C3/A1/A4
+- C1: tokens en `.kiro/mcp.json` → rotar (usuario).
+- C2: `debug-whoop-cycles` eliminada (desplegada + directorio `supabase/functions/debug-whoop-cycles/` borrado).
+- C3: descartado — grants de vistas de monitoreo no incluyen anon/authenticated (verificado por consulta).
+- A1: `used_trials` — tabla huérfana con emails y policies `USING(true)`; decisión de fix pendiente (DROP recomendado).
+- A4: `webhook-mp` verifica firma HMAC antes de escribir; `iap-apple-notifications` usa consulta autenticada a Apple como fuente de verdad. Ambos OK.
+
+### PENDIENTE — A3: declarar verify_jwt de cada edge function en config.toml
+- Hoy solo `whoop-token` está declarada (`verify_jwt = false`). El resto depende del flag `--no-verify-jwt` al desplegar, no auditable desde el repo.
+- Por código, todas las de producto hacen `auth.getUser` propio (o verifican firma/secret), así que `--no-verify-jwt` no abre bypass — pero conviene fijarlo en `config.toml` para que sea versionado y no dependa del deploy.
+- **Bloqueado por:** ver el estado real de cada función en el Dashboard antes de escribir el config, para no cambiar sin querer un valor que hoy funciona.
+
+### PENDIENTE — A2: cifrado de tokens Whoop con secreto server-side (v1→v2)
+- Hoy la clave AES-GCM es `user.id` en claro (`src/lib/crypto.ts:31`), sin KDF ni secreto. Con RLS correcto no es explotable directo, pero cero defensa en profundidad si el blob se filtra.
+- **Fix propuesto:** secreto `WHOOP_ENC_SECRET` en Supabase secrets; clave = PBKDF2(secret, user.id como salt). Cifrado server-side (edge function `whoop-token-store` cifra/descifra), refactor de `useWhoopAuth`/`useAppStorage` para llamarla.
+- **Migración sin desconexión:** blobs versionados. `v2:` prefix = PBKDF2+secret; sin prefijo = método viejo (leer ambos, escribir siempre v2). Como Whoop rota el token en cada refresh, cada usuario migra solo al primer refresh post-deploy. Cero backfill, cero desconexión.
+- **Timing:** NO bloqueante del lanzamiento si RLS está bien y C1 rotado. Hacer cuando escale (varios usuarios con Whoop). El esquema versionado permite hacerlo en cualquier momento.
+
+
+---
+
+## RESUELTO/DESCARTADO — "trampa del paywall al reactivar confirm email"
+- **Nota original:** "al reactivar confirm email, los usuarios nuevos que intenten pagar antes de confirmar caerán al fallback del paywall".
+- **Estado real (verificado 2026-09-07, confirm email YA activo):** NO es un problema. El flujo OTP in-app retiene al usuario sin confirmar **sin sesión**:
+  - `signUp` con confirm email ON no devuelve sesión (`useAuth.tsx:247`); la app muestra la pantalla OTP (`App.tsx:446, 396-419, 497-507`) y solo `verifyOtp({type:'signup'})` crea la sesión.
+  - Gate `if (!user) return <ScreenAuth />` (`App.tsx:914`): sin sesión no se llega a `AppInner`, donde vive el paywall (`showPaywall`) y ambos caminos de pago (MP web + IAP iOS). Inalcanzables sin sesión.
+  - `checkout` exige token (`checkout/index.ts:48` `auth.getUser`); sin sesión no hay token → no invocable.
+  - Login social (Google/Apple) crea sesión inmediata con email confirmado por el proveedor (`useAuth.tsx:301` `signInWithIdToken`) → no pasa por OTP.
+- **NO PERSEGUIR de nuevo.** El paywall está cubierto por el gate de sesión. El problema real que quedó de este análisis es OTRO: el ancla del trial (ver abajo).
+
+### PENDIENTE — Trial arranca en created_at (registro), no en la confirmación
+- `useSubscription.ts:91-94` y `ai-coach:170` calculan `daysLeft = 7 - daysSince(created_at)`. Con confirm email activo, un usuario que tarda en confirmar pierde días de trial sin usarlos (confirma al día 3 → le quedan 4; al día 8 → 0).
+- Afecta solo a usuarios email/contraseña que no confirman al instante. Login social no (email_confirmed_at ≈ created_at).
+- Candidato de ancla: `auth.users.email_confirmed_at` (existe). Diagnóstico de opciones en curso.

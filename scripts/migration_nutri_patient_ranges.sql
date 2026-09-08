@@ -69,6 +69,9 @@ CREATE OR REPLACE FUNCTION close_and_update_patient_ranges(
 RETURNS JSON
 LANGUAGE plpgsql
 SECURITY DEFINER
+-- Pin search_path so a SECURITY DEFINER function can't be tricked into resolving
+-- objects from an attacker-controlled schema.
+SET search_path = public
 AS $$
 DECLARE
   closed_count INT := 0;
@@ -76,6 +79,27 @@ DECLARE
   final_ingested INT;
   final_burned NUMERIC;
 BEGIN
+  -- ─── AUTHZ GUARD ────────────────────────────────────────────────────
+  -- SECURITY DEFINER bypasses RLS, so this function MUST authorize the caller
+  -- itself. Two legitimate callers:
+  --   1. service_role (the nutri-invite edge function, which already verified
+  --      the nutri↔patient link). auth.uid() is NULL under service_role → allow.
+  --   2. An authenticated nutri calling directly: auth.uid() is their id → they
+  --      must have an ACTIVE link to p_patient_id, or we reject.
+  -- Anyone else (anon/public, or a nutri targeting a patient that isn't theirs)
+  -- is rejected. This closes the direct-RPC bypass regardless of GRANTs.
+  IF auth.uid() IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM nutri_patients
+      WHERE nutri_id = auth.uid()
+        AND patient_id = p_patient_id
+        AND status = 'active'
+    ) THEN
+      RAISE EXCEPTION 'not authorized for patient %', p_patient_id
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  END IF;
+
   -- ─── PASO A: Cerrar días ELEGIBLES del paciente ─────────────────────
   FOR row IN
     SELECT id, derived_date, provider, window_start, window_end, kcal_burned, kcal_ingested
@@ -155,7 +179,17 @@ END;
 $$;
 
 -- ═══════════════════════════════════════════════════════════════════════
--- 6. GRANT: permitir que la edge function invoque la función via RPC
+-- 6. GRANTS — SECURITY DEFINER function: lock down execution.
+--    Postgres grants EXECUTE to PUBLIC by default on CREATE FUNCTION, which is
+--    how anon/public ended up able to call this. We REVOKE that first, then
+--    grant ONLY to service_role (the nutri-invite edge function runs as
+--    service_role). The edge function already verifies the nutri↔patient link,
+--    and the in-function AUTHZ GUARD above is the second barrier.
+--    NOTE: 'authenticated' is intentionally NOT granted — a nutri calling
+--    directly would bypass the edge function; the guard would still stop cross-
+--    patient writes, but we don't expose the RPC to clients at all.
 -- ═══════════════════════════════════════════════════════════════════════
+REVOKE ALL ON FUNCTION close_and_update_patient_ranges FROM PUBLIC;
+REVOKE ALL ON FUNCTION close_and_update_patient_ranges FROM anon;
+REVOKE ALL ON FUNCTION close_and_update_patient_ranges FROM authenticated;
 GRANT EXECUTE ON FUNCTION close_and_update_patient_ranges TO service_role;
-GRANT EXECUTE ON FUNCTION close_and_update_patient_ranges TO authenticated;

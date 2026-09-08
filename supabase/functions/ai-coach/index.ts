@@ -165,9 +165,13 @@ serve(async (req) => {
       const hasCoachPlan = subData.plan === 'coach' || subData.plan === 'byo';
       hasAccess = isActive && hasCoachPlan;
     } else {
-      // Check trial (trial has full access)
-      const daysSinceSignup = Math.floor((Date.now() - new Date(user.created_at).getTime()) / 86400000);
-      hasAccess = daysSinceSignup < TRIAL_DAYS;
+      // Trial anchored to EMAIL CONFIRMATION (not created_at), fallback to created_at.
+      // REPLICA of src/domain/subscription/trialAnchor.ts (Deno can't import from src/).
+      // If you change this, update trialAnchor.ts + its tests to match.
+      const confirmed = user.email_confirmed_at ? Date.parse(user.email_confirmed_at) : NaN;
+      const anchor = Number.isNaN(confirmed) ? Date.parse(user.created_at) : confirmed;
+      const daysSinceAnchor = Number.isNaN(anchor) ? Infinity : Math.floor((Date.now() - anchor) / 86400000);
+      hasAccess = daysSinceAnchor < TRIAL_DAYS;
     }
 
     if (!hasAccess) {

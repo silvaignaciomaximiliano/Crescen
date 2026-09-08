@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabaseClient';
 import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
 import { shouldRevalidate, resolveRevalidation } from '../domain/subscription/revalidationDecision';
+import { TRIAL_DAYS, trialDaysLeft } from '../domain/subscription/trialAnchor';
 
 export type PlanType = 'pro' | 'coach' | 'byo' | null;
 export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating';
@@ -32,8 +33,6 @@ export interface Payment {
   paymentMethod: string | null;
   paidAt: string;
 }
-
-const TRIAL_DAYS = 7;
 
 type RevalidateResponse =
   | { revalidated: true; status: 'active' | 'expired'; expiresAt: string | null }
@@ -87,11 +86,9 @@ function useSubscriptionInternal() {
         .maybeSingle();
 
       if (!data) {
-        // Sin suscripción → trial basado en fecha de creación de cuenta
-        const createdAt = new Date(user!.created_at);
-        const now = new Date();
-        const daysSinceSignup = Math.floor((now.getTime() - createdAt.getTime()) / 86400000);
-        const daysLeft = Math.max(0, TRIAL_DAYS - daysSinceSignup);
+        // Sin suscripción → trial anclado a la CONFIRMACIÓN de email (no a created_at),
+        // con fallback a created_at si no hay confirmación. Fuente única: trialAnchor.ts
+        const daysLeft = trialDaysLeft((user as any)!.email_confirmed_at, user!.created_at);
 
         setSub({
           plan: 'coach',

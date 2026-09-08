@@ -267,6 +267,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return error?.message ?? null;
   }, []);
 
+  /**
+   * Map a raw Supabase/OAuth error to a Spanish message in the same tone as the
+   * email/password flow (informal "vos", no new register). Centralized so both
+   * social handlers share it instead of surfacing raw English strings.
+   * @param provider  'Google' | 'Apple' — used in the generic fallback.
+   */
+  const socialErrorMessage = useCallback((raw: string | null | undefined, provider: 'Google' | 'Apple'): string | null => {
+    if (!raw) return null;
+    const m = raw.toLowerCase();
+    if (m.includes('network') || m.includes('failed to fetch') || m.includes('timeout')) {
+      return 'Sin conexión. Revisá tu internet e intentá de nuevo.';
+    }
+    // Any other Supabase/OAuth error → generic, no raw English leaking to the UI.
+    return `No pudimos conectar con ${provider}. Intentá de nuevo.`;
+  }, []);
+
   /** Sign in with Google via Supabase OAuth (web: redirect) or native id_token */
   const signInWithGoogle = useCallback(async (): Promise<string | null> => {
     if (Platform.OS === 'web') {
@@ -276,7 +292,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           redirectTo: window.location.origin + '/app/',
         },
       });
-      return error?.message ?? null;
+      return socialErrorMessage(error?.message, 'Google');
     }
 
     // Native (iOS + Android): use @react-native-google-signin/google-signin
@@ -303,7 +319,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (!error) clearWhoopStorage();
-      return error?.message ?? null;
+      return socialErrorMessage(error?.message, 'Google');
     } catch (err: any) {
       const { statusCodes } = await import('@react-native-google-signin/google-signin');
       if (err?.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -315,9 +331,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (err?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         return 'Google Play Services no está disponible en este dispositivo.';
       }
-      return err?.message ?? 'Error al iniciar sesión con Google.';
+      return socialErrorMessage(err?.message, 'Google');
     }
-  }, []);
+  }, [socialErrorMessage]);
 
   /** Sign in with Apple via Supabase OAuth (web: redirect) or native id_token (iOS) */
   const signInWithApple = useCallback(async (): Promise<string | null> => {
@@ -329,7 +345,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           redirectTo: Platform.OS === 'web' ? window.location.origin + '/app/' : 'crescen://auth/callback',
         },
       });
-      return error?.message ?? null;
+      return socialErrorMessage(error?.message, 'Apple');
     }
 
     // iOS native: use expo-apple-authentication
@@ -353,7 +369,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         token: identityToken,
       });
 
-      if (error) return error.message;
+      if (error) return socialErrorMessage(error.message, 'Apple');
 
       // Persist fullName if Apple provided it (only on first login ever)
       if (credential.fullName) {
@@ -372,9 +388,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (err?.code === 'ERR_REQUEST_CANCELED' || err?.code === '1001') {
         return null;
       }
-      return err?.message ?? 'Error al iniciar sesión con Apple.';
+      return socialErrorMessage(err?.message, 'Apple');
     }
-  }, []);
+  }, [socialErrorMessage]);
 
   const signOut = useCallback(async () => {
     // Mark as deliberate signout — prevents "session expired" banner

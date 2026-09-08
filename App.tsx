@@ -539,7 +539,44 @@ function ScreenAuth() {
                 </View>
               ) : (
                 <>
-                  {/* Toggle */}
+                  {/* Social login — moved ABOVE the tabs on purpose. Social auth is
+                      unified (creates OR signs in depending on whether the account
+                      exists — that's how OAuth works). Placing it above the
+                      login/register tabs makes clear the tabs govern ONLY the email
+                      path below; social is a separate one-tap route that doesn't
+                      respect the tab. Fixes: "was on Iniciar sesión, Google created
+                      an account". */}
+                  {SOCIAL_LOGIN_ENABLED && (
+                    <View style={{ gap: 12, width: '100%', marginBottom: sp.toggleMB }}>
+                      <View style={{ flexDirection: 'row', gap: 12 }}>
+                        <TouchableOpacity
+                          style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                          onPress={async () => { setLoading(true); const err = await signInWithGoogle(); if (err) { setError(err); } setLoading(false); }}
+                        >
+                          <GoogleLogo size={18} />
+                          <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Google</Text>
+                        </TouchableOpacity>
+                        {Platform.OS !== 'android' && (
+                          <TouchableOpacity
+                            style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                            onPress={async () => { setLoading(true); const err = await signInWithApple(); if (err) { setError(err); } setLoading(false); }}
+                          >
+                            <AppleLogo size={18} color="#EEF1F5" />
+                            <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Apple</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                      {/* Divider now separates social (above) from email (below) —
+                          "o con tu email" reframes email as the alternative to social. */}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
+                        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+                        <Text style={{ fontSize: 11, color: Colors.t3, fontFamily: 'Inter' }}>o con tu email</Text>
+                        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Toggle — governs ONLY the email/password path below */}
                   <View style={[auth.toggle, { marginBottom: sp.toggleMB }]}>
                     <TouchableOpacity
                       style={[auth.toggleOpt, mode === 'login' && auth.toggleActive]}
@@ -620,34 +657,6 @@ function ScreenAuth() {
                     </TouchableOpacity>
                   )}
 
-                  {/* Social login buttons — gated by feature flag */}
-                  {SOCIAL_LOGIN_ENABLED && (
-                    <View style={{ marginTop: sp.socialMT, gap: 12, width: '100%' }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
-                        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-                        <Text style={{ fontSize: 11, color: Colors.t3, fontFamily: 'Inter' }}>o continúa con</Text>
-                        <View style={{ flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-                      </View>
-                      <View style={{ flexDirection: 'row', gap: 12 }}>
-                        <TouchableOpacity
-                          style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                          onPress={async () => { setLoading(true); const err = await signInWithGoogle(); if (err) { setError(err); } setLoading(false); }}
-                        >
-                          <GoogleLogo size={18} />
-                          <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Google</Text>
-                        </TouchableOpacity>
-                        {Platform.OS !== 'android' && (
-                          <TouchableOpacity
-                            style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: '#14181F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
-                            onPress={async () => { setLoading(true); const err = await signInWithApple(); if (err) { setError(err); } setLoading(false); }}
-                          >
-                            <AppleLogo size={18} color="#EEF1F5" />
-                            <Text style={{ fontSize: 14, fontWeight: '600', color: Colors.t1, fontFamily: 'Inter' }}>Apple</Text>
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    </View>
-                  )}
                 </>
               )}
 

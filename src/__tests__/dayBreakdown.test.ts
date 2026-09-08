@@ -7,7 +7,7 @@
  *  - the adherence % must match the old collapsed logic
  */
 import {
-  classifyCalDay, computeCalBreakdown,
+  classifyCalDay, classifyCalZone, computeCalBreakdown,
   classifyProtDay, classifyCarbDay, computeMacroBreakdown,
   type CalDayInput, type MacroDayInput,
 } from '../domain/progreso/dayBreakdown';
@@ -88,6 +88,69 @@ describe('computeCalBreakdown — counts and denominator', () => {
 
   it('empty → pct 0, no divide-by-zero', () => {
     expect(computeCalBreakdown([]).pct).toBe(0);
+  });
+});
+
+// ─── Absolute zones (point 1): display-only, must NOT change pct/denom ──────────
+
+describe('classifyCalZone — absolute zones (display only)', () => {
+  const base = { kcalBurned: 1000, goal: 'deficit', ranges: deficitRanges } as const;
+
+  it('surplus intake reads Superávit even when goal is deficit', () => {
+    // 120% under deficit ranges → surplus zone. Relative category would be "above";
+    // the absolute zone must still be surplus.
+    expect(classifyCalZone({ ...base, kcalIng: 1200 })).toBe('surplus');
+    expect(classifyCalDay({ ...base, kcalIng: 1200 })).toBe('above'); // relative unchanged
+  });
+
+  it('below_range reads below_range (Déficit agresivo)', () => {
+    expect(classifyCalZone({ ...base, kcalIng: 500 })).toBe('below_range');
+  });
+
+  it('deficit / maintenance zones map straight through', () => {
+    expect(classifyCalZone({ ...base, kcalIng: 800 })).toBe('deficit');    // 80%
+    expect(classifyCalZone({ ...base, kcalIng: 1000 })).toBe('maintenance'); // 100%
+  });
+
+  it('partial and nodata pass through', () => {
+    expect(classifyCalZone({ ...base, kcalIng: 800, completeness: 'partial_no_basal' })).toBe('partial');
+    expect(classifyCalZone({ ...base, kcalIng: null })).toBe('nodata');
+    expect(classifyCalZone({ ...base, kcalIng: 800, kcalBurned: 0 })).toBe('nodata');
+  });
+});
+
+describe('computeCalBreakdown — absolute zone counts alongside unchanged pct', () => {
+  it('zone counts populate; pct/denom identical to the relative model', () => {
+    const days: CalDayInput[] = [
+      { kcalBurned: 1000, kcalIng: 800, goal: 'deficit', ranges: deficitRanges },  // deficit zone / in_goal
+      { kcalBurned: 1000, kcalIng: 800, goal: 'deficit', ranges: deficitRanges },  // deficit zone / in_goal
+      { kcalBurned: 1000, kcalIng: 1000, goal: 'deficit', ranges: deficitRanges }, // maintenance zone / above
+      { kcalBurned: 1000, kcalIng: 1200, goal: 'deficit', ranges: deficitRanges }, // surplus zone / above
+      { kcalBurned: 1000, kcalIng: 500, goal: 'deficit', ranges: deficitRanges },  // below_range / critical_low
+    ];
+    const b = computeCalBreakdown(days);
+    // Absolute zones
+    expect(b.zoneDeficit).toBe(2);
+    expect(b.zoneManten).toBe(1);
+    expect(b.zoneSuper).toBe(1);
+    expect(b.zoneAggressive).toBe(1);
+    expect(b.goalZone).toBe('deficit');
+    // Adherence % is UNCHANGED (in_goal / denom): 2 in_goal, denom = 2+2+0+1 = 5
+    expect(b.inGoal).toBe(2);
+    expect(b.denom).toBe(5);
+    expect(b.pct).toBe(40); // 2/5
+    // Sum of real zones equals denom (partial/nodata excluded)
+    expect(b.zoneDeficit + b.zoneManten + b.zoneSuper + b.zoneAggressive).toBe(b.denom);
+  });
+
+  it('goalZone reflects the day snapshot goal (maintenance)', () => {
+    const days: CalDayInput[] = [
+      { kcalBurned: 1000, kcalIng: 1200, goal: 'manten', ranges: mantenRanges }, // 120% → maintenance zone / in_goal
+    ];
+    const b = computeCalBreakdown(days);
+    expect(b.goalZone).toBe('maintenance');
+    expect(b.zoneManten).toBe(1);
+    expect(b.pct).toBe(100); // 1/1 in goal
   });
 });
 

@@ -12,7 +12,7 @@ import { useSummaryService } from '../hooks/useSummaryService';
 import { useDayClosure } from '../providers/DayClosureProvider';
 import { fmtNum } from '../utils/format';
 import Svg, { Path } from 'react-native-svg';
-import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
+import { classifyEnergyBalance, parseUserRanges, ZONE_LABELS } from '../domain/energyBalance/classifyEnergyBalance';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
 import {
   computeCalBreakdown, computeMacroBreakdown, classifyProtDay, classifyCarbDay,
@@ -1023,12 +1023,57 @@ type FineBreakdown =
 function FineBreakdownView({ fb }: { fb: FineBreakdown }) {
   if (fb.kind === 'cal') {
     const b = fb.data;
-    const segs: { n: number; color: string }[] = [
-      { n: b.inGoal, color: colors.ok },
-      { n: b.above, color: colors.warn },
-      { n: b.below, color: colors.warn },
-      { n: b.criticalLow, color: colors.alert },
+    // ABSOLUTE zones (point 1): real classifier labels, not a translation to macro
+    // categories. A surplus day reads "Superávit" even if the goal was deficit.
+    // Colors communicate STATE, in 4 distinct tones (point 3):
+    //   Déficit agresivo → alert (RED): carries a distinct warning weight — it's the
+    //     state the app flags on HOY (eating too little). It must NOT read as a
+    //     generic "out of range". It's the only red.
+    //   Superávit        → burn (orange, the system's "excess/effort" color)
+    //   Mantención       → warn (amber)
+    //   Déficit          → ok (green) — a healthy deficit is a good state
+    // The % still measures adherence to the goal (inGoal/denom), a separate reading;
+    // the objective zone is marked with a footnote, not color (color is taken by state).
+    const zoneSegs: { n: number; color: string }[] = [
+      { n: b.zoneAggressive, color: colors.alert },
+      { n: b.zoneDeficit, color: colors.ok },
+      { n: b.zoneManten, color: colors.warn },
+      { n: b.zoneSuper, color: colors.burn },
       { n: b.partial, color: colors.textFaint },
+      { n: b.noData, color: 'rgba(255,255,255,0.08)' },
+    ];
+    const goalLabel = ZONE_LABELS[b.goalZone];
+    return (
+      <>
+        <View style={st.segBar}>
+          {zoneSegs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
+        </View>
+        <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
+          {b.zoneDeficit} Déficit · {b.zoneManten} Mantención · {b.zoneSuper} Superávit · {b.zoneAggressive} Déficit agresivo
+        </Text>
+        {(b.partial > 0 || b.noData > 0) && (
+          <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
+            {b.partial} gasto parcial · {b.noData} sin registro
+          </Text>
+        )}
+        <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
+          tu objetivo: {goalLabel}
+        </Text>
+      </>
+    );
+  }
+  // Macro
+  const b = fb.data;
+  if (b.aboveIsCompliant) {
+    // PROTEIN (point 2): "above" is compliant — passing your protein target is NOT a
+    // failure. inGoal and above are the SAME state, so they MUST NOT be two categories.
+    // Merge them into a single "en objetivo" (ok), in the bar and the text. This does
+    // not change the % (computeMacroBreakdown already counts inGoal+above as compliant).
+    const enObjetivo = b.inGoal + b.above;
+    const segs: { n: number; color: string }[] = [
+      { n: enObjetivo, color: colors.ok },
+      { n: b.low, color: colors.warn },
+      { n: b.criticalLow, color: colors.alert },
       { n: b.noData, color: 'rgba(255,255,255,0.08)' },
     ];
     return (
@@ -1037,23 +1082,21 @@ function FineBreakdownView({ fb }: { fb: FineBreakdown }) {
           {segs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
         </View>
         <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
-          {b.inGoal} en objetivo · {b.above} por encima · {b.below} bajo · {b.criticalLow} muy bajo
+          {enObjetivo} en objetivo · {b.low} bajo · {b.criticalLow} muy bajo
         </Text>
-        {(b.partial > 0 || b.noData > 0) && (
+        {b.noData > 0 && (
           <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>
-            {b.partial} gasto parcial · {b.noData} sin registro
+            {b.noData} sin registro
           </Text>
         )}
       </>
     );
   }
-  // Macro
-  const b = fb.data;
-  // Protein: "above" is compliant → paint it ok (grouped with in_goal). Carbs: warn.
-  const aboveColor = b.aboveIsCompliant ? colors.ok : colors.warn;
+  // CARBS: "above" invalidates → stays a separate category. 4 states / 4 colors (point 3):
+  //   por encima → burn (excess), bajo → warn (short), muy bajo → alert (red).
   const segs: { n: number; color: string }[] = [
     { n: b.inGoal, color: colors.ok },
-    { n: b.above, color: aboveColor },
+    { n: b.above, color: colors.burn },
     { n: b.low, color: colors.warn },
     { n: b.criticalLow, color: colors.alert },
     { n: b.noData, color: 'rgba(255,255,255,0.08)' },
@@ -1064,7 +1107,7 @@ function FineBreakdownView({ fb }: { fb: FineBreakdown }) {
         {segs.map((s, i) => s.n > 0 && <View key={i} style={[st.segBarSlice, { flex: s.n, backgroundColor: s.color }]} />)}
       </View>
       <Text style={st.monthBreakdown} maxFontSizeMultiplier={1.2}>
-        {b.inGoal} en objetivo · {b.above} por encima{b.aboveIsCompliant ? ' (ok)' : ''} · {b.low} bajo · {b.criticalLow} muy bajo
+        {b.inGoal} en objetivo · {b.above} por encima · {b.low} bajo · {b.criticalLow} muy bajo
       </Text>
       {b.noData > 0 && (
         <Text style={[st.monthBreakdown, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>

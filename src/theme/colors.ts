@@ -22,6 +22,7 @@ export const colors = {
   warn:   '#F5A524',
   alert:  '#E2231A',
   strain: '#3E78D6',
+  burn:   '#FF6B35', // naranja — exceso/superávit (color oficial del sistema para "quemado/exceso")
 
   // Bordes
   border:       'rgba(255,255,255,0.07)',

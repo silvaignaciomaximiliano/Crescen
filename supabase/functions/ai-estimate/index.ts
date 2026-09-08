@@ -1,9 +1,14 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { checkRateLimit } from '../_shared/rateLimit.ts';
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const SUPABASE_URL      = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_KEY      = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+
+// Effective per-user/min limit (real, DB-backed). 20 leaves room for legit
+// bursts (logging several foods in a row).
+const RATE_LIMIT_MAX = 20;
 
 const ALLOWED_ORIGINS = ['https://crescen.app', 'http://localhost:8081', 'http://localhost:8082', 'http://localhost:19006'];
 
@@ -15,23 +20,6 @@ function getCorsHeaders(req: Request) {
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
   };
-}
-
-// Rate limiting by user ID
-const rateLimits = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT_MAX = 20;
-const RATE_LIMIT_WINDOW = 60_000;
-
-function checkRateLimit(key: string): boolean {
-  const now = Date.now();
-  const entry = rateLimits.get(key);
-  if (!entry || now > entry.resetAt) {
-    rateLimits.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW });
-    return true;
-  }
-  if (entry.count >= RATE_LIMIT_MAX) return false;
-  entry.count++;
-  return true;
 }
 
 const VALID_TIPOS = [
@@ -86,8 +74,8 @@ serve(async (req) => {
       });
     }
 
-    // Rate limit
-    if (!checkRateLimit(user.id)) {
+    // Rate limit (DB-backed, fail-open)
+    if (!(await checkRateLimit(supabase, user.id, 'ai-estimate', RATE_LIMIT_MAX))) {
       return new Response(JSON.stringify({ error: 'Demasiadas solicitudes. Espera un momento.' }), {
         status: 429, headers: { ...CORS, 'Content-Type': 'application/json' },
       });

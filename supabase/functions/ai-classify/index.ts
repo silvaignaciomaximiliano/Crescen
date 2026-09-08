@@ -11,10 +11,15 @@
  * manually to process existing unclassified records.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { checkRateLimit } from '../_shared/rateLimit.ts';
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
+// Effective per-user/min limit (real, DB-backed). Background/deferred flow, not
+// interactive — 10 is ample for real use, tight for abuse.
+const RATE_LIMIT_MAX = 10;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -75,6 +80,13 @@ Deno.serve(async (req) => {
     if (authErr || !user) {
       return new Response(JSON.stringify({ error: 'Invalid token' }), {
         status: 401, headers: { ...CORS, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Rate limit (DB-backed, fail-open)
+    if (!(await checkRateLimit(supabase, user.id, 'ai-classify', RATE_LIMIT_MAX))) {
+      return new Response(JSON.stringify({ error: 'Rate limited' }), {
+        status: 429, headers: { ...CORS, 'Content-Type': 'application/json' },
       });
     }
 

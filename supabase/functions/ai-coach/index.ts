@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { checkRateLimit } from '../_shared/rateLimit.ts';
 
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const OPENAI_API_KEY    = Deno.env.get('OPENAI_API_KEY') ?? '';
@@ -7,33 +8,20 @@ const GEMINI_API_KEY    = Deno.env.get('GEMINI_API_KEY') ?? '';
 const SUPABASE_URL      = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_KEY      = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 
+// Effective per-user/min limit (real, DB-backed). 15 is generous for a human
+// conversing with the Coach; high-cost LLM call → keep the effective number tight.
+const RATE_LIMIT_MAX = 15;
+
 const ALLOWED_ORIGINS = ['https://crescen.app', 'http://localhost:8081', 'http://localhost:8082', 'http://localhost:19006'];
 
 function getCorsHeaders(req: Request) {
   const origin = req.headers.get('origin') ?? '';
   const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
   return {
-    'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
   };
-}
-
-// Rate limiting: in-memory per user (resets on cold start, good enough for edge)
-const rateLimits = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT_MAX = 30; // max requests per window
-const RATE_LIMIT_WINDOW = 60_000; // 1 minute
-
-function checkRateLimit(userId: string): boolean {
-  const now = Date.now();
-  const entry = rateLimits.get(userId);
-  if (!entry || now > entry.resetAt) {
-    rateLimits.set(userId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW });
-    return true;
-  }
-  if (entry.count >= RATE_LIMIT_MAX) return false;
-  entry.count++;
-  return true;
 }
 
 const SYSTEM_PROMPT = `Eres el Coach IA de Crescen, un asistente experto en nutrición, entrenamiento y recuperación.
@@ -144,8 +132,8 @@ serve(async (req) => {
       });
     }
 
-    // #4 FIX: Rate limiting
-    if (!checkRateLimit(user.id)) {
+    // Rate limiting (DB-backed, fail-open)
+    if (!(await checkRateLimit(supabase, user.id, 'ai-coach', RATE_LIMIT_MAX))) {
       return new Response(JSON.stringify({ error: 'Demasiadas solicitudes. Espera un momento.' }), {
         status: 429, headers: { ...CORS, 'Content-Type': 'application/json' },
       });

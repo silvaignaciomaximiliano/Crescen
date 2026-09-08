@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius } from '../theme';
 import { validatePlausibleRanges } from '../utils/validateNutrition';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 
 export interface LabelEntryData {
   tipo: string;
@@ -59,6 +60,11 @@ type Base = 'per100' | 'perPorcion';
 
 export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brandPrefill, nutritionBase, offlineMessage, title, onSearch }: Props) {
   const insets = useSafeAreaInsets();
+  // Android keyboard avoidance: inside an RN Modal, adjustResize doesn't apply and the
+  // KeyboardAvoidingView (behavior undefined on Android) does nothing. Add a spacer of
+  // keyboard height at the end of the ScrollView — Android only. iOS keeps its existing
+  // KAV 'padding' behavior untouched (this spacer is 0 there). Same pattern as RegistrarSheet.
+  const kbHeight = useKeyboardHeight();
 
   // ─── Swipe-to-dismiss on handle ─────────────────────────────────────────────
   // Pattern shared with RegistrarSheet. If a third sheet needs this, extract to
@@ -333,7 +339,9 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
               <Text style={s.saveBtnText}>Guardar</Text>
             </Pressable>
 
-            <View style={{ height: 40 }} />
+            {/* Android keyboard spacer (0 on iOS — iOS uses the KAV 'padding' above).
+                Lets the focused field scroll above the keyboard inside the Modal. */}
+            <View style={{ height: Platform.OS === 'android' ? Math.max(40, kbHeight) : 40 }} />
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>

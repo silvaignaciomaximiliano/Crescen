@@ -139,7 +139,17 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   }
 
   return (
-    <KeyboardAvoidingView style={st.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={100}>
+    <KeyboardAvoidingView
+      style={st.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      /* iOS offset (100) unchanged. Android now uses behavior='height' so the chat
+         input (fixed at the bottom, not scrollable) rises with the keyboard.
+         Android offset set to 0: with 'height' the KAV shrinks its own container and
+         there's no header INSIDE this KAV to discount. NOT VERIFIED ON DEVICE — if the
+         BottomNav/SafeArea outside the KAV leaves a gap or over-pushes, adjust this
+         Android value with the measured amount rather than guessing. */
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+    >
       {/* Header */}
       <View style={st.header}>
         <Text style={st.headerTitle}>Coach</Text>

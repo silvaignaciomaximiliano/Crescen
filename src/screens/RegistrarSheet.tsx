@@ -466,7 +466,11 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     });
   }, [barcodeProduct, onAddFood, upsertFoodByGtin, handleClose, commitPendingFav]);
 
-  // Keyboard height (Android fix — Modal doesn't respect windowSoftInputMode)
+  // Keyboard height (Android fix — Modal doesn't respect windowSoftInputMode).
+  // NOTE: this is the ORIGINAL of the pattern now extracted to useKeyboardHeight()
+  // (src/hooks/useKeyboardHeight.ts). Kept inline here on purpose — this is the one
+  // screen that reliably works on Android, so it's not migrated to avoid risking it.
+  // New screens should use the hook.
   const [kbHeight, setKbHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
   // Refs to focus the amount/portions inputs when their wrapper is tapped (RN Web dead-zone fix)

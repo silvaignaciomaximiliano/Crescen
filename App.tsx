@@ -453,7 +453,7 @@ function ScreenAuth() {
     <View style={s.outer}>
       <View style={s.phone}>
         <SafeAreaView style={s.safe} edges={['top']}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
             <ScrollView
               contentContainerStyle={[auth.container, { paddingTop: sp.paddingTop, paddingBottom: sp.paddingBottom }]}
               keyboardShouldPersistTaps="handled"

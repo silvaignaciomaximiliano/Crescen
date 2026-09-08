@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView } from 'react-native';
 import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -251,6 +251,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         <View style={{ flex: 1 }} />
       </View>
 
+      {/* KAV so inline edits (objetivos/proteína/carbos, mid/lower list) rise above the
+          keyboard on Android. Conservative: iOS undefined (inert — unchanged), Android
+          'height'. Header stays outside (top, never covered). */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScrollBeginDrag={() => Keyboard.dismiss()}>
 
         {/* PERFIL — unified for nutri (name + specialties in one card) */}
@@ -858,6 +862,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
 
         <View style={{ height: 40 }} />
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Password modal */}
       <BottomSheetModal visible={passModal} onClose={() => setPassModal(false)} avoidKeyboard>

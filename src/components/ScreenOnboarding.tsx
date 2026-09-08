@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  TextInput, Platform, ActivityIndicator, Alert,
+  TextInput, Platform, ActivityIndicator, Alert, KeyboardAvoidingView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, G } from 'react-native-svg';
@@ -285,6 +285,11 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   if (step === 'profile') return (
     <View style={s.screen}>
       <NavHeader onBack={() => setStep('wearable')} />
+      {/* KAV wraps the scroll + CTA so the focused field (EDAD and below) rises above
+          the keyboard on Android. Conservative: iOS behavior=undefined (inert — iOS
+          keeps its current behavior, unchanged this cycle), Android='height'. NavHeader
+          stays outside (top, never covered). */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
       <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 10 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* Stepper */}
         <View style={s.stepper}>
@@ -350,6 +355,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
       <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
         <Pressable style={s.cta} onPress={finish}><Text style={s.ctaTxt}>Ir al dashboard →</Text></Pressable>
       </View>
+      </KeyboardAvoidingView>
     </View>
   );
 

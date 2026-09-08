@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, ActivityIndicator, RefreshControl, KeyboardAvoidingView, Platform } from 'react-native';
 import { colors, radius, space } from '../theme';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Card } from '../ui/Card';
@@ -1330,6 +1330,9 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
 
   if (showForm) {
     return (
+      // KAV so the lower fields (Músculo/Proteína/Agua/Guardar) rise above the keyboard
+      // on Android. Conservative: iOS undefined (inert — unchanged), Android 'height'.
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pressable onPress={() => setShowForm(false)}><Text style={{ fontSize: 15, color: colors.brand, fontWeight: '600' }}>‹</Text></Pressable>
@@ -1357,6 +1360,7 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
         </View>
         <Pressable style={ct.primaryBtn} onPress={saveReport}><Text style={ct.primaryBtnText}>{editingId ? 'Guardar cambios' : 'Guardar medición'}</Text></Pressable>
       </ScrollView>
+      </KeyboardAvoidingView>
     );
   }
 

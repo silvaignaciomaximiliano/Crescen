@@ -963,17 +963,33 @@ type FineBreakdown =
 interface LegendItem { n: number; color: string; label: string; }
 
 /**
- * Segmented bar + a color-dotted legend. The dot before each label uses the EXACT
- * same color as that category's bar segment, so color↔label is unambiguous (no
- * "deduce by order"). Categories with n===0 are dropped from both bar and legend.
- * Used by BOTH tabs (Mensual + Histórico) so the reading is identical.
+ * Segmented bar + a color-dotted legend + an optional critical-alert line.
+ *
+ * Layout decision: 4 categories with dots + counts don't fit on one line at 280dp
+ * (~405dp needed vs ~244dp available), and carbs overflowed too. Fix: the CRITICAL
+ * state (déficit agresivo for calories, muy bajo for macros — same threshold,
+ * flagged red on HOY) leaves the legend and becomes a separate ⚠ alert line below,
+ * shown ONLY when its count > 0. The legend keeps the 3 non-critical categories with
+ * their color dots and full names → fits one line. The critical bar tramo keeps its
+ * red color unchanged; only its TEXT position moved.
+ *
+ * The dot before each label uses the EXACT color of its bar segment. Categories with
+ * n===0 are dropped. Used by BOTH tabs (Mensual + Histórico) so reading is identical.
+ *
+ * @param items    non-critical categories for the inline legend (already n>0-filtered upstream is fine)
+ * @param critical the critical category: its count, red color, and the alert phrase
+ *                 (e.g. "en déficit agresivo" / "muy por debajo de proteína").
  */
-function BreakdownBarAndLegend({ items }: { items: LegendItem[] }) {
+interface CriticalAlert { n: number; color: string; phrase: string; }
+
+function BreakdownBarAndLegend({ items, critical }: { items: LegendItem[]; critical: CriticalAlert }) {
   const shown = items.filter(it => it.n > 0);
   return (
     <>
       <View style={st.segBar}>
+        {/* Bar still includes the critical tramo (red), in its zone order. */}
         {shown.map((it, i) => <View key={i} style={[st.segBarSlice, { flex: it.n, backgroundColor: it.color }]} />)}
+        {critical.n > 0 && <View style={[st.segBarSlice, { flex: critical.n, backgroundColor: critical.color }]} />}
       </View>
       <View style={st.legendWrap}>
         {shown.map((it, i) => (
@@ -983,6 +999,18 @@ function BreakdownBarAndLegend({ items }: { items: LegendItem[] }) {
           </View>
         ))}
       </View>
+      {critical.n > 0 && (
+        <View style={st.critAlertRow}>
+          <Svg width={14} height={14} viewBox="0 0 24 24">
+            <Path d="M12 3 L22 20 L2 20 Z" fill="none" stroke={critical.color} strokeWidth={2} strokeLinejoin="round" />
+            <Path d="M12 10 L12 15" stroke={critical.color} strokeWidth={2} strokeLinecap="round" />
+            <Path d="M12 17.5 L12 17.6" stroke={critical.color} strokeWidth={2} strokeLinecap="round" />
+          </Svg>
+          <Text style={st.critAlertText} maxFontSizeMultiplier={1.2}>
+            <Text style={st.critAlertNum}>{critical.n}</Text> {critical.n === 1 ? 'día' : 'días'} {critical.phrase}
+          </Text>
+        </View>
+      )}
     </>
   );
 }
@@ -1000,41 +1028,39 @@ function FineBreakdownView({ fb }: { fb: FineBreakdown }) {
     // tramo) so they read as categories of the same breakdown, not visual exceptions.
     // The % measures adherence to the goal (inGoal/denom), a separate reading. The
     // "tu objetivo: X" footnote was removed — the user knows their own goal.
+    // Critical (below_range = "Déficit agresivo") leaves the legend → alert line.
     const items: LegendItem[] = [
       { n: b.zoneDeficit, color: colors.ok, label: 'Déficit' },
       { n: b.zoneManten, color: colors.warn, label: 'Mantención' },
       { n: b.zoneSuper, color: colors.burn, label: 'Superávit' },
-      { n: b.zoneAggressive, color: colors.alert, label: 'Déficit agresivo' },
       { n: b.partial, color: colors.textFaint, label: 'gasto parcial' },
       { n: b.noData, color: 'rgba(255,255,255,0.08)', label: 'sin registro' },
     ];
-    return <BreakdownBarAndLegend items={items} />;
+    return <BreakdownBarAndLegend items={items} critical={{ n: b.zoneAggressive, color: colors.alert, phrase: 'en déficit agresivo' }} />;
   }
   // Macro
   const b = fb.data;
   if (b.aboveIsCompliant) {
-    // PROTEIN: "above" is compliant — passing your protein target is NOT a failure.
-    // inGoal and above are the SAME state → merged into one "en objetivo" (ok). Does
-    // not change the % (computeMacroBreakdown already counts inGoal+above as compliant).
+    // PROTEIN: "above" is compliant → merged into one "objetivo" (ok). Critical
+    // (criticalLow = <50% of goal) leaves the legend → alert line. Does not change the
+    // % (computeMacroBreakdown already counts inGoal+above as compliant).
     const enObjetivo = b.inGoal + b.above;
     const items: LegendItem[] = [
-      { n: enObjetivo, color: colors.ok, label: 'en objetivo' },
+      { n: enObjetivo, color: colors.ok, label: 'objetivo' },
       { n: b.low, color: colors.warn, label: 'bajo' },
-      { n: b.criticalLow, color: colors.alert, label: 'muy bajo' },
       { n: b.noData, color: 'rgba(255,255,255,0.08)', label: 'sin registro' },
     ];
-    return <BreakdownBarAndLegend items={items} />;
+    return <BreakdownBarAndLegend items={items} critical={{ n: b.criticalLow, color: colors.alert, phrase: 'muy por debajo de proteína' }} />;
   }
-  // CARBS: "above" invalidates → stays a separate category. 4 states / 4 colors:
-  //   por encima → burn (excess), bajo → warn (short), muy bajo → alert (red).
+  // CARBS: "above" invalidates → stays a separate category. Critical (criticalLow)
+  // leaves the legend → alert line.
   const items: LegendItem[] = [
-    { n: b.inGoal, color: colors.ok, label: 'en objetivo' },
+    { n: b.inGoal, color: colors.ok, label: 'objetivo' },
     { n: b.above, color: colors.burn, label: 'por encima' },
     { n: b.low, color: colors.warn, label: 'bajo' },
-    { n: b.criticalLow, color: colors.alert, label: 'muy bajo' },
     { n: b.noData, color: 'rgba(255,255,255,0.08)', label: 'sin registro' },
   ];
-  return <BreakdownBarAndLegend items={items} />;
+  return <BreakdownBarAndLegend items={items} critical={{ n: b.criticalLow, color: colors.alert, phrase: 'muy por debajo de carbohidratos' }} />;
 }
 
 function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate, fineBreakdown }: MonthCardProps) {
@@ -1517,11 +1543,16 @@ const st = StyleSheet.create({
   monthName: { fontSize: 14, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.6, color: colors.textPrimary },
   histMonthLabel: { fontSize: 11, fontFamily: 'JetBrains Mono', fontWeight: '700', letterSpacing: 0.8, color: colors.textFaint, textTransform: 'uppercase' },
   histPartialTag: { fontSize: 10, fontFamily: 'Inter', color: colors.warn, backgroundColor: 'rgba(245,165,36,0.10)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
-  // Breakdown legend: color dot + label, wraps. Dot color === bar segment color.
+  // Breakdown legend: color dot + label. Dot color === bar segment color.
+  // 3 non-critical items → fits one line at 280dp (critical moved to the alert row).
   legendWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 2 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', marginRight: 12, marginBottom: 2 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', marginRight: 10, marginBottom: 2 },
   legendDot: { width: 8, height: 8, borderRadius: 4, marginRight: 5 },
   legendText: { fontSize: 12, color: colors.textMuted, fontFamily: 'Inter' },
+  // Critical-state alert line (only rendered when count > 0).
+  critAlertRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 7 },
+  critAlertText: { fontSize: 12, color: colors.textMuted, fontFamily: 'Inter', flexShrink: 1 },
+  critAlertNum: { fontFamily: 'JetBrains Mono', fontWeight: '700', color: colors.textPrimary },
   monthBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
   monthStatsRow: { flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 },
   monthPct: { fontSize: 28, fontFamily: 'JetBrains Mono', fontWeight: '700' },

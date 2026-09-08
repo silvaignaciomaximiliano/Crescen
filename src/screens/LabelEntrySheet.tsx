@@ -233,9 +233,25 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
             <Text style={[s.sublabel, { marginTop: 12 }]}>PREPARACIÓN</Text>
             <TextInput style={s.input} value={preparacion} onChangeText={setPreparacion} placeholder="Estándar" placeholderTextColor={colors.textFaint} />
 
-            {/* Base selector */}
-            <Text style={[s.label, { marginTop: 20 }]}>BASE DE LOS VALORES</Text>
-            <View style={s.segmented}>
+            {/* Base selector. The g/ml unit toggle lives on the SAME ROW as this
+                label (not down by "¿cuánto comiste?") because the user fills the form
+                top-down: the unit must be chosen BEFORE it affects "Por 100{unit}" and
+                the macros below. The unit applies to the WHOLE form (base, serving size
+                AND "¿cuánto comiste?") — the reactive suffixes on those fields make that
+                scope visible when the toggle changes. Label flexShrink:1 / toggle
+                flexShrink:0 so at 280dp the label wraps before the toggle clips. */}
+            <View style={s.baseHeaderRow}>
+              <Text style={[s.label, { marginTop: 0, marginBottom: 0, flexShrink: 1 }]}>BASE DE LOS VALORES</Text>
+              <View style={[s.unitToggle, { flexShrink: 0 }]}>
+                <Pressable style={[s.unitOpt, unit === 'g' && s.unitOptActive]} onPress={() => setUnit('g')}>
+                  <Text style={[s.unitOptText, unit === 'g' && s.unitOptTextActive]}>g</Text>
+                </Pressable>
+                <Pressable style={[s.unitOpt, unit === 'ml' && s.unitOptActive]} onPress={() => setUnit('ml')}>
+                  <Text style={[s.unitOptText, unit === 'ml' && s.unitOptTextActive]}>ml</Text>
+                </Pressable>
+              </View>
+            </View>
+            <View style={[s.segmented, { marginTop: 8 }]}>
               <Pressable style={[s.seg, base === 'per100' && s.segActive]} onPress={() => setBase('per100')}>
                 {/* Reads the reactive `unit` state (single source of truth), not the
                     static nutritionBase prop — so this label stays coherent with the
@@ -284,19 +300,14 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
               </View>
             </View>
 
-            {/* How much consumed */}
+            {/* How much consumed. The g/ml toggle moved UP to the "BASE DE LOS VALORES"
+                row (chosen before it matters). Here the unit shows as a reactive suffix
+                so the field still reads clearly ("100 ml") and the changing suffix makes
+                the toggle's scope visible. */}
             <Text style={[s.label, { marginTop: 20 }]}>¿CUÁNTO COMISTE?</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <TextInput style={[s.input, { flex: 1 }]} value={gramos} onChangeText={setGramos} keyboardType="numeric" placeholder="100" placeholderTextColor={colors.textFaint} />
-              {/* g / ml toggle — default g, tap to switch (líquidos que se beben → ml). */}
-              <View style={s.unitToggle}>
-                <Pressable style={[s.unitOpt, unit === 'g' && s.unitOptActive]} onPress={() => setUnit('g')}>
-                  <Text style={[s.unitOptText, unit === 'g' && s.unitOptTextActive]}>g</Text>
-                </Pressable>
-                <Pressable style={[s.unitOpt, unit === 'ml' && s.unitOptActive]} onPress={() => setUnit('ml')}>
-                  <Text style={[s.unitOptText, unit === 'ml' && s.unitOptTextActive]}>ml</Text>
-                </Pressable>
-              </View>
+              <Text style={s.qtySuffix}>{unit}</Text>
             </View>
 
             {/* Warning */}
@@ -353,6 +364,8 @@ const s = StyleSheet.create({
   macroLabel: { width: 100, fontSize: 13, color: colors.textSecondary, fontFamily: 'Inter' },
   macroField: { flex: 1, backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 13, height: 46, paddingHorizontal: 14, color: colors.textPrimary, fontSize: 16, fontFamily: 'JetBrains Mono', fontWeight: '700', textAlign: 'right' },
   macroUnit: { fontSize: 12, color: colors.textFaint, fontFamily: 'JetBrains Mono', width: 30 },
+  baseHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 },
+  qtySuffix: { fontSize: 14, color: colors.textFaint, fontFamily: 'JetBrains Mono', fontWeight: '700', width: 30, textAlign: 'center' },
   unitToggle: { flexDirection: 'row', backgroundColor: colors.bgScreen, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', borderRadius: 13, padding: 3, gap: 2 },
   unitOpt: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   unitOptActive: { backgroundColor: colors.brand },

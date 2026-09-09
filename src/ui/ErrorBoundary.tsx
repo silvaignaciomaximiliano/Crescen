@@ -4,7 +4,8 @@
  * In production: shows a minimal fallback UI with retry button.
  */
 import React from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { Touchable } from './Touchable';
 import { captureError } from '../lib/sentry';
 import { colors } from '../theme';
 
@@ -45,9 +46,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
             <ScrollView style={s.devStack}>
               <Text style={s.devStackText}>{this.state.error.stack}</Text>
             </ScrollView>
-            <Pressable style={s.button} onPress={() => this.setState({ error: null })}>
+            <Touchable style={s.button} onPress={() => this.setState({ error: null })}>
               <Text style={s.buttonText}>Reintentar</Text>
-            </Pressable>
+            </Touchable>
           </View>
         );
       }
@@ -56,9 +57,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
         <View style={s.container}>
           <Text style={s.title}>Algo salió mal</Text>
           <Text style={s.body}>La app encontró un error inesperado.</Text>
-          <Pressable style={s.button} onPress={() => this.setState({ error: null })}>
+          <Touchable style={s.button} onPress={() => this.setState({ error: null })}>
             <Text style={s.buttonText}>Reintentar</Text>
-          </Pressable>
+          </Touchable>
         </View>
       );
     }

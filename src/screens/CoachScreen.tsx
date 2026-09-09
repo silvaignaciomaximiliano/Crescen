@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, ScrollView, Pressable, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, ScrollView, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { Touchable } from '../ui/Touchable';
 import { colors, radius, space } from '../theme';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { useAppStorage } from '../hooks/useAppStorage';
@@ -115,23 +116,23 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
       <View style={st.container}>
         <View style={st.header}>
           <Text style={st.headerTitle}>Coach</Text>
-          <Pressable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Pressable>
+          <Touchable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Touchable>
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
           <Text style={{ fontSize: 20, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', marginBottom: 12 }}>Coach IA no disponible</Text>
           <Text style={{ fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 21, marginBottom: 24 }}>Tu plan actual no incluye el Coach IA. Actualiza a Pro + Coach para acceder.</Text>
           {Platform.OS === 'web' ? (
-            <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => checkout('coach')}>
+            <Touchable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => checkout('coach')}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar Pro + Coach</Text>
-            </Pressable>
+            </Touchable>
           ) : Platform.OS === 'android' ? (
-            <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => { const { Linking: L } = require('react-native'); L.openURL('https://crescen.app/app'); }}>
+            <Touchable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => { const { Linking: L } = require('react-native'); L.openURL('https://crescen.app/app'); }}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar en crescen.app</Text>
-            </Pressable>
+            </Touchable>
           ) : (
-            <Pressable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => onOpenPaywall?.()}>
+            <Touchable style={{ height: 48, backgroundColor: '#E2231A', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => onOpenPaywall?.()}>
               <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>Activar Pro + Coach</Text>
-            </Pressable>
+            </Touchable>
           )}
         </View>
       </View>
@@ -153,7 +154,7 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
       {/* Header */}
       <View style={st.header}>
         <Text style={st.headerTitle}>Coach</Text>
-        <Pressable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Pressable>
+        <Touchable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Touchable>
       </View>
 
       {/* Trial banner */}
@@ -166,16 +167,16 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
           <View style={st.trialTrack}><View style={[st.trialFill, { width: `${Math.round(((7 - sub.daysLeft) / 7) * 100)}%` }]} /></View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 }}>
             <Text style={{ fontSize: 12, color: colors.textFaint }}>Acceso completo durante el trial</Text>
-            <Pressable onPress={() => { if (Platform.OS === 'ios' && onOpenPaywall) { onOpenPaywall(); } else { checkout('coach'); } }}><Text style={{ fontSize: 13, fontWeight: '700', color: colors.brand }}>Gestionar plan →</Text></Pressable>
+            <Touchable onPress={() => { if (Platform.OS === 'ios' && onOpenPaywall) { onOpenPaywall(); } else { checkout('coach'); } }}><Text style={{ fontSize: 13, fontWeight: '700', color: colors.brand }}>Gestionar plan →</Text></Touchable>
           </View>
         </View>
       )}
 
       {/* Clear */}
-      <Pressable style={st.clearRow} onPress={() => setMessages([{ id: '1', role: 'ai', text: welcomeText }])}>
+      <Touchable style={st.clearRow} onPress={() => setMessages([{ id: '1', role: 'ai', text: welcomeText }])}>
         <Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" fill="none" stroke={colors.textFaint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
         <Text style={{ fontSize: 13, color: colors.textFaint }}>Limpiar</Text>
-      </Pressable>
+      </Touchable>
 
       {/* Messages */}
       <ScrollView ref={scrollRef} style={{ flex: 1, paddingHorizontal: 16 }} showsVerticalScrollIndicator={false} onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}>
@@ -192,9 +193,9 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
         {messages.length <= 2 && !loading && (
           <View style={st.chips}>
             {['¿Debería entrenar hoy?', '¿Cómo viene mi proteína?'].map(q => (
-              <Pressable key={q} style={st.chip} onPress={() => sendMessage(q)}>
+              <Touchable key={q} style={st.chip} onPress={() => sendMessage(q)}>
                 <Text style={st.chipText}>{q}</Text>
-              </Pressable>
+              </Touchable>
             ))}
           </View>
         )}
@@ -204,9 +205,9 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
       {/* Input */}
       <View style={st.inputRow}>
         <TextInput style={st.input} value={input} onChangeText={setInput} placeholder="Escribe tu pregunta..." placeholderTextColor={colors.textFaint} returnKeyType="send" onSubmitEditing={() => sendMessage()} />
-        <Pressable style={[st.sendBtn, !input.trim() && { opacity: 0.4 }]} onPress={() => sendMessage()} disabled={!input.trim()}>
+        <Touchable style={[st.sendBtn, !input.trim() && { opacity: 0.4 }]} onPress={() => sendMessage()} disabled={!input.trim()}>
           <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-        </Pressable>
+        </Touchable>
       </View>
     </KeyboardAvoidingView>
   );

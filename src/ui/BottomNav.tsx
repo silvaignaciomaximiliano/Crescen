@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touchable } from './Touchable';
 import { colors } from '../theme';
 import Svg, { Circle, Rect, Path } from 'react-native-svg';
 
@@ -72,10 +73,10 @@ export function BottomNav({ active, onChange, showNutri, nutriOnly }: Props) {
       {visibleTabs.map(({ key, label, Icon }) => {
         const disabled = nutriOnly && key !== 'nutri';
         return (
-          <Pressable key={key} style={[s.item, disabled && { opacity: 0.3 }]} onPress={() => { if (!disabled) onChange(key); }} disabled={disabled}>
+          <Touchable key={key} style={[s.item, disabled && { opacity: 0.3 }]} onPress={() => { if (!disabled) onChange(key); }} disabled={disabled}>
             <Icon active={active === key} />
             <Text style={[s.label, active === key && s.labelActive]} maxFontSizeMultiplier={1.2}>{label}</Text>
-          </Pressable>
+          </Touchable>
         );
       })}
     </View>

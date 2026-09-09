@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, RefreshControl, Animated, AppState, Platform, Linking } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, RefreshControl, Animated, AppState, Platform, Linking } from 'react-native';
 import { colors, radius, space } from '../theme';
 import { Card } from '../ui/Card';
+import { Touchable } from '../ui/Touchable';
 import { fmtNum } from '../utils/format';
 import { unitSuffix } from '../utils/unitSuffix';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
@@ -306,12 +307,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             <Text style={s.headerDate}>{dateStr}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Pressable style={s.configBtn} onPress={() => Linking.openURL('https://crescen.app/ayuda')}>
+            <Touchable style={s.configBtn} onPress={() => Linking.openURL('https://crescen.app/ayuda')}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textMuted }}>?</Text>
-            </Pressable>
-            <Pressable style={s.configBtn} onPress={onOpenConfig}>
+            </Touchable>
+            <Touchable style={s.configBtn} onPress={onOpenConfig}>
               <View style={s.configIcon} />
-            </Pressable>
+            </Touchable>
           </View>
         </View>
 
@@ -329,7 +330,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
 
         {/* Banner desvinculación nutri */}
         {unlinkBanner && (
-          <Pressable style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }} onPress={dismissUnlinkBanner}>
+          <Touchable style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }} onPress={dismissUnlinkBanner}>
             <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>
               Tu nutricionista te desvinculó
             </Text>
@@ -339,21 +340,21 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                 : 'Se inició un trial de 7 días para que sigas usando la app.'}
             </Text>
             <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 11, color: colors.textFaint, marginTop: 6 }}>Toca para cerrar</Text>
-          </Pressable>
+          </Touchable>
         )}
 
         {/* Banner trial expira pronto — solo si quedan 2 días o menos */}
         {sub.status === 'trial' && sub.daysLeft <= 2 && sub.daysLeft > 0 && (
-          <Pressable style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 14, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} onPress={onOpenPaywall}>
+          <Touchable style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 14, marginBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} onPress={onOpenPaywall}>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: '#F5A524' }}>Tu trial termina en {sub.daysLeft} día{sub.daysLeft > 1 ? 's' : ''}</Text>
               <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 2 }}>Ver planes →</Text>
             </View>
-          </Pressable>
+          </Touchable>
         )}
 
         {/* BALANCE hero */}
-        <Pressable onPress={() => onOpenProgreso?.('calorias')} style={[s.balanceCard, { borderColor: balanceInGoal === null ? colors.border : balanceInGoal ? 'rgba(47,191,113,0.28)' : 'rgba(245,165,36,0.28)' }]}>
+        <Touchable onPress={() => onOpenProgreso?.('calorias')} style={[s.balanceCard, { borderColor: balanceInGoal === null ? colors.border : balanceInGoal ? 'rgba(47,191,113,0.28)' : 'rgba(245,165,36,0.28)' }]}>
           <Text style={[s.balanceLabel, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{balanceLabel}</Text>
           <View style={s.balanceRow}>
             <Text style={[s.balanceNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>
@@ -368,9 +369,9 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
                 {`Tu wearable no está enviando datos a ${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'}. Revisa en su app que esté compartiendo las calorías. Algunos wearables, como los Huawei, no comparten el gasto en reposo — en ese caso el balance no estará disponible.`}
               </Text>
-              <Pressable onPress={() => Linking.openURL('https://crescen.app/ayuda#wearable-sin-datos')} style={{ marginTop: 6 }}>
+              <Touchable onPress={() => Linking.openURL('https://crescen.app/ayuda#wearable-sin-datos')} style={{ marginTop: 6 }}>
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Cómo solucionarlo</Text>
-              </Pressable>
+              </Touchable>
             </View>
           )}
           {connectionState === 'origin_conflict' && originConflict && (
@@ -378,9 +379,9 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
                 Hay más de una app enviando calorías. Selecciona cuál es tu wearable para ver el balance.
               </Text>
-              <Pressable onPress={onOpenConfig} style={{ marginTop: 6 }}>
+              <Touchable onPress={onOpenConfig} style={{ marginTop: 6 }}>
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Seleccionar fuente</Text>
-              </Pressable>
+              </Touchable>
             </View>
           )}
           {hasWearableData && isPartialCalories && (
@@ -419,16 +420,16 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </View>
           {/* Sync status — only when something is wrong */}
           {syncMessage && hasWearableData && (
-            <Pressable onPress={syncMessage.action ? onOpenConfig : undefined} style={{ marginTop: 12 }}>
+            <Touchable onPress={syncMessage.action ? onOpenConfig : undefined} style={{ marginTop: 12 }}>
               <Text style={{ fontSize: 11, color: colors.warn, fontFamily: 'Inter', textAlign: 'center' }}>
                 {syncMessage.text}{syncMessage.action ? ' →' : ''}
               </Text>
-            </Pressable>
+            </Touchable>
           )}
-        </Pressable>
+        </Touchable>
 
         {/* Macros — single card containing all macros with separators */}
-        <Pressable onPress={() => onOpenProgreso?.('proteina')}>
+        <Touchable onPress={() => onOpenProgreso?.('proteina')}>
         <Card style={s.macrosCard}>
           {/* Proteína */}
           <View>
@@ -490,7 +491,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             </View>
           </View>
         </Card>
-        </Pressable>
+        </Touchable>
 
         {/* Sleep alert: 2 consecutive nights without sleep data */}
         {sleepAlert && (
@@ -514,7 +515,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               const isExpanded = expandedId === food.id;
               const hasMultiServ = food.servings > 1;
               return (
-                <Pressable key={food.id} style={s.foodRow} onPress={() => setExpandedId(isExpanded ? null : food.id)}>
+                <Touchable key={food.id} style={s.foodRow} onPress={() => setExpandedId(isExpanded ? null : food.id)}>
                   <View style={s.foodDot} />
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -556,10 +557,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                       </View>
                     )}
                   </View>
-                  <Pressable onPress={() => removeFood(food.id)} hitSlop={8}>
+                  <Touchable onPress={() => removeFood(food.id)} hitSlop={8}>
                     <Text style={s.foodDel}>✕</Text>
-                  </Pressable>
-                </Pressable>
+                  </Touchable>
+                </Touchable>
               );
             })}
           </View>
@@ -586,10 +587,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
       {/* Footer CTA — always visible */}
       <View>
         <View style={s.footerWrap}>
-          <Pressable style={s.cta} onPress={() => onOpenRegistrar(addFood, addFoodToHistory, getUserFoods())}>
+          <Touchable style={s.cta} onPress={() => onOpenRegistrar(addFood, addFoodToHistory, getUserFoods())}>
             <Text style={s.ctaPlus}>+</Text>
             <Text style={s.ctaText}>Registrar</Text>
-          </Pressable>
+          </Touchable>
         </View>
       </View>
     </View>

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, G, Path, Polygon } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme';
+import { Touchable } from '../ui/Touchable';
 import { fmtNum } from '../utils/format';
 import { unitSuffix } from '../utils/unitSuffix';
 import { useFoodFavorites, FavItem } from '../hooks/useFoodFavorites';
@@ -747,12 +748,12 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
             </View>
             {/* Header: ← Buscar | Bandeja | Vaciar */}
             <View style={st.trayHeader}>
-              <Pressable style={st.trayBackBtn} onPress={() => setShowTrayView(false)}>
+              <Touchable style={st.trayBackBtn} onPress={() => setShowTrayView(false)}>
                 <Svg width={10} height={10} viewBox="0 0 10 10"><Path d="M7 1L3 5L7 9" fill="none" stroke="#8A93A2" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
                 <Text style={st.trayBackText}>Buscar</Text>
-              </Pressable>
+              </Touchable>
               <Text style={st.trayTitle}>Bandeja</Text>
-              <Pressable
+              <Touchable
                 style={[st.trayVaciarBtn, vaciarConfirm && st.trayVaciarConfirm]}
                 onPress={() => {
                   if (vaciarConfirm) {
@@ -767,7 +768,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               >
                 <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="M2 4h10M5 4V3a1 1 0 011-1h2a1 1 0 011 1v1M4 4v8a1 1 0 001 1h4a1 1 0 001-1V4" fill="none" stroke={vaciarConfirm ? AMBER : '#565E6E'} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
                 <Text style={[st.trayVaciarText, vaciarConfirm && { color: AMBER }]}>{vaciarConfirm ? '¿Confirmar?' : 'Vaciar'}</Text>
-              </Pressable>
+              </Touchable>
             </View>
 
             {/* Items list */}
@@ -779,9 +780,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     <Text style={st.trayItemName}>{item.name}</Text>
                     <Text style={st.trayItemMeta}>{fmtNum(item.gr)}g · {fmtNum(item.kcal)} kcal · {fmtNum(item.prot)}g prot</Text>
                   </View>
-                  <Pressable style={st.trayRemoveBtn} onPress={() => setTray(prev => prev.filter((_, idx) => idx !== i))} hitSlop={6}>
+                  <Touchable style={st.trayRemoveBtn} onPress={() => setTray(prev => prev.filter((_, idx) => idx !== i))} hitSlop={6}>
                     <Text style={{ fontSize: 13, color: '#565E6E' }}>✕</Text>
-                  </Pressable>
+                  </Touchable>
                 </View>
               ))}
 
@@ -792,7 +793,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               </View>
 
               {/* Accordion: GUARDAR EN LO DE SIEMPRE */}
-              <Pressable style={st.accordionHeader} onPress={() => { if (!traySaveOpen) { setTraySaveOpen(true); setTraySaveLabel(getLabelByHour()); } else { setTraySaveOpen(false); } }}>
+              <Touchable style={st.accordionHeader} onPress={() => { if (!traySaveOpen) { setTraySaveOpen(true); setTraySaveLabel(getLabelByHour()); } else { setTraySaveOpen(false); } }}>
                 <Svg width={16} height={16} viewBox="0 0 24 24">
                   <Polygon points="12,2 15,9 22,9.5 17,14 18.5,21 12,17.5 5.5,21 7,14 2,9.5 9,9" fill={traySaveOpen ? AMBER : 'none'} stroke={traySaveOpen ? AMBER : '#565E6E'} strokeWidth={2} strokeLinejoin="round" />
                 </Svg>
@@ -801,7 +802,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   <Text style={st.accordionSub}>{traySaveOpen ? (traySaveLabel === 'Otro' ? (traySaveCustom || 'Otro') : traySaveLabel) : 'Sin guardar'}</Text>
                 </View>
                 <Text style={{ color: '#565E6E', fontSize: 14 }}>{traySaveOpen ? '‹' : '›'}</Text>
-              </Pressable>
+              </Touchable>
 
               {traySaveOpen && (
                 <View style={st.accordionBody}>
@@ -809,9 +810,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     {TRAY_LABELS.map(label => {
                       const sel = traySaveLabel === label;
                       return (
-                        <Pressable key={label} style={[st.chip, sel && st.chipActive]} onPress={() => { setTraySaveLabel(label); if (label !== 'Otro') setTraySaveCustom(''); }}>
+                        <Touchable key={label} style={[st.chip, sel && st.chipActive]} onPress={() => { setTraySaveLabel(label); if (label !== 'Otro') setTraySaveCustom(''); }}>
                           <Text style={[st.chipText, sel && st.chipTextActive]}>{label}</Text>
-                        </Pressable>
+                        </Touchable>
                       );
                     })}
                   </View>
@@ -831,9 +832,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
 
             {/* CTA sticky */}
             <View style={st.trayCTA}>
-              <Pressable style={st.primaryBtn} onPress={registerTray}>
+              <Touchable style={st.primaryBtn} onPress={registerTray}>
                 <Text style={st.primaryBtnText}>Registrar todo · {fmtNum(trayKcal)} kcal · {fmtNum(trayProt)}g</Text>
-              </Pressable>
+              </Touchable>
             </View>
           </Animated.View>
         </View>
@@ -857,9 +858,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           <View style={st.header}>
             <Text style={st.title}>Registrar</Text>
             {Platform.OS === 'web' ? (
-              <Pressable style={st.closeBtn} onPress={handleClose} hitSlop={8}>
+              <Touchable style={st.closeBtn} onPress={handleClose} hitSlop={8}>
                 <Text style={st.closeBtnX}>✕</Text>
-              </Pressable>
+              </Touchable>
             ) : <View style={{ width: 44 }} />}
           </View>
           {/* Search bar */}
@@ -874,35 +875,35 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               placeholder="Buscar alimento o comida" placeholderTextColor="#565E6E" returnKeyType="search"
             />
             {query.length > 0 && (
-              <Pressable onPress={() => { setQuery(''); setExpandedIdx(null); resetAI(); }} hitSlop={8}>
+              <Touchable onPress={() => { setQuery(''); setExpandedIdx(null); resetAI(); }} hitSlop={8}>
                 <Text style={{ fontSize: 14, color: '#565E6E' }}>✕</Text>
-              </Pressable>
+              </Touchable>
             )}
             {/* Barcode scan icon — always visible, one tap to scan */}
-              <Pressable onPress={() => { Keyboard.dismiss(); setBarcodeStep(isScannerAvailable() ? 'scanning' : 'manual_gtin'); }} hitSlop={8} style={st.scanIconBtn}>
+              <Touchable onPress={() => { Keyboard.dismiss(); setBarcodeStep(isScannerAvailable() ? 'scanning' : 'manual_gtin'); }} hitSlop={8} style={st.scanIconBtn}>
                 <Svg width={20} height={20} viewBox="0 0 24 24">
                   <Path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" fill="none" stroke={colors.brandBlue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                   <Path d="M7 12h10M7 8h2M7 16h2M15 8h2M15 16h2M11 8h2M11 16h2" fill="none" stroke={colors.brandBlue} strokeWidth={1.5} strokeLinecap="round" />
                 </Svg>
-              </Pressable>
+              </Touchable>
             {/* Manual entry icon — opens LabelEntrySheet without barcode */}
-              <Pressable onPress={() => { Keyboard.dismiss(); setManualEntryOpen(true); }} hitSlop={8} style={st.scanIconBtn}>
+              <Touchable onPress={() => { Keyboard.dismiss(); setManualEntryOpen(true); }} hitSlop={8} style={st.scanIconBtn}>
                 <Svg width={20} height={20} viewBox="0 0 24 24">
                   <Path d="M12 20h9M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4L16.5 3.5z" fill="none" stroke={colors.brandBlue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
-              </Pressable>
+              </Touchable>
           </View>
 
           {/* ═══ TRAY BAR (below search) ═══ */}
           {trayMode && tray.length > 0 && !showTrayView && (
-            <Pressable style={st.trayBar} onPress={() => setShowTrayView(true)}>
+            <Touchable style={st.trayBar} onPress={() => setShowTrayView(true)}>
               <View style={st.trayBadge}><Text style={st.trayBadgeText}>{tray.length}</Text></View>
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={st.trayBarTitle}>{tray.length} en bandeja</Text>
                 <Text style={st.trayBarSub}>{fmtNum(trayKcal)} kcal · {fmtNum(trayProt)}g prot</Text>
               </View>
               <Text style={st.trayBarArrow}>Ver →</Text>
-            </Pressable>
+            </Touchable>
           )}
 
           {/* ═══ BARCODE FLOW ═══ */}
@@ -961,20 +962,20 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {/* Quick-add: Azúcar + Aceite */}
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-                <Pressable
+                <Touchable
                   style={[st.quickCard, quickFlash === 'sugar' && st.quickCardFlash]}
                   onPress={() => handleQuickAdd('sugar')}
                 >
                   <Text style={[st.quickTitle, quickFlash === 'sugar' && { color: colors.ok }]}>Azúcar 5g · <Text style={{ fontFamily: 'JetBrains Mono' }}>20 kcal</Text></Text>
                   <Text style={st.quickSub}>1 cuchara de té</Text>
-                </Pressable>
-                <Pressable
+                </Touchable>
+                <Touchable
                   style={[st.quickCard, quickFlash === 'oil' && st.quickCardFlash]}
                   onPress={() => handleQuickAdd('oil')}
                 >
                   <Text style={[st.quickTitle, quickFlash === 'oil' && { color: colors.ok }]}>Aceite 5ml · <Text style={{ fontFamily: 'JetBrains Mono' }}>44 kcal</Text></Text>
                   <Text style={st.quickSub}>1 cuchara de té</Text>
-                </Pressable>
+                </Touchable>
               </View>
 
               {loSiempre.length > 0 ? (
@@ -993,10 +994,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     return (
                       <View key={`fav-${idx}`} style={{ borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}>
                         <View style={[st.row, { borderBottomWidth: 0 }]}>
-                          <Pressable onPress={() => fav && removeFavorite(fav.id)} hitSlop={6}>
+                          <Touchable onPress={() => fav && removeFavorite(fav.id)} hitSlop={6}>
                             <Text style={[st.star, { color: AMBER }]}>★</Text>
-                          </Pressable>
-                          <Pressable style={st.rowContent} onPress={() => setExpandedIdx(isExpanded ? null : idx)}>
+                          </Touchable>
+                          <Touchable style={st.rowContent} onPress={() => setExpandedIdx(isExpanded ? null : idx)}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                               <Text style={st.rowName}>{displayName}</Text>
                               <Text style={{ fontSize: 12, color: '#565E6E' }}>{isExpanded ? '▾' : '▸'}</Text>
@@ -1006,10 +1007,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                             ) : (
                               <Text style={st.rowMeta}>{unitSuffix(item.gr, item.unit)} · {fmtNum(item.kcal)} kcal · {fmtNum(item.prot)}g prot</Text>
                             )}
-                          </Pressable>
+                          </Touchable>
                           {/* Edit quantity icon — only for single items (not combos) */}
                           {!isCombo && (
-                            <Pressable
+                            <Touchable
                               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
                               onPress={() => {
                                 // Derive macros per 100g from absolute values (rule of three)
@@ -1036,9 +1037,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                               <Svg width={14} height={14} viewBox="0 0 24 24">
                                 <Path d="M12 20h9M16.5 3.5a2.121 2.121 0 113 3L7 19l-4 1 1-4L16.5 3.5z" fill="none" stroke={colors.brandBlue} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
                               </Svg>
-                            </Pressable>
+                            </Touchable>
                           )}
-                          <Pressable style={trayMode ? st.addBtnOutline : st.addBtn} onPress={() => {
+                          <Touchable style={trayMode ? st.addBtnOutline : st.addBtn} onPress={() => {
                             if (isCombo && fav) {
                               if (trayMode) {
                                 fav.items.forEach(i => setTray(prev => [...prev, i]));
@@ -1052,7 +1053,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                             }
                           }}>
                             <Text style={trayMode ? st.addBtnTextOutline : st.addBtnText}>+</Text>
-                          </Pressable>
+                          </Touchable>
                         </View>
                         {isExpanded && !isCombo && prep && (
                           <View style={{ paddingLeft: 36, paddingBottom: 8 }}>
@@ -1087,7 +1088,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               )}
 
               {/* Toggle bandeja button */}
-              <Pressable
+              <Touchable
                 style={trayMode ? st.trayToggleActive : st.trayToggle}
                 onPress={() => {
                   const next = !trayMode;
@@ -1097,7 +1098,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 <Text style={trayMode ? st.trayToggleTextActive : st.trayToggleText}>
                   {trayMode ? '✓ Registro múltiple activado' : '+ Registra tus comidas frecuentes (desayuno, almuerzo, batidos, etc.)'}
                 </Text>
-              </Pressable>
+              </Touchable>
               <View style={{ height: Math.max(60, kbHeight) }} />
             </ScrollView>
           )}
@@ -1110,7 +1111,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 <View>
                   <Text style={st.sectionLabel}>ALIMENTOS</Text>
                   {dbResults.map((item, idx) => (
-                    <Pressable key={`db-${idx}`} style={st.row} onPress={() => {
+                    <Touchable key={`db-${idx}`} style={st.row} onPress={() => {
                       Keyboard.dismiss();
                       const preps = getPreparaciones(item.tipo, item.subtipo);
                       setSelectedTipoSubtipo({ tipo: item.tipo, subtipo: item.subtipo });
@@ -1127,7 +1128,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                         <Text style={st.rowMeta}>{item.preparaciones} {item.preparaciones !== 1 ? 'preparaciones' : 'preparación'}</Text>
                       </View>
                       <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
-                    </Pressable>
+                    </Touchable>
                   ))}
                 </View>
               )}
@@ -1139,7 +1140,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     const kcalPortion = Math.round(uf.kcal100 * uf.porcion_default_g / 100);
                     const protPortion = Math.round(uf.prot100 * uf.porcion_default_g / 100);
                     return (
-                      <Pressable key={uf.id} style={st.row} onPress={() => {
+                      <Touchable key={uf.id} style={st.row} onPress={() => {
                         // Open paso 2c (quantity selector) with this user food's data
                         Keyboard.dismiss();
                         setSelectedTipoSubtipo({ tipo: uf.tipo || 'Preparación', subtipo: uf.subtipo });
@@ -1163,16 +1164,16 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                           <Text style={st.rowMeta}>{uf.porcion_default_g}{uf.nutrition_base === '100ml' ? ' ml' : 'g'} · {kcalPortion} kcal · {protPortion}g prot{uf.origen === 'label' ? ' · ✓' : ''}</Text>
                         </View>
                         <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
-                      </Pressable>
+                      </Touchable>
                     );
                   })}
                 </View>
               )}
               {/* AI estimation — always visible below results when user has typed */}
               {query.trim().length > 1 && (
-                <Pressable style={[st.aiButton, dbResults.length === 0 && personalResults.length === 0 && userFoodResults.length === 0 && st.aiButtonHighlight]} onPress={handleEstimateAI} disabled={aiLoading}>
+                <Touchable style={[st.aiButton, dbResults.length === 0 && personalResults.length === 0 && userFoodResults.length === 0 && st.aiButtonHighlight]} onPress={handleEstimateAI} disabled={aiLoading}>
                   {aiLoading ? <ActivityIndicator size="small" color={colors.brand} /> : (<><BrandIsotipo size={16} /><Text style={st.aiButtonText}>{dbResults.length === 0 && personalResults.length === 0 && userFoodResults.length === 0 ? `Estimar '${query.trim()}' con IA` : '¿No está? Estimar con IA'}</Text></>)}
-                </Pressable>
+                </Touchable>
               )}
               <View style={{ height: Math.max(60, kbHeight) }} />
             </ScrollView>
@@ -1181,21 +1182,21 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           {/* ═══ CAMINO 2b: PREPARACIONES ═══ */}
           {barcodeStep === 'idle' && showPrep && selectedTipoSubtipo && (
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Pressable onPress={() => { setSelectedTipoSubtipo(null); setPreparaciones([]); }} style={{ marginBottom: 14 }}>
+              <Touchable onPress={() => { setSelectedTipoSubtipo(null); setPreparaciones([]); }} style={{ marginBottom: 14 }}>
                 <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', fontFamily: 'Inter' }}>‹</Text>
-              </Pressable>
+              </Touchable>
               <Text style={st.sectionLabel}>{selectedTipoSubtipo.subtipo}</Text>
               <Text style={{ fontSize: 13, color: '#8A93A2', marginBottom: 14, fontFamily: 'Inter' }}>Elige la preparación</Text>
               {preparaciones.map((prep, idx) => {
                 const m = calcMacros(prep, prep.porcion_default_g);
                 return (
-                  <Pressable key={prep.id} style={[st.row, { borderBottomWidth: idx < preparaciones.length - 1 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.06)' }]} onPress={() => { Keyboard.dismiss(); setSelectedPrep(prep); setRegAmount(String(prep.porcion_default_g)); }}>
+                  <Touchable key={prep.id} style={[st.row, { borderBottomWidth: idx < preparaciones.length - 1 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,0.06)' }]} onPress={() => { Keyboard.dismiss(); setSelectedPrep(prep); setRegAmount(String(prep.porcion_default_g)); }}>
                     <View style={st.rowContent}>
                       <Text style={st.rowName}>{prep.preparacion}</Text>
                       <Text style={st.rowMeta}>{prep.porcion_default_g}{prep.unidad === 'ml' ? ' ml' : 'g'} · {fmtNum(m.kcal)} kcal · {fmtNum(m.prot)}g prot</Text>
                     </View>
                     <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
-                  </Pressable>
+                  </Touchable>
                 );
               })}
               <View style={{ height: Math.max(60, kbHeight) }} />
@@ -1205,9 +1206,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
           {/* ═══ CAMINO 2c: REGISTRO (cantidad + macros) ═══ */}
           {barcodeStep === 'idle' && showRegister && selectedPrep && selectedTipoSubtipo && (
             <ScrollView style={st.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Pressable onPress={() => { setSelectedPrep(null); setRegAmount(''); if (preparaciones.length === 0) setSelectedTipoSubtipo(null); setUserFoodOriginId(null); }} style={{ marginBottom: 14 }}>
+              <Touchable onPress={() => { setSelectedPrep(null); setRegAmount(''); if (preparaciones.length === 0) setSelectedTipoSubtipo(null); setUserFoodOriginId(null); }} style={{ marginBottom: 14 }}>
                 <Text style={{ fontSize: 13, color: colors.brand, fontWeight: '600', fontFamily: 'Inter' }}>‹</Text>
-              </Pressable>
+              </Touchable>
               <Text style={{ fontSize: 20, fontWeight: '700', color: '#EEF1F5', marginBottom: 4, fontFamily: 'Inter' }}>{selectedTipoSubtipo.subtipo}</Text>
               <Text style={{ fontSize: 14, color: '#8A93A2', marginBottom: 20, fontFamily: 'Inter' }}>{selectedPrep.preparacion}</Text>
 
@@ -1275,7 +1276,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
 
               {/* CTA Agregar */}
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-                <Pressable style={[st.primaryBtn, { flex: 1 }]} onPress={() => {
+                <Touchable style={[st.primaryBtn, { flex: 1 }]} onPress={() => {
                   Keyboard.dismiss();
                   const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
                   const m = calcMacros(selectedPrep, g);
@@ -1285,7 +1286,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);
                 }}>
                   <Text style={st.primaryBtnText}>Agregar</Text>
-                </Pressable>
+                </Touchable>
               </View>
               {/* ★ Guardar en lo de siempre */}
               {(() => {
@@ -1294,7 +1295,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 const favName = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion}`;
                 const isFav = isEffectiveFav(favName) || isEffectiveFav(`${favName} · ${g}g`) || isEffectiveFav(`${favName} · ${g} ml`);
                 return (
-                  <Pressable style={st.favRegisterRow} onPress={() => {
+                  <Touchable style={st.favRegisterRow} onPress={() => {
                     // Save with a NEUTRAL default quantity, not the current registration amount.
                     // g/ml → 100; porcion → one portion (porcion_default_g). Macros are
                     // recomputed at that neutral quantity from the per-100g source (exact here).
@@ -1306,17 +1307,17 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     <Text style={{ fontSize: 13, color: '#8A93A2', fontFamily: 'Inter' }}>
                       {isFav ? 'En lo de siempre' : 'Guardar en lo de siempre'}
                     </Text>
-                  </Pressable>
+                  </Touchable>
                 );
               })()}
 
               {/* Delete from MIS ALIMENTOS — only for user foods */}
               {userFoodOriginId && selectedPrep && (
-                <Pressable style={{ paddingVertical: 14, alignItems: 'center' }} onPress={() => {
+                <Touchable style={{ paddingVertical: 14, alignItems: 'center' }} onPress={() => {
                   setDeleteTarget({ id: userFoodOriginId, name: selectedTipoSubtipo!.subtipo });
                 }}>
                   <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Eliminar de mis alimentos</Text>
-                </Pressable>
+                </Touchable>
               )}
               <View style={{ height: Math.max(60, kbHeight) }} />
             </ScrollView>
@@ -1336,7 +1337,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
               {aiError && !aiEstimate && (
                 <View style={st.aiErrorBox}>
                   <Text style={st.aiErrorText}>No pudimos estimar. Intentá de nuevo.</Text>
-                  <Pressable style={st.aiRetryBtn} onPress={handleEstimateAI}><Text style={st.aiRetryText}>Reintentar</Text></Pressable>
+                  <Touchable style={st.aiRetryBtn} onPress={handleEstimateAI}><Text style={st.aiRetryText}>Reintentar</Text></Touchable>
                 </View>
               )}
               {/* Questions */}
@@ -1346,13 +1347,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     <View key={q.id} style={st.questionGroup}>
                       <Text style={st.questionLabel}>{q.label.toUpperCase()}</Text>
                       <View style={st.chipsWrap}>
-                        {q.options.map(opt => (<Pressable key={opt} style={[st.chip, aiAnswers[q.id] === opt && st.chipActive]} onPress={() => setAiAnswers(p => ({ ...p, [q.id]: opt }))}><Text style={[st.chipText, aiAnswers[q.id] === opt && st.chipTextActive]}>{opt}</Text></Pressable>))}
+                        {q.options.map(opt => (<Touchable key={opt} style={[st.chip, aiAnswers[q.id] === opt && st.chipActive]} onPress={() => setAiAnswers(p => ({ ...p, [q.id]: opt }))}><Text style={[st.chipText, aiAnswers[q.id] === opt && st.chipTextActive]}>{opt}</Text></Touchable>))}
                       </View>
                     </View>
                   ))}
-                  <Pressable style={[st.primaryBtn, (!allQAnswered || aiLoading) && { opacity: 0.5 }]} onPress={handleAiSubmit} disabled={!allQAnswered || aiLoading}>
+                  <Touchable style={[st.primaryBtn, (!allQAnswered || aiLoading) && { opacity: 0.5 }]} onPress={handleAiSubmit} disabled={!allQAnswered || aiLoading}>
                     {aiLoading ? <ActivityIndicator color="#fff" /> : <Text style={st.primaryBtnText}>Estimar</Text>}
-                  </Pressable>
+                  </Touchable>
                 </View>
               )}
               {/* Estimate result */}
@@ -1362,15 +1363,15 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   <View style={st.assumptionRow}>
                     <Svg width={14} height={14} viewBox="0 0 14 14"><Polygon points="7,1 13,12 1,12" fill="none" stroke="#5B92E8" strokeWidth={1.4} strokeLinejoin="round" /><Line x1={7} y1={5} x2={7} y2={8} stroke="#5B92E8" strokeWidth={1.4} strokeLinecap="round" /><Circle cx={7} cy={10} r={0.7} fill="#5B92E8" /></Svg>
                     <Text style={st.assumptionText}>{aiAssumptions || 'Porción estándar'}</Text>
-                    <Pressable onPress={() => setShowAdjust(!showAdjust)} hitSlop={8}><Text style={st.adjustLink}>{showAdjust ? 'Cerrar' : 'Ajustar ›'}</Text></Pressable>
+                    <Touchable onPress={() => setShowAdjust(!showAdjust)} hitSlop={8}><Text style={st.adjustLink}>{showAdjust ? 'Cerrar' : 'Ajustar ›'}</Text></Touchable>
                   </View>
                   {showAdjust && (
                     <View style={{ marginBottom: 14 }}>
                       {/* Re-show clarification questions if available */}
                       {aiQuestions.length > 0 && (
                         <View style={{ marginBottom: 10 }}>
-                          {aiQuestions.map(q => (<View key={`adj-${q.id}`} style={st.questionGroup}><Text style={st.questionLabel}>{q.label.toUpperCase()}</Text><View style={st.chipsWrap}>{q.options.map(opt => (<Pressable key={opt} style={[st.chip, aiAnswers[q.id] === opt && st.chipActive]} onPress={() => setAiAnswers(p => ({ ...p, [q.id]: opt }))}><Text style={[st.chipText, aiAnswers[q.id] === opt && st.chipTextActive]}>{opt}</Text></Pressable>))}</View></View>))}
-                          <Pressable style={[st.secondaryBtn, aiLoading && { opacity: 0.5 }]} onPress={handleAiSubmit} disabled={aiLoading}>{aiLoading ? <ActivityIndicator color="#A8B0BD" size="small" /> : <Text style={st.secondaryBtnText}>Recalcular</Text>}</Pressable>
+                          {aiQuestions.map(q => (<View key={`adj-${q.id}`} style={st.questionGroup}><Text style={st.questionLabel}>{q.label.toUpperCase()}</Text><View style={st.chipsWrap}>{q.options.map(opt => (<Touchable key={opt} style={[st.chip, aiAnswers[q.id] === opt && st.chipActive]} onPress={() => setAiAnswers(p => ({ ...p, [q.id]: opt }))}><Text style={[st.chipText, aiAnswers[q.id] === opt && st.chipTextActive]}>{opt}</Text></Touchable>))}</View></View>))}
+                          <Touchable style={[st.secondaryBtn, aiLoading && { opacity: 0.5 }]} onPress={handleAiSubmit} disabled={aiLoading}>{aiLoading ? <ActivityIndicator color="#A8B0BD" size="small" /> : <Text style={st.secondaryBtnText}>Recalcular</Text>}</Touchable>
                         </View>
                       )}
                       {/* Editable macro fields */}
@@ -1434,14 +1435,14 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     Estimado — no verificado
                   </Text>
                   {/* Save to "mis alimentos" toggle — default ON, tap to opt out */}
-                  <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, marginBottom: 10 }} onPress={() => setSaveAiToMyFoods(v => !v)}>
+                  <Touchable style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, marginBottom: 10 }} onPress={() => setSaveAiToMyFoods(v => !v)}>
                     <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: saveAiToMyFoods ? colors.brand : colors.textFaint, backgroundColor: saveAiToMyFoods ? colors.brand : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                       {saveAiToMyFoods && <Text style={{ fontSize: 12, color: '#fff', fontWeight: '700' }}>✓</Text>}
                     </View>
                     <Text style={{ fontSize: 14, color: colors.textSecondary, fontFamily: 'Inter' }}>Guardar en mis alimentos</Text>
-                  </Pressable>
+                  </Touchable>
                   {/* CTA: Agregar full-width */}
-                  <Pressable style={st.primaryBtn} onPress={() => {
+                  <Touchable style={st.primaryBtn} onPress={() => {
                     // Build name from structured fields, same format as catalog
                     const est = aiEstimate;
                     const aiSubtipo = est.subtipo || query.trim();
@@ -1467,9 +1468,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     }
                   }}>
                     <Text style={st.primaryBtnText}>Agregar</Text>
-                  </Pressable>
+                  </Touchable>
                   {/* "Tengo el envase" action */}
-                  <Pressable style={{ marginTop: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => {
+                  <Touchable style={{ marginTop: 10, paddingVertical: 10, alignItems: 'center' }} onPress={() => {
                     const est = aiEstimate;
                     setLabelPrefill({
                       tipo: est.tipo || 'Preparación',
@@ -1482,10 +1483,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     <Text style={{ fontSize: 13, color: colors.brandBlue, fontFamily: 'Inter', fontWeight: '600' }}>
                       Tengo el envase, ingresar datos reales
                     </Text>
-                  </Pressable>
+                  </Touchable>
                   {/* Secondary links: ★ Fijar · Cancelar */}
                   <View style={st.aiSecondaryRow}>
-                    <Pressable onPress={() => {
+                    <Touchable onPress={() => {
                       const est = aiEstimate;
                       const favSubtipo = est.subtipo || query.trim();
                       const favPrep = est.preparacion || 'Estándar';
@@ -1514,11 +1515,11 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                       showToast('Fijado en lo de siempre', 1500);
                     }} hitSlop={8}>
                       <Text style={st.aiSecondaryLink}>★ Fijar en lo de siempre</Text>
-                    </Pressable>
+                    </Touchable>
                     <Text style={st.aiSecondaryDot}>·</Text>
-                    <Pressable onPress={() => { setAiEstimate(null); setAiQuestions([]); setShowAdjust(false); }} hitSlop={8}>
+                    <Touchable onPress={() => { setAiEstimate(null); setAiQuestions([]); setShowAdjust(false); }} hitSlop={8}>
                       <Text style={st.aiSecondaryLink}>Cancelar</Text>
-                    </Pressable>
+                    </Touchable>
                   </View>
                 </View>
               )}
@@ -1528,9 +1529,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
 
           {/* Generic toast (centered) — tap to dismiss errors */}
           {toast && (
-            <Pressable style={st.toastBox} onPress={() => setToast(null)}>
+            <Touchable style={st.toastBox} onPress={() => setToast(null)}>
               <Text style={st.toastText}>{toast}</Text>
-            </Pressable>
+            </Touchable>
           )}
 
           {/* Delete user food confirmation dialog */}
@@ -1540,10 +1541,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                 <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter', marginBottom: 8 }}>¿Eliminar {deleteTarget.name}?</Text>
                 <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19, marginBottom: 20 }}>Los registros anteriores no se verán afectados.</Text>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Pressable style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center' }} onPress={() => setDeleteTarget(null)}>
+                  <Touchable style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center' }} onPress={() => setDeleteTarget(null)}>
                     <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textSecondary, fontFamily: 'Inter' }}>Cancelar</Text>
-                  </Pressable>
-                  <Pressable style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', opacity: deleteLoading ? 0.5 : 1 }} disabled={deleteLoading} onPress={async () => {
+                  </Touchable>
+                  <Touchable style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: colors.brand, alignItems: 'center', opacity: deleteLoading ? 0.5 : 1 }} disabled={deleteLoading} onPress={async () => {
                     setDeleteLoading(true);
                     const ok = await deleteFood(deleteTarget.id);
                     setDeleteLoading(false);
@@ -1557,7 +1558,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     }
                   }}>
                     {deleteLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>Eliminar</Text>}
-                  </Pressable>
+                  </Touchable>
                 </View>
               </View>
             </View>

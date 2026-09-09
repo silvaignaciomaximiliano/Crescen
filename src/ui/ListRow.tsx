@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Touchable } from './Touchable';
 import { colors } from '../theme';
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
 }
 
 export function ListRow({ label, value, valueColor, onPress, last, right }: Props) {
-  const Wrapper = onPress ? Pressable : View;
+  const Wrapper = onPress ? Touchable : View;
 
   return (
     <Wrapper onPress={onPress} style={[s.row, !last && s.border]}>

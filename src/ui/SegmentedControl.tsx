@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Touchable } from './Touchable';
 import { colors, radius, space } from '../theme';
 
 interface Props {
@@ -12,13 +13,13 @@ export function SegmentedControl({ segments, active, onChange }: Props) {
   return (
     <View style={s.container}>
       {segments.map((label, i) => (
-        <Pressable
+        <Touchable
           key={label}
           style={[s.segment, i === active && s.segmentActive]}
           onPress={() => onChange(i)}
         >
           <Text style={[s.text, i === active && s.textActive]} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Text>
-        </Pressable>
+        </Touchable>
       ))}
     </View>
   );

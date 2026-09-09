@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView } from 'react-native';
+import { View, Text, ScrollView, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView } from 'react-native';
+import { Touchable } from '../ui/Touchable';
 import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -81,13 +82,13 @@ function NutriLinkSection({ onLinked }: { onLinked?: () => void }) {
           autoCapitalize="characters"
           maxLength={6}
         />
-        <Pressable
+        <Touchable
           style={{ backgroundColor: colors.brand, borderRadius: 13, paddingHorizontal: 18, justifyContent: 'center', opacity: linking ? 0.6 : 1 }}
           onPress={handleLink}
           disabled={linking}
         >
           <Text style={{ fontFamily: 'Inter', fontWeight: '700', fontSize: 14, color: '#fff' }}>Vincular</Text>
-        </Pressable>
+        </Touchable>
       </View>
       {error && <Text style={{ fontFamily: 'Inter', fontSize: 12, color: colors.brand, marginTop: 8 }}>{error}</Text>}
     </View>
@@ -245,7 +246,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     <View style={s.container}>
       {/* Header */}
       <View style={s.header}>
-        {Platform.OS !== 'android' && <Pressable onPress={onBack} style={{ flex: 1 }}><Text style={s.back}>‹</Text></Pressable>}
+        {Platform.OS !== 'android' && <Touchable onPress={onBack} style={{ flex: 1 }}><Text style={s.back}>‹</Text></Touchable>}
         {Platform.OS === 'android' && <View style={{ flex: 1 }} />}
         <Text style={s.headerTitle}>Configuración</Text>
         <View style={{ flex: 1 }} />
@@ -295,12 +296,12 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     ? 'La conexión se perdió. Reconecta para seguir sincronizando.'
                     : 'No llegan datos de tu wearable. Puede ser un problema de permisos o que tu reloj no ha sincronizado. Verifica en Ajustes > Salud > Crescen.'}
                 </Text>
-                <Pressable onPress={(healthSource === 'apple' || healthSource === 'health_connect') ? openHealthSettings : onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
+                <Touchable onPress={(healthSource === 'apple' || healthSource === 'health_connect') ? openHealthSettings : onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
                   <Text style={{ fontSize: 14, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>
                     {healthSource === 'whoop' ? 'Reconectar' : 'Verificar en Ajustes de Salud'}
                   </Text>
                   <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
-                </Pressable>
+                </Touchable>
               </Card>
             ) : (
               /* CONNECTED / STALE / OFFLINE / NO_DATA / LOADING — all non-error states */
@@ -323,16 +324,16 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     ? `${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'} no recibe calorías de tu wearable. Revisa en ${healthBrand || 'la app de tu wearable'} que esté compartiendo.`
                     : wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : healthSource === 'apple' ? 'Sincronizado vía Apple Salud · solo lectura' : healthSource === 'health_connect' ? 'Sincronizado vía Health Connect · solo lectura' : 'Conexión directa · solo lectura'}
                 </Text>
-                <Pressable onPress={onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
+                <Touchable onPress={onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
                   <Text style={{ fontSize: 14, color: colors.textPrimary, fontFamily: 'Inter' }}>Cambiar o desconectar</Text>
                   <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
-                </Pressable>
+                </Touchable>
               </Card>
             )
           ) : (
             /* ESTADO 1 — SIN CONEXIÓN */
             <Card style={{ padding: 14 }}>
-              <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} onPress={onReconectarWhoop}>
+              <Touchable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} onPress={onReconectarWhoop}>
                 <View>
                   <Text style={{ fontSize: 15, fontWeight: '600', color: colors.textPrimary, fontFamily: 'Inter' }}>Conecta tu wearable</Text>
                   <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 3, fontFamily: 'Inter' }}>
@@ -342,7 +343,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                   </Text>
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Conectar</Text>
-              </Pressable>
+              </Touchable>
             </Card>
           )
         ) : (
@@ -364,12 +365,12 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 </Text>
               )}
               <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', paddingTop: 10, gap: 4 }}>
-                <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }} onPress={wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? openHealthSettings : onReconectarWhoop}>
+                <Touchable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }} onPress={wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? openHealthSettings : onReconectarWhoop}>
                   <Text style={{ fontSize: 15, color: wearableState === 'disconnected' ? colors.brand : colors.textPrimary }}>
                     {wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? 'Abrir Ajustes de Salud' : 'Sincronizar'}
                   </Text>
                   <Text style={{ fontSize: 16, color: wearableState === 'disconnected' ? colors.brand : colors.textFaint }}>›</Text>
-                </Pressable>
+                </Touchable>
               </View>
             </Card>
           ) : (
@@ -377,20 +378,20 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginBottom: 14, fontFamily: 'Inter' }}>
                 Conecta un wearable para ver tus propias métricas de recuperación, sueño y gasto calórico.
               </Text>
-              <Pressable
+              <Touchable
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
                 onPress={onReconectarWhoop}
               >
                 <Text style={{ fontSize: 15, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Conectar wearable</Text>
                 <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
-              </Pressable>
+              </Touchable>
             </Card>
           ))
         )}
 
         {/* FUENTE DE CALORÍAS — only for Health Connect, allows user to pick/change origin */}
         {healthSource === 'health_connect' && (
-          <Pressable
+          <Touchable
             style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4, marginTop: 10 }}
             onPress={() => setOriginModal(true)}
           >
@@ -401,7 +402,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               </Text>
               <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
             </View>
-          </Pressable>
+          </Touchable>
         )}
 
         {/* DATOS PERSONALES — solo si tiene wearable (deportista activo) */}
@@ -657,10 +658,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             </View>
           </Card>
         )}
-        <Pressable style={s.accountRow} onPress={() => setPlanModal(true)}>
+        <Touchable style={s.accountRow} onPress={() => setPlanModal(true)}>
           <Text style={s.accountLabel}>Ver detalles del plan</Text>
           <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
-        </Pressable>
+        </Touchable>
 
         {/* VINCULAR NUTRICIONISTA — solo para usuarios, no nutris */}
         {!profile?.isNutri && (
@@ -677,19 +678,19 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, lineHeight: 17 }}>
                       Tu nutricionista canceló su suscripción. Se te otorgó un trial de 7 días para que puedas seguir usando Crescen mientras decides tu plan.
                     </Text>
-                    <Pressable onPress={dismissNutriUnlinked} style={{ marginTop: 10 }}>
+                    <Touchable onPress={dismissNutriUnlinked} style={{ marginTop: 10 }}>
                       <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.textFaint }}>Entendido ✕</Text>
-                    </Pressable>
+                    </Touchable>
                   </View>
                 </View>
               </Card>
             )}
 
             <Card style={{ padding: 2, paddingHorizontal: 16 }}>
-              <Pressable style={s.accountRow} onPress={() => setNutriModal(true)}>
+              <Touchable style={s.accountRow} onPress={() => setNutriModal(true)}>
                 <Text style={s.accountLabel}>Vincular nutricionista</Text>
                 <Text style={s.accountAction}>Código</Text>
-              </Pressable>
+              </Touchable>
             </Card>
             {isNutriPatient && (
               <Card style={{ marginTop: 14, padding: 16, gap: 10 }}>
@@ -698,7 +699,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.ok }} />
                     <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 14, color: colors.textPrimary }}>Vinculado con nutricionista</Text>
                   </View>
-                  <Pressable onPress={() => {
+                  <Touchable onPress={() => {
                     Alert.alert(
                       'Desvincularme',
                       'Si te desvinculás, tu nutricionista ya no podrá ver tus datos. Tu plan personal se reactivará.',
@@ -716,7 +717,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     );
                   }}>
                     <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brand }}>Desvincular</Text>
-                  </Pressable>
+                  </Touchable>
                 </View>
               </Card>
             )}
@@ -726,14 +727,14 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         {/* CUENTA */}
         <Text style={[s.secLabel, { marginTop: 24 }]}>CUENTA</Text>
         <Card style={{ padding: 2, paddingHorizontal: 16 }}>
-          <Pressable style={[s.accountRow, s.accountRowBorder]} onPress={() => setPassModal(true)}>
+          <Touchable style={[s.accountRow, s.accountRowBorder]} onPress={() => setPassModal(true)}>
             <Text style={s.accountLabel}>{isOAuthOnly ? 'Establecer contraseña' : 'Contraseña'}</Text>
             <Text style={s.accountAction}>{isOAuthOnly ? 'Crear' : 'Cambiar'}</Text>
-          </Pressable>
-          <Pressable style={[s.accountRow, { borderBottomWidth: 0 }]} onPress={() => setEmailModal(true)}>
+          </Touchable>
+          <Touchable style={[s.accountRow, { borderBottomWidth: 0 }]} onPress={() => setEmailModal(true)}>
             <Text style={s.accountLabel}>Email</Text>
             <Text style={s.accountAction}>Cambiar</Text>
-          </Pressable>
+          </Touchable>
         </Card>
 
         {/* BIOMETRÍA — solo nativo */}
@@ -771,13 +772,13 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         )}
 
         {/* AYUDA */}
-        <Pressable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 4, marginTop: 14 }} onPress={() => Linking.openURL('https://crescen.app/ayuda')}>
+        <Touchable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 4, marginTop: 14 }} onPress={() => Linking.openURL('https://crescen.app/ayuda')}>
           <Text style={{ fontSize: 15, fontWeight: '500', color: colors.textPrimary, fontFamily: 'Inter' }}>Preguntas frecuentes</Text>
           <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
-        </Pressable>
+        </Touchable>
 
         {/* EXPORTAR DATOS — fila neutra, separada de la zona destructiva (no roja) */}
-        <Pressable
+        <Touchable
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 4, marginTop: 14 }}
           disabled={exporting}
           onPress={async () => {
@@ -803,45 +804,45 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             <Text style={{ fontSize: 12, color: colors.textMuted, fontFamily: 'Inter', marginTop: 2 }}>Descarga un archivo JSON con tu información</Text>
           </View>
           <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
-        </Pressable>
+        </Touchable>
 
         {/* DESTRUCTIVOS — mensajes adaptados al rol */}
         <Card style={{ padding: 2, paddingHorizontal: 16, marginTop: 14, borderColor: 'rgba(226,35,26,0.25)' }}>
-          <Pressable style={s.dangerRow} onPress={() => setConfirmAction('cerrar')}>
+          <Touchable style={s.dangerRow} onPress={() => setConfirmAction('cerrar')}>
             <Text style={s.dangerText}>Cerrar sesión</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
-          </Pressable>
+          </Touchable>
           {Platform.OS !== 'ios' && (
-          <Pressable style={s.dangerRow} onPress={() => setCancelModal(true)}>
+          <Touchable style={s.dangerRow} onPress={() => setCancelModal(true)}>
             <Text style={s.dangerText}>{profile?.isNutri ? 'Cancelar plan nutricionista' : 'Cancelar suscripción'}</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
-          </Pressable>
+          </Touchable>
           )}
-          <Pressable style={[s.dangerRow, { borderBottomWidth: 0 }]} onPress={() => setDeleteModal(true)}>
+          <Touchable style={[s.dangerRow, { borderBottomWidth: 0 }]} onPress={() => setDeleteModal(true)}>
             <Text style={s.dangerText}>Eliminar cuenta</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
-          </Pressable>
+          </Touchable>
         </Card>
 
         {/* AYUDA */}
         <Text style={[s.secLabel, { marginTop: 24 }]}>AYUDA</Text>
-        <Pressable style={s.feedbackRow} onPress={() => setFeedbackModal(true)}>
+        <Touchable style={s.feedbackRow} onPress={() => setFeedbackModal(true)}>
           <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
           <Text style={{ fontSize: 15, color: colors.textPrimary }}>Enviar feedback o reportar problema</Text>
-        </Pressable>
+        </Touchable>
 
         {/* Legal */}
         <View style={s.legalSection}>
           <Text style={s.sectionTitle}>AYUDA Y LEGAL</Text>
           <View style={s.legalCard}>
-            <Pressable style={[s.accountRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]} onPress={onOpenPrivacy}>
+            <Touchable style={[s.accountRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]} onPress={onOpenPrivacy}>
               <Text style={s.accountLabel}>Política de privacidad</Text>
               <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
-            </Pressable>
-            <Pressable style={s.accountRow} onPress={onOpenTerms}>
+            </Touchable>
+            <Touchable style={s.accountRow} onPress={onOpenTerms}>
               <Text style={s.accountLabel}>Términos de uso</Text>
               <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
-            </Pressable>
+            </Touchable>
           </View>
         </View>
 
@@ -868,7 +869,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={passModal} onClose={() => setPassModal(false)} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cambiar contraseña</Text>
-              <Pressable onPress={() => { setPassModal(false); setNewPass(''); setNewPassRepeat(''); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => { setPassModal(false); setNewPass(''); setNewPassRepeat(''); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             <Text style={s.modalLabel}>NUEVA CONTRASEÑA</Text>
             <TextInput style={s.modalInput} value={newPass} onChangeText={setNewPass} placeholder="Mínimo 6 caracteres" placeholderTextColor={colors.textFaint} secureTextEntry />
@@ -888,7 +889,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={emailModal} onClose={() => setEmailModal(false)} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cambiar email</Text>
-              <Pressable onPress={() => { setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); setEmailError(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => { setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); setEmailError(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 }}>
               <Text style={{ fontSize: 11, color: colors.textFaint }}>ACTUAL</Text>
@@ -939,7 +940,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={feedbackModal} onClose={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Enviar feedback</Text>
-              <Pressable onPress={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             {feedbackSent ? (
               <View style={{ alignItems: 'center', paddingVertical: 20 }}>
@@ -954,7 +955,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                   { key: 'mejora' as const, icon: '◇', label: 'Sugerir una mejora' },
                   { key: 'conexion' as const, icon: '↗', label: 'Problema de conexión' },
                 ].map(opt => (
-                  <Pressable key={opt.key} onPress={() => setFeedbackType(opt.key)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}>
+                  <Touchable key={opt.key} onPress={() => setFeedbackType(opt.key)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Text style={{ fontSize: 14, color: colors.textMuted }}>{opt.icon}</Text>
                       <Text style={{ fontSize: 15, color: colors.textPrimary }}>{opt.label}</Text>
@@ -962,7 +963,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: feedbackType === opt.key ? colors.brand : colors.textFaint, alignItems: 'center', justifyContent: 'center' }}>
                       {feedbackType === opt.key && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.brand }} />}
                     </View>
-                  </Pressable>
+                  </Touchable>
                 ))}
                 <TextInput style={[s.modalInput, { height: 100, textAlignVertical: 'top', marginTop: 16 }]} value={feedbackMsg} onChangeText={setFeedbackMsg} placeholder="Cuéntanos qué pasó..." placeholderTextColor={colors.textFaint} multiline />
                 <PrimaryButton label={feedbackLoading ? 'Enviando...' : 'Enviar'} disabled={!feedbackMsg.trim() || feedbackLoading} onPress={async () => {
@@ -984,7 +985,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={planModal} onClose={() => setPlanModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Tu plan</Text>
-              <Pressable onPress={() => setPlanModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => setPlanModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             {profile?.isNutri ? (
               <>
@@ -1063,7 +1064,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               </>
             )}
             {Platform.OS === 'ios' && (
-              <Pressable style={{ marginTop: 16, alignItems: 'center', paddingVertical: 12 }} onPress={async () => {
+              <Touchable style={{ marginTop: 16, alignItems: 'center', paddingVertical: 12 }} onPress={async () => {
                 try {
                   const iapLib = require('react-native-iap');
                   try { await iapLib.syncIOS(); } catch {}
@@ -1094,7 +1095,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 } catch { const { Alert } = require('react-native'); Alert.alert('Error', 'Error al restaurar compras'); }
               }}>
                 <Text style={{ fontSize: 14, color: colors.textMuted, fontFamily: 'Inter' }}>Restaurar compras</Text>
-              </Pressable>
+              </Touchable>
             )}
       </BottomSheetModal>
 
@@ -1102,7 +1103,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={cancelModal} onClose={() => setCancelModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cancelar suscripción</Text>
-              <Pressable onPress={() => setCancelModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => setCancelModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 21, marginBottom: 20 }}>
               Tu suscripción se mantendrá activa hasta el final del período ya pagado. No se realizará el próximo cobro.{'\n\n'}Puedes reactivar en cualquier momento desde esta misma pantalla.
@@ -1124,7 +1125,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={confirmAction === 'cerrar'} onClose={() => setConfirmAction(null)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cerrar sesión</Text>
-              <Pressable onPress={() => setConfirmAction(null)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => setConfirmAction(null)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 21, marginBottom: 20 }}>
               ¿Seguro que quieres cerrar sesión? Tendrás que volver a ingresar tu email y contraseña para acceder.
@@ -1136,7 +1137,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={deleteModal} onClose={() => setDeleteModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Eliminar cuenta</Text>
-              <Pressable onPress={() => setDeleteModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => setDeleteModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 21, marginBottom: 8 }}>
               Esta acción es irreversible. Se eliminarán:
@@ -1208,7 +1209,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       <BottomSheetModal visible={originModal} onClose={() => setOriginModal(false)}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <Text style={s.modalTitle}>Fuente de calorías</Text>
-          <Pressable onPress={() => setOriginModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+          <Touchable onPress={() => setOriginModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
         </View>
         <Text style={{ fontSize: 13, color: colors.textMuted, lineHeight: 19, marginBottom: 16, fontFamily: 'Inter' }}>
           {originConflict && originConflict.length > 1
@@ -1217,7 +1218,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         </Text>
         {/* Options: detected origins (if conflict) or current + auto */}
         {(originConflict && originConflict.length > 1 ? originConflict : (profile?.wearableDataOrigin ? [profile.wearableDataOrigin] : [])).map((pkg) => (
-          <Pressable
+          <Touchable
             key={pkg}
             style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }}
             onPress={async () => {
@@ -1227,10 +1228,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           >
             <Text style={{ fontSize: 15, color: colors.textPrimary, fontFamily: 'Inter' }}>{BRAND_BY_PACKAGE[pkg] || pkg}</Text>
             {profile?.wearableDataOrigin === pkg && <Text style={{ fontSize: 14, color: colors.ok }}>✓</Text>}
-          </Pressable>
+          </Touchable>
         ))}
         {/* Option: auto-detect (clear filter) */}
-        <Pressable
+        <Touchable
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 }}
           onPress={async () => {
             saveProfile({ ...profile!, wearableDataOrigin: undefined, wearableModel: undefined });
@@ -1239,14 +1240,14 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
         >
           <Text style={{ fontSize: 15, color: colors.textPrimary, fontFamily: 'Inter' }}>Detectar automáticamente</Text>
           {!profile?.wearableDataOrigin && <Text style={{ fontSize: 14, color: colors.ok }}>✓</Text>}
-        </Pressable>
+        </Touchable>
       </BottomSheetModal>
 
       {/* Nutri vinculacion modal */}
       <BottomSheetModal visible={nutriModal} onClose={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Vincular nutricionista</Text>
-              <Pressable onPress={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Pressable>
+              <Touchable onPress={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
             </View>
             <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 21, marginBottom: 16 }}>
               Ingresa el código de 6 caracteres que te dio tu nutricionista.
@@ -1303,10 +1304,10 @@ function RangeRow({ balanceMin, balanceMax, setBalanceMin, setBalanceMax, onSave
           <Text style={{ fontSize: 13, color: colors.textMuted }}>%</Text>
         </View>
       ) : (
-        <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={s.valDisplay}>{balanceMin}–{balanceMax}%</Text>
           <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
-        </Pressable>
+        </Touchable>
       )}
     </View>
   );
@@ -1329,10 +1330,10 @@ function ProtRow({ protGoal, setProtGoal, onSave, weight }: { protGoal: string; 
             <Text style={s.unit}> g/día</Text>
           </View>
         ) : (
-          <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <Text style={s.valDisplay}>{protGoal} g/día</Text>
             <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
-          </Pressable>
+          </Touchable>
         )}
       </View>
       <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 4, fontFamily: 'JetBrains Mono' }}>= {gKg} g/kg con {weight} kg</Text>
@@ -1356,10 +1357,10 @@ function CarbGoalRow({ carbGoal, setCarbGoal, onSave, weight }: { carbGoal: stri
             <Text style={s.unit}> g/día</Text>
           </View>
         ) : (
-          <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <Text style={s.valDisplay}>{carbGoal || '—'} g/día</Text>
             <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
-          </Pressable>
+          </Touchable>
         )}
       </View>
       {carbGoalNum > 0 && <Text style={{ fontSize: 12, color: colors.textFaint, marginTop: 4, fontFamily: 'JetBrains Mono' }}>= {gKg} g/kg con {weight} kg</Text>}
@@ -1382,10 +1383,10 @@ function MacroRangeRow({ label, rangeMin, rangeMax, setRangeMin, setRangeMax, on
           <Text style={s.unit}>%</Text>
         </View>
       ) : (
-        <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
           <Text style={s.valDisplay}>{rangeMin}–{rangeMax}%</Text>
           <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
-        </Pressable>
+        </Touchable>
       )}
     </View>
   );
@@ -1399,11 +1400,11 @@ function PillEdit({ value, unit, prominent, onSave, renderEdit }: { value: strin
   const handleFocus = () => { if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; } };
   if (editing) return <>{renderEdit(done, handleBlur, handleFocus)}</>;
   return (
-    <Pressable onPress={() => setEditing(true)} style={s.pill}>
+    <Touchable onPress={() => setEditing(true)} style={s.pill}>
       <Text style={s.pillText} maxFontSizeMultiplier={1.2}>{value}</Text>
       {unit && <Text style={s.pillUnit} maxFontSizeMultiplier={1.2}>{unit}</Text>}
       <Text style={s.pillEdit}>✎</Text>
-    </Pressable>
+    </Touchable>
   );
 }
 
@@ -1415,7 +1416,7 @@ function DataRow({ label, value, unit, onChange, onBlur, border, last, validate 
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={s.rowLabel}>{label}</Text>
-          <Pressable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             {editing ? (
               <TextInput style={s.valInput} value={value} onChangeText={(v) => { onChange(v); setError(null); }} onBlur={() => {
                 setEditing(false);
@@ -1434,7 +1435,7 @@ function DataRow({ label, value, unit, onChange, onBlur, border, last, validate 
               </>
             )}
             {editing && <Text style={s.unit}> {unit}</Text>}
-          </Pressable>
+          </Touchable>
         </View>
         {error && <Text style={{ fontSize: 11, color: colors.brand, marginTop: 4, fontFamily: 'Inter' }}>{error}</Text>}
       </View>

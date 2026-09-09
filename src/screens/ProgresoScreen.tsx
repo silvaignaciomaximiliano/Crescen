@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, ActivityIndicator, RefreshControl, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, TextInput, StyleSheet, ActivityIndicator, RefreshControl, KeyboardAvoidingView, Platform } from 'react-native';
 import { colors, radius, space } from '../theme';
 import { SegmentedControl } from '../ui/SegmentedControl';
+import { Touchable } from '../ui/Touchable';
 import { Card } from '../ui/Card';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabaseClient';
@@ -610,7 +611,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
 
         <View style={st.header}>
           <Text style={st.headerTitle} maxFontSizeMultiplier={1.2}>Progreso</Text>
-          <Pressable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Pressable>
+          <Touchable style={st.cfgBtn} onPress={onOpenConfig}><View style={st.cfgIcon} /></Touchable>
         </View>
 
         {/* Nutrición / Composición */}
@@ -621,9 +622,9 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             {/* Semana / Mensual tabs */}
             <View style={st.tabRow}>
               {TABS.map((t, i) => (
-                <Pressable key={t} style={[st.tabPill, i === tab && st.tabActive]} onPress={() => setTab(i)}>
+                <Touchable key={t} style={[st.tabPill, i === tab && st.tabActive]} onPress={() => setTab(i)}>
                   <Text style={[st.tabText, i === tab && st.tabTextActive]} maxFontSizeMultiplier={1.2}>{t}</Text>
-                </Pressable>
+                </Touchable>
               ))}
             </View>
 
@@ -892,7 +893,7 @@ function WeekCard({ title, days, todayDate, renderDay }: WeekCardProps) {
 
   return (
     <Card style={{ padding: 0 }}>
-      <Pressable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
+      <Touchable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
         <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {withData > 0 && (
@@ -902,7 +903,7 @@ function WeekCard({ title, days, todayDate, renderDay }: WeekCardProps) {
             <Path d={expanded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </View>
-      </Pressable>
+      </Touchable>
       {expanded && (
         <View style={st.cardBody}>
           {days.map((d, i) => {
@@ -1086,7 +1087,7 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
   return (
     <Card style={{ padding: 0 }}>
       {/* Collapsible header: title + ratio + chevron */}
-      <Pressable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
+      <Touchable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
         <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={st.weekSummary} maxFontSizeMultiplier={1.2}>{inGoal}/{denom}</Text>
@@ -1094,7 +1095,7 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
             <Path d={expanded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </View>
-      </Pressable>
+      </Touchable>
 
       {expanded && (
         <View style={st.monthBody}>
@@ -1136,7 +1137,7 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
             const isExpanded = expandedWeek === w.label;
             return (
               <View key={w.label}>
-                <Pressable style={[st.weekRow, i < weeks.length - 1 && !isExpanded && st.dayBorder]} onPress={() => onToggleWeek(w.label)}>
+                <Touchable style={[st.weekRow, i < weeks.length - 1 && !isExpanded && st.dayBorder]} onPress={() => onToggleWeek(w.label)}>
                   <View style={st.weekLabelCol}>
                     <Text style={st.weekLabel} maxFontSizeMultiplier={1.2}>{w.label}</Text>
                     {w.isCurrent && <Text style={st.weekCurrent} maxFontSizeMultiplier={1.2}>en curso</Text>}
@@ -1145,7 +1146,7 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
                     <Text style={st.weekRatio} maxFontSizeMultiplier={1.2}>{wIn}/{wDenom}</Text>
                     <Text style={st.weekChevron} maxFontSizeMultiplier={1.2}>{isExpanded ? '‹' : '›'}</Text>
                   </View>
-                </Pressable>
+                </Touchable>
                 {/* Drill-down: day rows */}
                 {isExpanded && (
                   <View style={st.drillDown}>
@@ -1208,7 +1209,7 @@ function HistoryMonthCard({ label, isPartial, rows }: HistoryMonthCardProps) {
   const [expanded, setExpanded] = useState(false);
   return (
     <Card style={{ padding: 0, marginBottom: 8 }}>
-      <Pressable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
+      <Touchable style={st.cardHeader} onPress={() => setExpanded(v => !v)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
           <Text style={st.histMonthLabel} maxFontSizeMultiplier={1.2}>{label}</Text>
           {isPartial && <Text style={st.histPartialTag} maxFontSizeMultiplier={1.2}>mes parcial</Text>}
@@ -1216,7 +1217,7 @@ function HistoryMonthCard({ label, isPartial, rows }: HistoryMonthCardProps) {
         <Svg width={14} height={14} viewBox="0 0 16 16">
           <Path d={expanded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
-      </Pressable>
+      </Touchable>
 
       {expanded && (
         <View style={st.monthBody}>
@@ -1246,13 +1247,13 @@ function HistoryMonthCard({ label, isPartial, rows }: HistoryMonthCardProps) {
 function NoGoalCard({ title, onOpenConfig }: { title: string; onOpenConfig: () => void }) {
   return (
     <Card style={{ padding: 0 }}>
-      <Pressable style={st.cardHeader} onPress={onOpenConfig}>
+      <Touchable style={st.cardHeader} onPress={onOpenConfig}>
         <View>
           <Text style={st.cardTitle} maxFontSizeMultiplier={1.2}>{title}</Text>
           <Text style={[st.cardSubtitle, { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>SIN OBJETIVO DEFINIDO</Text>
         </View>
         <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }} maxFontSizeMultiplier={1.2}>Definir →</Text>
-      </Pressable>
+      </Touchable>
     </Card>
   );
 }
@@ -1335,9 +1336,9 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Pressable onPress={() => setShowForm(false)}><Text style={{ fontSize: 15, color: colors.brand, fontWeight: '600' }}>‹</Text></Pressable>
+          <Touchable onPress={() => setShowForm(false)}><Text style={{ fontSize: 15, color: colors.brand, fontWeight: '600' }}>‹</Text></Touchable>
           <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary }}>{editingId ? 'Editar medición' : 'Nueva medición'}</Text>
-          {editingId ? <Pressable onPress={async () => { if (!user) return; await supabase.from('body_composition').delete().eq('id', editingId); setReports(prev => prev.filter(r => r.id !== editingId)); setShowForm(false); }}><Text style={{ fontSize: 13, color: colors.textMuted }}>Eliminar</Text></Pressable> : <View style={{ width: 60 }} />}
+          {editingId ? <Touchable onPress={async () => { if (!user) return; await supabase.from('body_composition').delete().eq('id', editingId); setReports(prev => prev.filter(r => r.id !== editingId)); setShowForm(false); }}><Text style={{ fontSize: 13, color: colors.textMuted }}>Eliminar</Text></Touchable> : <View style={{ width: 60 }} />}
         </View>
         <View><Text style={ct.heroLabel}>FECHA</Text><TextInput style={ct.formInput} value={fDate} onChangeText={(v) => {
           const clean = v.replace(/[^0-9]/g, '');
@@ -1358,7 +1359,7 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
           <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Proteína</Text><TextInput style={ct.formInput} value={fProt} onChangeText={setFProt} keyboardType="decimal-pad" placeholder="11.3" placeholderTextColor={colors.textFaint} /></View>
           <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Agua</Text><TextInput style={ct.formInput} value={fAgua} onChangeText={setFAgua} keyboardType="decimal-pad" placeholder="41.5" placeholderTextColor={colors.textFaint} /></View>
         </View>
-        <Pressable style={ct.primaryBtn} onPress={saveReport}><Text style={ct.primaryBtnText}>{editingId ? 'Guardar cambios' : 'Guardar medición'}</Text></Pressable>
+        <Touchable style={ct.primaryBtn} onPress={saveReport}><Text style={ct.primaryBtnText}>{editingId ? 'Guardar cambios' : 'Guardar medición'}</Text></Touchable>
       </ScrollView>
       </KeyboardAvoidingView>
     );
@@ -1381,10 +1382,10 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
   return (
     <View style={{ gap: 14 }}>
       <View>
-        <Pressable style={ct.primaryBtn} onPress={openNew}>
+        <Touchable style={ct.primaryBtn} onPress={openNew}>
           <Text style={ct.primaryBtnIcon}>+</Text>
           <Text style={ct.primaryBtnText}>Nueva medición</Text>
-        </Pressable>
+        </Touchable>
         {latest && <Text style={ct.lastDate}>Última · {latest.date}</Text>}
       </View>
 
@@ -1454,13 +1455,13 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
               <View style={{ width: 20 }} />
             </View>
             {reports.map((r, i) => (
-              <Pressable key={r.id} onPress={() => openEdit(r)} style={[ct.histRow, i < reports.length - 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }]}>
+              <Touchable key={r.id} onPress={() => openEdit(r)} style={[ct.histRow, i < reports.length - 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' }]}>
                 <Text style={[ct.histDate, { flex: 1 }]}>{r.date}</Text>
                 <Text style={ct.histVal}>{r.weight ?? '—'}</Text>
                 <Text style={ct.histValSec}>{r.fat_pct ?? '—'}</Text>
                 <Text style={ct.histValSec}>{r.muscle_kg ?? '—'}</Text>
                 <Text style={{ width: 20, textAlign: 'right', fontSize: 14, color: colors.textFaint }}>›</Text>
-              </Pressable>
+              </Touchable>
             ))}
           </Card>
         </>

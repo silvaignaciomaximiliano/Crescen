@@ -54,7 +54,7 @@ const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.goo
 export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
   const { user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
-  const { connectionState } = useWearableMetrics();
+  const { connectionState, lastUpdated } = useWearableMetrics();
   const insets = useSafeAreaInsets();
   const [hcAvailability, setHcAvailability] = React.useState<HCAvailability | null>(null);
 
@@ -65,29 +65,37 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
   }, []);
 
   // Read last-data timestamp from SecureStore for the evidence-based badge.
-  // Reads ALL source keys and picks the relevant one based on activeSource.
-  const [lastDataAgeHours, setLastDataAgeHours] = React.useState<number | null>(null);
+  // Age (hours) of the last successful sync, for the evidence-based "✓ Activo" badge.
+  //
+  // OBSERVABLE-first: `lastUpdated` from useWearableMetrics is React state, set on every
+  // successful sync (same moment the SecureStore timestamp is written). Deriving from it
+  // makes the badge REACTIVE — it flips to "✓ Activo" as soon as a sync lands, without
+  // remounting the screen. The old code read SecureStore once on mount and never re-read,
+  // so a sync after mount left the badge stale ("Vinculado" despite live data).
+  //
+  // SecureStore is only a COLD-START fallback: when the app just opened and no sync has
+  // run yet (lastUpdated === null), read the persisted timestamp so someone who synced
+  // yesterday doesn't see "Configurado". Precedence: lastUpdated wins when present (it's
+  // the most recent, in-memory truth); SecureStore fills the gap before the first sync.
+  const [coldStartAgeHours, setColdStartAgeHours] = React.useState<number | null>(null);
 
   React.useEffect(() => {
-    if (!user) return;
-    // Determine which key to check based on active source
-    let key: string;
-    if (activeSource === 'whoop') {
-      key = `crescen_whoop_last_data_${user.id}`;
-    } else if (Platform.OS === 'ios') {
-      key = `crescen_hk_last_data_${user.id}`;
-    } else {
-      key = `crescen_hc_last_data_${user.id}`;
-    }
+    // Only needed as a fallback: if lastUpdated already has a value, skip the disk read.
+    if (!user || lastUpdated) return;
+    const key = activeSource === 'whoop'
+      ? `crescen_whoop_last_data_${user.id}`
+      : Platform.OS === 'ios'
+        ? `crescen_hk_last_data_${user.id}`
+        : `crescen_hc_last_data_${user.id}`;
     SecureStore.getItemAsync(key).then(val => {
-      if (val) {
-        const age = (Date.now() - new Date(val).getTime()) / 3600_000;
-        setLastDataAgeHours(age);
-      } else {
-        setLastDataAgeHours(null); // Never had a successful read
-      }
-    }).catch(() => setLastDataAgeHours(null));
-  }, [user, activeSource]);
+      setColdStartAgeHours(val ? (Date.now() - new Date(val).getTime()) / 3600_000 : null);
+    }).catch(() => setColdStartAgeHours(null));
+  }, [user, activeSource, lastUpdated]);
+
+  // lastUpdated (reactive, most recent) wins; SecureStore cold-start value is the fallback.
+  const lastDataAgeHours: number | null = lastUpdated
+    ? (Date.now() - lastUpdated.getTime()) / 3600_000
+    : coldStartAgeHours;
 
   // When Whoop connects, notify parent
   React.useEffect(() => {

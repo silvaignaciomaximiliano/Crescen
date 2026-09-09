@@ -25,7 +25,20 @@ export const PLANS: Record<'pro' | 'coach' | 'byo', Plan> = {
   byo:   { plan: 'byo',   reason: 'Crescen Pro+BYO Key - Mensual', amount: 4990, currency: 'CLP' },
 };
 
-/** Public catalog view: only name + price, no internal fields. Used by list-plans. */
+/**
+ * Plans NOT offered for purchase anywhere (landing, SPA paywall, /suscripcion).
+ * 'byo' (Pro + BYO Key) is a tier from the MASTER doc that was never launched as a
+ * buyable option — it survives only as: a PlanType, access logic (a byo user gets
+ * coach, see useSubscription.hasCoach), and the useApiKeys hook. No button calls
+ * checkout('byo'). It's kept in PLANS (so existing/historical byo subs map correctly)
+ * but excluded from the PUBLIC catalog so /suscripcion never shows a third option that
+ * isn't offered elsewhere. If BYO is ever launched, remove it from this list.
+ */
+const NON_PUBLIC_PLANS: ReadonlyArray<'pro' | 'coach' | 'byo'> = ['byo'];
+
+/** Public catalog view: only name + price, no internal fields. Excludes NON_PUBLIC_PLANS. */
 export function publicPlans(): { plan: string; name: string; amount: number; currency: string }[] {
-  return Object.values(PLANS).map(p => ({ plan: p.plan, name: p.reason, amount: p.amount, currency: p.currency }));
+  return Object.values(PLANS)
+    .filter(p => !NON_PUBLIC_PLANS.includes(p.plan))
+    .map(p => ({ plan: p.plan, name: p.reason, amount: p.amount, currency: p.currency }));
 }

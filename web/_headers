@@ -1,0 +1,31 @@
+# Cloudflare Pages headers.
+# Goal: HTML always revalidates (so text changes appear right after a deploy), while
+# hashed static assets cache hard (the hash changes each build, so it's safe).
+#
+# NOTE ON ALREADY-CACHED FILES: this header does NOT retroactively invalidate copies a
+# device already cached under the OLD (permissive) policy. A browser holding the old
+# /suscripcion will keep serving it until ITS cached entry expires or is revalidated —
+# typically on the next visit after the entry goes stale, or on a hard refresh. From the
+# first fetch that returns these headers onward, that response carries no-cache and the
+# problem stops recurring. So: existing stale copies age out on their own; new fetches
+# are governed immediately.
+
+# HTML pages — always revalidate against the server.
+/*.html
+  Cache-Control: no-cache
+
+# Bare routes served as HTML (no .html suffix on the URL).
+/
+  Cache-Control: no-cache
+/suscripcion
+  Cache-Control: no-cache
+/suscripcion-listo
+  Cache-Control: no-cache
+/nutricionistas
+  Cache-Control: no-cache
+
+# Hashed static assets — safe to cache for a year (filename changes each build).
+/expo/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -7,6 +7,7 @@
  */
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, Dimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius, space } from '../theme';
 
 // Lazy-import expo-camera: safety net for builds without the native module
@@ -143,11 +144,15 @@ export function BarcodeScannerView({ onScan, onCancel, onPermissionDenied, onMan
         </View>
       </View>
 
-      {/* Manual entry link */}
+      {/* Manual entry link — wrapped in SafeAreaView (bottom edge) so it clears the
+          Android nav bar (all three modes) and the iOS home indicator using the REAL
+          inset, not a hardcoded pad. */}
       {onManualEntry && (
-        <Pressable onPress={onManualEntry} style={{ alignItems: 'center', paddingVertical: 16 }}>
-          <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 15, color: colors.textMuted }}>¿No lo lee? Ingresar código</Text>
-        </Pressable>
+        <SafeAreaView edges={['bottom']}>
+          <Pressable onPress={onManualEntry} style={{ alignItems: 'center', paddingVertical: 16 }}>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 15, color: colors.textMuted }}>¿No lo lee? Ingresar código</Text>
+          </Pressable>
+        </SafeAreaView>
       )}
     </View>
   );

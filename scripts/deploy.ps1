@@ -58,6 +58,11 @@ if (Test-Path $privNutriPath) { Copy-Item $privNutriPath (Join-Path $DEPLOY_DIR 
 $ayudaPath = Join-Path $webDir "ayuda.html"
 if (Test-Path $ayudaPath) { Copy-Item $ayudaPath (Join-Path $DEPLOY_DIR "ayuda.html") }
 
+# Cloudflare Pages _headers: no-cache on HTML, long cache on hashed assets.
+# Without this, the browser cached /suscripcion and showed stale text after a deploy.
+$headersPath = Join-Path $webDir "_headers"
+if (Test-Path $headersPath) { Copy-Item $headersPath (Join-Path $DEPLOY_DIR "_headers") }
+
 # Suscripcion (Android link-out: minimal page, NOT /app — avoids rotating Whoop tokens)
 $suscPath = Join-Path $webDir "suscripcion.html"
 if (Test-Path $suscPath) { Copy-Item $suscPath (Join-Path $DEPLOY_DIR "suscripcion.html") }

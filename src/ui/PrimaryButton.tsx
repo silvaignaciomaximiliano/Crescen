@@ -18,7 +18,10 @@ export function PrimaryButton({ label, onPress, disabled, icon, style }: Props) 
       style={({ pressed }) => [
         s.btn,
         shadowBrand,
-        pressed && { opacity: 0.85 },
+        // 0.6 matches the app-wide Touchable press feedback; 0.85 was imperceptible on
+        // the large red button. disabled (0.5) sits below 0.6 so a disabled press never
+        // looks more active than an enabled one.
+        pressed && { opacity: 0.6 },
         disabled && { opacity: 0.5 },
         style,
       ]}

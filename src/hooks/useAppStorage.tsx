@@ -52,6 +52,7 @@ interface AppStorageCtx {
   onboarded:          boolean | null;
   profile:            AppProfile | null;
   profileLoadFailed:  boolean;
+  profileLoading:     boolean;
   completeOnboarding: (prof: AppProfile, cid: string, cs: string, tokens: string, isNutri?: boolean, specialties?: string[]) => Promise<void>;
   saveProfile:        (prof: AppProfile) => Promise<void>;
   resetApp:           () => Promise<void>;
@@ -61,6 +62,7 @@ const AppStorageContext = createContext<AppStorageCtx>({
   onboarded: null,
   profile: null,
   profileLoadFailed: false,
+  profileLoading: true,
   completeOnboarding: async () => {},
   saveProfile: async () => {},
   resetApp: async () => {},
@@ -71,6 +73,12 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [profile,   setProfile]   = useState<AppProfile | null>(null);
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
+  // True while the initial profile load is in flight (or retrying after a transient
+  // error). Consumers that DERIVE state from the profile (e.g. App.tsx deriving the
+  // wearable `source` from active_provider) must NOT treat a null/absent field as
+  // authoritative while this is true — otherwise a resume-time reload window can clear
+  // `source` and flash "Sin wearable conectado" over live data.
+  const [profileLoading, setProfileLoading] = useState(true);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryCountRef = useRef(0);
 
@@ -79,11 +87,13 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
       setOnboarded(null);
       setProfile(null);
       setProfileLoadFailed(false);
+      setProfileLoading(false);
       retryCountRef.current = 0;
       if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
       return;
     }
 
+    setProfileLoading(true);
     async function load() {
       const { data, error } = await supabase
         .from('profiles')
@@ -98,6 +108,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         if (isNoRows) {
           setOnboarded(false);
           setProfileLoadFailed(false);
+          setProfileLoading(false);
           return;
         }
         // Network/transient error: show connectivity warning after 3s, keep retrying.
@@ -114,6 +125,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
       // Success — clear retry state
       retryCountRef.current = 0;
       setProfileLoadFailed(false);
+      setProfileLoading(false);
       if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
 
       // Onboarded = profile exists with explicit onboarding_completed flag.
@@ -220,7 +232,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
       try {
         const { data } = await supabase
           .from('profiles')
-          .select('goal, balance_min, balance_max, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, weight, nutri_caloric_ref, nutri_caloric_ref_date')
+          .select('goal, balance_min, balance_max, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, weight, nutri_caloric_ref, nutri_caloric_ref_date, active_provider, wearable_model')
           .eq('id', user.id)
           .single();
         if (!data) return;
@@ -231,6 +243,12 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
             : (prev.protGoal || '');
           return {
             ...prev,
+            // Revalidate the wearable source on foreground: a confirmed DB read is
+            // authoritative. This is what lets `source` recover after returning from an
+            // external app (browser/IAP) without a cold restart. `|| null` is safe here
+            // because we're inside a successful read (data != null) — not a transient.
+            activeProvider: (data.active_provider as AppProfile['activeProvider']) || null,
+            wearableModel: data.wearable_model || prev.wearableModel,
             goal: data.goal as AppProfile['goal'] || prev.goal,
             balanceMin: data.balance_min ? String(data.balance_min) : prev.balanceMin,
             balanceMax: data.balance_max ? String(data.balance_max) : prev.balanceMax,
@@ -417,7 +435,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
   }, [user]);
 
   return (
-    <AppStorageContext.Provider value={{ onboarded, profile, profileLoadFailed, completeOnboarding, saveProfile, resetApp }}>
+    <AppStorageContext.Provider value={{ onboarded, profile, profileLoadFailed, profileLoading, completeOnboarding, saveProfile, resetApp }}>
       {children}
     </AppStorageContext.Provider>
   );

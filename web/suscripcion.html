@@ -51,10 +51,10 @@ h1 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 8px; 
   <!-- Loading (default while we resolve the session) -->
   <div id="loading"><div class="spinner"></div></div>
 
-  <!-- No session: someone opened /suscripcion without a valid magic link -->
+  <!-- No session: link expired, or /suscripcion opened directly without a valid session -->
   <div id="nosession" class="hidden">
-    <h1>Abre esto desde la app</h1>
-    <p class="state-msg">Para gestionar tu suscripción, entra desde el botón de plan dentro de la app Crescen.<br><br><a href="/">Volver al inicio</a></p>
+    <h1>Este enlace expiró</h1>
+    <p class="state-msg">Para ver los planes, vuelve a la app Crescen y toca tu plan de nuevo. El enlace de pago dura un rato por seguridad.<br><br><a href="/">Volver al inicio</a></p>
   </div>
 
   <!-- Plans (only rendered with a valid session) -->
@@ -84,8 +84,14 @@ h1 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 8px; 
   };
 
   // supabase-js reads the magic-link hash (#access_token=...) and sets the session.
+  // persistSession:true → the session survives navigating away and pressing Back from
+  // MercadoPago. The magic link is one-time use, so on Back the URL has no (or a spent)
+  // token; without persistence getSession() would return null and show "nosession".
+  // With persistence the SDK stored the session in localStorage after consuming the
+  // hash, so Back recovers it. detectSessionInUrl also strips the token from the URL
+  // after reading it, so the address bar isn't left holding the access token.
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
-    auth: { detectSessionInUrl: true, persistSession: false },
+    auth: { detectSessionInUrl: true, persistSession: true },
   });
 
   // Give the SDK a tick to process the URL hash, then check for a session.

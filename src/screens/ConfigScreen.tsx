@@ -134,12 +134,19 @@ function NutriProfileSection() {
 }
 
 // ─── Scroll-into-view on keyboard show ───────────────────────────────────────
-// The inline editors (PillEdit, RangeRow, ProtRow, CarbGoalRow, MacroRangeRow,
-// DataRow) reveal a TextInput on tap. The KeyboardAvoidingView can't reach them
-// (they appear on tap, and on iOS the KAV is inert by the conservative choice), so a
-// field near the bottom stays under the keyboard. Fix: when the keyboard appears with
-// a field being edited, measure it against the ScrollView and scroll it above the
-// keyboard — WITHOUT depending on KAV (works on iOS/Android/web the same).
+// The live inline editors are PillEdit (everything under "objetivo nutricional") and
+// DataRow (peso/altura/edad). Both reveal a TextInput on tap. (RangeRow/ProtRow/
+// CarbGoalRow/MacroRangeRow further down are dead code — not rendered anywhere.)
+// The KeyboardAvoidingView can't reach them (they appear on tap, and on iOS the KAV is
+// inert by the conservative choice), so a field near the bottom stays under the
+// keyboard. Fix: when the keyboard appears with a field being edited, measure it against
+// the ScrollView and scroll it above the keyboard — WITHOUT depending on KAV (works on
+// iOS/Android/web the same).
+//
+// CRITICAL: the measured ref (fieldRef) MUST be on an ALWAYS-mounted View that tightly
+// wraps only that field's control. PillEdit's bug was a ref on the edit-only View, which
+// isn't mounted yet when registerActiveField runs at press → measureInWindow saw null
+// and never scrolled. DataRow always worked because its ref is on the persistent row.
 //
 // Air between the focused field and the top edge of the keyboard. DESIGN CRITERION,
 // NOT MEASURED: 24dp is a reasonable breathing gap (more than a minimal gap, less than
@@ -1505,13 +1512,23 @@ function PillEdit({ value, unit, prominent, onSave, renderEdit }: { value: strin
   const done = () => { if (blurTimer.current) clearTimeout(blurTimer.current); setEditing(false); clearActiveField(); onSave(); };
   const handleBlur = () => { blurTimer.current = setTimeout(done, 150); };
   const handleFocus = () => { if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; } };
-  if (editing) return <View ref={fieldRef} collapsable={false}>{renderEdit(done, handleBlur, handleFocus)}</View>;
+  // fieldRef lives on an ALWAYS-mounted wrapper that tightly wraps ONLY this pill
+  // (display + edit share it). Previously the ref was on the edit-only View, which
+  // didn't exist yet at press time (setEditing is queued), so measureInWindow found
+  // null and the scroll never ran. The wrapper is inline-sized (alignSelf) so it spans
+  // just the pill, not the surrounding row — measuring the right target.
   return (
-    <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={s.pill}>
-      <Text style={s.pillText} maxFontSizeMultiplier={1.2}>{value}</Text>
-      {unit && <Text style={s.pillUnit} maxFontSizeMultiplier={1.2}>{unit}</Text>}
-      <Text style={s.pillEdit}>✎</Text>
-    </Touchable>
+    <View ref={fieldRef} collapsable={false} style={{ alignSelf: 'flex-end' }}>
+      {editing ? (
+        renderEdit(done, handleBlur, handleFocus)
+      ) : (
+        <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={s.pill}>
+          <Text style={s.pillText} maxFontSizeMultiplier={1.2}>{value}</Text>
+          {unit && <Text style={s.pillUnit} maxFontSizeMultiplier={1.2}>{unit}</Text>}
+          <Text style={s.pillEdit}>✎</Text>
+        </Touchable>
+      )}
+    </View>
   );
 }
 

@@ -671,7 +671,7 @@ function ScreenAuth() {
 // ===== APP PRINCIPAL =====
 function AppInner() {
   const { user, loading: authLoading, recoveryMode, signOut, locked, setLocked } = useAuth();
-  const { onboarded, profile, profileLoadFailed, completeOnboarding, saveProfile } = useAppStorage();
+  const { onboarded, profile, profileLoadFailed, profileLoading, completeOnboarding, saveProfile } = useAppStorage();
   const [activeTab,     setActiveTab]    = useState<Tab>('hoy');
   const [configOpen,    setConfigOpen]   = useState(false);
   const [reconectando, setReconectando] = useState(false);
@@ -748,6 +748,14 @@ function AppInner() {
   // If null: source = null (no wearable), user sees prompt to select.
   React.useEffect(() => {
     if (!profile) return;
+    // GUARD: never clear/change source while the profile load is in flight. On resume
+    // from an external app (browser/IAP) the [user] effect can reset+reload the profile;
+    // during that window activeProvider isn't authoritative and clearing source here
+    // flashes "Sin wearable conectado" over live data. Only act on a settled profile.
+    // (This is the third time distinct screens desynced by reading different sources —
+    // the guard fixes this case; the foreground revalidation in useAppStorage keeps
+    // activeProvider fresh so source recovers without a cold restart.)
+    if (profileLoading) return;
     const dbProvider = profile.activeProvider;
     if (!dbProvider) {
       // No provider configured — clear source if it was set from stale SecureStore
@@ -762,7 +770,7 @@ function AppInner() {
       healthKit.setSource(dbProvider as any);
       healthKit.setBrand(profile.wearableModel || null);
     }
-  }, [profile?.activeProvider]);
+  }, [profile?.activeProvider, profileLoading]);
 
   // Magic link session: Supabase handles the token exchange via hash fragment
   // automatically through onAuthStateChange (SIGNED_IN event).

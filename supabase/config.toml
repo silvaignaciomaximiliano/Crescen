@@ -412,6 +412,15 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
 
+# ─── Edge function verify_jwt (fuente de verdad versionada) ──────────────────
+# Estado verificado en el Dashboard el 2026-09-09 (A3 cerrado). Ver la tabla en
+# .kiro/steering/conventions.md → "Seguridad — verify_jwt de las edge functions".
+# Regla: OFF es seguro solo con barrera propia (auth.getUser o verificación de firma).
+#   ON  (2): iap-reconstruct, iap-revalidate-mine — escriben suscripciones → doble barrera.
+#   OFF (13 acá + whoop-token): auth.getUser propio.
+#   OFF externas (2): webhook-mp, iap-apple-notifications — SIN JWT de Supabase, validan
+#     firma. NO poner en true: rechazaría a MercadoPago/Apple y rompería pagos/renovaciones.
+
 [functions.whoop-token]
 enabled = true
 verify_jwt = false
@@ -422,3 +431,74 @@ entrypoint = "./functions/whoop-token/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/whoop-token/*.html" ]
+
+# ── ON: escriben suscripciones → doble barrera (JWT de plataforma + auth propio) ──
+[functions.iap-reconstruct]
+enabled = true
+verify_jwt = true
+
+[functions.iap-revalidate-mine]
+enabled = true
+verify_jwt = true
+
+# ── OFF: auth.getUser propio ──
+[functions.ai-classify]
+enabled = true
+verify_jwt = false
+
+[functions.ai-coach]
+enabled = true
+verify_jwt = false
+
+[functions.ai-estimate]
+enabled = true
+verify_jwt = false
+
+[functions.cancel-subscription]
+enabled = true
+verify_jwt = false
+
+[functions.checkout]
+enabled = true
+verify_jwt = false
+
+[functions.create-web-session]
+enabled = true
+verify_jwt = false
+
+[functions.delete-account]
+enabled = true
+verify_jwt = false
+
+[functions.iap-validate-receipt]
+enabled = true
+verify_jwt = false
+
+[functions.list-plans]
+enabled = true
+verify_jwt = false
+
+[functions.nutri-checkout]
+enabled = true
+verify_jwt = false
+
+[functions.nutri-invite]
+enabled = true
+verify_jwt = false
+
+[functions.send-feedback]
+enabled = true
+verify_jwt = false
+
+[functions.shared-food-contribute]
+enabled = true
+verify_jwt = false
+
+# ── OFF externas: SIN JWT de Supabase, validan firma. NO poner en true ──
+[functions.webhook-mp]
+enabled = true
+verify_jwt = false
+
+[functions.iap-apple-notifications]
+enabled = true
+verify_jwt = false

@@ -104,3 +104,66 @@ Con la anon key —que viaja en el bundle— cualquiera podía invocarla por RPC
    ya se revocaron tras un incidente previo).
 5. Al auditar: leer el `.sql` NO alcanza — el grant a PUBLIC es implícito y no aparece en el
    archivo. Verificar en la base con `\df+` o `information_schema.routine_privileges`.
+
+
+## Seguridad — verify_jwt de las edge functions (estado esperado)
+
+Verificado en el Dashboard el 2026-09-09. **A3 cerrado con evidencia del estado desplegado.**
+Esta tabla es el estado ESPERADO: la próxima auditoría se compara contra esto en vez de
+revisar 17 pantallas a mano. Si el Dashboard difiere de esta tabla, o cambió el código de la
+función o cambió el flag de deploy — investigar antes de asumir que la tabla está vieja.
+
+Regla de fondo: `verify_jwt = OFF` es seguro SOLO si la función tiene su propia barrera
+(`auth.getUser` sobre el token, o verificación de firma para llamadas externas). Ninguna
+función queda OFF sin barrera propia.
+
+| Función | verify_jwt | Barrera propia |
+|---|---|---|
+| `iap-reconstruct` | **ON** | + escribe suscripciones → doble barrera (JWT plataforma + auth propio) |
+| `iap-revalidate-mine` | **ON** | + escribe suscripciones → doble barrera |
+| `ai-classify` | OFF | `auth.getUser` propio |
+| `ai-coach` | OFF | `auth.getUser` propio |
+| `ai-estimate` | OFF | `auth.getUser` propio |
+| `cancel-subscription` | OFF | `auth.getUser` propio |
+| `checkout` | OFF | `auth.getUser` propio |
+| `create-web-session` | OFF | `auth.getUser` propio |
+| `delete-account` | OFF | `auth.getUser` propio |
+| `iap-validate-receipt` | OFF | `auth.getUser` propio |
+| `list-plans` | OFF | `auth.getUser` propio (endpoint de precios; sin datos sensibles) |
+| `nutri-checkout` | OFF | `auth.getUser` propio |
+| `nutri-invite` | OFF | `auth.getUser` propio (corre como service_role; usa el JWT solo para `getUser`) |
+| `send-feedback` | OFF | `auth.getUser` propio |
+| `shared-food-contribute` | OFF | `auth.getUser` propio |
+| `whoop-token` | OFF | `auth.getUser` propio (única declarada en `config.toml`) |
+| `iap-apple-notifications` | OFF | llamada externa sin JWT de Supabase → valida firma / consulta autenticada a Apple |
+| `webhook-mp` | OFF | llamada externa sin JWT de Supabase → verifica firma HMAC (`MP_WEBHOOK_SECRET`) |
+
+Total: 17 funciones desplegadas (2 ON, 15 OFF). El directorio `supabase/functions/debug-whoop-cycles/`
+existe VACÍO en el repo (el `index.ts` se borró; la carpeta quedó) — no está desplegada, por eso
+el Dashboard muestra 17 y no 18. Se puede borrar la carpeta.
+
+**Comando de deploy:** todas con `--no-verify-jwt` EXCEPTO `iap-reconstruct` e `iap-revalidate-mine`
+(esas van sin el flag para que queden ON). Ver la sección de config.toml abajo para el plan de
+fijarlo en el repo.
+
+### ¿Declararlo en config.toml? Sí — recomendado
+
+Hoy solo `whoop-token` está declarada en `config.toml` (`verify_jwt = false`); el resto depende
+del flag `--no-verify-jwt` que se pasa a mano en cada deploy, no auditable desde el repo.
+
+**Conviene declarar las 17 en `config.toml`** ahora que conocemos el estado real:
+```toml
+[functions.<nombre>]
+verify_jwt = false   # o true para las dos IAP con doble barrera
+```
+- **Beneficio:** el estado queda versionado; el deploy lo impone y no depende de que alguien
+  recuerde el flag. `supabase functions deploy <fn>` toma el valor de `config.toml`.
+- **Riesgo si se hace mal:** declarar `verify_jwt = true` en una que hoy está OFF rompería a los
+  callers que no mandan JWT de plataforma (las externas `webhook-mp` / `iap-apple-notifications`
+  DEBEN quedar `false`, su barrera es la firma). Copiar exactamente la columna de la tabla.
+- **No bloqueante:** por código, las OFF ya validan solas, así que el `--no-verify-jwt` actual no
+  abre bypass. Declararlo es defensa en profundidad + auditabilidad, no un fix de vulnerabilidad.
+
+Pendiente de ejecutar (bloqueado antes por no conocer el estado; ahora desbloqueado): agregar los
+16 bloques faltantes a `config.toml` con los valores de la tabla, y redeploy para que el repo sea
+la fuente de verdad.

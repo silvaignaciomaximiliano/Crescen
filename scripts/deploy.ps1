@@ -57,6 +57,12 @@ if (Test-Path $privNutriPath) { Copy-Item $privNutriPath (Join-Path $DEPLOY_DIR 
 # FAQ / Ayuda
 $ayudaPath = Join-Path $webDir "ayuda.html"
 if (Test-Path $ayudaPath) { Copy-Item $ayudaPath (Join-Path $DEPLOY_DIR "ayuda.html") }
+
+# Suscripcion (Android link-out: minimal page, NOT /app — avoids rotating Whoop tokens)
+$suscPath = Join-Path $webDir "suscripcion.html"
+if (Test-Path $suscPath) { Copy-Item $suscPath (Join-Path $DEPLOY_DIR "suscripcion.html") }
+$suscListoPath = Join-Path $webDir "suscripcion-listo.html"
+if (Test-Path $suscListoPath) { Copy-Item $suscListoPath (Join-Path $DEPLOY_DIR "suscripcion-listo.html") }
 $logoPath = Join-Path $webDir "logo.png"
 if (Test-Path $logoPath) {
     Copy-Item $logoPath (Join-Path $DEPLOY_DIR "logo.png")

@@ -575,3 +575,20 @@ Las descripciones originales del backlog eran engañosas. Diagnóstico real y de
 - **El hueco:** lo que el usuario ve depende de `completeness='none'`, y HoyScreen NO tiene rama para ese caso — solo maneja `partial_no_basal`/`partial_no_active` (`HoyScreen.tsx:136`). Un usuario con **HC conectado y sync OK pero sin datos de gasto hoy** ve la MISMA pantalla que quien no conectó nada. El copy no es genérico: **falta**. `syncMessage` tampoco lo cubre (cae en `return null`).
 - **Situación real:** Android/HC conectado, temprano en el día o wearable que aún no escribió a HC. Solo Android — `decisionBranch` es Health-Connect-only (iOS retorna temprano, `:252`; web no aplica).
 - **Decisión:** no corregir ahora — Health Connect está deshabilitado por `NON_WHOOP_SOURCES_ENABLED`. Nadie llega a ese estado hasta reactivarlo. **Anotado junto al flag** (`src/config/featureFlags.ts`, lista "MISSING COPY TO ADD BEFORE REACTIVATING") para que no se pierda: cuando se quite el flag, este copy tiene que existir.
+
+
+---
+
+## Deuda visible — precios hardcodeados en 3 lugares (2026-09-08)
+
+Contexto: el flujo de pago Android ahora pasa por la página web mínima `/suscripcion` (en vez de `/app`, que montaba la SPA y rotaba el par único de tokens Whoop → "Desconectado"). Esa página lee los precios de una **fuente única**: `supabase/functions/_shared/plans.ts`, vía el endpoint público `list-plans`. Así el precio mostrado == el precio cobrado por `checkout` (ambos importan `_shared/plans.ts`).
+
+**Lo que quedó SIN resolver (deuda):** los precios siguen hardcodeados, e independientes, en dos lugares más:
+- **Landing** — `web/mibalance.html` (sección pricing, $4.990 / $9.990).
+- **Paywall de la SPA** — `App.tsx` (tarjetas web, mismos montos).
+
+Ya nos pasó que estos se desincronizaron (el paywall iOS mostró USD mientras el cobro era CLP). `/suscripcion` + `checkout` ya no pueden divergir entre sí, pero landing y SPA sí pueden divergir de `_shared/plans.ts`.
+
+**Fix futuro (no ahora):** que la landing y el paywall SPA lean también de una fuente compartida. Para la landing (HTML estático) requeriría inyectar los precios en build (`deploy.ps1`) o un fetch a `list-plans`. Para la SPA, un fetch a `list-plans` o una constante compartida cliente. Refactor aparte; anotado para no perderlo.
+
+**iOS IAP** usa precios de App Store Connect (StoreKit `localizedPrice`), NO estos — es correcto que sea aparte (moneda/localización las da Apple).

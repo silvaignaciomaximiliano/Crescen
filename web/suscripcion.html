@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crescen — Suscripción</title>
+<meta name="theme-color" content="#0A0C10">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M36 12 A17 17 0 0 0 12 36' fill='none' stroke='%23E2231A' stroke-width='6' stroke-linecap='round'/><path d='M36 12 A17 17 0 0 1 12 36' fill='none' stroke='%230B5FBF' stroke-width='6' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0A0C10; --card: #14181F; --input: #0A0C10;
+  --t1: #EEF1F5; --t2: #A8B0BD; --t3: #8A93A2; --t4: #565E6E;
+  --red: #E2231A; --blue: #2E7BE8; --bd: rgba(255,255,255,.07); --bd2: rgba(255,255,255,.12);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--t1); font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.wrap { width: 100%; max-width: 420px; }
+.brand { display: flex; align-items: center; gap: 11px; justify-content: center; margin-bottom: 28px; }
+.brand-ring { width: 24px; height: 24px; border-radius: 50%; border: 5px solid #E2231A; border-right-color: #0B5FBF; border-bottom-color: #0B5FBF; transform: rotate(-45deg); flex: none; }
+.brand-word { font-size: 19px; font-weight: 800; letter-spacing: 0.06em; }
+h1 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 8px; }
+.sub { font-size: 14px; color: var(--t3); text-align: center; margin-bottom: 28px; line-height: 1.5; }
+.plan { background: var(--card); border: 1px solid var(--bd2); border-radius: 18px; padding: 18px; margin-bottom: 12px; }
+.plan.featured { border-color: rgba(226,35,26,.4); }
+.plan-badge { display: inline-block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--red); background: rgba(226,35,26,.10); padding: 3px 8px; border-radius: 6px; margin-bottom: 10px; }
+.plan-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.plan-name { font-size: 17px; font-weight: 700; }
+.plan-desc { font-size: 12px; color: var(--t3); margin-top: 2px; }
+.plan-price { font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.plan-price span { font-size: 12px; color: var(--t3); }
+.btn { display: block; width: 100%; height: 46px; border: none; border-radius: 14px; font-size: 15px; font-weight: 700; font-family: 'Inter', sans-serif; cursor: pointer; }
+.btn-primary { background: var(--red); color: #fff; }
+.btn-outline { background: transparent; border: 1.5px solid var(--t4); color: var(--t1); }
+.btn:disabled { opacity: .5; cursor: default; }
+.legal { font-size: 11px; color: var(--t4); text-align: center; margin-top: 18px; line-height: 1.5; }
+.state-msg { text-align: center; color: var(--t2); font-size: 14px; line-height: 1.6; }
+.state-msg a { color: var(--red); text-decoration: none; font-weight: 600; }
+.spinner { width: 28px; height: 28px; border: 3px solid var(--bd2); border-top-color: var(--red); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="brand-ring"></div><div class="brand-word">CRESCEN</div></div>
+
+  <!-- Loading (default while we resolve the session) -->
+  <div id="loading"><div class="spinner"></div></div>
+
+  <!-- No session: someone opened /suscripcion without a valid magic link -->
+  <div id="nosession" class="hidden">
+    <h1>Abrí esto desde la app</h1>
+    <p class="state-msg">Para gestionar tu suscripción, entrá desde el botón de plan dentro de la app Crescen.<br><br><a href="/">Ir a crescen.app</a></p>
+  </div>
+
+  <!-- Plans (only rendered with a valid session) -->
+  <div id="plans" class="hidden">
+    <h1>Elegí tu plan</h1>
+    <p class="sub">Se renueva cada mes. Podés cancelar cuando quieras.</p>
+    <div id="plans-list"></div>
+    <p class="legal">Al continuar te redirigimos a MercadoPago para autorizar el pago. Tu suscripción se activa al confirmarse.</p>
+  </div>
+
+  <!-- Error resolving plans -->
+  <div id="error" class="hidden">
+    <p class="state-msg">No pudimos cargar los planes. Volvé a intentarlo desde la app.<br><br><a href="/">Ir a crescen.app</a></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(async function () {
+  const SUPABASE_URL = 'https://fwjuueqfycfvitunesto.supabase.co';
+  const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3anV1ZXFmeWNmdml0dW5lc3RvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4ODAwOTksImV4cCI6MjA5NjQ1NjA5OX0.DWdgDV6HLVoTdLtc1G7Rl4ulQRsuMOhMW81R-bI5ZL0';
+
+  const show = (id) => {
+    ['loading', 'nosession', 'plans', 'error'].forEach(x => document.getElementById(x).classList.toggle('hidden', x !== id));
+  };
+
+  // supabase-js reads the magic-link hash (#access_token=...) and sets the session.
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
+    auth: { detectSessionInUrl: true, persistSession: false },
+  });
+
+  // Give the SDK a tick to process the URL hash, then check for a session.
+  let session = (await sb.auth.getSession()).data.session;
+  if (!session) {
+    // One retry after the hash is processed asynchronously.
+    await new Promise(r => setTimeout(r, 400));
+    session = (await sb.auth.getSession()).data.session;
+  }
+
+  if (!session) { show('nosession'); return; }
+  const token = session.access_token;
+
+  // Load plans from list-plans (same source checkout charges from).
+  let plans;
+  try {
+    const r = await fetch(SUPABASE_URL + '/functions/v1/list-plans', { headers: { apikey: SUPABASE_ANON } });
+    plans = (await r.json()).plans;
+    if (!Array.isArray(plans) || plans.length === 0) throw new Error('empty');
+  } catch (e) { show('error'); return; }
+
+  const fmt = (amount, currency) => currency === 'CLP'
+    ? '$' + amount.toLocaleString('es-CL')
+    : amount.toLocaleString();
+
+  // Render only pro + coach (the B2C plans), coach featured.
+  const order = ['pro', 'coach'];
+  const list = document.getElementById('plans-list');
+  order.forEach(pid => {
+    const p = plans.find(x => x.plan === pid);
+    if (!p) return;
+    const featured = pid === 'coach';
+    const desc = pid === 'coach' ? 'Con IA integrada' : 'Sin coach IA';
+    const el = document.createElement('div');
+    el.className = 'plan' + (featured ? ' featured' : '');
+    el.innerHTML =
+      (featured ? '<div class="plan-badge">Recomendado</div>' : '') +
+      '<div class="plan-head"><div><div class="plan-name">' + (pid === 'coach' ? 'Pro + Coach' : 'Pro') + '</div>' +
+      '<div class="plan-desc">' + desc + '</div></div>' +
+      '<div class="plan-price">' + fmt(p.amount, p.currency) + '<span>/mes</span></div></div>' +
+      '<button class="btn ' + (featured ? 'btn-primary' : 'btn-outline') + '" data-plan="' + pid + '">Elegir ' + (pid === 'coach' ? 'Pro + Coach' : 'Pro') + '</button>';
+    list.appendChild(el);
+  });
+
+  // Checkout: call the edge function with returnTo:'web-return' so back_url is the
+  // static /suscripcion-listo page — NOT /app (which would mount the SPA and rotate Whoop).
+  list.querySelectorAll('button[data-plan]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const plan = btn.getAttribute('data-plan');
+      list.querySelectorAll('button').forEach(b => b.disabled = true);
+      btn.textContent = 'Redirigiendo...';
+      try {
+        const r = await fetch(SUPABASE_URL + '/functions/v1/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ plan, returnTo: 'web-return' }),
+        });
+        const data = await r.json();
+        if (data.checkout_url) { window.location.href = data.checkout_url; }
+        else { alert('No se pudo iniciar el pago. Intentá de nuevo.'); list.querySelectorAll('button').forEach(b => b.disabled = false); btn.textContent = 'Elegir ' + (plan === 'coach' ? 'Pro + Coach' : 'Pro'); }
+      } catch (e) {
+        alert('Error de conexión. Intentá de nuevo.');
+        list.querySelectorAll('button').forEach(b => b.disabled = false);
+        btn.textContent = 'Elegir ' + (plan === 'coach' ? 'Pro + Coach' : 'Pro');
+      }
+    });
+  });
+
+  show('plans');
+})();
+</script>
+</body>
+</html>

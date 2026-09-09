@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
+import { PLANS } from '../_shared/plans.ts';
 
 const MP_ACCESS_TOKEN = Deno.env.get('MP_ACCESS_TOKEN') ?? '';
 const SUPABASE_URL    = Deno.env.get('SUPABASE_URL') ?? '';
@@ -17,21 +18,8 @@ function getCorsHeaders(req: Request) {
   };
 }
 
-// Planes: suscripción mensual recurrente
-const PLANS: Record<string, { reason: string; amount: number }> = {
-  pro: {
-    reason: 'Crescen Pro - Mensual',
-    amount: 4990,
-  },
-  coach: {
-    reason: 'Crescen Pro+Coach - Mensual',
-    amount: 9990,
-  },
-  byo: {
-    reason: 'Crescen Pro+BYO Key - Mensual',
-    amount: 4990,
-  },
-};
+// Planes: suscripción mensual recurrente — ahora en ../_shared/plans.ts (fuente única
+// compartida con list-plans, para que el precio mostrado == precio cobrado).
 
 serve(async (req) => {
   const CORS = getCorsHeaders(req);
@@ -53,16 +41,31 @@ serve(async (req) => {
       });
     }
 
-    const { plan } = await req.json();
+    const { plan, returnTo } = await req.json();
 
-    if (!plan || !PLANS[plan]) {
+    if (!plan || !PLANS[plan as 'pro' | 'coach' | 'byo']) {
       return new Response(JSON.stringify({ error: 'Plan inválido' }), {
         status: 400,
         headers: { ...CORS, 'Content-Type': 'application/json' },
       });
     }
 
-    const planData = PLANS[plan];
+    const planData = PLANS[plan as 'pro' | 'coach' | 'byo'];
+
+    // back_url condicional al CANAL. El DEFAULT (sin returnTo) es el comportamiento
+    // VIEJO y es intencional: los canales nativos (iOS + web nativo vía
+    // useSubscription.checkout) NO pasan returnTo y usan openAuthSessionAsync(url,
+    // 'https://crescen.app/app'), que intercepta el retorno cuando la URL EMPIEZA con
+    // ese prefijo y cierra el navegador SIN cargar /app. Por eso el default debe seguir
+    // empezando con https://crescen.app/app — cambiarlo rompería el intercept de iOS/web.
+    //
+    // ⚠ CANAL NUEVO: si agregás un canal, HEREDA el back_url a /app por defecto. Eso solo
+    // es correcto si tu canal usa openAuthSessionAsync con ese prefijo. La página web
+    // /suscripcion (Android link-out) NO lo usa, así que pasa returnTo:'web-return' para
+    // volver a una página estática y NO montar la SPA (que rotaría los tokens de Whoop).
+    const backUrl = returnTo === 'web-return'
+      ? 'https://crescen.app/suscripcion-listo'
+      : `${APP_URL}?payment=success`;
 
     // Crear suscripción recurrente (Preapproval) en MercadoPago
     const mpRes = await fetch('https://api.mercadopago.com/preapproval', {
@@ -80,7 +83,7 @@ serve(async (req) => {
           currency_id: 'CLP',
         },
         payer_email: user.email,
-        back_url: `${APP_URL}?payment=success`,
+        back_url: backUrl,
         external_reference: `${user.id}|${plan}`,
         notification_url: `${SUPABASE_URL}/functions/v1/webhook-mp`,
         status: 'pending',

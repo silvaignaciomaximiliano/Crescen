@@ -2,7 +2,8 @@
  * Edge function: create-web-session
  *
  * Generates a one-time magic link for the authenticated user.
- * Used by the Android app to open the web paywall with an active session.
+ * Used by the Android app to open the minimal /suscripcion page with an active session
+ * (NOT /app — see redirectTo below for why).
  *
  * Flow:
  * 1. Android app calls this function with its access token
@@ -68,7 +69,11 @@ Deno.serve(async (req) => {
       type: 'magiclink',
       email: user.email,
       options: {
-        redirectTo: 'https://crescen.app/app/?action=paywall',
+        // Lands on the minimal /suscripcion page (NOT /app). /app would mount the full
+        // SPA + useWhoopAuth, which restores and rotates the single Whoop token pair —
+        // killing the native app's Whoop session. /suscripcion is static: it only shows
+        // plans and calls checkout, never touching Whoop.
+        redirectTo: 'https://crescen.app/suscripcion',
       },
     });
 

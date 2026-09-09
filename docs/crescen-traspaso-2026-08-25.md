@@ -1,13 +1,13 @@
 # Crescen — Documento de traspaso
 
-> Última actualización: 2026-09-08
+> Última actualización: 2026-09-09
 
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "114" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 60 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 113/59 (sin compilar). Antes: 112/58, 111/57, 110/56.
+- **iOS**: buildNumber "115" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 61 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 114/60 (sin compilar). Antes: 113/59, 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -49,6 +49,38 @@ set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform ios --profile prod
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform android --profile production
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas submit --platform ios --profile production --latest
 ```
+
+---
+
+## Sesión 2026-09-09 (pago fuera de /app, UX y observabilidad → build 115/61)
+
+Builds bumpeados a iOS 115 / Android 61, sin compilar todavía.
+
+### Pago Android/web ya no pasa por /app — página mínima /suscripcion
+- **Problema:** el flujo de pago montaba la SPA en `/app`, que rotaba el par único de tokens de Whoop → el usuario quedaba "Desconectado" tras pagar.
+- **Fix:** página web mínima `/suscripcion` (no monta la SPA, no toca tokens Whoop). Los precios los lee del endpoint público `list-plans`, cuya **fuente única** es `supabase/functions/_shared/plans.ts` (el mismo módulo que importa `checkout`). Así el precio mostrado == el precio cobrado; `/suscripcion` y `checkout` no pueden divergir.
+- **Deuda que queda:** landing (`web/mibalance.html`) y paywall SPA (`App.tsx`) siguen con precios hardcodeados aparte de `_shared/plans.ts`. iOS IAP usa precios de App Store Connect (correcto que sea aparte).
+
+### Selector de fuente — antigüedad de datos desde el estado del hook
+- `SourcePicker` deriva `lastDataAgeHours` de `lastUpdated` (observable, del estado del hook), con SecureStore como fallback de arranque en frío. Resuelve el "Vinculado" fantasma de Whoop sin depender de estado stale.
+
+### Feedback visual al tocar botones — wrapper Touchable
+- Componente `src/ui/Touchable.tsx`: press opacity 0.6 (override `pressedOpacity`), hover web 0.85, cursor pointer web; disabled corta feedback.
+- Aplicado a **117 botones en 9 archivos** (src/ui + HoyScreen, RegistrarSheet, ProgresoScreen, CoachScreen, ConfigScreen y resto). No se migró PrimaryButton (feedback propio) ni scrims/contenedores.
+- **NO MEDIDO / criterio de diseño:** el opacity 0.6 del press no está validado en dispositivo — es criterio de diseño (un 15% en un ícono de 20px no se ve).
+
+### Teclado tapando campos en Configuración — scroll al campo enfocado
+- Scroll-to-focus vía Context local + `measureInWindow` + `useKeyboardHeight`, reacciona a la transición de kbHeight 0→visible (no a cambios de altura, evita re-scroll al abrir predictivo). Fallback silencioso si un editor queda fuera del provider (no crashea). Cubre iOS y Android por igual (no depende del KAV).
+- **NO MEDIDO / criterio de diseño:** margen `KEYBOARD_SCROLL_MARGIN_DP = 24` sobre el borde del teclado — número de diseño, no medido.
+
+### Observabilidad de errores
+- **Quitado** el `captureMessage('Sentry init OK')` de arranque (`sentry.ts`): era un evento por sesión que enterraría lo que importa con usuarios reales.
+- **captureError** agregado a los try/catch que solo mostraban UI y no reportaban: ConfigScreen (feedback + Alert al usuario porque el mensaje se perdía, export de datos, vincular nutri), CoachScreen (`ai_coach`), RegistrarSheet (`ai_estimate`), HealthPartialScreen (`health_revalidate`), y los de Nutri (NutriPatientDetail load/save, NutriCheckoutScreen trial/checkout, InviteCodeModal generate — bajo rol apagado, agregados por consistencia).
+- **Filtro de ruido:** helper `src/lib/isNetworkError.ts` — los catch de IA/Coach/checkout/invite reportan SOLO si NO es error de red, para no floodear Sentry con "sin señal". Niveles: `warning` recuperable, `error` bloqueante de acción crítica.
+- **Breadcrumbs de apertura de Modal** (`ui.modal`): para saber cuál fue el último modal antes de un pico de sesiones anormales (freeze). `BottomSheetModal` emite en la transición visible false→true con prop `name` (9 modales de Config nombrados); RegistrarSheet, LabelEntrySheet e InviteCodeModal (Modales raw) emiten por effect propio. NO se construyó watchdog de freeze: un watchdog JS no vería un freeze donde el hilo JS late bien; se apoya en Release Health de Sentry.
+
+### Pendiente
+- **renderCountRef diagnóstico en `NutriPatientDetail.tsx`**: emite un breadcrumb `nutri-hooks` por CADA render. Cuando se reactive el rol nutri (`NUTRI_ROLE_ENABLED`), enterraría los breadcrumbs nuevos (incluidos los `ui.modal`). Quitarlo antes de reactivar el rol.
 
 ---
 

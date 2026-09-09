@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView } from 'react-native';
+import React, { useState, useEffect, useRef, useContext, createContext, useCallback } from 'react';
+import { View, Text, ScrollView, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView, Dimensions } from 'react-native';
 import { Touchable } from '../ui/Touchable';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -131,6 +132,33 @@ function NutriProfileSection() {
   );
 }
 
+// ─── Scroll-into-view on keyboard show ───────────────────────────────────────
+// The inline editors (PillEdit, RangeRow, ProtRow, CarbGoalRow, MacroRangeRow,
+// DataRow) reveal a TextInput on tap. The KeyboardAvoidingView can't reach them
+// (they appear on tap, and on iOS the KAV is inert by the conservative choice), so a
+// field near the bottom stays under the keyboard. Fix: when the keyboard appears with
+// a field being edited, measure it against the ScrollView and scroll it above the
+// keyboard — WITHOUT depending on KAV (works on iOS/Android/web the same).
+//
+// Air between the focused field and the top edge of the keyboard. DESIGN CRITERION,
+// NOT MEASURED: 24dp is a reasonable breathing gap (more than a minimal gap, less than
+// a big jump). If it looks too tight or too loose on device, adjust here.
+const KEYBOARD_SCROLL_MARGIN_DP = 24;
+
+interface ScrollIntoViewCtx {
+  scrollRef: React.RefObject<ScrollView | null> | null;
+  // Registers the field's outer View ref as "the field being edited".
+  registerActiveField: (ref: React.RefObject<View | null>) => void;
+  clearActiveField: () => void;
+}
+// Defaults are no-ops so an editor rendered OUTSIDE the provider (by mistake) never
+// crashes — it just doesn't scroll (silent fallback).
+const ScrollIntoViewContext = createContext<ScrollIntoViewCtx>({
+  scrollRef: null,
+  registerActiveField: () => {},
+  clearActiveField: () => {},
+});
+
 export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, onOpenPrivacy, onOpenTerms, onOpenPaywall, healthSource, healthBrand }: Props) {
   const { profile, saveProfile } = useAppStorage();
   const { signOut, user } = useAuth();
@@ -147,6 +175,54 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   // Use connectionState from hook — single source of truth (shared with Dashboard)
   const wearableState = connectionState;
   const staleHours = lastUpdated ? Math.floor((Date.now() - lastUpdated.getTime()) / 3600_000) : 0;
+
+  // ─── Scroll-into-view wiring ───────────────────────────────────────────────
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollYRef = useRef(0); // current scroll offset, tracked via onScroll
+  const activeFieldRef = useRef<React.RefObject<View | null> | null>(null);
+  const kbHeight = useKeyboardHeight();
+  const prevKbHeightRef = useRef(0);
+
+  // Measure the active field's on-screen position and scroll it above the keyboard
+  // ONLY if it's actually covered — no jump if it's already visible.
+  const maybeScrollActiveIntoView = useCallback((kbH: number) => {
+    const fieldRef = activeFieldRef.current?.current as any;
+    const scroll = scrollRef.current as any;
+    if (!fieldRef || !scroll || kbH <= 0 || !fieldRef.measureInWindow) return;
+    // measureInWindow → absolute position on screen (accounts for current scroll).
+    fieldRef.measureInWindow((_x: number, screenY: number, _w: number, fieldH: number) => {
+      const winH = Dimensions.get('window').height;
+      const keyboardTop = winH - kbH;              // top edge of the keyboard on screen
+      const fieldBottom = screenY + fieldH;
+      const covered = fieldBottom > keyboardTop - KEYBOARD_SCROLL_MARGIN_DP;
+      if (!covered) return;                        // already visible → do nothing
+      // How much to move up so the field bottom sits MARGIN above the keyboard.
+      const delta = fieldBottom - (keyboardTop - KEYBOARD_SCROLL_MARGIN_DP);
+      scroll.scrollTo?.({ y: scrollYRef.current + delta, animated: true });
+    });
+  }, []);
+
+  const registerActiveField = useCallback((ref: React.RefObject<View | null>) => {
+    activeFieldRef.current = ref;
+    // If the keyboard is ALREADY open (user tapped another field without the keyboard
+    // hiding), kbHeight won't change → the effect won't fire. Trigger a measure now.
+    if (kbHeight > 0) maybeScrollActiveIntoView(kbHeight);
+  }, [kbHeight, maybeScrollActiveIntoView]);
+
+  const clearActiveField = useCallback(() => { activeFieldRef.current = null; }, []);
+
+  // React to the keyboard APPEARING (0 → visible). Do NOT re-scroll on height changes
+  // while already visible (Android predictive/language can change kb height; a field
+  // already scrolled into view shouldn't jump again).
+  useEffect(() => {
+    const wasHidden = prevKbHeightRef.current === 0;
+    if (kbHeight > 0 && wasHidden) {
+      maybeScrollActiveIntoView(kbHeight);
+    } else if (kbHeight === 0) {
+      activeFieldRef.current = null;
+    }
+    prevKbHeightRef.current = kbHeight;
+  }, [kbHeight, maybeScrollActiveIntoView]);
 
   const openHealthSettings = () => {
     if (Platform.OS === 'ios') Linking.openURL('x-apple-health://');
@@ -256,7 +332,17 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           keyboard on Android. Conservative: iOS undefined (inert — unchanged), Android
           'height'. Header stays outside (top, never covered). */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScrollBeginDrag={() => Keyboard.dismiss()}>
+      <ScrollIntoViewContext.Provider value={{ scrollRef, registerActiveField, clearActiveField }}>
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1 }}
+        contentContainerStyle={s.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}
+        onScrollBeginDrag={() => Keyboard.dismiss()}
+      >
 
         {/* PERFIL — unified for nutri (name + specialties in one card) */}
         <Text style={s.secLabel}>PERFIL</Text>
@@ -863,6 +949,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
 
         <View style={{ height: 40 }} />
       </ScrollView>
+      </ScrollIntoViewContext.Provider>
       </KeyboardAvoidingView>
 
       {/* Password modal */}
@@ -1293,18 +1380,20 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
 
 function RangeRow({ balanceMin, balanceMax, setBalanceMin, setBalanceMax, onSave }: { balanceMin: string; balanceMax: string; setBalanceMin: (v: string) => void; setBalanceMax: (v: string) => void; onSave: () => void }) {
   const [editing, setEditing] = useState(false);
+  const fieldRef = useRef<View>(null);
+  const { registerActiveField, clearActiveField } = useContext(ScrollIntoViewContext);
   return (
-    <View style={s.rangeRow}>
+    <View ref={fieldRef} collapsable={false} style={s.rangeRow}>
       <Text style={s.rowLabel}>Rango objetivo</Text>
       {editing ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <TextInput style={s.rangeInput} value={balanceMin} onChangeText={setBalanceMin} keyboardType="numeric" autoFocus />
           <Text style={{ color: colors.textFaint }}>–</Text>
-          <TextInput style={s.rangeInput} value={balanceMax} onChangeText={setBalanceMax} onBlur={() => { setEditing(false); onSave(); }} keyboardType="numeric" />
+          <TextInput style={s.rangeInput} value={balanceMax} onChangeText={setBalanceMax} onBlur={() => { setEditing(false); clearActiveField(); onSave(); }} keyboardType="numeric" />
           <Text style={{ fontSize: 13, color: colors.textMuted }}>%</Text>
         </View>
       ) : (
-        <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={s.valDisplay}>{balanceMin}–{balanceMax}%</Text>
           <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
         </Touchable>
@@ -1315,22 +1404,24 @@ function RangeRow({ balanceMin, balanceMax, setBalanceMin, setBalanceMax, onSave
 
 function ProtRow({ protGoal, setProtGoal, onSave, weight }: { protGoal: string; setProtGoal: (v: string) => void; onSave: () => void; weight: string }) {
   const [editing, setEditing] = useState(false);
+  const fieldRef = useRef<View>(null);
+  const { registerActiveField, clearActiveField } = useContext(ScrollIntoViewContext);
   const protGoalNum = parseInt(protGoal) || 0;
   const weightNum = parseFloat(weight) || 0;
   const gKg = weightNum > 0 ? (protGoalNum / weightNum).toFixed(1) : '—';
   // Warn on implausible values
   const showWarn = protGoalNum > 0 && (protGoalNum < 30 || protGoalNum > 400);
   return (
-    <View style={[s.dataRow, { borderBottomWidth: 0, flexDirection: 'column', alignItems: 'flex-start' }]}>
+    <View ref={fieldRef} collapsable={false} style={[s.dataRow, { borderBottomWidth: 0, flexDirection: 'column', alignItems: 'flex-start' }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
         <Text style={s.rowLabel}>Proteína</Text>
         {editing ? (
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-            <TextInput style={[s.valInput, { width: 50 }]} value={protGoal} onChangeText={setProtGoal} onBlur={() => { setEditing(false); onSave(); }} keyboardType="numeric" autoFocus />
+            <TextInput style={[s.valInput, { width: 50 }]} value={protGoal} onChangeText={setProtGoal} onBlur={() => { setEditing(false); clearActiveField(); onSave(); }} keyboardType="numeric" autoFocus />
             <Text style={s.unit}> g/día</Text>
           </View>
         ) : (
-          <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <Text style={s.valDisplay}>{protGoal} g/día</Text>
             <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
           </Touchable>
@@ -1344,20 +1435,22 @@ function ProtRow({ protGoal, setProtGoal, onSave, weight }: { protGoal: string; 
 
 function CarbGoalRow({ carbGoal, setCarbGoal, onSave, weight }: { carbGoal: string; setCarbGoal: (v: string) => void; onSave: () => void; weight: string }) {
   const [editing, setEditing] = useState(false);
+  const fieldRef = useRef<View>(null);
+  const { registerActiveField, clearActiveField } = useContext(ScrollIntoViewContext);
   const carbGoalNum = parseInt(carbGoal) || 0;
   const weightNum = parseFloat(weight) || 0;
   const gKg = weightNum > 0 && carbGoalNum > 0 ? (carbGoalNum / weightNum).toFixed(1) : '—';
   return (
-    <View style={[s.dataRow, { borderBottomWidth: 0, flexDirection: 'column', alignItems: 'flex-start' }]}>
+    <View ref={fieldRef} collapsable={false} style={[s.dataRow, { borderBottomWidth: 0, flexDirection: 'column', alignItems: 'flex-start' }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%' }}>
         <Text style={s.rowLabel}>Carbohidratos</Text>
         {editing ? (
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-            <TextInput style={[s.valInput, { width: 50 }]} value={carbGoal} onChangeText={setCarbGoal} onBlur={() => { setEditing(false); onSave(); }} keyboardType="numeric" autoFocus placeholder="—" placeholderTextColor={colors.textFaint} />
+            <TextInput style={[s.valInput, { width: 50 }]} value={carbGoal} onChangeText={setCarbGoal} onBlur={() => { setEditing(false); clearActiveField(); onSave(); }} keyboardType="numeric" autoFocus placeholder="—" placeholderTextColor={colors.textFaint} />
             <Text style={s.unit}> g/día</Text>
           </View>
         ) : (
-          <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             <Text style={s.valDisplay}>{carbGoal || '—'} g/día</Text>
             <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
           </Touchable>
@@ -1371,9 +1464,11 @@ function CarbGoalRow({ carbGoal, setCarbGoal, onSave, weight }: { carbGoal: stri
 
 function MacroRangeRow({ label, rangeMin, rangeMax, setRangeMin, setRangeMax, onSave }: { label: string; rangeMin: string; rangeMax: string; setRangeMin: (v: string) => void; setRangeMax: (v: string) => void; onSave: () => void }) {
   const [editing, setEditing] = useState(false);
-  const handleDone = () => { setEditing(false); onSave(); };
+  const fieldRef = useRef<View>(null);
+  const { registerActiveField, clearActiveField } = useContext(ScrollIntoViewContext);
+  const handleDone = () => { setEditing(false); clearActiveField(); onSave(); };
   return (
-    <View style={[s.dataRow, { borderBottomWidth: 0 }]}>
+    <View ref={fieldRef} collapsable={false} style={[s.dataRow, { borderBottomWidth: 0 }]}>
       <Text style={[s.rowLabel, { flex: 1 }]}>{label}</Text>
       {editing ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -1383,7 +1478,7 @@ function MacroRangeRow({ label, rangeMin, rangeMax, setRangeMin, setRangeMax, on
           <Text style={s.unit}>%</Text>
         </View>
       ) : (
-        <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
           <Text style={s.valDisplay}>{rangeMin}–{rangeMax}%</Text>
           <Text style={{ fontSize: 12, color: colors.textFaint }}>✎</Text>
         </Touchable>
@@ -1395,12 +1490,14 @@ function MacroRangeRow({ label, rangeMin, rangeMax, setRangeMin, setRangeMax, on
 function PillEdit({ value, unit, prominent, onSave, renderEdit }: { value: string; unit?: string; prominent?: boolean; onSave: () => void; renderEdit: (done: () => void, onBlur: () => void, onFocus: () => void) => React.ReactNode }) {
   const [editing, setEditing] = useState(false);
   const blurTimer = React.useRef<any>(null);
-  const done = () => { if (blurTimer.current) clearTimeout(blurTimer.current); setEditing(false); onSave(); };
+  const fieldRef = useRef<View>(null);
+  const { registerActiveField, clearActiveField } = useContext(ScrollIntoViewContext);
+  const done = () => { if (blurTimer.current) clearTimeout(blurTimer.current); setEditing(false); clearActiveField(); onSave(); };
   const handleBlur = () => { blurTimer.current = setTimeout(done, 150); };
   const handleFocus = () => { if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; } };
-  if (editing) return <>{renderEdit(done, handleBlur, handleFocus)}</>;
+  if (editing) return <View ref={fieldRef} collapsable={false}>{renderEdit(done, handleBlur, handleFocus)}</View>;
   return (
-    <Touchable onPress={() => setEditing(true)} style={s.pill}>
+    <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={s.pill}>
       <Text style={s.pillText} maxFontSizeMultiplier={1.2}>{value}</Text>
       {unit && <Text style={s.pillUnit} maxFontSizeMultiplier={1.2}>{unit}</Text>}
       <Text style={s.pillEdit}>✎</Text>
@@ -1411,15 +1508,18 @@ function PillEdit({ value, unit, prominent, onSave, renderEdit }: { value: strin
 function DataRow({ label, value, unit, onChange, onBlur, border, last, validate }: { label: string; value: string; unit: string; onChange: (v: string) => void; onBlur: () => void; border?: boolean; last?: boolean; validate?: (v: string) => string | null }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fieldRef = useRef<View>(null);
+  const { registerActiveField, clearActiveField } = useContext(ScrollIntoViewContext);
   return (
-    <View style={[s.dataRow, !last && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
+    <View ref={fieldRef} collapsable={false} style={[s.dataRow, !last && { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={s.rowLabel}>{label}</Text>
-          <Touchable onPress={() => setEditing(true)} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+          <Touchable onPress={() => { setEditing(true); registerActiveField(fieldRef); }} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
             {editing ? (
               <TextInput style={s.valInput} value={value} onChangeText={(v) => { onChange(v); setError(null); }} onBlur={() => {
                 setEditing(false);
+                clearActiveField();
                 if (validate) {
                   const err = validate(value);
                   setError(err);

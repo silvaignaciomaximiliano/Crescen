@@ -5,9 +5,9 @@
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "115" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 61 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 114/60 (sin compilar). Antes: 113/59, 112/58, 111/57, 110/56.
+- **iOS**: buildNumber "116" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 62 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 115/61 (sin compilar). Antes: 114/60, 113/59, 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -49,6 +49,66 @@ set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform ios --profile prod
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform android --profile production
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas submit --platform ios --profile production --latest
 ```
+
+---
+
+## Sesión 2026-09-09 (siete fixes probando el 115/61 en Android → build 116/62)
+
+Siete hallazgos probando el 115 en Android. Varios aplican también a iOS/web; cobertura declarada por punto. Builds bumpeados a iOS 116 / Android 62, sin compilar todavía.
+
+### 1. Banner fantasma "Sin wearable conectado" en HOY al volver de una app externa
+- **Síntoma:** volver del navegador (tras tocar Suscripción → MercadoPago) mostraba el banner rojo "Sin wearable conectado." mientras Config decía "Whoop · Conectado" y el gasto real seguía en pantalla. Se arreglaba solo al cerrar y reabrir la app. Verificado en DB: `active_provider='whoop'`, tokens presentes, nada roto.
+- **Causa:** el efecto derivador de `App.tsx` (deriva `source` de `profile.activeProvider`, DB autoritativa) forzaba `source=null` durante la ventana en que el perfil se recargaba al volver a foreground — con datos vivos aún en memoria (`metrics.kcalBurned` vive en otro hook y no se limpia). Tercer desfase entre pantallas por leer fuentes distintas.
+- **Fix (dos partes):**
+  1. **Guard:** nuevo `profileLoading` en `useAppStorage` (true al cargar/reintentar, false al resolver éxito o no-rows). El efecto de `App.tsx` hace `if (profileLoading) return` antes de tocar `source` (y `profileLoading` en las deps). No limpia `source` mientras el perfil no está asentado.
+  2. **Revalidación en foreground:** el SELECT de foreground de `useAppStorage` ahora incluye `active_provider, wearable_model` y los refleja en el perfil → `source` se recupera al volver de una app externa sin reinicio en frío.
+- **Cobertura:** web/iOS/Android (en iOS el usuario también sale/vuelve por IAP).
+
+### 2. Sesión perdida al volver atrás desde MercadoPago (/suscripcion)
+- **Síntoma:** abrir /suscripcion, elegir plan, ir a MercadoPago, botón atrás → volvía a /suscripcion mostrando "Abre esto desde la app", falso (el usuario SÍ vino del botón de plan).
+- **Causa:** el cliente supabase-js de /suscripcion tenía `persistSession: false`. El magic link es de un solo uso; al volver atrás el navegador recarga /suscripcion sin hash (o con token gastado) → `getSession()` null → pantalla de error.
+- **Fix:** `persistSession: true` (el SDK guarda la sesión en localStorage tras consumir el hash → sobrevive al back). `detectSessionInUrl: true` limpia el token de la URL tras leerlo (no queda expuesto — se descartó la opción de dejarlo en la URL). Copy de la pantalla sin sesión cambiado: ya no acusa al usuario ("Este enlace expiró · vuelve a la app y toca tu plan de nuevo").
+- **Cobertura:** solo web (`/suscripcion`), cualquier navegador. iOS no pasa por acá (IAP nativo).
+
+### 3. PrimaryButton sin feedback perceptible
+- `pressed` opacity `0.85 → 0.6` (coherente con el resto de botones vía Touchable). `disabled` (0.5) queda por debajo de 0.6.
+- **Cobertura:** mismo componente, web/iOS/Android.
+
+### 4. Coach: input pegado al teclado (Android)
+- `keyboardVerticalOffset` Android `0 → 8` (behavior='height'). iOS **sin tocar** (100, nunca falló). **NO MEDIDO / criterio de diseño**, como el margen de scroll de Config.
+- **Cobertura:** Android. iOS intacto.
+
+### 5. Configuración: el teclado seguía tapando el editor de "objetivo nutricional"
+- **El editor que fallaba era `PillEdit`** (todos los campos de objetivo nutricional). `DataRow` (peso/altura/edad) ya andaba porque su `fieldRef` está en un View siempre montado.
+- **Causa:** el `fieldRef` de PillEdit estaba en el View que solo existe en modo edición → en el press (`registerActiveField`), ese View aún no está montado, `measureInWindow` medía `null` y no scrolleaba.
+- **Fix:** PillEdit envuelto en un View siempre montado (`alignSelf: 'flex-end'`) que envuelve **solo la pill** (no filas vecinas → no mide de más). El ref ya es medible en el press.
+- **Aclaración (corrige la descripción del backlog):** `RangeRow`/`ProtRow`/`CarbGoalRow`/`MacroRangeRow` — los "cuatro editores" que mencionaba el comentario viejo — son **código muerto, no se renderizan en ningún lado**. No se tocaron. Se corrigió el comentario que los listaba como si fueran live. Candidatos a borrar en una limpieza futura.
+- **Cobertura:** timing de ref, cross-platform. En iOS el KAV quedó inerte por la opción conservadora → depende exclusivamente de este scroll. Fix para web/iOS/Android.
+
+### 6. Escáner: acción inferior tapada por la barra de navegación
+- El botón "¿No lo lee? Ingresar código" (`BarcodeScannerView`) quedaba bajo la barra de nav de Android. La pantalla no usaba insets (root `View`, header con `paddingTop: 60` hardcodeado).
+- **Fix:** el botón ahora va dentro de `<SafeAreaView edges={['bottom']}>` — inset real, sin número inventado (se descartó padding manual).
+- **Cobertura:** Android (3 modos de nav) e iOS (home indicator). Web no aplica.
+
+### 7. Caché de la página web mostraba textos viejos tras deploy
+- `deploy.ps1` generaba `_redirects` pero no `_headers` → Cloudflare Pages servía HTML con caché permisiva.
+- **Fix:** nuevo `web/_headers` (`no-cache` en HTML y rutas sin sufijo; `immutable` un año en `/expo/*` y `/assets/*` que llevan hash en el nombre) + copia en `deploy.ps1`.
+- **Nota sobre copias ya cacheadas:** el header NO invalida retroactivamente. Un dispositivo con la versión vieja la sigue sirviendo hasta que su entrada caduque/revalide (próxima visita al quedar stale, o hard-refresh). Desde el primer fetch que devuelve estos headers, esa respuesta ya viaja con `no-cache` y el problema deja de repetirse. Documentado en el propio `_headers`.
+- **Cobertura:** solo web/deploy.
+
+### Archivos modificados
+- `src/hooks/useAppStorage.tsx` (profileLoading + active_provider/wearable_model en foreground refresh)
+- `App.tsx` (guard profileLoading en el efecto derivador de source)
+- `web/suscripcion.html` (persistSession true + detectSessionInUrl + copy nosession)
+- `src/ui/PrimaryButton.tsx` (0.85 → 0.6)
+- `src/screens/CoachScreen.tsx` (offset Android 0 → 8)
+- `src/screens/ConfigScreen.tsx` (fix PillEdit ref + comentario corregido)
+- `src/screens/BarcodeScannerView.tsx` (SafeAreaView en botón inferior)
+- `web/_headers` (nuevo) + `scripts/deploy.ps1` (copia _headers)
+- `app.json` (buildNumber 116, versionCode 62)
+
+### Verificación
+- `tsc --noEmit`: exit 0. `jest src/__tests__`: 212/212 (11 suites). No commiteado.
 
 ---
 

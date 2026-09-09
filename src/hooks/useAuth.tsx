@@ -277,10 +277,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!raw) return null;
     const m = raw.toLowerCase();
     if (m.includes('network') || m.includes('failed to fetch') || m.includes('timeout')) {
-      return 'Sin conexión. Revisá tu internet e intentá de nuevo.';
+      return 'Sin conexión. Revisa tu internet e intenta de nuevo.';
     }
     // Any other Supabase/OAuth error → generic, no raw English leaking to the UI.
-    return `No pudimos conectar con ${provider}. Intentá de nuevo.`;
+    return `No pudimos conectar con ${provider}. Intenta de nuevo.`;
   }, []);
 
   /** Sign in with Google via Supabase OAuth (web: redirect) or native id_token */

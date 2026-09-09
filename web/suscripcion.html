@@ -53,21 +53,23 @@ h1 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 8px; 
 
   <!-- No session: someone opened /suscripcion without a valid magic link -->
   <div id="nosession" class="hidden">
-    <h1>Abrí esto desde la app</h1>
-    <p class="state-msg">Para gestionar tu suscripción, entrá desde el botón de plan dentro de la app Crescen.<br><br><a href="/">Ir a crescen.app</a></p>
+    <h1>Abre esto desde la app</h1>
+    <p class="state-msg">Para gestionar tu suscripción, entra desde el botón de plan dentro de la app Crescen.<br><br><a href="/">Volver al inicio</a></p>
   </div>
 
   <!-- Plans (only rendered with a valid session) -->
   <div id="plans" class="hidden">
-    <h1>Elegí tu plan</h1>
-    <p class="sub">Se renueva cada mes. Podés cancelar cuando quieras.</p>
+    <h1>Elige tu plan</h1>
+    <p class="sub">Se renueva cada mes. Puedes cancelar cuando quieras.</p>
     <div id="plans-list"></div>
     <p class="legal">Al continuar te redirigimos a MercadoPago para autorizar el pago. Tu suscripción se activa al confirmarse.</p>
   </div>
 
   <!-- Error resolving plans -->
   <div id="error" class="hidden">
-    <p class="state-msg">No pudimos cargar los planes. Volvé a intentarlo desde la app.<br><br><a href="/">Ir a crescen.app</a></p>
+    <p class="state-msg">No pudimos cargar los planes. Vuelve a intentarlo desde la app.<br><br><a href="/">Volver al inicio</a></p>
+    <!-- TEMP diagnostic — remove once the flow is confirmed working -->
+    <p class="diag" style="margin-top:16px; font-family:'JetBrains Mono',monospace; font-size:11px; color:#565E6E; word-break:break-word;"></p>
   </div>
 </div>
 
@@ -98,12 +100,32 @@ h1 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 8px; 
   const token = session.access_token;
 
   // Load plans from list-plans (same source checkout charges from).
+  // TEMP DIAGNOSTIC: the error line below shows the real cause (network/CORS vs HTTP
+  // status vs empty) instead of a generic message, so failures are debuggable from the
+  // device. Once the flow is confirmed working, revert #error to the plain message.
   let plans;
+  let diag = '';
   try {
-    const r = await fetch(SUPABASE_URL + '/functions/v1/list-plans', { headers: { apikey: SUPABASE_ANON } });
-    plans = (await r.json()).plans;
-    if (!Array.isArray(plans) || plans.length === 0) throw new Error('empty');
-  } catch (e) { show('error'); return; }
+    let r;
+    try {
+      r = await fetch(SUPABASE_URL + '/functions/v1/list-plans', { headers: { apikey: SUPABASE_ANON } });
+    } catch (netErr) {
+      // A CORS block or network failure surfaces here as "Failed to fetch".
+      diag = 'FETCH FALLÓ (red o CORS): ' + (netErr && netErr.message ? netErr.message : String(netErr));
+      throw new Error(diag);
+    }
+    if (!r.ok) { diag = 'HTTP ' + r.status + ' desde list-plans'; throw new Error(diag); }
+    let body;
+    try { body = await r.json(); } catch { diag = 'Respuesta no-JSON de list-plans'; throw new Error(diag); }
+    plans = body && body.plans;
+    if (!Array.isArray(plans) || plans.length === 0) { diag = 'list-plans devolvió vacío'; throw new Error(diag); }
+  } catch (e) {
+    const errEl = document.getElementById('error');
+    const detail = errEl.querySelector('.diag');
+    if (detail) detail.textContent = diag || (e && e.message) || 'error desconocido';
+    show('error');
+    return;
+  }
 
   const fmt = (amount, currency) => currency === 'CLP'
     ? '$' + amount.toLocaleString('es-CL')
@@ -143,9 +165,9 @@ h1 { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 8px; 
         });
         const data = await r.json();
         if (data.checkout_url) { window.location.href = data.checkout_url; }
-        else { alert('No se pudo iniciar el pago. Intentá de nuevo.'); list.querySelectorAll('button').forEach(b => b.disabled = false); btn.textContent = 'Elegir ' + (plan === 'coach' ? 'Pro + Coach' : 'Pro'); }
+        else { alert('No se pudo iniciar el pago. Intenta de nuevo.'); list.querySelectorAll('button').forEach(b => b.disabled = false); btn.textContent = 'Elegir ' + (plan === 'coach' ? 'Pro + Coach' : 'Pro'); }
       } catch (e) {
-        alert('Error de conexión. Intentá de nuevo.');
+        alert('Error de conexión. Intenta de nuevo.');
         list.querySelectorAll('button').forEach(b => b.disabled = false);
         btn.textContent = 'Elegir ' + (plan === 'coach' ? 'Pro + Coach' : 'Pro');
       }

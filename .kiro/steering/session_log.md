@@ -592,3 +592,16 @@ Ya nos pasó que estos se desincronizaron (el paywall iOS mostró USD mientras e
 **Fix futuro (no ahora):** que la landing y el paywall SPA lean también de una fuente compartida. Para la landing (HTML estático) requeriría inyectar los precios en build (`deploy.ps1`) o un fetch a `list-plans`. Para la SPA, un fetch a `list-plans` o una constante compartida cliente. Refactor aparte; anotado para no perderlo.
 
 **iOS IAP** usa precios de App Store Connect (StoreKit `localizedPrice`), NO estos — es correcto que sea aparte (moneda/localización las da Apple).
+
+
+---
+
+## Deuda — voseo rioplatense preexistente en copys (2026-09-08)
+
+La app es chilena; el registro correcto es **español neutro/chileno con tuteo** ("Vuelve", "Intenta", "Revisa", "debes", "define"), que es lo dominante en la UI. En esta sesión se corrigió el voseo que YO había introducido (suscripcion.html, suscripcion-listo.html, helper socialErrorMessage en useAuth). Pero queda voseo PREEXISTENTE, disperso, NO corregido (fuera del alcance de esta sesión):
+
+- `src/hooks/useAuth.tsx:313, 364` — "No se obtuvo el token de Google/Apple. **Intentá** de nuevo." (preexistía al helper social).
+- `src/screens/RegistrarSheet.tsx:1338` — "No pudimos estimar. **Intentá** de nuevo."
+- `src/screens/ConfigScreen.tsx` (~796, 1164, 1196, 1200) — "**Intentá** de nuevo", "**Volvé** a iniciar sesión" (export de datos, borrar cuenta).
+
+No tocado para no mezclar con el fix de esta sesión. Fix futuro: pasada de consistencia de tono (tuteo neutro) en todos los copys, incluyendo estos. Buscar imperativos vos: Revisá/Intentá/Probá/Ingresá/Entrá/Volvé/Elegí/Tocá/Andá/Activá/Conectá/Guardá.

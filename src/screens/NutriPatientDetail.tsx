@@ -5,7 +5,7 @@ import { useNutriInvite, PatientDetail } from '../hooks/useNutriInvite';
 import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
 import { calculateDeviation, DeviationResult } from '../utils/deviationMetric';
 import { supabase } from '../lib/supabaseClient';
-import { addBreadcrumb } from '../lib/sentry';
+import { addBreadcrumb, captureError } from '../lib/sentry';
 
 function localDateKey() {
   const d = new Date();
@@ -138,6 +138,7 @@ export function NutriPatientDetail({ patientId, onBack, onSaved, isNew }: NutriP
           setDeviation(result);
         }
       } catch (e: any) {
+        captureError(e instanceof Error ? e : String(e), { level: 'warning', tags: { area: 'nutri_patient_detail', phase: 'load' } });
         setError(e.message || 'Error al cargar');
       }
       setLoading(false);
@@ -235,6 +236,7 @@ export function NutriPatientDetail({ patientId, onBack, onSaved, isNew }: NutriP
       setSaved(true);
       setTimeout(() => { if (onSaved) onSaved(); else onBack(); }, 600);
     } catch (e: any) {
+      captureError(e instanceof Error ? e : String(e), { level: 'error', tags: { area: 'nutri_patient_detail', phase: 'save' } });
       setError(e.message || 'Error al guardar');
     }
     setSaving(false);

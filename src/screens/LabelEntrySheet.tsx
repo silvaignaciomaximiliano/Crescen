@@ -3,7 +3,7 @@
  * Validates coherence (kcal vs macros) and plausible ranges.
  * Saves as a structured user_food with origen='label'.
  */
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   View, Text, TextInput, ScrollView, Pressable, StyleSheet, Modal, KeyboardAvoidingView, Platform, Animated, PanResponder,
 } from 'react-native';
@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius } from '../theme';
 import { validatePlausibleRanges } from '../utils/validateNutrition';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
+import { addBreadcrumb } from '../lib/sentry';
 
 export interface LabelEntryData {
   tipo: string;
@@ -65,6 +66,11 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
   // keyboard height at the end of the ScrollView — Android only. iOS keeps its existing
   // KAV 'padding' behavior untouched (this spacer is 0 there). Same pattern as RegistrarSheet.
   const kbHeight = useKeyboardHeight();
+
+  // ─── Breadcrumb on open (trace last modal before a freeze) ──────────────────
+  useEffect(() => {
+    if (visible) addBreadcrumb({ category: 'ui.modal', message: `open modal: LabelEntrySheet${title ? ` (${title})` : ''}`, level: 'info' });
+  }, [visible, title]);
 
   // ─── Swipe-to-dismiss on handle ─────────────────────────────────────────────
   // Pattern shared with RegistrarSheet. If a third sheet needs this, extract to

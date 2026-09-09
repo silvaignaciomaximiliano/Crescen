@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, Pressable, TextInput, Modal, StyleSheet, ActivityIndicator, Share, Platform, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { colors } from '../theme';
+import { captureError, addBreadcrumb } from '../lib/sentry';
+import { isNetworkError } from '../lib/isNetworkError';
 
 interface InviteCodeModalProps {
   visible: boolean;
@@ -21,6 +23,10 @@ export function InviteCodeModal({ visible, onClose, onGenerate, disabled }: Invi
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (visible) addBreadcrumb({ category: 'ui.modal', message: 'open modal: InviteCodeModal', level: 'info' });
+  }, [visible]);
+
   const handleGenerate = async () => {
     if (!patientName.trim()) { setError('Ingresa el nombre del paciente'); return; }
     if (!patientEmail.trim() || !patientEmail.includes('@')) { setError('Ingresa un email válido'); return; }
@@ -32,6 +38,7 @@ export function InviteCodeModal({ visible, onClose, onGenerate, disabled }: Invi
       const generatedCode = await onGenerate(opts);
       setCode(generatedCode);
     } catch (e: any) {
+      if (!isNetworkError(e)) captureError(e instanceof Error ? e : String(e), { level: 'warning', tags: { area: 'nutri_invite', phase: 'generate_code' } });
       setError(e.message || 'Error al generar código');
     }
     setLoading(false);

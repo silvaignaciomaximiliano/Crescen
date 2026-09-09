@@ -6,6 +6,8 @@ import { authFetch } from '../lib/authFetch';
 import { NutriPlan } from '../hooks/useNutriSubscription';
 import { useIAP } from '../hooks/useIAP';
 import { IAPPaywallButtons } from './IAPPaywallButtons';
+import { captureError } from '../lib/sentry';
+import { isNetworkError } from '../lib/isNetworkError';
 
 interface NutriCheckoutScreenProps {
   onBack?: () => void;
@@ -56,6 +58,7 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
       await onStartTrial();
       onTrialStarted();
     } catch (e: any) {
+      if (!isNetworkError(e)) captureError(e instanceof Error ? e : String(e), { level: 'warning', tags: { area: 'nutri_checkout', phase: 'trial_start' } });
       setError(e.message || 'Error al iniciar trial');
     }
     setTrialLoading(false);
@@ -89,6 +92,7 @@ export function NutriCheckoutScreen({ onBack, onTrialStarted, onStartTrial, curr
         }
       }
     } catch (e: any) {
+      if (!isNetworkError(e)) captureError(e instanceof Error ? e : String(e), { level: 'warning', tags: { area: 'nutri_checkout', phase: 'checkout' } });
       setError(e.message || 'Error de conexión');
     }
     setLoadingPlan(null);

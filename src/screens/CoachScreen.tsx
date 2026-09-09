@@ -9,6 +9,8 @@ import { useHealthKitShared } from '../hooks/useHealthKit';
 import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useSubscription } from '../hooks/useSubscription';
 import { authFetch } from '../lib/authFetch';
+import { captureError } from '../lib/sentry';
+import { isNetworkError } from '../lib/isNetworkError';
 import { MarkdownText } from '../ui/MarkdownText';
 import Svg, { Path } from 'react-native-svg';
 
@@ -103,7 +105,10 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
       if (!res) { setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: 'Error de conexión.' }]); setLoading(false); return; }
       const data = await res.json();
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: data.text || 'No pude responder. Intenta de nuevo.' }]);
-    } catch {
+    } catch (e) {
+      // Report only real errors (malformed response / unexpected throw). A no-signal
+      // failure is the user's environment, not a bug, and would flood Sentry on retries.
+      if (!isNetworkError(e)) captureError(e instanceof Error ? e : new Error(String(e)), { level: 'warning', tags: { source: 'ai_coach' } });
       setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: 'Error de conexión.' }]);
     }
     setLoading(false);

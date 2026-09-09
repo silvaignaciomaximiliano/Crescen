@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useContext, createContext, useCallb
 import { View, Text, ScrollView, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView, Dimensions } from 'react-native';
 import { Touchable } from '../ui/Touchable';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
+import { captureError } from '../lib/sentry';
 import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -51,7 +52,7 @@ function NutriLinkSection({ onLinked }: { onLinked?: () => void }) {
       const data = await res.json();
       if (!res.ok) { setError(data.error || 'Error al vincular'); trackEvent('nutri_link_failed', 'config', { reason: data.error || 'invalid_code' }); }
       else { setLinked(true); setPaused(data.personal_paused === true); trackEvent('nutri_link_completed', 'config'); onLinked?.(); }
-    } catch (e: any) { setError(e.message || 'Error de conexión'); trackEvent('nutri_link_failed', 'config', { reason: 'network_error' }); }
+    } catch (e: any) { captureError(e instanceof Error ? e : new Error(String(e)), { level: 'warning', tags: { source: 'nutri_link' } }); setError(e.message || 'Error de conexión'); trackEvent('nutri_link_failed', 'config', { reason: 'network_error' }); }
     setLinking(false);
   };
 
@@ -880,7 +881,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 Alert.alert('Exportado con avisos', `No pudimos incluir: ${failedSections.join(', ')}. El resto de tus datos se exportó.`);
               }
             } catch (e) {
-              Alert.alert('Error', 'No pudimos exportar tus datos. Intentá de nuevo.');
+              captureError(e instanceof Error ? e : new Error(String(e)), { level: 'warning', tags: { source: 'data_export' } });
+              Alert.alert('Error', 'No pudimos exportar tus datos. Intenta de nuevo.');
             }
             setExporting(false);
           }}
@@ -953,7 +955,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </KeyboardAvoidingView>
 
       {/* Password modal */}
-      <BottomSheetModal visible={passModal} onClose={() => setPassModal(false)} avoidKeyboard>
+      <BottomSheetModal name="config-password" visible={passModal} onClose={() => setPassModal(false)} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cambiar contraseña</Text>
               <Touchable onPress={() => { setPassModal(false); setNewPass(''); setNewPassRepeat(''); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -973,7 +975,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </BottomSheetModal>
 
       {/* Email modal */}
-      <BottomSheetModal visible={emailModal} onClose={() => setEmailModal(false)} avoidKeyboard>
+      <BottomSheetModal name="config-email" visible={emailModal} onClose={() => setEmailModal(false)} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cambiar email</Text>
               <Touchable onPress={() => { setEmailModal(false); setNewEmail(''); setEmailConfirmPass(''); setEmailError(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -1024,7 +1026,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </BottomSheetModal>
 
       {/* Feedback modal */}
-      <BottomSheetModal visible={feedbackModal} onClose={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }} avoidKeyboard>
+      <BottomSheetModal name="config-feedback" visible={feedbackModal} onClose={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Enviar feedback</Text>
               <Touchable onPress={() => { setFeedbackModal(false); setFeedbackMsg(''); setFeedbackSent(false); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -1063,13 +1065,21 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     });
                     setFeedbackSent(true);
                     setTimeout(() => { setFeedbackModal(false); setFeedbackSent(false); setFeedbackMsg(''); }, 2000);
-                  } catch (e) { console.error('Feedback error:', e); }
+                  } catch (e) {
+                    // Report + tell the user: they wrote text and it was lost. Do NOT mark
+                    // as sent (that would be a false confirmation); keep the modal open so
+                    // they can retry without losing what they typed.
+                    captureError(e instanceof Error ? e : new Error(String(e)), {
+                      level: 'warning', tags: { source: 'send_feedback' },
+                    });
+                    Alert.alert('No se pudo enviar', 'Revisa tu conexión e intenta de nuevo. Tu mensaje no se perdió.');
+                  }
                   setFeedbackLoading(false);
                 }} />
               </>
             )}
       </BottomSheetModal>
-      <BottomSheetModal visible={planModal} onClose={() => setPlanModal(false)}>
+      <BottomSheetModal name="config-plan" visible={planModal} onClose={() => setPlanModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Tu plan</Text>
               <Touchable onPress={() => setPlanModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -1187,7 +1197,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </BottomSheetModal>
 
       {/* Cancel subscription modal */}
-      <BottomSheetModal visible={cancelModal} onClose={() => setCancelModal(false)}>
+      <BottomSheetModal name="config-cancel-sub" visible={cancelModal} onClose={() => setCancelModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cancelar suscripción</Text>
               <Touchable onPress={() => setCancelModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -1209,7 +1219,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </BottomSheetModal>
 
       {/* Logout confirmation modal */}
-      <BottomSheetModal visible={confirmAction === 'cerrar'} onClose={() => setConfirmAction(null)}>
+      <BottomSheetModal name="config-logout" visible={confirmAction === 'cerrar'} onClose={() => setConfirmAction(null)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Cerrar sesión</Text>
               <Touchable onPress={() => setConfirmAction(null)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -1221,7 +1231,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </BottomSheetModal>
 
       {/* Delete account modal */}
-      <BottomSheetModal visible={deleteModal} onClose={() => setDeleteModal(false)}>
+      <BottomSheetModal name="config-delete-account" visible={deleteModal} onClose={() => setDeleteModal(false)}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Eliminar cuenta</Text>
               <Touchable onPress={() => setDeleteModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -1293,7 +1303,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </BottomSheetModal>
 
       {/* Origin selection modal — fuente de calorías */}
-      <BottomSheetModal visible={originModal} onClose={() => setOriginModal(false)}>
+      <BottomSheetModal name="config-origin" visible={originModal} onClose={() => setOriginModal(false)}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <Text style={s.modalTitle}>Fuente de calorías</Text>
           <Touchable onPress={() => setOriginModal(false)}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>
@@ -1331,7 +1341,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       </BottomSheetModal>
 
       {/* Nutri vinculacion modal */}
-      <BottomSheetModal visible={nutriModal} onClose={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }} avoidKeyboard>
+      <BottomSheetModal name="config-nutri-link" visible={nutriModal} onClose={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }} avoidKeyboard>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <Text style={s.modalTitle}>Vincular nutricionista</Text>
               <Touchable onPress={() => { setNutriModal(false); setNutriCode(''); setNutriResult(null); }}><Text style={{ fontSize: 18, color: colors.textFaint }}>✕</Text></Touchable>

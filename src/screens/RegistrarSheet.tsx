@@ -27,6 +27,7 @@ import { normalizeProductName, normalizeManualName } from '../utils/normalizePro
 import { sanitizeMacros } from '../utils/sanitizeMacros';
 import { getQualityMessage } from '../utils/qualitySignals';
 import { Sentry, captureError, addBreadcrumb } from '../lib/sentry';
+import { isNetworkError } from '../lib/isNetworkError';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Props {
@@ -485,6 +486,11 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     return () => { showSub.remove(); hideSub.remove(); };
   }, []);
 
+  // ─── Breadcrumb on open (trace last modal before a freeze) ──────────────────
+  useEffect(() => {
+    if (visible) addBreadcrumb({ category: 'ui.modal', message: 'open modal: RegistrarSheet', level: 'info' });
+  }, [visible]);
+
   // ─── Escape key to close (web only) ────────────────────────────────────────
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;
@@ -684,7 +690,11 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         setAiEstimate(e); setAiAssumptions('Porción estándar');
         trackEvent('ai_estimate_direct', 'registrar', { food: nombre });
       }
-    } catch { setAiError(true); }
+    } catch (e) {
+      // Report only real errors; a no-signal failure is the user's environment, not a bug.
+      if (!isNetworkError(e)) captureError(e instanceof Error ? e : new Error(String(e)), { level: 'warning', tags: { source: 'ai_estimate', phase: 'direct' } });
+      setAiError(true);
+    }
     setAiLoading(false);
   }, [query, getCached, setCached]);
 
@@ -719,7 +729,10 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         setCached(`${nombre.toLowerCase()}|${detalles.toLowerCase()}`, { kcal: e.kcal, prot: e.protein, carb: e.carbs, fat: e.fat, grams: e.grams });
         setAiEstimate(e); setAiAssumptions(Object.values(aiAnswers).join(' · '));
       }
-    } catch { setAiError(true); }
+    } catch (err) {
+      if (!isNetworkError(err)) captureError(err instanceof Error ? err : new Error(String(err)), { level: 'warning', tags: { source: 'ai_estimate', phase: 'with_answers' } });
+      setAiError(true);
+    }
     setAiLoading(false);
   }, [query, aiAnswers, setCached]);
 

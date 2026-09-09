@@ -63,10 +63,6 @@ export function initSentry() {
       return event;
     },
   });
-
-  // Test event: confirms Sentry is initialized and events reach the server.
-  // Remove once confirmed working in production.
-  Sentry.captureMessage('Sentry init OK — app launched', 'info');
 }
 
 /**

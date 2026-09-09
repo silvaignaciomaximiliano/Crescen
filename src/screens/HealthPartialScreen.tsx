@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Platform, AppState, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polygon, Text as SvgText } from 'react-native-svg';
+import { captureError } from '../lib/sentry';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { HealthPerms, MetricStatus } from '../hooks/useHealthKit';
@@ -54,7 +55,8 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
       } else {
         setRevalidateMsg('No se pudo verificar.');
       }
-    } catch {
+    } catch (e) {
+      captureError(e instanceof Error ? e : new Error(String(e)), { level: 'warning', tags: { source: 'health_revalidate' } });
       setRevalidateMsg('Error al verificar. Intenta de nuevo.');
     }
     setRevalidating(false);

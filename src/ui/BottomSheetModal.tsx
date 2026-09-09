@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Modal, Pressable, StyleSheet, Platform, KeyboardAvoidingView, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
+import { addBreadcrumb } from '../lib/sentry';
 
 interface Props {
   visible: boolean;
@@ -11,6 +12,8 @@ interface Props {
   avoidKeyboard?: boolean;
   /** Additional style for the card */
   cardStyle?: ViewStyle;
+  /** Identifier for Sentry breadcrumb on open (helps trace last modal before a freeze) */
+  name?: string;
 }
 
 /**
@@ -28,8 +31,14 @@ interface Props {
  * - Buttons and labels: maxFontSizeMultiplier={1.2}, numberOfLines={1}
  * - Content text (explanations, body): no multiplier limit (accessibility)
  */
-export function BottomSheetModal({ visible, onClose, children, avoidKeyboard, cardStyle }: Props) {
+export function BottomSheetModal({ visible, onClose, children, avoidKeyboard, cardStyle, name }: Props) {
   const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (visible) {
+      addBreadcrumb({ category: 'ui.modal', message: `open modal: ${name ?? 'BottomSheetModal'}`, level: 'info' });
+    }
+  }, [visible, name]);
 
   const content = (
     <Pressable style={styles.overlay} onPress={onClose}>

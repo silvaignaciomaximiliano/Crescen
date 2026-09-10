@@ -18,6 +18,7 @@ import { ProgresoScreen } from './src/screens/ProgresoScreen';
 import { CoachScreen } from './src/screens/CoachScreen';
 import { ConfigScreen } from './src/screens/ConfigScreen';
 import { BottomNav } from './src/ui/BottomNav';
+import { Touchable } from './src/ui/Touchable';
 import { colors } from './src/theme';
 import ScreenOnboarding from './src/components/ScreenOnboarding';
 import { CrescenLogo } from './src/ui/CrescenLogo';
@@ -1433,7 +1434,7 @@ function AppInner() {
               </>
             ) : (
               /* Android: solo link a web (Google Play policy) */
-              <TouchableOpacity
+              <Touchable
                 style={{ width: '100%', height: 54, backgroundColor: '#E2231A', borderRadius: 16, alignItems: 'center', justifyContent: 'center', shadowColor: '#E2231A', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}
                 onPress={async () => {
                   // ⚠️ DEPENDENCIA: este flujo usa create-web-session que genera un magic link.
@@ -1465,10 +1466,9 @@ function AppInner() {
                     Linking.openURL('https://crescen.app/app?action=paywall');
                   }
                 }}
-                activeOpacity={0.85}
               >
                 <Text style={{ fontSize: 16, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>Activar en crescen.app</Text>
-              </TouchableOpacity>
+              </Touchable>
             )}
 
             {/* Vincular con nutricionista — inline compact */}

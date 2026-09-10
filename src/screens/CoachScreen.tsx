@@ -8,6 +8,7 @@ import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { useHealthKitShared } from '../hooks/useHealthKit';
 import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useSubscription } from '../hooks/useSubscription';
+import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { authFetch } from '../lib/authFetch';
 import { captureError } from '../lib/sentry';
 import { isNetworkError } from '../lib/isNetworkError';
@@ -23,6 +24,11 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   const { metrics, cycleDateKey, loading: metricsLoading, lastUpdated } = useWearableMetrics();
   const { source, brand } = useHealthKitShared();
   const { foods } = useFoodLogProvider();
+  // Android: KeyboardAvoidingView + keyboardVerticalOffset does NOT lift a bottom-anchored
+  // input when behavior='height' (verified: the offset had no effect). The reliable pattern
+  // — same as RegistrarSheet/Config — is to read the REAL keyboard height and pad the input
+  // row by it. iOS keeps behavior='padding' (works), so kbHeight is applied on Android only.
+  const kbHeight = useKeyboardHeight();
   const { sub, canUseCoach, hasTrial, checkout } = useSubscription();
 
   const weight = parseFloat(profile?.weight ?? '75');
@@ -147,13 +153,12 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   return (
     <KeyboardAvoidingView
       style={st.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      /* iOS offset (100) unchanged — never failed on iOS, left as-is.
-         Android uses behavior='height'; the input was sitting flush against the keyboard
-         with offset 0. Android offset 8: a small breathing gap so the input isn't glued
-         to the keyboard top. NOT MEASURED — design gap (like the config scroll margin),
-         not a computed inset. If it looks tight/loose on device, adjust here. */
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 8}
+      /* iOS: behavior='padding' + offset 100 works, left untouched.
+         Android: behavior=undefined — the KAV is inert here on purpose. Its offset had no
+         effect (verified), so instead we lift the input with a real-height paddingBottom on
+         the input row (below). No guessed number: it's the measured keyboard height. */
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
     >
       {/* Header */}
       <View style={st.header}>
@@ -206,8 +211,8 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
         <View style={{ height: 10 }} />
       </ScrollView>
 
-      {/* Input */}
-      <View style={st.inputRow}>
+      {/* Input — Android lifts the row by the real keyboard height (KAV is inert there) */}
+      <View style={[st.inputRow, Platform.OS === 'android' && kbHeight > 0 && { paddingBottom: kbHeight + 12 }]}>
         <TextInput style={st.input} value={input} onChangeText={setInput} placeholder="Escribe tu pregunta..." placeholderTextColor={colors.textFaint} returnKeyType="send" onSubmitEditing={() => sendMessage()} />
         <Touchable style={[st.sendBtn, !input.trim() && { opacity: 0.4 }]} onPress={() => sendMessage()} disabled={!input.trim()}>
           <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg>

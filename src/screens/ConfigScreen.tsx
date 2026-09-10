@@ -197,7 +197,15 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
 
   // Measure the active field's on-screen position and scroll it above the keyboard
   // ONLY if it's actually covered — no jump if it's already visible.
-  const maybeScrollActiveIntoView = useCallback((kbH: number) => {
+  //
+  // FIRST-TOUCH FIX: on Android, useKeyboardHeight uses keyboardDidShow (fires AFTER the
+  // keyboard animates in), but the ScrollView layout (adjustResize) may still be shifting
+  // at that moment, so measureInWindow would read a position that's about to change — the
+  // scroll ran against a stale layout, so it fell short on the FIRST touch (on the second,
+  // the layout was already settled). Fix: defer the measure to the NEXT FRAME so it reads
+  // the committed layout. This is a layout-pass wait (requestAnimationFrame), NOT a guessed
+  // time threshold — it self-adjusts to the device's frame timing.
+  const measureAndScroll = useCallback((kbH: number) => {
     const fieldRef = activeFieldRef.current?.current as any;
     const scroll = scrollRef.current as any;
     if (!fieldRef || !scroll || kbH <= 0 || !fieldRef.measureInWindow) return;
@@ -213,6 +221,12 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
       scroll.scrollTo?.({ y: scrollYRef.current + delta, animated: true });
     });
   }, []);
+
+  const maybeScrollActiveIntoView = useCallback((kbH: number) => {
+    // Wait one frame so the keyboard-driven layout shift is committed before measuring
+    // (fixes the first-touch miss). rAF, not a fixed delay.
+    requestAnimationFrame(() => measureAndScroll(kbH));
+  }, [measureAndScroll]);
 
   const registerActiveField = useCallback((ref: React.RefObject<View | null>) => {
     activeFieldRef.current = ref;
@@ -419,7 +433,11 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 </View>
                 <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
                   {wearableState === 'no_data'
-                    ? `${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'} no recibe calorías de tu wearable. Revisa en ${healthBrand || 'la app de tu wearable'} que esté compartiendo.`
+                    // Whoop 'no_data' = cycle not scored yet (normal morning state), NOT a
+                    // permissions/config problem. Neutral copy. Apple/HC keep the permissions copy.
+                    ? (healthSource === 'whoop'
+                        ? 'Whoop aún no procesó tu ciclo de hoy. Tus calorías aparecen cuando termine de calcularlo, normalmente en la mañana.'
+                        : `${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'} no recibe calorías de tu wearable. Revisa en ${healthBrand || 'la app de tu wearable'} que esté compartiendo.`)
                     : wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : healthSource === 'apple' ? 'Sincronizado vía Apple Salud · solo lectura' : healthSource === 'health_connect' ? 'Sincronizado vía Health Connect · solo lectura' : 'Conexión directa · solo lectura'}
                 </Text>
                 <Touchable onPress={onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
@@ -459,7 +477,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               </View>
               {wearableState === 'no_data' && (
                 <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter' }}>
-                  {`Health Connect no recibe calorías de tu wearable. Revisa en ${profile?.wearableModel ? `${profile.wearableModel}` : 'la app de tu wearable'} que esté compartiendo con Health Connect.`}
+                  {healthSource === 'whoop'
+                    // Whoop 'no_data' = cycle not scored yet (normal), not a HC/permissions issue.
+                    ? 'Whoop aún no procesó tu ciclo de hoy. Tus calorías aparecen cuando termine de calcularlo, normalmente en la mañana.'
+                    : `Health Connect no recibe calorías de tu wearable. Revisa en ${profile?.wearableModel ? `${profile.wearableModel}` : 'la app de tu wearable'} que esté compartiendo con Health Connect.`}
                 </Text>
               )}
               <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', paddingTop: 10, gap: 4 }}>

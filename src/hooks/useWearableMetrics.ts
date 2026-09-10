@@ -36,7 +36,7 @@ function todayKey(): string {
   return local.toISOString().split('T')[0];
 }
 
-export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected' | 'no_data' | 'origin_conflict';
+export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected' | 'no_data' | 'origin_conflict' | 'connecting';
 
 export interface WearableMetricsState {
   metrics: WhoopData;
@@ -98,6 +98,22 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Tracks whether the first API sync (not DB cache read) has completed this session.
   // Used to prevent 'no_data' flash during startup: "leí y no había" vs "todavía no leí".
   const firstSyncDoneRef = useRef(false);
+
+  // ─── EVIDENCE-BASED "connecting" — NO TIMEOUT ───────────────────────────────
+  // `syncAttempted` becomes true when a sync RETURNS with an outcome (ok/no_data/failed),
+  // set in the sync's finally. Combined with whoopStatus, it distinguishes:
+  //   - connecting: source chosen, sync in flight, hasn't returned yet (syncAttempted=false)
+  //   - failed:     sync returned failed / needsReconnect / whoopStatus 'error'
+  //   - no_data:    sync returned ok but provider had no cycle/data
+  //   - connected:  sync returned with data (lastUpdated set)
+  //
+  // WHY NO TIME THRESHOLD (do NOT add one "just in case"): a clock is a guessed number
+  // whose error cost is concrete — too short shows a false error, too long hides a real
+  // one. The state derives from the sync's OWN outcome (evidence), not from elapsed time.
+  // If a sync hangs without returning or failing, the correct fix is a REQUEST timeout in
+  // the network layer (whoopApi fetch), NOT a grace window in the UI. See the connectionState
+  // machine below and the reset in the sync-trigger effect.
+  const [syncAttempted, setSyncAttempted] = useState(false);
 
   // Network connectivity — ref to trigger resync on reconnection (set up later)
   const wasOfflineRef = useRef(false);
@@ -445,6 +461,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setRefreshing(false);
       syncInProgressRef.current = false;
       firstSyncDoneRef.current = true;
+      setSyncAttempted(true); // sync RETURNED (evidence) → exits 'connecting'
 
       // ═══ CLOSING EVENT — always sent, carries all breadcrumbs ═══
       const title = syncOutcome === 'ok' ? `[SYNC OK] Whoop sync complete — ${finalKcal}kcal`
@@ -783,8 +800,23 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setRefreshing(false);
       syncInProgressRef.current = false;
       firstSyncDoneRef.current = true;
+      setSyncAttempted(true); // sync RETURNED (evidence) → exits 'connecting'
     }
   }, [user]);
+
+  // Reset the "connecting" evidence when the source CHANGES (point 1: syncAttempted must
+  // not survive a source change — otherwise a freshly-connected wearable would start as if
+  // it had already been tried). On disconnect (source → null) this also resets, and
+  // connectionState falls back to a non-connecting state (point 2: connecting never
+  // survives a disconnection — see the machine below, which requires source != null).
+  const prevSourceRef = useRef(source);
+  useEffect(() => {
+    if (prevSourceRef.current !== source) {
+      prevSourceRef.current = source;
+      setSyncAttempted(false);
+      firstSyncDoneRef.current = false;
+    }
+  }, [source]);
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {
@@ -881,9 +913,19 @@ function useWearableMetricsInternal(): WearableMetricsState {
   const connectionState: WearableConnectionState = (() => {
     if (!initialLoadDoneRef.current) return 'loading';
     if (originConflict && originConflict.length > 1) return 'origin_conflict';
+    // Error/dead-token win over 'connecting' (evidence of failure, not "still trying").
     if (needsReconnect) return 'disconnected';
     if (source === 'whoop' && whoopStatus === 'error') return 'disconnected';
     if (isOffline) return 'offline';
+    // ─── 'connecting' — EVIDENCE-BASED, NO CLOCK ───────────────────────────────
+    // Source chosen (or Whoop auth just completed) but the FIRST sync hasn't RETURNED yet
+    // (syncAttempted=false) and no data landed (lastUpdated=null). This is the window
+    // between connecting and the first successful sync — shown as "conectando", never as
+    // "sin wearable". It ends by EVIDENCE: as soon as the sync returns, syncAttempted flips
+    // (→ failed/no_data/connected) or lastUpdated is set. NOT a timeout. Do NOT add one:
+    // a hung sync is a network-layer request-timeout concern, not a UI grace window.
+    const sourceChosen = source !== null || whoopStatus === 'connected';
+    if (sourceChosen && !lastUpdated && !syncAttempted) return 'connecting';
     if (!lastUpdated) return 'loading';
     // Source configured, sync completed, but no calorie data arrived → 'no_data'
     // Guard: only after first API sync completed this session (prevents flash during startup)

@@ -180,8 +180,12 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
 
-  // Use connectionState from hook — single source of truth (shared with Dashboard)
-  const wearableState = connectionState;
+  // Use connectionState from hook — single source of truth (shared with Dashboard).
+  // 'connecting' (first sync in flight) is treated as 'loading' HERE: Config is a
+  // secondary surface for that story (the primary is HOY/selector/onboarding), and the
+  // loading branch renders a neutral empty status — never the alarming "Reconectar" that
+  // the Android else-branch would otherwise show during a normal first sync.
+  const wearableState = connectionState === 'connecting' ? 'loading' : connectionState;
   const staleHours = lastUpdated ? Math.floor((Date.now() - lastUpdated.getTime()) / 3600_000) : 0;
 
   // ─── Scroll-into-view wiring ───────────────────────────────────────────────

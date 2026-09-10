@@ -90,6 +90,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
     const prevUpdated = lastUpdated?.getTime() ?? 0;
     await refresh();
     setTimeout(() => {
+      // 'connecting' = source chosen, first sync in flight. Not an error — don't say
+      // "sin wearable". The render-level connecting banner already tells the story.
+      if (connectionState === 'connecting') {
+        setSyncBanner(null);
+        return;
+      }
       if (!source) {
         setSyncBanner({ type: 'error', message: 'Sin wearable conectado.' });
         return;
@@ -316,6 +322,14 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </View>
         </View>
 
+        {/* Banner conectando — primer sync en curso (neutro, no error) */}
+        {connectionState === 'connecting' && (
+          <View style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>Conectando con tu wearable</Text>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Trayendo tus datos por primera vez. Puede tardar un momento.</Text>
+          </View>
+        )}
+
         {/* Banner reconexión — gated by source */}
         {(needsReconnect || (source === 'whoop' && whoopStatus === 'error')) && (
           <View style={s.reconnectBanner}>
@@ -363,7 +377,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             {dataReady && <Text style={s.balanceUnit}>kcal hoy</Text>}
           </View>
           {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 10 }]}>{balanceSub}</Text> : null}
-          {!hasWearableData && connectionState !== 'no_data' && connectionState !== 'loading' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {!hasWearableData && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
           {connectionState === 'no_data' && (
             <View style={{ marginBottom: 14 }}>
               <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>

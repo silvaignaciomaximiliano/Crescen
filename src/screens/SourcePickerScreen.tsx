@@ -185,6 +185,12 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
             statusText = 'Desconectado · reconecta';
             statusColor = colors.brand;
             borderHighlight = 'rgba(226,35,26,0.3)';
+          } else if (isActive && connectionState === 'connecting') {
+            // First sync in flight (evidence-based, no clock). Shown as "Conectando…"
+            // instead of "Configurado"/"Vinculado", which read like "no data ever".
+            statusText = 'Conectando…';
+            statusColor = colors.textMuted;
+            borderHighlight = 'rgba(255,255,255,0.12)';
           } else if (isActive) {
             // Source is configured — check evidence via last-data timestamp.
             // All sources (Whoop, Apple, HC) use the same criteria.

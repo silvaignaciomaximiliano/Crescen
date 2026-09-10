@@ -397,9 +397,12 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
             </>
           ) : (
             <>
-              <View style={[s.summaryRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
-                <Text style={s.summaryKey}>Dispositivo</Text>
-                <Text style={[s.summaryVal, { color: '#2FBF71' }]}>✓ Conectado</Text>
+              <View style={[s.summaryRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)', alignItems: 'flex-start' }]}>
+                <Text style={s.summaryKey}>Wearable</Text>
+                <View style={{ alignItems: 'flex-end', flex: 1, marginLeft: 12 }}>
+                  <Text style={[s.summaryVal, { color: '#2FBF71' }]}>✓ Conectado</Text>
+                  <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 11, color: '#8A93A2', marginTop: 2, textAlign: 'right' }}>Tus datos pueden tardar unos minutos en aparecer.</Text>
+                </View>
               </View>
               <View style={[s.summaryRow, { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' }]}>
                 <Text style={s.summaryKey}>Objetivo</Text>

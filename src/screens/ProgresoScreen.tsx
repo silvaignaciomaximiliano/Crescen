@@ -316,12 +316,16 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
         const cd = currentDayRef.current;
         mapped = summaries.map(s => {
           if (!s.isClosed && cd && cd.derivedDate === s.derivedDate) {
+            // Non-destructive: prefer currentDay's live value, fall back to the summary's
+            // stored value when currentDay hasn't loaded foods yet (?? chain). Previously
+            // this used cd.kcalIngested directly, so a null (foods not ready) erased the
+            // summary's real value (e.g. 448) → "sin registro" on cold start.
             return {
               date: cd.derivedDate,
-              kcalIng: cd.kcalIngested,
-              kcalBurned: cd.kcalBurned ?? null,
-              prot: cd.protIngested ?? null,
-              carb: cd.carbIngested ?? null,
+              kcalIng: cd.kcalIngested ?? s.kcalIngested,
+              kcalBurned: cd.kcalBurned ?? s.kcalBurned ?? null,
+              prot: cd.protIngested ?? s.protIngested ?? null,
+              carb: cd.carbIngested ?? s.carbIngested ?? null,
               _balanceMin: cd.balanceMin,
               _balanceMax: cd.balanceMax,
               _goal: cd.goal,
@@ -355,28 +359,6 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
           };
         });
 
-        if (cd && cd.derivedDate >= fromKey && !mapped.some(m => m.date === cd.derivedDate)) {
-          mapped.push({
-            date: cd.derivedDate,
-            kcalIng: cd.kcalIngested,
-            kcalBurned: cd.kcalBurned ?? null,
-            prot: cd.protIngested ?? null,
-            carb: cd.carbIngested ?? null,
-            _balanceMin: cd.balanceMin,
-            _balanceMax: cd.balanceMax,
-            _goal: cd.goal,
-            _isClosed: false,
-            _protGoal: cd.protGoal,
-            _carbGoal: cd.carbGoal,
-            _protRangeMin: cd.protRangeMin,
-            _protRangeMax: cd.protRangeMax,
-            _carbRangeMin: cd.carbRangeMin,
-            _carbRangeMax: cd.carbRangeMax,
-            _caloriesCompleteness: cd.caloriesCompleteness,
-          });
-        }
-
-        mapped.sort((a, b) => a.date.localeCompare(b.date));
       } else {
         // Fallback: crude recalculation (pre-backfill)
         Sentry.addBreadcrumb({ category: 'progreso', message: 'FALLBACK: crude recalculation', level: 'warning' });
@@ -402,6 +384,50 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
           prot: day.foods.reduce((s, f) => s + f.prot, 0),
           carb: day.foods.reduce((s, f) => s + f.carb, 0),
         }));
+      }
+
+      // ─── OPCIÓN A: garantizar el día en curso en la LISTA, independiente del sync ──
+      // El día en curso vive en `currentDay` (deriva de food_logs vía FoodLogProvider,
+      // los MISMOS valores que HOY). Antes solo se agregaba si venía en `summaries`, así
+      // que en una cuenta nueva —donde el summary lo escribe recién el sync de Whoop tras
+      // pasar 5 guardas— el día registrado no aparecía hasta que ese sync corría. Esto lo
+      // desacopla: si el usuario registró comida, el día existe para él ya.
+      //   - NO duplica: si `mapped` ya tiene la fila de hoy (summary), la ACTUALIZA en su
+      //     lugar; si no, la agrega.
+      //   - NO destructivo: solo pisa un valor de summary cuando currentDay APORTA dato
+      //     (kcalIngested != null). Si currentDay aún no tiene foods, se conserva el summary.
+      //   - NO toca el porcentaje: solo modifica la lista `mapped`. El día abierto sigue
+      //     _isClosed:false y closedMonthDays lo excluye del cálculo de adherencia.
+      const cdMerge = currentDayRef.current;
+      if (cdMerge && cdMerge.derivedDate >= fromKey) {
+        const idx = mapped.findIndex(m => m.date === cdMerge.derivedDate);
+        const cdRow = (existing?: DayMetric): DayMetric => ({
+          date: cdMerge.derivedDate,
+          // Prefer currentDay's live value; fall back to the existing summary value when
+          // currentDay hasn't loaded foods yet (kcalIngested null) — non-destructive.
+          kcalIng: cdMerge.kcalIngested ?? existing?.kcalIng ?? null,
+          kcalBurned: cdMerge.kcalBurned ?? existing?.kcalBurned ?? null,
+          prot: cdMerge.protIngested ?? existing?.prot ?? null,
+          carb: cdMerge.carbIngested ?? existing?.carb ?? null,
+          _balanceMin: cdMerge.balanceMin,
+          _balanceMax: cdMerge.balanceMax,
+          _goal: cdMerge.goal,
+          _isClosed: false,
+          _protGoal: cdMerge.protGoal,
+          _carbGoal: cdMerge.carbGoal,
+          _protRangeMin: cdMerge.protRangeMin,
+          _protRangeMax: cdMerge.protRangeMax,
+          _carbRangeMin: cdMerge.carbRangeMin,
+          _carbRangeMax: cdMerge.carbRangeMax,
+          _caloriesCompleteness: cdMerge.caloriesCompleteness,
+        });
+        if (idx >= 0) {
+          // Only overwrite a closed row would be wrong; the current day is never closed.
+          if (mapped[idx]._isClosed !== true) mapped[idx] = cdRow(mapped[idx]);
+        } else {
+          mapped.push(cdRow());
+        }
+        mapped.sort((a, b) => a.date.localeCompare(b.date));
       }
 
       // Filter by account creation (UTC → local conversion to match derived_date)
@@ -431,12 +457,14 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
     if (!currentDay || !data.length) return;
     setData(prev => prev.map(d => {
       if (d.date === currentDay.derivedDate && !d._isClosed) {
+        // Non-destructive: keep the previously-loaded value when currentDay's live value
+        // is null (foods not loaded yet). Prevents erasing a real value from the summary.
         return {
           ...d,
-          kcalIng: currentDay.kcalIngested,
-          kcalBurned: currentDay.kcalBurned ?? null,
-          prot: currentDay.protIngested ?? null,
-          carb: currentDay.carbIngested ?? null,
+          kcalIng: currentDay.kcalIngested ?? d.kcalIng,
+          kcalBurned: currentDay.kcalBurned ?? d.kcalBurned ?? null,
+          prot: currentDay.protIngested ?? d.prot ?? null,
+          carb: currentDay.carbIngested ?? d.carb ?? null,
           _caloriesCompleteness: currentDay.caloriesCompleteness,
         };
       }

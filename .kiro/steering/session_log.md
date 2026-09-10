@@ -2,6 +2,13 @@
 
 ## Deuda técnica pendiente
 
+### Opción B — el summary del día en curso solo lo materializa el sync de Whoop (diagnosticado 2026-09-10, NO resolver acoplado)
+- **Qué pasa:** la fila `daily_energy_summaries` del día en curso (`is_closed=false`) la crea/actualiza `ensureCurrentDayRow` (`src/providers/DayClosureProvider.tsx:362`), disparada por `runClosureSweep` en mount/foreground/cuando `cycleDateKeyConfirmed` pasa a true (`:592-615`). Tiene 5 guardas que deben pasar TODAS (`:364-411`): cycleDateKey, cycleDateKeyConfirmed||fallback, provider(source), cycleStart||fallback, profile completo. Y `upsertCurrentDay` solo escribe `kcal_ingested/prot/carb` si `foodReady` (`:515-519`).
+- **Consecuencia:** si alguien registra comidas SIN wearable conectado (o antes de que Whoop confirme el ciclo), el día NO se materializa en la tabla de summaries hasta que algo dispare el sweep con todas las guardas pasadas. El registro vive en `food_logs` pero el summary no existe. Cuenta nueva: el día "aparece con tiempo" cuando el sync de Whoop finalmente corre.
+- **Por qué NO se resolvió en el fix de Progreso (Opción A):** la A hace que Progreso LEA el día en curso desde `currentDay` (food_logs) sin depender del summary — cubre el síntoma de lectura. Pero la materialización del summary sigue acoplada al sync de Whoop.
+- **Por qué merece su propio ciclo:** cambiar la creación del summary para dispararla desde un registro de comida toca el MODELO DE DÍA (atribución de ciclo, ventana, medianoche), donde ya hubo bugs (medianoche, `start+12h`, force-close de días stale). Alto riesgo de regresión. NO colgarlo de un fix de lectura.
+- **Fix candidato (para su ciclo):** que `addFood` (o un effect en FoodLogProvider) dispare `ensureCurrentDayRow` cuando hay food_logs pero no summary, con una ruta que NO dependa del provider del wearable (provider='manual' o el que corresponda) y respetando las guardas de fecha. Requiere revisar `resolveProvider(null)` y qué `derived_date`/`window_start` usar sin ciclo Whoop.
+
 ### Tokens de Whoop huérfanos en SecureStore (conocida, no pendiente)
 - **Manifestación:** El selector de fuente muestra "Vinculado" para Whoop en usuarios que cambiaron de fuente antes del fix `wasWhoop` (build 110).
 - **Causa:** La revocación no corría porque el guard leía estado stale. Los tokens quedaron en SecureStore.

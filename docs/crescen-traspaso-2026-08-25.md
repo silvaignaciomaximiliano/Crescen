@@ -5,9 +5,9 @@
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "116" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 62 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 115/61 (sin compilar). Antes: 114/60, 113/59, 112/58, 111/57, 110/56.
+- **iOS**: buildNumber "117" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 63 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 116/62 (sin compilar). Antes: 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -49,6 +49,64 @@ set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform ios --profile prod
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform android --profile production
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas submit --platform ios --profile production --latest
 ```
+
+---
+
+## Sesión 2026-09-10 (recorrido cuenta nueva 116/62 en Android → build 117/63)
+
+Hallazgos probando el 116 con cuenta nueva en Android. Cobertura declarada por punto; varios cross-platform. Builds bumpeados a iOS 117 / Android 63, sin compilar todavía.
+
+### Progreso muestra el día en curso sin depender del sync de Whoop (Opción A)
+- **Síntoma:** cuenta nueva registra comidas hoy, ve el gasto en Progreso pero NO las ingeridas/macros. La fila `daily_energy_summaries` de hoy existía con `kcal_ingested=448` — era de LECTURA, no de escritura.
+- **Causa:** el día en curso se lee de `currentDay` (deriva de food_logs vía FoodLogProvider), pero en cold start `currentDay.kcalIngested` es null (foods aún no cargados) y ese null PISABA el valor real de la fila en tres puntos (`ProgresoScreen.tsx:319` mapeo in-branch, `:437` useEffect refresco en vivo, y el push). En cuenta con historial no se ve porque foods ya está cargado.
+- **Fix:** el día en curso se garantiza en la LISTA (merge en `loadData` tras el if/else, cubre con y sin summaries) usando los valores de `currentDay` (= los de HOY), NO duplica (findIndex por date, actualiza en su lugar), NO destructivo (`currentDay.kcalIngested ?? valor de la fila` — conserva el summary cuando currentDay no tiene foods), NO toca el porcentaje de adherencia (el día abierto sigue `_isClosed:false` y `closedMonthDays` lo excluye).
+- **Opción B (materializar el summary sin sync de Whoop) NO se hizo** — anotada en `session_log.md` (toca el modelo de día, alto riesgo de regresión, merece su propio ciclo).
+- **Cobertura:** web/iOS/Android.
+
+### Estado "conectando" unificado — derivado de evidencia, SIN timeout
+- **Problema:** tras el onboarding, en la ventana entre conectar y el primer sync exitoso, la UI mostraba "Sin wearable conectado" (banner HOY), "Vinculado/Configurado" (selector) y ninguna confirmación al volver del auth. Los tres son la misma ventana transitoria.
+- **Diseño (sin reloj):** nuevo estado `connecting` en `connectionState`, derivado de EVIDENCIA — `syncAttempted` (se pone true en el `finally` del sync, cuando VUELVE con desenlace) + `whoopStatus`. `connecting` = fuente elegida + `lastUpdated===null` + `syncAttempted===false` + sin error. Se rinde por evidencia: apenas el sync vuelve (ok/no_data/failed), sale de connecting. **NO hay umbral de tiempo** — comentado en el código que no se agregue uno "por las dudas"; un sync colgado es un timeout de request en la capa de red, no un grace de UI.
+- **Resets:** `syncAttempted` se resetea en cambio de fuente (no hereda "ya intenté"); `connecting` requiere source≠null así que no sobrevive a una desconexión.
+- **Los cuatro copys:** HOY banner azul neutro "Conectando con tu wearable…"; selector "Conectando…"; onboarding al volver del auth (el selector ya lo muestra); pantalla final "✓ Conectado / Tus datos pueden tardar unos minutos en aparecer". ConfigScreen trata `connecting` como `loading` (superficie secundaria, evita el "Reconectar" alarmante del else-branch Android).
+- **Caso 3 (ciclo Whoop activo sin cerrar) NO se tocó:** un ciclo activo trae `kcalBurned` → `connected`; `no_data` solo cuando no hay ningún ciclo/score.
+- **Cobertura:** web/iOS/Android; aplica a Whoop y Apple/HC.
+
+### Copy de no_data específico para Whoop (HOY + Configuración)
+- El copy de `no_data` estaba redactado para Apple/HC ("no está enviando datos a Salud/Health Connect… Huawei…") y se mostraba mal en Whoop por la mañana (ciclo `PENDING_SCORE`, aún sin puntuar — estado NORMAL, no un problema de permisos).
+- **Fix:** condicional por source. Whoop → "Whoop aún no procesó tu ciclo de hoy. Tus calorías aparecen cuando termine de calcularlo, normalmente en la mañana." (neutro, sin link "Cómo solucionarlo"). Apple/HC conservan el copy de permisos. Aplicado en `HoyScreen.tsx` y en ambas ramas (iOS/Android) de `ConfigScreen.tsx`.
+- **Cobertura:** web/iOS/Android.
+
+### Scroll de Config — falla en el primer toque
+- **Causa:** `useKeyboardHeight` usa `keyboardDidShow` en Android (dispara tras la animación, con el layout del ScrollView aún moviéndose por adjustResize) → `measureInWindow` medía una posición por cambiar; el scroll quedaba corto la PRIMERA vez (la segunda, layout ya estable).
+- **Fix:** `maybeScrollActiveIntoView` difiere la medición un frame (`requestAnimationFrame`) para leer el layout asentado. Espera de layout-pass, NO umbral de tiempo. `KEYBOARD_SCROLL_MARGIN_DP=24` sin cambio.
+- **Cobertura:** Android el síntoma; el rAF es cross-platform y no rompe iOS/web.
+
+### Botón del paywall migrado a Touchable
+- "Activar en crescen.app" (`App.tsx`, Android/web) era un `TouchableOpacity activeOpacity={0.85}` que quedó fuera de la migración de los 117 → migrado a `Touchable` (press 0.6). Import de Touchable agregado a App.tsx.
+- **Cobertura:** Android/web (en iOS el paywall es IAP).
+
+### Teclado del Coach en Android — altura real en vez de keyboardVerticalOffset
+- **Causa:** `keyboardVerticalOffset` no hace nada con `behavior='height'` en Android (verificado: el 8 no tuvo efecto).
+- **Fix:** Android usa KAV inerte (`behavior=undefined`) y levanta el input row con `paddingBottom: kbHeight + 12` usando la altura REAL del teclado (`useKeyboardHeight`) — mismo patrón que RegistrarSheet/Config. iOS intacto (`behavior='padding'` + offset 100, nunca falló).
+- **Cobertura:** Android el fix; iOS sin tocar.
+
+### Pendiente
+- **Etapa 2 de Touchable en App.tsx:** ~15 `TouchableOpacity` de la pantalla Auth (login/registro/reset/OTP/social) + el `TabButton` legacy (parece no usarse, la app usa BottomNav). **Diferida a propósito** por ser la puerta de entrada de la app — migrar ~15 de golpe es difícil de revisar; hacerlo en una pasada revisable aparte.
+- **Copy de no_data para Whoop en Coach** (`CoachScreen` contexto IA): no revisado esta ronda.
+
+### Archivos modificados
+- `src/screens/ProgresoScreen.tsx` (merge día en curso no destructivo)
+- `src/hooks/useWearableMetrics.ts` (estado `connecting` + `syncAttempted` + reset en cambio de fuente)
+- `src/screens/HoyScreen.tsx` (banner conectando + guard + copy no_data Whoop + exclusión del hero)
+- `src/screens/SourcePickerScreen.tsx` (badge "Conectando…")
+- `src/components/ScreenOnboarding.tsx` (pantalla final "Conectado + puede tardar")
+- `src/screens/ConfigScreen.tsx` (connecting→loading + copy no_data Whoop + scroll rAF)
+- `App.tsx` (paywall → Touchable + import)
+- `src/screens/CoachScreen.tsx` (teclado Android con kbHeight real)
+- `app.json` (buildNumber 117, versionCode 63)
+
+### Verificación
+- `tsc --noEmit`: exit 0. `jest src/__tests__`: 212/212 (11 suites). No commiteado.
 
 ---
 

@@ -379,14 +379,26 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 10 }]}>{balanceSub}</Text> : null}
           {!hasWearableData && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
           {connectionState === 'no_data' && (
-            <View style={{ marginBottom: 14 }}>
-              <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
-                {`Tu wearable no está enviando datos a ${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'}. Revisa en su app que esté compartiendo las calorías. Algunos wearables, como los Huawei, no comparten el gasto en reposo — en ese caso el balance no estará disponible.`}
-              </Text>
-              <Touchable onPress={() => Linking.openURL('https://crescen.app/ayuda#wearable-sin-datos')} style={{ marginTop: 6 }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Cómo solucionarlo</Text>
-              </Touchable>
-            </View>
+            source === 'whoop' ? (
+              // Whoop: 'no_data' here means the cycle isn't scored yet (PENDING_SCORE),
+              // NOT a permissions/config problem. It's the normal morning state until
+              // Whoop finishes processing the day. Neutral tone, no "fix it" link — there's
+              // nothing to fix. (Apple/HC keep the permissions copy below, where it applies.)
+              <View style={{ marginBottom: 14 }}>
+                <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
+                  Whoop aún no procesó tu ciclo de hoy. Tus calorías aparecen cuando termine de calcularlo, normalmente en la mañana.
+                </Text>
+              </View>
+            ) : (
+              <View style={{ marginBottom: 14 }}>
+                <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
+                  {`Tu wearable no está enviando datos a ${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'}. Revisa en su app que esté compartiendo las calorías. Algunos wearables, como los Huawei, no comparten el gasto en reposo — en ese caso el balance no estará disponible.`}
+                </Text>
+                <Touchable onPress={() => Linking.openURL('https://crescen.app/ayuda#wearable-sin-datos')} style={{ marginTop: 6 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Cómo solucionarlo</Text>
+                </Touchable>
+              </View>
+            )
           )}
           {connectionState === 'origin_conflict' && originConflict && (
             <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>

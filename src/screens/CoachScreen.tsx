@@ -9,10 +9,14 @@ import { useHealthKitShared } from '../hooks/useHealthKit';
 import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useSubscription } from '../hooks/useSubscription';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
+import { useAuth } from '../hooks/useAuth';
+import { useSummaryService } from '../hooks/useSummaryService';
+import { supabase } from '../lib/supabaseClient';
 import { authFetch } from '../lib/authFetch';
 import { captureError } from '../lib/sentry';
 import { isNetworkError } from '../lib/isNetworkError';
 import { MarkdownText } from '../ui/MarkdownText';
+import { buildCoachContext, summarizeClosedDays, buildBodyCompLine, CoachDay, CoachBodyComp } from '../domain/coachContext';
 import Svg, { Path } from 'react-native-svg';
 
 type Msg = { id: string; role: 'user' | 'ai'; text: string };
@@ -30,6 +34,58 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   // row by it. iOS keeps behavior='padding' (works), so kbHeight is applied on Android only.
   const kbHeight = useKeyboardHeight();
   const { sub, canUseCoach, hasTrial, checkout } = useSubscription();
+  const { user } = useAuth();
+  const { getSummaries } = useSummaryService();
+
+  // History (closed-day aggregates) + body composition for the Coach context. Loaded once
+  // per mount; refreshed is not critical (the live "today" snapshot below always reflects
+  // current foods/metrics). Aggregates use ONLY closed days (see coachContext).
+  const [historyCtx, setHistoryCtx] = useState<{ last7: ReturnType<typeof summarizeClosedDays>; last30: ReturnType<typeof summarizeClosedDays> } | null>(null);
+  const [bodyCompCtx, setBodyCompCtx] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        // Date range: last 30 calendar days (local).
+        const todayD = new Date();
+        const off = todayD.getTimezoneOffset();
+        const toKey = new Date(todayD.getTime() - off * 60000).toISOString().split('T')[0];
+        const fromKey = new Date(todayD.getTime() - off * 60000 - 30 * 86400000).toISOString().split('T')[0];
+        const summaries = await getSummaries(fromKey, toKey);
+        if (!cancelled && summaries) {
+          const days: CoachDay[] = summaries.map(s => ({
+            isClosed: s.isClosed,
+            kcalIngested: s.kcalIngested,
+            kcalBurned: s.kcalBurned,
+            protIngested: s.protIngested,
+            carbIngested: s.carbIngested,
+            protGoal: s.protGoal,
+          }));
+          setHistoryCtx({
+            last7: summarizeClosedDays(days, 7),
+            last30: summarizeClosedDays(days, 30),
+          });
+        }
+        // Body composition: two most recent measurements for latest + trend.
+        const { data: comp } = await supabase
+          .from('body_composition')
+          .select('date, weight, fat_pct, muscle_kg, skeletal_kg, water_pct, protein_kg')
+          .eq('user_id', user.id)
+          .order('date', { ascending: false })
+          .limit(2);
+        if (!cancelled && comp && comp.length > 0) {
+          const toBC = (r: any): CoachBodyComp => ({
+            date: r.date, weight: r.weight, fatPct: r.fat_pct, muscleKg: r.muscle_kg,
+            skeletalKg: r.skeletal_kg, waterPct: r.water_pct, proteinKg: r.protein_kg,
+          });
+          setBodyCompCtx(buildBodyCompLine(toBC(comp[0]), comp[1] ? toBC(comp[1]) : undefined));
+        }
+      } catch { /* non-critical: Coach still works with today's snapshot */ }
+    })();
+    return () => { cancelled = true; };
+  }, [user, getSummaries]);
 
   const weight = parseFloat(profile?.weight ?? '75');
   const goal = profile?.goal ?? 'deficit';
@@ -88,7 +144,21 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   contextParts.push(`Objetivo: ${goalLabel}`);
   contextParts.push(`Peso: ${weight}kg`);
 
-  const liveContext = contextParts.join(' · ');
+  // Carbs of today (was previously omitted entirely).
+  const totalCarb = foods.reduce((s, f) => s + f.carb, 0);
+  const carbGoal = profile?.carbGoal ? parseInt(profile.carbGoal) : null;
+  if (carbGoal) contextParts.push(`Carbohidratos ${totalCarb}g/${carbGoal}g`);
+  else if (totalCarb > 0) contextParts.push(`Carbohidratos ingeridos hoy: ${totalCarb}g (sin objetivo definido)`);
+
+  // Objective ranges (numeric), so the Coach knows the target band, not just the label.
+  if (profile?.balanceMin && profile?.balanceMax) contextParts.push(`Rango calórico objetivo: ${profile.balanceMin}–${profile.balanceMax}% del gasto`);
+
+  const liveContext = buildCoachContext({
+    todayParts: contextParts,
+    bodyComp: bodyCompCtx,
+    last7: historyCtx?.last7,
+    last30: historyCtx?.last30,
+  });
 
   const welcomeText = 'Soy tu coach. Te respondo con tus datos del día y tu historial — sin suposiciones.';
 

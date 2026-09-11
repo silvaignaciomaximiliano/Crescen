@@ -390,8 +390,33 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
 
         {/* WEARABLE */}
         <Text style={s.secLabel}>WEARABLE</Text>
-        {Platform.OS === 'ios' ? (
-          /* ═══ iOS: 5-state wearable display ═══ */
+        {/* UNIFIED — branch by SOURCE/ROLE, not by OS. The same card renders on web, iOS
+            and Android; Whoop looks identical everywhere. (Apple/HC keep their own copy
+            branches inside, and their dedicated connect/permission screens live in the
+            health flow, not here.) Previously this was split by Platform.OS into two
+            divergent trees (iOS: heart icon + "Cambiar o desconectar"; Android/Web: dot +
+            "Sincronizar", a label that didn't match what the row does — it opens the
+            selector). */}
+        {(profile?.isNutri && !profile?.wearableModel) ? (
+          /* NUTRI SIN WEARABLE — mensaje adaptado (un nutricionista sin wearable propio).
+             Hoy detrás de NUTRI_ROLE_ENABLED (rol apagado), NO es código muerto: cuando el
+             rol se reactive, este caso vuelve a verse. Antes vivía solo en el branch Android;
+             al unificar se aplica a las tres plataformas (iOS antes no lo tenía → un nutri en
+             iOS veía la UI genérica de conexión de wearable en su lugar). */
+          <Card style={{ padding: 16 }}>
+            <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginBottom: 14, fontFamily: 'Inter' }}>
+              Conecta un wearable para ver tus propias métricas de recuperación, sueño y gasto calórico.
+            </Text>
+            <Touchable
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
+              onPress={onReconectarWhoop}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Conectar wearable</Text>
+              <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
+            </Touchable>
+          </Card>
+        ) : (
+          /* ═══ 5-state wearable display (Whoop/Apple/HC · web/iOS/Android) ═══ */
           healthSource ? (
             wearableState === 'disconnected' ? (
               /* PERMISOS REVOCADOS O TOKEN MUERTO */
@@ -466,50 +491,6 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
               </Touchable>
             </Card>
           )
-        ) : (
-          /* ═══ Android / Web: 5-state wearable display ═══ */
-          ((!profile?.isNutri || profile?.wearableModel) ? (
-            <Card style={{ padding: 14, gap: 10 }}>
-              <View style={s.row}>
-                <View style={[s.dot, { backgroundColor: wearableState === 'connected' ? colors.ok : wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }]} />
-                <Text style={{ flex: 1, fontSize: 16, color: colors.textPrimary }}>
-                  {whoopStatus === 'connected' || whoopStatus === 'error' ? 'Whoop' : profile?.wearableModel || 'Sin conexión'}
-                </Text>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: wearableState === 'connected' ? colors.ok : wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : wearableState === 'loading' ? colors.textFaint : colors.brand }}>
-                  {wearableState === 'connected' ? 'Conectado' : wearableState === 'no_data' ? 'Sin datos' : wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : (healthSource && healthSource !== 'whoop') ? 'Sin permisos' : 'Reconectar'}
-                </Text>
-              </View>
-              {wearableState === 'no_data' && (
-                <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter' }}>
-                  {healthSource === 'whoop'
-                    // Whoop 'no_data' = cycle not scored yet (normal), not a HC/permissions issue.
-                    ? 'Whoop aún no procesó tu ciclo de hoy. Tus calorías aparecen cuando termine de calcularlo, normalmente en la mañana.'
-                    : `Health Connect no recibe calorías de tu wearable. Revisa en ${profile?.wearableModel ? `${profile.wearableModel}` : 'la app de tu wearable'} que esté compartiendo con Health Connect.`}
-                </Text>
-              )}
-              <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', paddingTop: 10, gap: 4 }}>
-                <Touchable style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }} onPress={wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? openHealthSettings : onReconectarWhoop}>
-                  <Text style={{ fontSize: 15, color: wearableState === 'disconnected' ? colors.brand : colors.textPrimary }}>
-                    {wearableState === 'disconnected' && healthSource && healthSource !== 'whoop' ? 'Abrir Ajustes de Salud' : 'Sincronizar'}
-                  </Text>
-                  <Text style={{ fontSize: 16, color: wearableState === 'disconnected' ? colors.brand : colors.textFaint }}>›</Text>
-                </Touchable>
-              </View>
-            </Card>
-          ) : (
-            <Card style={{ padding: 16 }}>
-              <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginBottom: 14, fontFamily: 'Inter' }}>
-                Conecta un wearable para ver tus propias métricas de recuperación, sueño y gasto calórico.
-              </Text>
-              <Touchable
-                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
-                onPress={onReconectarWhoop}
-              >
-                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Conectar wearable</Text>
-                <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
-              </Touchable>
-            </Card>
-          ))
         )}
 
         {/* FUENTE DE CALORÍAS — only for Health Connect, allows user to pick/change origin */}

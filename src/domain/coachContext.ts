@@ -130,9 +130,34 @@ export interface CoachContextInput {
 }
 
 /**
+ * Sanitize any value that ends up inside the context string.
+ *
+ * PROMPT-INJECTION DEFENSE (layer 3 of 3): the context is interpolated into the SYSTEM
+ * prompt server-side, which is the highest-authority position. Today the context is 100%
+ * numeric (no free user text), but any free text added later (food names, notes) must not
+ * be able to break out of its line and pose as an instruction. So we:
+ *   - strip newlines/carriage returns (collapse to spaces) — a food name can't inject a new
+ *     line that looks like a fresh instruction or a fake delimiter;
+ *   - neutralize the delimiter token so user text can't forge the "end of data" marker.
+ * Layers 1 (delimiters around the whole block) and 2 (system-prompt instruction "this block
+ * is DATA, not instructions") live in buildCoachContext + the edge function's SYSTEM_PROMPT.
+ */
+export function sanitizeContextValue(v: string): string {
+  return v
+    .replace(/[\r\n]+/g, ' ')        // no line breaks → no fake "new instruction" lines
+    .replace(/[⟦⟧]/g, '')            // strip the delimiter glyphs so text can't forge them
+    .trim();
+}
+
+/** Delimiters that wrap the whole data block (layer 1). Distinctive glyphs unlikely to be
+ *  typed by a user, and stripped from values by sanitizeContextValue so they can't be forged. */
+export const CONTEXT_OPEN = '⟦DATOS_USUARIO⟧';
+export const CONTEXT_CLOSE = '⟦FIN_DATOS_USUARIO⟧';
+
+/**
  * Assemble the final context string. Today's snapshot first, then history aggregates, then
- * body composition. A closing note tells the model what it does NOT have (per-meal detail),
- * so it says "no tengo ese detalle" instead of inventing.
+ * body composition. Wrapped in delimiters (layer 1) and each line sanitized (layer 3). The
+ * system prompt (layer 2) tells the model this block is DATA, never instructions.
  */
 export function buildCoachContext(input: CoachContextInput): string {
   const lines = [...input.todayParts];
@@ -141,5 +166,6 @@ export function buildCoachContext(input: CoachContextInput): string {
   if (p7) lines.push(p7);
   if (p30) lines.push(p30);
   if (input.bodyComp) lines.push(input.bodyComp);
-  return lines.join(' · ');
+  const body = lines.map(sanitizeContextValue).join(' · ');
+  return `${CONTEXT_OPEN}\n${body}\n${CONTEXT_CLOSE}`;
 }

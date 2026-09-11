@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  TextInput, Platform, ActivityIndicator, Alert, KeyboardAvoidingView,
+  TextInput, Platform, ActivityIndicator, Alert, KeyboardAvoidingView, AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, G } from 'react-native-svg';
@@ -12,7 +12,7 @@ import { authFetch } from '../lib/authFetch';
 import { trackEvent } from '../lib/analytics';
 import { NUTRI_ROLE_ENABLED } from '../config/featureFlags';
 
-type Step = 'role' | 'welcome' | 'wearable' | 'profile' | 'nutri-name' | 'success' | 'link';
+type Step = 'role' | 'welcome' | 'wearable' | 'whoop-connected' | 'profile' | 'nutri-name' | 'success' | 'link';
 type Goal = 'deficit' | 'manten' | 'super';
 
 interface Props {
@@ -220,9 +220,12 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           // from wearableModel). Whoop connects via OAuth and previously never set this,
           // so the summary showed "No conectado" even with a working connection.
           setWearableModel('Whoop');
-          if (isNutri) { setStep('profile'); }
-          else if (reconectarMode) { setStep('success'); }
-          else { setStep('profile'); }
+          // Reconnect goes to 'success', which ALREADY shows the "✓ Conectado · los datos
+          // pueden tardar" confirmation — a 'whoop-connected' step there would duplicate it.
+          // Onboarding (normal + nutri) goes to a brief confirmation step before 'profile',
+          // so the user sees "Whoop conectado" instead of jumping straight to data entry.
+          if (reconectarMode) { setStep('success'); }
+          else { setStep('whoop-connected'); }
         }}
       />
     );
@@ -357,6 +360,11 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
       </View>
       </KeyboardAvoidingView>
     </View>
+  );
+
+  // ===== STEP WHOOP-CONNECTED: confirmación breve tras el auth =====
+  if (step === 'whoop-connected') return (
+    <WhoopConnectedStep insetsBottom={insets.bottom} onContinue={() => setStep('profile')} />
   );
 
   // ===== STEP SUCCESS: LISTO =====
@@ -524,6 +532,54 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
             <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2', fontFamily: 'Inter' }}>No tengo código, continuar</Text>
           </Pressable>
         )}
+      </View>
+    </View>
+  );
+}
+
+// Brief post-auth confirmation. Deliberate ~2s screen (NOT a "did it finish?" guess) that
+// confirms the Whoop connection before continuing to personal data, so the user isn't
+// dropped straight into age/weight without any success signal.
+// - Auto-advances after CONFIRM_MS; "Continuar" is the escape (cancels the timer so it
+//   can't advance twice).
+// - If the user backgrounds the app during the 2s and returns, we advance on foreground
+//   so the step never stays stuck.
+function WhoopConnectedStep({ onContinue, insetsBottom }: { onContinue: () => void; insetsBottom: number }) {
+  const CONFIRM_MS = 2000;
+  const advancedRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const advance = () => {
+    if (advancedRef.current) return; // guard: only advance once (timer OR tap OR foreground)
+    advancedRef.current = true;
+    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+    onContinue();
+  };
+
+  useEffect(() => {
+    timerRef.current = setTimeout(advance, CONFIRM_MS);
+    // If suspended during the 2s (timers can be throttled/paused in background), advancing
+    // on return to foreground prevents the step from hanging.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') advance();
+    });
+    return () => {
+      if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
+      sub.remove();
+    };
+  }, []);
+
+  return (
+    <View style={[s.screen, { justifyContent: 'space-between' }]}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 22 }}>
+        <View style={s.checkCircle}>
+          <Svg width={40} height={40} viewBox="0 0 24 24"><Polyline points="6 12 10 16 18 8" fill="none" stroke="#2FBF71" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+        </View>
+        <Text style={s.successTitle}>Whoop conectado</Text>
+        <Text style={s.successSub}>Trayendo tus datos.{'\n'}Esto puede tardar un momento.</Text>
+      </View>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insetsBottom : 0) + 16 }]}>
+        <Pressable style={s.cta} onPress={advance}><Text style={s.ctaTxt}>Continuar →</Text></Pressable>
       </View>
     </View>
   );

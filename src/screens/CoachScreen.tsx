@@ -180,7 +180,11 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
       const res = await authFetch('/functions/v1/ai-coach', { body: { messages: history.map(m => ({ role: m.role, text: m.text })), context: liveContext, llm: 'anthropic' }, allowAnonymous: true });
       if (!res) { setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: 'Error de conexión.' }]); setLoading(false); return; }
       const data = await res.json();
-      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: data.text || 'No pude responder. Intenta de nuevo.' }]);
+      // Surface the server's message when the call didn't produce a reply. On quota/limit
+      // (503) or rate-limit/daily (429) the server sends a clear `error`; show THAT instead
+      // of the generic "no pude responder", so the user gets an honest reason.
+      const reply = data.text || data.error || 'No pude responder. Intenta de nuevo.';
+      setMessages(prev => [...prev, { id: (Date.now() + 1).toString(), role: 'ai', text: reply }]);
     } catch (e) {
       // Report only real errors (malformed response / unexpected throw). A no-signal
       // failure is the user's environment, not a bug, and would flood Sentry on retries.

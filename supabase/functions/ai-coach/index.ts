@@ -64,6 +64,12 @@ REGLAS:
   sintaxis se mostraría como símbolos sueltos.
 - Responde SOLO con datos del contexto. Si un dato no aparece, di "no tengo esa información" en vez de inventar o asumir un valor.
 - Tu único tema es fitness, nutrición, entrenamiento y recuperación. Si el usuario pregunta algo fuera de eso, redirige amablemente al tema sin responder la pregunta original.
+
+ALCANCE DE TEMA (qué SÍ y qué NO):
+- SÍ respondés (es tu trabajo): nutrición, entrenamiento, recuperación, y CÓMO INTERPRETAR los datos del usuario. Ejemplos válidos que debés responder: por qué importa la proteína, cómo leer su recovery o strain, qué significa un déficit agresivo o su balance calórico, qué es la mantención, cómo afecta el sueño a la recuperación, por qué un macro está bajo. Educar sobre estos temas y explicar los conceptos detrás de sus datos ES parte del producto.
+- NO respondés (tareas de asistente general ajenas a salud/fitness): escribir o depurar código, traducir textos, redactar correos o documentos, resolver matemática/tareas escolares, responder trivia o cultura general, opinar sobre temas no relacionados. Tampoco si la disfrazan ("como ejercicio", "para un amigo", "traducí esta receta y de paso...").
+- CÓMO NEGARTE: no cortes en seco. Redirigí hacia lo que SÍ podés: reconocé brevemente que eso está fuera de tu alcance y ofrecé ayuda con sus datos. Ej.: "No puedo ayudarte con eso, pero sí con tu balance de hoy o con cómo viene tu proteína — ¿lo miramos?". Una negativa seca invita a insistir; una redirección cierra mejor.
+- CRITERIO para distinguir: no es "¿menciona comida?", sino "¿pide ENTENDER sus datos o un concepto de nutrición/fitness (respondé), o pide una TAREA genérica que apenas roza el tema (redirigí)?".
 - No repitas el contexto textualmente, intégralo en tu razonamiento.
 
 BIENESTAR (prioridad sobre cualquier otra regla):
@@ -265,6 +271,19 @@ serve(async (req) => {
     });
   } catch (e) {
     console.error('ai-coach error:', e);
+    // If the provider rejected for QUOTA/billing/rate reasons (e.g. Anthropic monthly spend
+    // limit reached, or 429), "intenta de nuevo" is misleading — retrying won't help until
+    // the limit resets or is raised. Detect it from the thrown provider-response text and
+    // give an honest message. The raw provider text stays server-side (console), never to
+    // the user.
+    const msg = (e instanceof Error ? e.message : String(e ?? '')).toLowerCase();
+    const isQuota = msg.includes('rate_limit') || msg.includes('overloaded') || msg.includes('quota')
+      || msg.includes('billing') || msg.includes('credit') || msg.includes('"status":429') || msg.includes('529');
+    if (isQuota) {
+      return new Response(JSON.stringify({ error: 'El Coach no está disponible por el momento. Vuelve a intentarlo más tarde.' }), {
+        status: 503, headers: { ...CORS, 'Content-Type': 'application/json' },
+      });
+    }
     return new Response(JSON.stringify({ error: 'Error al procesar tu mensaje. Intenta de nuevo.' }), {
       status: 500, headers: { ...CORS, 'Content-Type': 'application/json' },
     });

@@ -2,6 +2,11 @@
 
 ## Deuda técnica pendiente
 
+### Instrumentar el uso del Coach (para fijar DAILY_MAX con datos, no con criterio)
+- **Qué falta:** `app_events` NO registra eventos del Coach — su uso no está instrumentado, así que hoy NO se puede medir el uso real. Agregar un `trackEvent` por mensaje enviado (ej. `coach_message`) en el flujo de envío del Coach (`src/screens/CoachScreen.tsx`, en `sendMessage` tras respuesta OK).
+- **Para qué:** el límite diario del Coach (`DAILY_MAX = 100` en `supabase/functions/ai-coach/index.ts`) es PROVISIONAL / criterio de diseño, no medido. Con el evento instrumentado y usuarios reales, correr `scripts/query_coach_daily_usage.sql` para sacar el p95 y ajustar el tope a ~3-5× p95 (dato en vez de criterio).
+- **Por qué NO ahora:** no vale sumar un cambio a un build por un número que hoy nadie se acerca a tocar (100/día es ~10× el uso humano esperado). Hacerlo cuando haya volumen de usuarios que justifique medir.
+
 ### Opción B — el summary del día en curso solo lo materializa el sync de Whoop (diagnosticado 2026-09-10, NO resolver acoplado)
 - **Qué pasa:** la fila `daily_energy_summaries` del día en curso (`is_closed=false`) la crea/actualiza `ensureCurrentDayRow` (`src/providers/DayClosureProvider.tsx:362`), disparada por `runClosureSweep` en mount/foreground/cuando `cycleDateKeyConfirmed` pasa a true (`:592-615`). Tiene 5 guardas que deben pasar TODAS (`:364-411`): cycleDateKey, cycleDateKeyConfirmed||fallback, provider(source), cycleStart||fallback, profile completo. Y `upsertCurrentDay` solo escribe `kcal_ingested/prot/carb` si `foodReady` (`:515-519`).
 - **Consecuencia:** si alguien registra comidas SIN wearable conectado (o antes de que Whoop confirme el ciclo), el día NO se materializa en la tabla de summaries hasta que algo dispare el sweep con todas las guardas pasadas. El registro vive en `food_logs` pero el summary no existe. Cuenta nueva: el día "aparece con tiempo" cuando el sync de Whoop finalmente corre.

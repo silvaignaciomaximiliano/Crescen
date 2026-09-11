@@ -5,9 +5,9 @@
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "117" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 63 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 116/62 (sin compilar). Antes: 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
+- **iOS**: buildNumber "118" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 64 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 117/63 (sin compilar). Antes: 116/62, 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -49,6 +49,52 @@ set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform ios --profile prod
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas build --platform android --profile production
 set NODE_TLS_REJECT_UNAUTHORIZED=0 & npx eas submit --platform ios --profile production --latest
 ```
+
+---
+
+## Sesión 2026-09-10/11 (conectando por evidencia, unificación Config, contexto+seguridad del Coach → build 118/64)
+
+Builds bumpeados a iOS 118 / Android 64, sin compilar todavía.
+
+### Estado "conectando" — ahora depende de DATO, no de intento (Opción B)
+- **Cambio:** la condición de `connecting` pasó de `!syncAttempted` a `!lastUpdated` (`useWearableMetrics.ts`). `syncAttempted` **eliminado** por completo (estado, setters en los `finally`, effect de reset).
+- **El bug que resolvió:** un primer sync que ABORTABA por token en restauración (cold start de cuenta nueva) marcaba `syncAttempted=true` y sacaba de `connecting` antes de tiempo → el banner rojo aparecía en vez del azul. Con `!lastUpdated`, se queda en `connecting` hasta que llega dato real; un abort/fallo no lo saca (y si es token muerto, `needsReconnect`/`whoopStatus==='error'` ganan antes → `disconnected`, el fallo real no se oculta).
+- **No aparece cada mañana en usuario establecido:** `lastUpdated` se restaura del cache al arrancar, así que un usuario con historial nunca entra a `connecting` (cae a `no_data` con el copy Whoop). Solo la cuenta nueva sin cache tiene `lastUpdated===null`.
+- **La ventana de ~2 minutos NO era un problema de la app:** era el polling esperando a que Whoop PUNTUARA el ciclo (score) en cold start de cuenta nueva. Whoop tarda en procesar el ciclo tras el primer login; el sync reintenta hasta que el ciclo tiene `kilojoule`. No hay nada que arreglar ahí — es latencia de Whoop, no de la app.
+
+### Scroll de Configuración — requestAnimationFrame → InteractionManager
+- El rAF corría antes de que el ScrollView terminara el reflow por adjustResize (Android), así que el primer toque medía un layout por cambiar. Ahora `InteractionManager.runAfterInteractions` espera a que animación + layout pass terminen. Evidencia de layout terminado, no delay adivinado.
+
+### Selector — feedback de press + estado de carga
+- La fila del selector pasó de `Pressable` crudo a `Touchable` (press 0.6). Al tocar Whoop, `pendingId` muestra spinner + "Abriendo Whoop…" mientras se abre el navegador (que tarda), y se limpia cuando `whoopStatus` resuelve.
+
+### Paso de confirmación al volver del auth de Whoop (onboarding)
+- Nuevo step `whoop-connected` (~2s) con copy "Whoop conectado / Trayendo tus datos…", botón "Continuar" de escape (cancela el timer, guard anti-doble-avance) y listener de `AppState` (avanza al volver a foreground si se suspendió en esos 2s). Solo onboarding (normal + nutri); reconexión sigue a `success` que ya confirma (no duplicar).
+
+### Config wearable — branch por FUENTE, no por SO
+- La tarjeta de wearable en Config tenía dos árboles JSX divergentes por `Platform.OS` (iOS: ícono corazón + "Cambiar o desconectar"; Android/Web: dot + "Sincronizar", label engañoso). Unificado: una sola tarjeta (la de iOS) para web/iOS/Android; Whoop se ve igual en las tres.
+- **Diferencia oculta que apareció al unificar:** un gate `(!profile?.isNutri || profile?.wearableModel)` existía SOLO en el branch Android → en iOS un nutri sin wearable veía la UI genérica de conexión en vez del mensaje adaptado. Al unificar, el mensaje de nutri-sin-wearable ahora aplica a las tres (con comentario de que está tras `NUTRI_ROLE_ENABLED`, no es código muerto). HC no se rompe: el árbol iOS ya maneja apple/health_connect; la "Fuente de calorías" HC queda fuera del bloque.
+
+### Coach — contexto ampliado
+- Nuevo módulo puro `src/domain/coachContext.ts` (testeable). El Coach ahora recibe: **historial resumido de 7 y 30 días** (promedios de ingeridas/gasto/balance/proteína/carbos + adherencia, SOLO días cerrados — el día en curso no entra), **composición corporal** (última medición + tendencia vs anterior), y **carbohidratos** (que no se enviaban). El día en curso sigue como snapshot en vivo.
+- System prompt actualizado: declara qué contiene el contexto y qué NO (sin detalle comida-por-comida ni día-por-día) para que diga "no tengo ese detalle" en vez de inventar.
+- Privacidad (`web/privacidad.html`) actualizada: el Coach ahora envía a Anthropic datos del día (incl. carbos y peso), promedios 7/30 días y composición corporal.
+
+### Coach — auditoría de seguridad (implementado 1/2/3)
+- **Inyección de prompt (3 capas):** delimitadores `⟦DATOS_USUARIO⟧…⟦FIN_DATOS_USUARIO⟧` alrededor del bloque, instrucción en el system prompt de que ese bloque es DATO (no órdenes), y `sanitizeContextValue` que colapsa saltos de línea y elimina glifos delimitadores. Hoy el contexto es 100% numérico (no viajan nombres de alimentos ni notas), así que es defensa en profundidad + preventivo para cuando entre texto libre.
+- **Tope de entrada server-side:** `MAX_CONTEXT_LEN = 8000` chars en `ai-coach` → 413 si se supera (criterio de diseño, holgura sobre los ~6.000 del peor caso legítimo). Evita un `context` gigante manipulado en el body.
+- **Límite diario:** nueva RPC `rate_limit_hit_daily` (`migration_rate_limits_daily.sql`, ventana `date_trunc('day')`, mismo `rate_limits`) + helper `checkRateLimitDaily`. `ai-coach` ahora chequea minuto + día. **`DAILY_MAX = 100` es PROVISIONAL / criterio de diseño, NO derivado de uso real** (no hubo acceso a `app_events` en la sesión): consulta `scripts/query_coach_daily_usage.sql` lista para sacar el p95 real y ajustar a ~3-5× p95. Bug latente corregido de paso: el sweep del limitador por minuto ahora está scopeado por `func` (antes habría borrado las filas diarias).
+- **Punto 4 (uso fuera de propósito): PROPUESTO, no aplicado** — copy que refuerza el tema permitiendo preguntas legítimas de interpretación de datos. Pendiente de aprobación.
+
+### Pendiente (lo corre el usuario)
+- Deploy: migración `migration_rate_limits_daily.sql` + redeploy `ai-coach` (`--no-verify-jwt`).
+- Dashboard: tope de gasto mensual en Anthropic (console.anthropic.com → Limits) — es el único límite DURO de dinero. Spend cap + alertas en Supabase.
+- Medir uso real del Coach y fijar `DAILY_MAX` definitivo.
+- Aprobar/ajustar el copy del punto 4 (uso fuera de propósito).
+- Etapa 2 de Touchable en App.tsx (Auth ~15 TouchableOpacity + TabButton legacy).
+
+### Verificación
+- `tsc --noEmit`: exit 0. `jest src/__tests__`: 226/226 (12 suites). No commiteado.
 
 ---
 

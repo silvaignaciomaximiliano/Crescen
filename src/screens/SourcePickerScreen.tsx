@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, Platform, ScrollView, Linking } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform, ScrollView, Linking, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Touchable } from '../ui/Touchable';
 import * as SecureStore from 'expo-secure-store';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
@@ -57,6 +58,18 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
   const { connectionState, lastUpdated } = useWearableMetrics();
   const insets = useSafeAreaInsets();
   const [hcAvailability, setHcAvailability] = React.useState<HCAvailability | null>(null);
+  // Instant per-row feedback while the parent opens the OAuth browser (which is slow to
+  // appear). Set on tap, cleared if whoop auth resolves/errors — so the tapped row shows a
+  // spinner instead of looking like nothing happened.
+  const [pendingId, setPendingId] = React.useState<HealthSource>(null);
+
+  // Clear the pending spinner once Whoop auth resolves (connected) or fails (error/idle):
+  // the row then reflects the real status, or the user is back to being able to retry.
+  React.useEffect(() => {
+    if (whoopStatus === 'connected' || whoopStatus === 'error' || whoopStatus === 'idle') {
+      setPendingId(null);
+    }
+  }, [whoopStatus]);
 
   // Check Health Connect availability on Android
   React.useEffect(() => {
@@ -221,12 +234,18 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
             statusColor = undefined;
             borderHighlight = undefined;
           }
+          const isPending = pendingId != null && pendingId === opt.id;
           return (
-            <Pressable
+            <Touchable
               key={idx}
               style={[st.row, disabled && { opacity: 0.5 }, borderHighlight ? { borderColor: borderHighlight } : undefined]}
-              onPress={() => !disabled && opt.id && onSelect(opt.id, opt.label)}
-              disabled={disabled}
+              onPress={() => {
+                if (disabled || !opt.id) return;
+                // Whoop opens an external browser (slow) — show instant row feedback.
+                if (opt.id === 'whoop') setPendingId(opt.id);
+                onSelect(opt.id, opt.label);
+              }}
+              disabled={disabled || isPending}
             >
               <View style={st.iconWrap}>
                 {opt.label === 'Whoop' && <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M13 2L3 14h9l-1 8 10-12h-9l1-8" fill="none" stroke={isActive ? colors.ok : colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
@@ -234,10 +253,12 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={st.optLabel}>{opt.label}</Text>
-                <Text style={[st.optSub, statusColor ? { color: statusColor } : undefined]}>{statusText}</Text>
+                <Text style={[st.optSub, statusColor ? { color: statusColor } : undefined]}>{isPending ? 'Abriendo Whoop…' : statusText}</Text>
               </View>
-              <Text style={{ fontSize: 16, color: !disabled ? colors.textFaint : 'transparent' }}>›</Text>
-            </Pressable>
+              {isPending
+                ? <ActivityIndicator size="small" color={colors.textMuted} />
+                : <Text style={{ fontSize: 16, color: !disabled ? colors.textFaint : 'transparent' }}>›</Text>}
+            </Touchable>
           );
         })}
       </View>

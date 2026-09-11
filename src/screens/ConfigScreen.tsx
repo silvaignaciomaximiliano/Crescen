@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useContext, createContext, useCallback } from 'react';
-import { View, Text, ScrollView, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView, Dimensions } from 'react-native';
+import { View, Text, ScrollView, TextInput, StyleSheet, Platform, Linking, Alert, Keyboard, Switch, KeyboardAvoidingView, Dimensions, InteractionManager } from 'react-native';
 import { Touchable } from '../ui/Touchable';
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { captureError } from '../lib/sentry';
@@ -223,9 +223,13 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   }, []);
 
   const maybeScrollActiveIntoView = useCallback((kbH: number) => {
-    // Wait one frame so the keyboard-driven layout shift is committed before measuring
-    // (fixes the first-touch miss). rAF, not a fixed delay.
-    requestAnimationFrame(() => measureAndScroll(kbH));
+    // FIRST-TOUCH FIX (v2): a single requestAnimationFrame wasn't enough — on Android the
+    // ScrollView keeps reflowing (adjustResize) for MORE than one frame after
+    // keyboardDidShow, so measuring one frame later still read a pre-final layout. Instead
+    // wait for interactions/animations to settle via InteractionManager, which resolves
+    // once the keyboard animation + layout pass are done — evidence that motion finished,
+    // not a guessed delay. Fixes the first-touch miss without a magic number.
+    InteractionManager.runAfterInteractions(() => measureAndScroll(kbH));
   }, [measureAndScroll]);
 
   const registerActiveField = useCallback((ref: React.RefObject<View | null>) => {

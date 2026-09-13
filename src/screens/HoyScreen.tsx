@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabaseClient';
 import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
 import { SyncBanner } from '../ui/SyncBanner';
+import { UpdateRecommendedBanner } from '../components/UpdateRecommendedBanner';
 
 interface Props {
   onOpenRegistrar: (addFood: any, addFoodToHistory: any, userFoods: any[]) => void;
@@ -307,6 +308,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
       >
         {/* Header */}
         {syncBanner && <SyncBanner type={syncBanner.type} syncTime={syncBanner.time} message={syncBanner.message} onDismiss={() => setSyncBanner(null)} />}
+        <UpdateRecommendedBanner />
         <View style={s.header}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
             <Text style={s.headerTitle}>Hoy</Text>

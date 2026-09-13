@@ -45,6 +45,9 @@ import { useIAP } from './src/hooks/useIAP';
 import { utcToLocalDateKey } from './src/utils/dateKeys';
 import { initSentry, setSentryUser, clearSentryUser, captureError } from './src/lib/sentry';
 import { loadTelemetryConfig, startTelemetryRefresh, setTelemetryUserId } from './src/lib/telemetryConfig';
+import { checkMinVersion } from './src/lib/minVersion';
+import { ForceUpdateScreen } from './src/screens/ForceUpdateScreen';
+import { UpdateRecommendedBanner } from './src/components/UpdateRecommendedBanner';
 import { ErrorBoundary } from './src/ui/ErrorBoundary';
 import { SOCIAL_LOGIN_ENABLED } from './src/config/featureFlags';
 import { GoogleLogo } from './src/components/icons/GoogleLogo';
@@ -717,6 +720,21 @@ function AppInner() {
   // Legal screens
   const [legalScreen, setLegalScreen] = useState<'none' | 'privacy' | 'terms'>('none');
 
+  // Versión mínima con bloqueo forzado (por tienda). FAIL-OPEN: cualquier fallo -> no bloquea.
+  // Se chequea al arrancar y al volver a foreground. Web queda excluida (checkMinVersion lo maneja).
+  const [forceUpdate, setForceUpdate] = useState<{ storeUrl: string | null; message: string | null } | null>(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      const status = await checkMinVersion();
+      if (cancelled) return;
+      setForceUpdate(status.blocked ? { storeUrl: status.storeUrl, message: status.message } : null);
+    };
+    run();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') run(); });
+    return () => { cancelled = true; sub.remove(); };
+  }, []);
+
   // Apple Health flow state
   type HealthFlowStep = 'none' | 'source' | 'pre-permission' | 'syncing' | 'connected' | 'partial' | 'denied' | 'settings' | 'no-device';
   const [healthStep, setHealthStep] = useState<HealthFlowStep>('none');
@@ -912,6 +930,11 @@ function AppInner() {
   if (authLoading && !splashTimedOut) {
     return null; // splash screen stays visible
   }
+
+  // Versión mínima obligatoria — bloqueo duro, antes de todo lo demás.
+  // Un bug grave puede estar en auth/perfil/sync, así que el gate va primero.
+  // forceUpdate === null => no verificado o no bloqueado (fail-open: no bloquea).
+  if (forceUpdate) return <ForceUpdateScreen storeUrl={forceUpdate.storeUrl} message={forceUpdate.message} />;
 
   // Recovery mode — mostrar formulario de nueva contraseña
   if (recoveryMode) return <ScreenResetPassword />;

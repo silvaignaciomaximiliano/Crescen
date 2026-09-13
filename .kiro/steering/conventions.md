@@ -74,36 +74,71 @@
 - Maximizar densidad de información útil por token
 
 
-## Seguridad SQL — funciones y grants (REGLA CRÍTICA)
+## Seguridad SQL — grants en TABLAS, VISTAS y FUNCIONES (REGLA CRÍTICA)
 
-Aprendido de un incidente real: `close_and_update_patient_ranges` era `SECURITY DEFINER`
-y quedó con `EXECUTE` para `PUBLIC` y `anon` (el default de Postgres al crear una función).
-Con la anon key —que viaja en el bundle— cualquiera podía invocarla por RPC y reescribir
-`goal`/rangos de cualquier usuario por su UUID, sin siquiera estar logueado.
+> **Principio de fondo (aplica a los tres):** al crear un objeto en el schema `public`,
+> Postgres/Supabase otorgan acceso por defecto a roles que viajan en el bundle (`anon`,
+> `authenticated`, `PUBLIC`). Ese default NO aparece en el `.sql` y NO lo revoca RLS.
+> **Toda migración que crea o altera un objeto DEBE revocar el default explícitamente y
+> reotorgar solo lo mínimo.** RLS sin policy de escritura NO es barrera suficiente: el GRANT
+> sigue ahí y queda abierto si se agrega una policy permisiva o si RLS se desactiva.
+>
+> Esto ya pasó **tres veces** (funciones SECURITY DEFINER, `shared_foods`, `app_min_version`).
+> El fallo NO es de conocimiento sino de aplicación: se razona "activé RLS, estoy cubierto" y
+> esa conclusión suena correcta pero es falsa. Por eso hay un hook (`sql-migration-grant-audit`)
+> que fuerza mostrar las líneas de REVOKE al editar una migración. Ver checklist abajo.
 
-**Reglas para toda función nueva en una migración:**
+### A. TABLAS (default de Supabase: escritura a anon/authenticated)
 
-1. **Postgres otorga `EXECUTE` a `PUBLIC` por defecto.** Toda función debe REVOCAR ese
-   default explícitamente antes de otorgar acceso puntual:
-   ```sql
-   REVOKE ALL ON FUNCTION <fn>(<args>) FROM PUBLIC;
-   REVOKE ALL ON FUNCTION <fn>(<args>) FROM anon;
-   REVOKE ALL ON FUNCTION <fn>(<args>) FROM authenticated;  -- salvo que el cliente DEBA llamarla
-   GRANT EXECUTE ON FUNCTION <fn>(<args>) TO service_role;   -- normalmente solo la edge function
-   ```
-2. **`SECURITY DEFINER` bypassea RLS** → la función DEBE autorizar al caller internamente.
-   Patrón: `SET search_path = public` + guard con `auth.uid()`:
-   - `auth.uid() IS NULL` → viene de service_role (edge function que ya validó) → permitir.
-   - `auth.uid()` presente → verificar ownership (ej. vínculo activo) o `RAISE EXCEPTION`.
-   Nunca confiar en que "solo la edge function la llama" — el grant es la barrera, el guard
-   interno es la segunda.
-3. **Preferir `SECURITY INVOKER`** (el default) salvo que se necesite bypassear RLS a
-   propósito. Si es INVOKER, RLS protege igual y el riesgo baja.
-4. **Vistas:** crear con `WITH (security_invoker = true)` si consultan tablas con RLS, y
-   `REVOKE ... FROM anon, authenticated` si no deben ser públicas (las vistas de monitoreo
-   ya se revocaron tras un incidente previo).
-5. Al auditar: leer el `.sql` NO alcanza — el grant a PUBLIC es implícito y no aparece en el
-   archivo. Verificar en la base con `\df+` o `information_schema.routine_privileges`.
+Supabase otorga `GRANT` (incluye INSERT/UPDATE/DELETE) sobre tablas nuevas del schema `public`
+a `anon` y `authenticated` vía default privileges. Con la anon key cualquiera podría escribir.
+Toda tabla nueva DEBE revocar y reotorgar:
+
+```sql
+ALTER TABLE public.<tabla> ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.<tabla> FROM anon;
+REVOKE ALL ON TABLE public.<tabla> FROM authenticated;
+GRANT SELECT ON TABLE public.<tabla> TO anon, authenticated;  -- solo si la lectura DEBE ser pública
+GRANT ALL   ON TABLE public.<tabla> TO service_role;          -- escritura server-side
+-- Si el cliente autenticado DEBE escribir, NO uses GRANT amplio: dejá una policy de escritura
+-- que filtre por auth.uid() y otorgá solo INSERT/UPDATE/DELETE necesarios. Justificá cuál policy protege.
+```
+Nota: el `REVOKE ALL` también quita SELECT, por eso se reotorga SELECT explícito si la
+lectura es pública (la policy de SELECT necesita el privilegio SELECT para funcionar).
+
+### B. VISTAS
+
+- Crear con `WITH (security_invoker = true)` si consultan tablas con RLS (si no, la vista
+  bypassea la RLS de las tablas base).
+- `REVOKE ... FROM anon, authenticated` si no deben ser públicas (las vistas de monitoreo ya
+  se revocaron tras un incidente previo).
+
+### C. FUNCIONES (default de Postgres: EXECUTE a PUBLIC)
+
+Incidente real: `close_and_update_patient_ranges` era `SECURITY DEFINER` y quedó con `EXECUTE`
+para `PUBLIC`/`anon` (default de Postgres). Con la anon key cualquiera la invocaba por RPC y
+reescribía `goal`/rangos de cualquier usuario por UUID, sin login.
+
+```sql
+REVOKE ALL ON FUNCTION <fn>(<args>) FROM PUBLIC;
+REVOKE ALL ON FUNCTION <fn>(<args>) FROM anon;
+REVOKE ALL ON FUNCTION <fn>(<args>) FROM authenticated;  -- salvo que el cliente DEBA llamarla
+GRANT EXECUTE ON FUNCTION <fn>(<args>) TO service_role;  -- normalmente solo la edge function
+```
+- **`SECURITY DEFINER` bypassea RLS** → la función DEBE autorizar al caller internamente:
+  `SET search_path = public` + guard con `auth.uid()` (`IS NULL` → viene de service_role ya
+  validado → permitir; presente → verificar ownership o `RAISE EXCEPTION`). El grant es la
+  barrera, el guard interno es la segunda. Nunca confiar en "solo la edge function la llama".
+- **Preferir `SECURITY INVOKER`** (el default) salvo que se necesite bypassear RLS a propósito.
+
+### Checklist obligatorio (lo que exige el hook)
+
+Al crear/editar una migración que toca una tabla, vista o función, MOSTRAR las líneas de
+REVOKE del archivo (no decir "verifiqué"). Si faltan, agregarlas. Si genuinamente no hacen
+falta (ej. tabla escribible por el cliente con RLS por `auth.uid()`), justificar nombrando la
+policy que la protege. Al auditar en la base: leer el `.sql` no alcanza (el grant default es
+implícito) — verificar con `\dp` / `information_schema.role_table_grants` (tablas) o `\df+` /
+`information_schema.routine_privileges` (funciones).
 
 
 ## Seguridad — verify_jwt de las edge functions (estado esperado)

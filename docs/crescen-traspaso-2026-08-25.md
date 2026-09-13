@@ -420,3 +420,91 @@ Segunda tanda de ajustes de UX sobre el 112. Builds bumpeados a iOS 113 / Androi
 3. Rotar tokens de C1.
 4. Compilar build 111/57.
 5. Post-instalación: juntar 7-14 días de datos de `score_state` con apertura temprana.
+
+---
+
+## Versión mínima con bloqueo forzado (por tienda) — 2026-09-13
+
+Mecanismo de actualización obligatoria/recomendada controlado desde servidor,
+editable sin publicar un build nuevo. Modelo tipo Whoop: si el build instalado
+está por debajo del mínimo, la app bloquea con pantalla de actualización.
+
+### Cómo funciona
+- Tabla Supabase `app_min_version`, una fila por plataforma (`ios` / `android`).
+- El cliente (`src/lib/minVersion.ts`) lee la tabla al **arrancar** y al volver a
+  **foreground** (`AppState → active`), y compara el **build instalado** (int
+  monotónico: iOS `buildNumber`, Android `versionCode`) contra dos umbrales:
+  - `installed < min_build` → **bloqueo duro** (`ForceUpdateScreen`, gate en `App.tsx`
+    antes de todos los demás gates).
+  - `installed < recommended_build` → **banner recomendado** dismissable
+    (`UpdateRecommendedBanner`, en HoyScreen), mostrado **una vez por versión**
+    (persiste el `recommended_build` visto en AsyncStorage/localStorage).
+- **FAIL-OPEN sin excepciones**: si la tabla es inalcanzable, no hay fila, o falla
+  cualquier cosa, se usa `min_build = 0 / recommended_build = 0` → **NUNCA bloquea**.
+  Cachea el último valor conocido para no des/bloquear por una caída puntual de red.
+- **Web excluida**: `checkMinVersion()` retorna `blocked=false` en `Platform.OS === 'web'`
+  (no hay tienda; se actualiza sola al recargar).
+
+### Botón "Actualizar" → tienda correcta
+- **Android**: `https://play.google.com/store/apps/details?id=app.crescen.android`
+  (Play acepta el package directo — queda seteado en el seed).
+- **iOS**: `https://apps.apple.com/app/id{APP_ID}` — el seed trae `{APP_ID}` como
+  placeholder. **Reemplazar por el App ID numérico** de App Store Connect
+  (App Information → Apple ID). El bundle id `app.crescen.ios` NO sirve para
+  deep-link a la ficha. El `store_url` sale de la tabla, así se corrige sin build:
+  `update public.app_min_version set store_url = 'https://apps.apple.com/app/id0000000000' where platform = 'ios';`
+
+### ⚠️ REVERSIÓN DE EMERGENCIA — desbloquear a todos
+Si publicaste un `min_build` equivocado y dejaste usuarios afuera, corré esto en el
+**SQL editor de Supabase**. Desbloquea en el próximo chequeo (arranque/foreground,
+o a los 15 min de refresh). **NO requiere publicar un build nuevo.**
+
+```sql
+update public.app_min_version set min_build = 0, updated_at = now();
+-- opcional, también apagar el banner recomendado:
+-- update public.app_min_version set min_build = 0, recommended_build = 0, updated_at = now();
+```
+
+### Cómo empujar una actualización
+```sql
+-- Recomendada (banner, no bloquea):
+update public.app_min_version set recommended_build = 119, updated_at = now() where platform = 'ios';
+update public.app_min_version set recommended_build = 65,  updated_at = now() where platform = 'android';
+
+-- Obligatoria (bloqueo duro):
+update public.app_min_version set min_build = 119, updated_at = now() where platform = 'ios';
+update public.app_min_version set min_build = 65,  updated_at = now() where platform = 'android';
+```
+(El comentario de reversión también está en la cabecera de `scripts/migration_app_min_version.sql`.)
+
+### Seguridad SQL
+- RLS activo. `SELECT` público (`anon` + `authenticated`) — info no sensible.
+- SIN policies de escritura → `anon`/`authenticated` no pueden escribir. Solo
+  `service_role` (bypassa RLS) y `postgres` editan. Mismo criterio que las funciones
+  SECURITY DEFINER.
+
+### Archivos
+- `src/lib/minVersion.ts` (nuevo) — fetch tabla + cache + fail-open + helper `getInstalledBuild()`.
+- `src/screens/ForceUpdateScreen.tsx` (nuevo) — pantalla bloqueante.
+- `src/components/UpdateRecommendedBanner.tsx` (nuevo) — banner recomendado, una vez por versión.
+- `App.tsx` — gate `if (forceUpdate) return <ForceUpdateScreen/>` antes de `recoveryMode`; effect arranque+foreground.
+- `src/screens/HoyScreen.tsx` — render de `<UpdateRecommendedBanner/>`.
+- `scripts/migration_app_min_version.sql` (nuevo) — tabla + RLS + grants + seed + docs de reversión. **Correr en SQL editor.**
+
+### Copy
+- **Obligatorio (bloqueante):** título "Actualiza para continuar" · cuerpo
+  "Esta versión de Crescen ya no es compatible. Instala la última versión para
+  seguir usando la app con tus datos al día." · botón "Actualizar".
+- **Recomendado (banner):** "Hay una versión nueva de Crescen / Con mejoras y
+  correcciones." · acciones "Actualizar" / "Ahora no".
+- La columna `message` de la tabla permite overridear el copy del bloqueante sin build.
+
+### Cobertura
+- **iOS**: chequea `buildNumber` vs umbrales, link App Store (pendiente App ID real en tabla).
+- **Android**: chequea `versionCode`, link Play Store (package directo, ya correcto).
+- **Web**: excluida (no bloquea; se actualiza al recargar).
+
+### Pendiente de deploy (lo corre el usuario)
+- Correr `scripts/migration_app_min_version.sql` en el SQL editor de Supabase.
+- Setear `store_url` de iOS con el App ID numérico real.
+- Seed arranca con `min_build = 0` → no bloquea a nadie hasta que se suba a mano.

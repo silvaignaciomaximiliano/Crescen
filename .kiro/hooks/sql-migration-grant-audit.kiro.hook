@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Auditar grants en migraciones SQL",
+  "description": "Cuando se crea o edita una migración SQL, obliga a auditar los grants: si crea o altera una tabla, vista o función, exige mostrar las líneas REVOKE del archivo o justificar por qué no hacen falta. Ataca el fallo recurrente del GRANT ALL por defecto de Supabase que las migraciones no revocan.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "scripts/migration_*.sql",
+      "supabase/migrations/*.sql"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Se editó una migración SQL. Auditá los grants ANTES de darla por lista.\n\nPASO 1 — ¿Aplica? Revisá si la migración contiene `CREATE TABLE`, `ALTER TABLE`, `CREATE VIEW`, `CREATE MATERIALIZED VIEW`, `CREATE FUNCTION` o `CREATE OR REPLACE FUNCTION` sobre el schema `public`. Si NO contiene ninguno de esos, respondé exactamente \"No aplica: la migración no crea ni altera tablas, vistas ni funciones.\" y terminá.\n\nPASO 2 — Si aplica, NO respondas \"sí, verifiqué\". Mostrá EVIDENCIA. Para CADA tabla, vista o función creada o alterada, pegá textualmente del archivo las líneas de:\n  - `REVOKE ALL ON ... FROM anon;`\n  - `REVOKE ALL ON ... FROM authenticated;`\n  - los `GRANT` puntuales que reotorgan solo lo necesario (ej. `GRANT SELECT ... TO anon, authenticated;`, `GRANT ALL ... TO service_role;`)\n  Para funciones SECURITY DEFINER, además pegá el `REVOKE ... FROM PUBLIC;` y el guard interno con `auth.uid()` + `SET search_path = public`.\n\nPASO 3 — Si alguna de esas líneas FALTA, la migración está incompleta: agregala ahora (el default de Supabase otorga escritura a anon/authenticated sobre tablas nuevas del schema public, y Postgres otorga EXECUTE a PUBLIC sobre funciones nuevas; RLS sin policy de escritura NO alcanza porque el GRANT sigue ahí). Después volvé a mostrar las líneas.\n\nPASO 4 — Si genuinamente NO hacen falta REVOKE (ej. la tabla DEBE ser escribible por el cliente autenticado con RLS que filtra por auth.uid()), justificá explícitamente por qué, nombrando la policy de escritura que la protege. El silencio o \"no hace falta\" sin justificación no es aceptable.\n\nReferencia: sección \"Seguridad SQL\" de .kiro/steering/conventions.md."
+  }
+}

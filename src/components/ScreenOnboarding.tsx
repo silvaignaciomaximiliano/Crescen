@@ -576,7 +576,7 @@ function WhoopConnectedStep({ onContinue, insetsBottom }: { onContinue: () => vo
           <Svg width={40} height={40} viewBox="0 0 24 24"><Polyline points="6 12 10 16 18 8" fill="none" stroke="#2FBF71" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </View>
         <Text style={s.successTitle}>Whoop conectado</Text>
-        <Text style={s.successSub}>Trayendo tus datos.{'\n'}Esto puede tardar un momento.</Text>
+        <Text style={s.successSub}>Preparando tus datos.{'\n'}Puede tardar un momento.</Text>
       </View>
       <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insetsBottom : 0) + 16 }]}>
         <Pressable style={s.cta} onPress={advance}><Text style={s.ctaTxt}>Continuar →</Text></Pressable>

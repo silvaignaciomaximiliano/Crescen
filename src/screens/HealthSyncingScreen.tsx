@@ -39,7 +39,7 @@ export function HealthSyncingScreen({ syncProgress, brand }: Props) {
       </View>
 
       <Text style={st.title}>Sincronizando tu salud...</Text>
-      <Text style={st.subtitle}>Trayendo tus últimos 30 días desde {displayBrand}.</Text>
+      <Text style={st.subtitle}>Sincronizando tus últimos 30 días desde {displayBrand}.</Text>
 
       {/* Checklist */}
       <View style={st.card}>

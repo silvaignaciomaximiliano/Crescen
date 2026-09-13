@@ -69,7 +69,7 @@ Builds bumpeados a iOS 118 / Android 64, sin compilar todavía.
 - La fila del selector pasó de `Pressable` crudo a `Touchable` (press 0.6). Al tocar Whoop, `pendingId` muestra spinner + "Abriendo Whoop…" mientras se abre el navegador (que tarda), y se limpia cuando `whoopStatus` resuelve.
 
 ### Paso de confirmación al volver del auth de Whoop (onboarding)
-- Nuevo step `whoop-connected` (~2s) con copy "Whoop conectado / Trayendo tus datos…", botón "Continuar" de escape (cancela el timer, guard anti-doble-avance) y listener de `AppState` (avanza al volver a foreground si se suspendió en esos 2s). Solo onboarding (normal + nutri); reconexión sigue a `success` que ya confirma (no duplicar).
+- Nuevo step `whoop-connected` (~2s) con copy "Whoop conectado / Preparando tus datos. Puede tardar un momento.", botón "Continuar" de escape (cancela el timer, guard anti-doble-avance) y listener de `AppState` (avanza al volver a foreground si se suspendió en esos 2s). Solo onboarding (normal + nutri); reconexión sigue a `success` que ya confirma (no duplicar).
 
 ### Config wearable — branch por FUENTE, no por SO
 - La tarjeta de wearable en Config tenía dos árboles JSX divergentes por `Platform.OS` (iOS: ícono corazón + "Cambiar o desconectar"; Android/Web: dot + "Sincronizar", label engañoso). Unificado: una sola tarjeta (la de iOS) para web/iOS/Android; Whoop se ve igual en las tres.

@@ -325,8 +325,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         {/* Banner conectando — primer sync en curso (neutro, no error) */}
         {connectionState === 'connecting' && (
           <View style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-            <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>Conectando con tu wearable</Text>
-            <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Trayendo tus datos por primera vez. Puede tardar un momento.</Text>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>Conectando con Whoop</Text>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Preparando tus datos. Puede tardar unos minutos la primera vez.</Text>
           </View>
         )}
 

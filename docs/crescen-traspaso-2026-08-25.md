@@ -1,13 +1,13 @@
 # Crescen — Documento de traspaso
 
-> Última actualización: 2026-09-09
+> Última actualización: 2026-09-13
 
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "118" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 64 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 117/63 (sin compilar). Antes: 116/62, 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
+- **iOS**: buildNumber "119" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 65 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 118/64 (sin compilar). Antes: 117/63, 116/62, 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -508,3 +508,56 @@ update public.app_min_version set min_build = 65,  updated_at = now() where plat
 - Correr `scripts/migration_app_min_version.sql` en el SQL editor de Supabase.
 - Setear `store_url` de iOS con el App ID numérico real.
 - Seed arranca con `min_build = 0` → no bloquea a nadie hasta que se suba a mano.
+
+---
+
+## Ronda 2026-09-13 — build 119/65
+
+Resumen de lo que entró en esta ronda (detalle de cada tema más arriba/abajo en el doc).
+
+### Bloqueo por versión mínima (`app_min_version`)
+- Tabla `app_min_version` con **dos niveles**: `min_build` (obligatorio → bloqueo duro
+  `ForceUpdateScreen`) y `recommended_build` (banner dismissable, una vez por versión).
+- **Editable desde SQL sin publicar build.** **Fail-open** en cualquier fallo (tabla
+  inalcanzable, sin fila, sin red) → nunca bloquea. **Web excluida** (se actualiza al recargar).
+- **Reversión = `UPDATE ... SET min_build = 0`.** Tarda **hasta 5 minutos** en propagarse por
+  la caché/refresh (arranque, foreground, o el refresh periódico). No es instantáneo — tenerlo
+  en cuenta ante una emergencia.
+- **REGLA OPERATIVA (crítica):** la versión mínima se sube **RECIÉN cuando el build ya está
+  disponible en AMBAS tiendas** (App Store + Play), NO cuando se compila ni cuando se sube a
+  revisión. Si se sube antes, se bloquea a usuarios hacia una versión que todavía no pueden
+  instalar → quedan sin salida. Subir `min_build` es el ÚLTIMO paso de un release, no el primero.
+- **App ID de iOS seteado:** `6786128545`. El `store_url` de iOS en la tabla debe ser
+  `https://apps.apple.com/app/id6786128545` (abre la ficha directa de Crescen en App Store).
+  Android ya usa el package `app.crescen.android`.
+- Arranque: se dejó **sin gate bloqueante** (Opción A). El posible parpadeo dura lo que tarda
+  una consulta local (cache hit) y solo ocurriría en primer-arranque-sin-cache Y bloqueado a la
+  vez — caso marginal. No penalizar todos los arranques por un caso raro (mismo criterio fail-open).
+
+### Hook de auditoría de grants en migraciones
+- `.kiro/hooks/sql-migration-grant-audit.kiro.hook` — se dispara al editar/crear
+  `scripts/migration_*.sql` o `supabase/migrations/*.sql` y exige **mostrar las líneas de REVOKE**
+  (no confirmar "verifiqué") o justificar por qué no aplican.
+- Motivo: **tercera vez** que una tabla nueva quedó con INSERT/UPDATE/DELETE para `anon` y
+  `authenticated` por el `GRANT ALL` por defecto de Supabase que la migración no revocaba
+  (funciones SECURITY DEFINER, `shared_foods`, `app_min_version`). El fallo es de aplicación, no
+  de conocimiento → barrera automática en vez de más documentación.
+- `conventions.md`: sección "Seguridad SQL" reescrita con TABLAS/VISTAS/FUNCIONES al mismo nivel
+  (antes se leía como "solo funciones", lo que indujo el error).
+- `migration_app_min_version.sql` corregida con el `REVOKE ALL FROM anon/authenticated` explícito
+  (idempotente, no reaparece si se re-corre).
+
+### Copys
+- "Preparando tus datos" **sin sujeto** (onboarding + banner HOY + HealthSyncing). No se culpa a
+  Whoop ni se dice que la app "prepara" (espera a que Whoop puntúe el ciclo).
+- Coach: mensaje **honesto cuando se agota la cuota** de Anthropic (503 con texto claro en vez de
+  error crudo); el cliente `CoachScreen` ahora surfacea `data.error` en vez de un genérico.
+- `no_data` de Whoop: copy propio (ciclo sin score todavía, tono neutro, sin link "solucionar");
+  Apple/HC conservan el copy de permisos.
+
+### Pendiente de verificar EN DISPOSITIVO
+- **Bloqueo por versión mínima: NO se pudo probar en el 118** porque el código del mecanismo es
+  POSTERIOR a ese build (entró en el 119, sin compilar). Verificar cuando haya un binario 119+:
+  subir `min_build` por encima del build instalado → foreground → ver `ForceUpdateScreen` → tocar
+  "Actualizar" y confirmar que abre la ficha de Crescen (id6786128545) → bajar `min_build = 0` →
+  foreground → confirmar desbloqueo. Probar en iOS y Android por separado (umbral por plataforma).

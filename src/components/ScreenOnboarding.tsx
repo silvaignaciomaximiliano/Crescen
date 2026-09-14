@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  TextInput, Platform, ActivityIndicator, Alert, KeyboardAvoidingView, AppState,
+  TextInput, Platform, ActivityIndicator, Alert, KeyboardAvoidingView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, G } from 'react-native-svg';
@@ -537,38 +537,11 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   );
 }
 
-// Brief post-auth confirmation. Deliberate ~2s screen (NOT a "did it finish?" guess) that
-// confirms the Whoop connection before continuing to personal data, so the user isn't
-// dropped straight into age/weight without any success signal.
-// - Auto-advances after CONFIRM_MS; "Continuar" is the escape (cancels the timer so it
-//   can't advance twice).
-// - If the user backgrounds the app during the 2s and returns, we advance on foreground
-//   so the step never stays stuck.
+// Post-auth confirmation. Confirms the Whoop connection before continuing to personal data,
+// so the user isn't dropped straight into age/weight without any success signal.
+// NO auto-advance: the screen stays until the user taps "Continuar". Una confirmación que se
+// va sola no confirma nada — el usuario la ve el tiempo que quiera y avanza él.
 function WhoopConnectedStep({ onContinue, insetsBottom }: { onContinue: () => void; insetsBottom: number }) {
-  const CONFIRM_MS = 2000;
-  const advancedRef = useRef(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const advance = () => {
-    if (advancedRef.current) return; // guard: only advance once (timer OR tap OR foreground)
-    advancedRef.current = true;
-    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
-    onContinue();
-  };
-
-  useEffect(() => {
-    timerRef.current = setTimeout(advance, CONFIRM_MS);
-    // If suspended during the 2s (timers can be throttled/paused in background), advancing
-    // on return to foreground prevents the step from hanging.
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') advance();
-    });
-    return () => {
-      if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; }
-      sub.remove();
-    };
-  }, []);
-
   return (
     <View style={[s.screen, { justifyContent: 'space-between' }]}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 22 }}>
@@ -579,7 +552,7 @@ function WhoopConnectedStep({ onContinue, insetsBottom }: { onContinue: () => vo
         <Text style={s.successSub}>Preparando tus datos.{'\n'}Puede tardar un momento.</Text>
       </View>
       <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insetsBottom : 0) + 16 }]}>
-        <Pressable style={s.cta} onPress={advance}><Text style={s.ctaTxt}>Continuar →</Text></Pressable>
+        <Pressable style={s.cta} onPress={onContinue}><Text style={s.ctaTxt}>Continuar →</Text></Pressable>
       </View>
     </View>
   );

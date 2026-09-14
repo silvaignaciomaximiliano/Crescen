@@ -1,13 +1,13 @@
 # Crescen — Documento de traspaso
 
-> Última actualización: 2026-09-13
+> Última actualización: 2026-09-14
 
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "119" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 65 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 118/64 (sin compilar). Antes: 117/63, 116/62, 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
+- **iOS**: buildNumber "120" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 66 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 119/65 (sin compilar). Antes: 118/64, 117/63, 116/62, 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -561,3 +561,72 @@ Resumen de lo que entró en esta ronda (detalle de cada tema más arriba/abajo e
   subir `min_build` por encima del build instalado → foreground → ver `ForceUpdateScreen` → tocar
   "Actualizar" y confirmar que abre la ficha de Crescen (id6786128545) → bajar `min_build = 0` →
   foreground → confirmar desbloqueo. Probar en iOS y Android por separado (umbral por plataforma).
+
+---
+
+## Ronda 2026-09-14 — build 120/66
+
+### "Sin wearable conectado" con datos reales (race de carga en cuenta nueva)
+- **Síntoma:** en la primera hora de una cuenta nueva, el dashboard decía "Sin wearable conectado"
+  con datos reales en pantalla.
+- **Causa:** `source: null` (en `useHealthKit`) es AMBIGUO entre "todavía cargando de storage" y
+  "no hay fuente". `hasWearableData` (HoyScreen) concluía "sin wearable" durante la ventana de
+  carga async de `source`/`whoopStatus`.
+- **Fix:** flag `sourceLoaded` en `useHealthKit` (distingue cargando de resuelto-a-null),
+  `connectionState` se queda en `'loading'` hasta `sourceLoaded` (`useWearableMetrics`), y guarda
+  honesta en el copy de HoyScreen: no decir "sin wearable" si `metrics.kcalBurned > 0` (dato
+  presente ⇒ conectado). Un usuario sin wearable real (kcalBurned 0) SÍ ve el copy — no se oculta
+  el caso legítimo.
+
+### Hooks de datos corriendo con el flag apagado (`useHealthConnectSleep` / `useAppleSleep`)
+- Se montaban en cada render de HoyScreen chequeando solo `Platform.OS`, sin mirar
+  `NON_WHOOP_SOURCES_ENABLED` ni `source`. Con Whoop + flag apagado, `useHealthConnectSleep`
+  consultaba Health Connect igual → 29 `[HC WARN] getSleepMinutes failed` en Sentry.
+- **Fix:** ambos hooks reciben `source` y son no-op salvo plataforma correcta + flag encendido +
+  `source` coincidente (`health_connect`/`apple`). NO afectaban el estado de conexión (el catch
+  solo reportaba y re-lanzaba).
+
+### Onboarding — confirmación de Whoop y pantalla final
+- La pantalla "Whoop conectado" dejó de auto-avanzar (se quitó `setTimeout` + listener de
+  `AppState`): se queda hasta que el usuario toca "Continuar". Una confirmación que se va sola no
+  confirma nada.
+- En "¡Todo listo!" se quitó el texto repetido "Tus datos pueden tardar unos minutos en aparecer"
+  de la fila Wearable (ya lo dice la pantalla anterior). Fila queda con "✓ Conectado".
+
+### Progreso — estado intermedio durante el cambio de día
+- **Síntoma:** al girar el día (marcar fin de sueño en Whoop), Progreso se veía mal por un rato y
+  se arreglaba solo. Datos finales correctos (delta cero, 17 días).
+- **Fix:** señal `dayInTransition` DERIVADA DE ESTADO OBSERVABLE (no de reloj): `isClosing` OR
+  ayer aún abierto (`derived_date < currentDay`) OR hoy sin fila todavía. Banner "Actualizando tu
+  día…" manteniendo la data previa visible (no vacía la lista, no pantalla en blanco).
+- **Salida por EVIDENCIA, no por umbral de tiempo:** nuevo estado `sweepFailed` en
+  `DayClosureProvider` (se limpia al iniciar/al éxito, se prende en el catch). `dayInTransition`
+  sale de "actualizando" cuando `sweepFailed` → muestra dato real + aviso "Desliza para reintentar"
+  (reusa pull-to-refresh). Si el sweep se colgara sin resolver ni fallar, eso es timeout de la capa
+  de red, NO grace en la UI (mismo criterio que `useWearableMetrics`).
+- El `catch` del sweep, antes SILENCIOSO, ahora hace `captureError` (`level: warning`,
+  `tags.action: sweep_failed`) → un fallo del cierre llega a Sentry.
+- **NO se tocó el cierre.** Deuda "Opción B" (materialización del summary del día en curso acoplada
+  al sync de Whoop): este fix la hace MENOS necesaria (la demora ya no se ve como error) pero NO la
+  elimina — sigue mereciendo su propio ciclo.
+
+### Notas de método (diagnósticos)
+- **`NON_WHOOP_SOURCES_ENABLED` gobernaba la UI pero NO los hooks de datos.** Regla general: al
+  gatear una fuente con un feature flag, gatear también los HOOKS DE LECTURA, no solo la UI.
+- **Diagnóstico DESCARTADO — "ciclo sin puntuar" (PENDING_SCORE) en la ventana matutina:** falso.
+  7 días de instrumentación dieron TODOS SCORED, con delay mínimo de 380 min → nunca se abre la app
+  con el ciclo sin puntuar. Lo matutino era la ventana de propagación del giro de día, no un ciclo
+  sin score.
+- **Diagnóstico DESCARTADO — "ping-pong de tokens" entre dos cuentas con el mismo usuario Whoop:**
+  Sentry lo desmintió — ausencia total de errores de refresh terminal (`recovery_reason`) en la
+  ventana; el único evento era `[SYNC OK] 822kcal`. El token nunca falló. Era race de carga de
+  estado, no fallo de token.
+
+### Archivos tocados
+- `src/hooks/useHealthKit.ts` (sourceLoaded), `src/hooks/useWearableMetrics.ts` (gate 'loading' por
+  sourceLoaded), `src/screens/HoyScreen.tsx` (guarda kcalBurned + paso de source a hooks de sueño),
+  `src/hooks/useHealthConnectSleep.ts` + `src/hooks/useAppleSleep.ts` (gate flag+source),
+  `src/components/ScreenOnboarding.tsx` (sin auto-avance + copy final),
+  `src/providers/DayClosureProvider.tsx` (sweepFailed + captureError en catch),
+  `src/screens/ProgresoScreen.tsx` (dayInTransition + banners).
+- `.kiro/steering/session_log.md` (hallazgo del flag y los hooks de datos).

@@ -47,6 +47,9 @@ export interface DayClosureContextValue {
   currentDay: DailyEnergySummary | null;
   /** Whether a closure sweep is in progress */
   isClosing: boolean;
+  /** Evidence-based: the last closure sweep threw (e.g. offline). Cleared on next sweep start
+   *  and on success. Consumers use this to exit a "resolving" state by evidence, not by clock. */
+  sweepFailed: boolean;
   /** Force a closure sweep (e.g., before config change) */
   runClosureSweep: () => Promise<void>;
   /** Last sweep timestamp */
@@ -56,6 +59,7 @@ export interface DayClosureContextValue {
 const DayClosureContext = createContext<DayClosureContextValue>({
   currentDay: null,
   isClosing: false,
+  sweepFailed: false,
   runClosureSweep: async () => {},
   lastSweepAt: null,
 });
@@ -113,6 +117,9 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
 
   const [isClosing, setIsClosing] = useState(false);
   const [lastSweepAt, setLastSweepAt] = useState<Date | null>(null);
+  // Evidencia de fallo del sweep (no un reloj). Progreso usa esto para salir de "actualizando":
+  // sweep OK → false; sweep falló → true. Se limpia al iniciar el próximo sweep y al éxito.
+  const [sweepFailed, setSweepFailed] = useState(false);
   const closureLockRef = useRef(false);
 
   // Fallback: if cycleStart is null but the day's row exists in DB, use its window_start
@@ -219,6 +226,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     }
     closureLockRef.current = true;
     setIsClosing(true);
+    setSweepFailed(false); // limpiar evidencia de fallo previo al iniciar un sweep nuevo
     addBreadcrumb({ category: 'day-closure', message: `runClosureSweep STARTED: cycleDateKey=${cycleDateKey}, cycleDateKeyConfirmed=${cycleDateKeyConfirmed}, cycleStart=${cycleStart}, source=${source}`, level: 'info' });
 
     try {
@@ -314,8 +322,17 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       // 3. Ensure current day has a row
       await ensureCurrentDayRow();
       setLastSweepAt(new Date());
+      setSweepFailed(false); // éxito → limpiar evidencia de fallo
     } catch (e) {
-      // Sweep failed (likely offline) — skip silently, will retry on next trigger
+      // Sweep failed (likely offline). Registrar evidencia observable (sweepFailed) para que
+      // Progreso salga de "actualizando" y avise + reintento — NO por reloj. Reintenta en el
+      // próximo trigger (mount/foreground/sync). Antes era silencioso: no llegaba a Sentry.
+      setSweepFailed(true);
+      captureError(e instanceof Error ? e : new Error(`runClosureSweep failed: ${String(e)}`), {
+        level: 'warning',
+        tags: { source: 'day_closure', action: 'sweep_failed' },
+        extra: { cycleDateKey, cycleDateKeyConfirmed, source },
+      });
     } finally {
       closureLockRef.current = false;
       setIsClosing(false);
@@ -645,6 +662,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   const value: DayClosureContextValue = {
     currentDay,
     isClosing,
+    sweepFailed,
     runClosureSweep,
     lastSweepAt,
   };

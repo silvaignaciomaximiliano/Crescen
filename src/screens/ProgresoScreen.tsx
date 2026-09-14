@@ -254,7 +254,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const { profile } = useAppStorage();
   const { metrics: _wMetrics, loading: wearableLoading } = useWearableMetrics();
   const { getSummaries } = useSummaryService();
-  const { currentDay } = useDayClosure();
+  const { currentDay, isClosing, sweepFailed } = useDayClosure();
   const currentDayRef = React.useRef(currentDay);
   currentDayRef.current = currentDay;
 
@@ -483,6 +483,27 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   // Reset drill-down when switching tabs
   useEffect(() => { setExpandedWeekCal(null); setExpandedWeekProt(null); setExpandedWeekCarb(null); }, [tab]);
 
+  // ─── Día en transición (giro de ciclo en la mañana) ─────────────────────────
+  // El estado async giró (currentDay ya es hoy) pero el sweep aún no cerró ayer / no
+  // materializó hoy. En vez de mostrar ese intermedio, marcamos "Actualizando…" y mantenemos
+  // la data previa visible. La señal se deriva de EVIDENCIA observable (no de un reloj):
+  //   - isClosing: el sweep está corriendo, O
+  //   - hay una fila de AYER todavía abierta (derivedDate < hoy) → sweep pendiente/en vuelo, O
+  //   - currentDay ya es hoy pero todavía no hay fila de hoy en data → materialización pendiente.
+  // Se SALE de "actualizando" por evidencia, no por tiempo:
+  //   - sweepFailed=true → el sweep falló → NO seguir en "actualizando"; mostrar dato real + aviso.
+  // Si el sweep se colgara sin resolver ni fallar, ese es un problema de la capa de red
+  // (timeout de request), NO un grace en la UI. Mismo criterio que useWearableMetrics.
+  const dayInTransition = (() => {
+    if (sweepFailed) return false; // evidencia de fallo → salir de "actualizando"
+    if (isClosing) return true;
+    const cd = currentDay;
+    if (!cd) return false;
+    const yesterdayStillOpen = data.some(d => d._isClosed === false && d.date < cd.derivedDate);
+    const todayMissing = !data.some(d => d.date === cd.derivedDate);
+    return yesterdayStillOpen || todayMissing;
+  })();
+
   // ─── Derived data ───────────────────────────────────────────────────────────
 
   const todayDate = localDateKey();
@@ -636,6 +657,22 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
         }
       >
         {syncBanner && <SyncBanner type={syncBanner.type} syncTime={syncBanner.time} message={syncBanner.message} onDismiss={() => setSyncBanner(null)} />}
+
+        {/* Día en transición (giro de ciclo). Mantiene la data previa visible y marca que se
+            está actualizando — NO vacía la lista, NO pantalla en blanco. */}
+        {dayInTransition && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 12, marginBottom: 14 }}>
+            <ActivityIndicator size="small" color={colors.brandBlue} />
+            <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }}>Actualizando tu día…</Text>
+          </View>
+        )}
+        {/* Evidencia de fallo del sweep (no reloj): el cierre del día no pudo completarse.
+            Mostramos el dato real (que sigue visible) + aviso con acción de reintento. */}
+        {sweepFailed && !dayInTransition && (
+          <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 12, marginBottom: 14 }}>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.warn, lineHeight: 17 }}>No pudimos actualizar tu día. Desliza hacia abajo para reintentar.</Text>
+          </View>
+        )}
 
         <View style={st.header}>
           <Text style={st.headerTitle} maxFontSizeMultiplier={1.2}>Progreso</Text>

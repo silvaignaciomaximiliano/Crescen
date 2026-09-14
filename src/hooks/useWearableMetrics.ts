@@ -119,6 +119,11 @@ function useWearableMetricsInternal(): WearableMetricsState {
       // A stale cache (2+ days old) should never display — the sync will provide fresh data.
       const yesterday = todayKeyWithOffset(1);
       const cacheValid = cached && (cached.dateKey === today || cached.dateKey === yesterday);
+      // ─── TEMPORAL — INSTRUMENTACIÓN "sin wearable" ~2min (quitar al confirmar el fix) ───
+      // Breadcrumb 2: el initial-load corrió. En uso normal corre 1 vez/sesión (mount). Si
+      // aparece 2+ veces por sesión, un TOKEN_REFRESHED lo re-disparó → el keyeo por user?.id
+      // no bastó. Comparar el timestamp con el breadcrumb de auth.
+      addBreadcrumb({ category: 'wearable-debug', message: `initial-load run`, level: 'info', data: { source, whoopStatus, cacheValid: !!cacheValid, cachedKcal: cached?.kcalBurned ?? null, ts: new Date().toISOString() } });
       if (cacheValid) {
         // Guard: no pisar estado vivo mejor con cache más pobre. Si en memoria ya hay dato
         // (kcalBurned > 0) y la cache no lo trae, conservar el valor vivo. Defiende contra
@@ -126,7 +131,13 @@ function useWearableMetricsInternal(): WearableMetricsState {
         setMetrics(prev => {
           const prevHasData = (prev.kcalBurned ?? 0) > 0;
           const cacheHasData = (cached!.kcalBurned ?? 0) > 0;
-          if (prevHasData && !cacheHasData) return prev; // conservar lo vivo
+          if (prevHasData && !cacheHasData) {
+            // ─── TEMPORAL — INSTRUMENTACIÓN (quitar al confirmar el fix) ───
+            // Breadcrumb 1: kcalBurned iba a EMPEORAR (dato → vacío) y la guarda lo evitó.
+            // En uso normal NO debería dispararse (~0/sesión); si aparece, es el bug.
+            addBreadcrumb({ category: 'wearable-debug', message: `kcalBurned worsen BLOCKED (cache)`, level: 'warning', data: { source, whoopStatus, cacheValid: !!cacheValid, prevKcal: prev.kcalBurned, newKcal: cached!.kcalBurned ?? null, ts: new Date().toISOString() } });
+            return prev; // conservar lo vivo
+          }
           return {
             recovery: cached!.recovery,
             sleep: cached!.sleep,
@@ -189,7 +200,15 @@ function useWearableMetricsInternal(): WearableMetricsState {
             hrv: 0,
             restingHr: 0,
           };
-          setMetrics(m);
+          setMetrics(prev => {
+            // ─── TEMPORAL — INSTRUMENTACIÓN (quitar al confirmar el fix) ───
+            // Breadcrumb 1 (rama DB): kcalBurned empeora (dato → vacío) al revalidar desde DB.
+            // No debería pasar en uso normal (~0/sesión); si aparece, es el bug.
+            if ((prev.kcalBurned ?? 0) > 0 && (m.kcalBurned ?? 0) === 0) {
+              addBreadcrumb({ category: 'wearable-debug', message: `kcalBurned worsen (DB revalidate)`, level: 'warning', data: { source, whoopStatus, cacheValid: !!cacheValid, prevKcal: prev.kcalBurned, newKcal: m.kcalBurned, ts: new Date().toISOString() } });
+            }
+            return m;
+          });
           setLastUpdated(new Date(data.updated_at));
           setCycleDateKey(data.metric_date);
           if (data.calories_burned > 0) hadDataBeforeRef.current = true;

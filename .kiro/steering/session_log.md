@@ -1,5 +1,23 @@
 # Session Log — Hitos recientes
 
+## Hallazgo (2026-09-14) — NON_WHOOP_SOURCES_ENABLED gobierna la UI pero NO los hooks de datos
+
+El flag `NON_WHOOP_SOURCES_ENABLED` (`src/config/featureFlags.ts`) apagaba la UI (selector de
+fuente ofrece solo Whoop), pero **NO** gateaba los hooks de lectura de sueño: `useAppleSleep`
+(iOS) y `useHealthConnectSleep` (Android) se montaban INCONDICIONALMENTE en `HoyScreen` (solo
+chequeaban `Platform.OS`, ni el flag ni la fuente). Resultado con Whoop como fuente y el flag
+apagado: `getSleepMinutes` consultaba Health Connect igual → fallaba → `[HC WARN] getSleepMinutes
+failed` (29 veces en Sentry). Ruido de telemetría + consulta de una fuente que no se usa. **NO
+afectaba el estado de conexión** (el catch solo reporta y re-lanza; no toca needsReconnect/
+whoopStatus/connectionState).
+
+**Fix aplicado (2026-09-14):** ambos hooks reciben `source` y hacen no-op salvo
+`Platform.OS` correcto + `NON_WHOOP_SOURCES_ENABLED` + `source === 'apple'|'health_connect'`.
+Cuando se reactive Health Connect esto ya no importa (el flag encenderá y la fuente será HC),
+pero mientras esté apagado ya no corre código de más. Regla general a recordar: **al gatear una
+fuente con un feature flag, gatear también los HOOKS DE DATOS, no solo la UI.** Revisar si algún
+otro hook de HC/Apple queda montado sin mirar flag+fuente al agregar features nuevos.
+
 ## Deuda técnica pendiente
 
 ### Instrumentar el uso del Coach (para fijar DAILY_MAX con datos, no con criterio)

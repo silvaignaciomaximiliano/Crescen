@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Platform } from 'react-native';
 import { getSleep, SleepSample } from '../services/healthKitService';
+import { NON_WHOOP_SOURCES_ENABLED } from '../config/featureFlags';
 
 export interface AppleSleepData {
   todayMinutes: number | null;
@@ -60,7 +61,12 @@ function groupByNight(samples: SleepSample[], days: number): (number | null)[] {
   return nights;
 }
 
-export function useAppleSleep(): AppleSleepData {
+/**
+ * @param source active wearable source. Apple Health solo se consulta si la fuente
+ *   ES apple (y con el flag encendido). Con Whoop (o el flag apagado) es no-op:
+ *   no tiene sentido leer HealthKit de una fuente que no se usa.
+ */
+export function useAppleSleep(source?: string | null): AppleSleepData {
   const [data, setData] = useState<AppleSleepData>({
     todayMinutes: null,
     last7: Array(7).fill(null),
@@ -69,7 +75,8 @@ export function useAppleSleep(): AppleSleepData {
   });
 
   useEffect(() => {
-    if (Platform.OS !== 'ios') {
+    // Gate: solo iOS + fuente Apple + feature flag encendido. Si no aplica, no-op silencioso.
+    if (Platform.OS !== 'ios' || !NON_WHOOP_SOURCES_ENABLED || source !== 'apple') {
       setData(prev => ({ ...prev, loading: false }));
       return;
     }
@@ -96,7 +103,7 @@ export function useAppleSleep(): AppleSleepData {
     }
 
     load();
-  }, []);
+  }, [source]);
 
   return data;
 }

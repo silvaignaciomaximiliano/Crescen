@@ -103,13 +103,19 @@ async function saveBrand(brand: string | null, userId?: string) {
 export function useHealthKit() {
   const { user } = useAuth();
   const [source, _setSource] = useState<HealthSource>(null);
+  // sourceLoaded distingue "todavía cargando el source de storage" de "source resuelto a null
+  // (sin wearable)". source:null es ambiguo entre ambos; sin este flag, la UI afirma "sin
+  // wearable" durante la ventana de carga async, mostrando "Sin wearable conectado" con datos
+  // reales en pantalla en la primera hora de una cuenta nueva.
+  const [sourceLoaded, setSourceLoaded] = useState(false);
   const [brand, _setBrand] = useState<string | null>(null);
   const [perms, setPerms] = useState<HealthPerms>(DEFAULT_PERMS);
   const [syncProgress, setSyncProgress] = useState<SyncProgress>({ phase: 'idle', completed: [], total: 6 });
 
   // Load persisted source + brand on mount (or when user changes)
   useEffect(() => {
-    loadSource(user?.id).then(s => { if (s) _setSource(s); else _setSource(null); });
+    setSourceLoaded(false);
+    loadSource(user?.id).then(s => { if (s) _setSource(s); else _setSource(null); }).finally(() => setSourceLoaded(true));
     loadBrand(user?.id).then(b => { _setBrand(b); });
   }, [user?.id]);
 
@@ -275,7 +281,7 @@ export function useHealthKit() {
   const activeCount = Object.values(perms).filter(v => v === 'active').length;
 
   return {
-    source, setSource,
+    source, setSource, sourceLoaded,
     brand, setBrand,
     perms, activeCount,
     syncProgress,
@@ -293,7 +299,7 @@ import React from 'react';
 type HealthKitState = ReturnType<typeof useHealthKit>;
 
 const defaultHealthKitState: HealthKitState = {
-  source: null, setSource: () => {},
+  source: null, setSource: () => {}, sourceLoaded: false,
   brand: null, setBrand: () => {},
   perms: DEFAULT_PERMS, activeCount: 0,
   syncProgress: { phase: 'idle', completed: [], total: 6 },

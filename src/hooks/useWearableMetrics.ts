@@ -73,7 +73,7 @@ export interface WearableMetricsState {
 function useWearableMetricsInternal(): WearableMetricsState {
   const { user } = useAuth();
   const { getValidToken, status: whoopStatus } = useWhoopAuth();
-  const { source } = useHealthKitShared();
+  const { source, sourceLoaded } = useHealthKitShared();
 
   const [metrics, setMetrics] = useState<WhoopData>({ recovery: null, sleep: null, strain: null, kcalBurned: null, hrv: 0, restingHr: 0 });
   const [calorieCompleteness, setCalorieCompleteness] = useState<CalorieCompleteness>('complete');
@@ -880,6 +880,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Derive connection state — single source of truth for ConfigScreen and Dashboard
   const connectionState: WearableConnectionState = (() => {
     if (!initialLoadDoneRef.current) return 'loading';
+    // Source aún cargando de storage → 'loading', no afirmar nada sobre el wearable todavía.
+    // Evita el flash "Sin wearable conectado" durante la ventana de carga async del source.
+    if (!sourceLoaded) return 'loading';
     if (originConflict && originConflict.length > 1) return 'origin_conflict';
     // Error/dead-token win over 'connecting' (evidence of failure, not "still trying").
     if (needsReconnect) return 'disconnected';

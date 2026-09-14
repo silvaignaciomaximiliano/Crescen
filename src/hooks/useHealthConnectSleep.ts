@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import { getSleepMinutes, getSleepLast7Nights } from '../services/healthConnectService';
+import { NON_WHOOP_SOURCES_ENABLED } from '../config/featureFlags';
 
 export interface HealthConnectSleepData {
   todayMinutes: number | null;
@@ -14,7 +15,12 @@ export interface HealthConnectSleepData {
  * Returns today's sleep minutes + last 7 nights sparkline.
  * No-op on non-Android platforms.
  */
-export function useHealthConnectSleep(): HealthConnectSleepData {
+/**
+ * @param source active wearable source. Health Connect solo se consulta si la fuente
+ *   ES health_connect (y con el flag encendido). Con Whoop (o el flag apagado) es no-op:
+ *   no tiene sentido leer HC ni ensuciar Sentry con fallos de una fuente que no se usa.
+ */
+export function useHealthConnectSleep(source?: string | null): HealthConnectSleepData {
   const [data, setData] = useState<HealthConnectSleepData>({
     todayMinutes: null,
     last7: Array(7).fill(null),
@@ -23,7 +29,9 @@ export function useHealthConnectSleep(): HealthConnectSleepData {
   });
 
   useEffect(() => {
-    if (Platform.OS !== 'android') {
+    // Gate: solo Android + fuente Health Connect + feature flag encendido.
+    // Si no aplica, no-op silencioso (no consulta HC, no reporta a Sentry).
+    if (Platform.OS !== 'android' || !NON_WHOOP_SOURCES_ENABLED || source !== 'health_connect') {
       setData(prev => ({ ...prev, loading: false }));
       return;
     }
@@ -59,7 +67,7 @@ export function useHealthConnectSleep(): HealthConnectSleepData {
     }
 
     load();
-  }, []);
+  }, [source]);
 
   return data;
 }

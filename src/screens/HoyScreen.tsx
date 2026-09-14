@@ -35,8 +35,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const { foods, foodsLoaded, removeFood, addFood, addFoodToHistory, getUserFoods } = useFoodLogProvider();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { source } = useHealthKitShared();
-  const appleSleepData = useAppleSleep();
-  const hcSleepData = useHealthConnectSleep();
+  const appleSleepData = useAppleSleep(source);
+  const hcSleepData = useHealthConnectSleep(source);
 
 
   const { sub, isNutriPatient } = useSubscription();
@@ -379,7 +379,11 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             {dataReady && <Text style={s.balanceUnit}>kcal hoy</Text>}
           </View>
           {balanceSub ? <Text style={[s.balanceSub, { borderBottomWidth: 1, borderBottomColor: balanceInGoal ? 'rgba(47,191,113,0.15)' : 'rgba(245,165,36,0.15)', paddingBottom: 10 }]}>{balanceSub}</Text> : null}
-          {!hasWearableData && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {/* "Sin wearable" solo si NO hay dato de gasto. Si kcalBurned>0, el dato vino de un
+              wearable conectado → nunca afirmar "sin wearable" aunque source/whoopStatus estén
+              cargando todavía (ventana de race en cuenta nueva). Un usuario sin wearable real
+              tiene kcalBurned 0/undefined → el copy sí aparece (no oculta el caso legítimo). */}
+          {!hasWearableData && !((metrics.kcalBurned ?? 0) > 0) && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
           {connectionState === 'no_data' && (
             source === 'whoop' ? (
               // Whoop: 'no_data' here means the cycle isn't scored yet (PENDING_SCORE),

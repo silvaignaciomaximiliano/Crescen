@@ -5,9 +5,9 @@
 ## Estado actual
 
 ### Builds
-- **iOS**: buildNumber "120" — **sin compilar todavía** (bump hecho en app.json)
-- **Android**: versionCode 66 — **sin compilar todavía** (bump hecho en app.json)
-- Build anterior: 119/65 (sin compilar). Antes: 118/64, 117/63, 116/62, 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
+- **iOS**: buildNumber "121" — **sin compilar todavía** (bump hecho en app.json)
+- **Android**: versionCode 67 — **sin compilar todavía** (bump hecho en app.json)
+- Build anterior: 120/66 (sin compilar). Antes: 119/65, 118/64, 117/63, 116/62, 115/61, 114/60, 113/59, 112/58, 111/57, 110/56.
 - **EAS**: proyecto transferido a organización `crescenbalanceis`. Owner actualizado en app.json.
 
 ### Transferencia de Expo
@@ -630,3 +630,73 @@ Resumen de lo que entró en esta ronda (detalle de cada tema más arriba/abajo e
   `src/providers/DayClosureProvider.tsx` (sweepFailed + captureError en catch),
   `src/screens/ProgresoScreen.tsx` (dayInTransition + banners).
 - `.kiro/steering/session_log.md` (hallazgo del flag y los hooks de datos).
+
+---
+
+## Ronda 2026-09-14 (2) — build 121/67 — desconexión a los ~2 min en cuenta nueva
+
+### Síntoma
+Cuenta nueva: llega al dashboard CONECTADO con datos → registra comidas (no se ven en Progreso)
+→ a los ~2 min se desconecta y aparece "sin wearable conectado" → a los ~2 min más vuelve solo.
+Datos finales correctos. Sentry NO mostraba nada nuevo en la ventana.
+
+### Causa raíz (NO era la ventana de carga inicial que arreglamos en la ronda anterior)
+El **auto-refresh del JWT de Supabase** emite `TOKEN_REFRESHED` (en sesión nueva puede caer a los
+pocos minutos). `useAuth.onAuthStateChange` hace `setUser(session?.user ?? null)` → **nuevo objeto
+`user`**. Todos los efectos keyed en `[user]` (el OBJETO, no `user.id`) se re-disparan — incluido el
+**initial-load de métricas** (`useWearableMetrics`), que **re-hidrataba desde una cache más pobre y
+pisaba el estado bueno** (`kcalBurned` → 0/null), tirando el dashboard a "sin wearable". Como el
+refresh es EXITOSO, no genera error → por eso Sentry no mostraba nada.
+
+### Fix
+1. **Keyear por `user?.id`** en los efectos y en los `useCallback` que ALIMENTAN efectos
+   (14 archivos): `useWearableMetrics` (initial-load, syncFromWhoop/syncFromHealthPlatform y los 4
+   efectos que dependían de ellos: trigger, intervalo 5min, foreground, heartbeat), `useAppStorage`
+   (profile-load), `FoodLogProvider` (food-load + loadUserFoods), `useSubscription`, `useUserFoods`,
+   `useApiKeys`, `useAiCache`, `useFoodFavorites`, `useNutriSubscription`, `useNutriInvite`,
+   `HoyScreen`, `ConfigScreen`, `ProgresoScreen`. `user.id` solo cambia en un login real.
+   - Se DEJARON como `[user]` los `useCallback` de ACCIÓN (addFood, saveKeys, saveProfile, checkout,
+     useClassifyDeferred, etc.): se invocan por tap del usuario, no en un efecto → recrearlos en el
+     refresh es inofensivo. Cambiarlos era cosmético; no se sobre-tocó.
+2. **Guarda anti-pisado:** en el initial-load, si en memoria ya hay `kcalBurned > 0` y la cache no lo
+   trae, se conserva el valor vivo (no se re-hidrata con cache más pobre). Defensa en profundidad
+   aunque el punto 1 ya evite el re-run.
+
+### ⚠️ RIESGO A VIGILAR (el opuesto)
+Keyear por `user?.id` en vez del objeto puede hacer que **algún efecto DEJE de correr cuando debía**,
+si dependía de un cambio de `user` que NO cambia el `id` (ej. una actualización de campos del user
+sin cambiar de cuenta). En este proyecto el `id` es estable dentro de una sesión y los datos vienen
+de `profiles` (no del objeto auth), así que no debería faltar ninguna corrida — pero si aparece un
+caso de "no se actualizó tras un cambio de sesión/refresh legítimo", mirar acá primero.
+
+### Instrumentación TEMPORAL (quitar al confirmar el fix)
+Marcada con categoría `wearable-debug` en Sentry para filtrarla y borrarla junto:
+- **Breadcrumb 1** (`kcalBurned worsen`, level warning): dispara SOLO cuando el valor empeora de dato
+  a vacío (rama cache bloqueada por la guarda, y rama DB-revalidate). ~0/sesión en uso normal.
+- **Breadcrumb 2** (`initial-load run`, level info): marca cada corrida del initial-load con
+  `source`/`cacheValid`/`ts`. ~1/sesión normal; 2+ = un `TOKEN_REFRESHED` lo re-disparó.
+- **Breadcrumb de auth** (`useAuth`, category `auth`): evento + timestamp de cada
+  `onAuthStateChange`. Comparar su hora con los de `wearable-debug` para confirmar la coincidencia
+  con `TOKEN_REFRESHED`.
+Cuando el fix se confirme en dispositivo, quitar los `wearable-debug` (y opcionalmente el de auth).
+
+### Diagnósticos DESCARTADOS con evidencia (no reabrir)
+- **Ping-pong de tokens entre dos cuentas con el mismo usuario Whoop:** Sentry sin NINGÚN error de
+  refresh terminal en la ventana (único evento `[SYNC OK] 822kcal`). El token nunca falló.
+- **Ciclo sin puntuar (PENDING_SCORE) en la ventana matutina:** 7 días de instrumentación, TODOS
+  SCORED, delay mínimo 380 min → nunca se abre la app con el ciclo sin puntuar.
+
+### Comidas que no se ven en Progreso (paso 2, antes de la desconexión)
+Causa distinta: deuda **Opción B** (materialización del summary del día en curso acoplada al sync de
+Whoop). NO se tocó — va aparte.
+
+### Archivos tocados
+`src/hooks/useAuth.tsx` (breadcrumb + no toca keys), `src/hooks/useWearableMetrics.ts`,
+`src/providers/FoodLogProvider.tsx`, `src/hooks/useAppStorage.tsx`, `src/hooks/useSubscription.ts`,
+`src/hooks/useUserFoods.ts`, `src/hooks/useApiKeys.ts`, `src/hooks/useAiCache.ts`,
+`src/hooks/useFoodFavorites.ts`, `src/hooks/useNutriSubscription.ts`, `src/hooks/useNutriInvite.ts`,
+`src/screens/HoyScreen.tsx`, `src/screens/ConfigScreen.tsx`, `src/screens/ProgresoScreen.tsx`.
+
+### Cobertura
+iOS/Android/web: el `TOKEN_REFRESHED` y los efectos `[user]` corren igual en las tres; el fix aplica
+a todas. Los breadcrumbs también.

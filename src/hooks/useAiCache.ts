@@ -44,7 +44,7 @@ export function useAiCache() {
     }
 
     load();
-  }, [user]);
+  }, [user?.id]);
 
   const get = useCallback((key: string): CachedEstimate | null => {
     return cache[key] ?? null;

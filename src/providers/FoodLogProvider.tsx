@@ -202,7 +202,10 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
     }
 
     load();
-  }, [user, dateKey]);
+    // Key by user?.id, NOT the user object: Supabase TOKEN_REFRESHED replaces the user object
+    // periodically without a real user change; keying on the object re-ran this loader and could
+    // re-hydrate foods from cache mid-session. user?.id only changes on a real login switch.
+  }, [user?.id, dateKey]);
 
   // Ref for stable closure access
   const foodsRef = useRef(foods);
@@ -403,7 +406,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
     }
 
     loadUserFoods();
-  }, [user]);
+  }, [user?.id]);
 
   const addFoodToHistory = useCallback((name: string, kcal: number, prot: number, carb: number, fat: number, gr: number) => {
     setUserFoods(prev => {

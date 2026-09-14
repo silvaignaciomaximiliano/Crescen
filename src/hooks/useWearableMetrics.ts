@@ -120,13 +120,21 @@ function useWearableMetricsInternal(): WearableMetricsState {
       const yesterday = todayKeyWithOffset(1);
       const cacheValid = cached && (cached.dateKey === today || cached.dateKey === yesterday);
       if (cacheValid) {
-        setMetrics({
-          recovery: cached.recovery,
-          sleep: cached.sleep,
-          strain: cached.strain,
-          kcalBurned: cached.kcalBurned,
-          hrv: 0,
-          restingHr: 0,
+        // Guard: no pisar estado vivo mejor con cache más pobre. Si en memoria ya hay dato
+        // (kcalBurned > 0) y la cache no lo trae, conservar el valor vivo. Defiende contra
+        // re-hidrataciones (ej. re-run del efecto) que borrarían un gasto ya cargado.
+        setMetrics(prev => {
+          const prevHasData = (prev.kcalBurned ?? 0) > 0;
+          const cacheHasData = (cached!.kcalBurned ?? 0) > 0;
+          if (prevHasData && !cacheHasData) return prev; // conservar lo vivo
+          return {
+            recovery: cached!.recovery,
+            sleep: cached!.sleep,
+            strain: cached!.strain,
+            kcalBurned: cached!.kcalBurned,
+            hrv: 0,
+            restingHr: 0,
+          };
         });
         setLastUpdated(new Date(cached.lastUpdated));
         setCycleDateKey(cached.dateKey);
@@ -203,7 +211,11 @@ function useWearableMetricsInternal(): WearableMetricsState {
     }
 
     loadCacheFirst();
-  }, [user]);
+    // Key by user?.id, NOT the user object: Supabase auto-refresh (TOKEN_REFRESHED) replaces
+    // the user object every few minutes without a real user change. Keying on the object
+    // re-ran this loader and re-hydrated metrics from a poorer cache, flipping the dashboard to
+    // "sin wearable" ~2min after arriving connected. user?.id only changes on a real login switch.
+  }, [user?.id]);
 
   // 2a. Sincronizar desde Whoop API en background
   const syncFromWhoop = useCallback(async (isRefresh = false) => {
@@ -472,7 +484,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         },
       });
     }
-  }, [user, whoopStatus, getValidToken]);
+  }, [user?.id, whoopStatus, getValidToken]);
 
   // 2b. Sincronizar desde HealthKit (iOS) o Health Connect (Android)
   const syncFromHealthPlatform = useCallback(async (isRefresh = false) => {
@@ -784,7 +796,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       syncInProgressRef.current = false;
       firstSyncDoneRef.current = true;
     }
-  }, [user]);
+  }, [user?.id]);
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {
@@ -809,7 +821,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setLoading(false);
       initialLoadDoneRef.current = true;
     }
-  }, [user, source, whoopStatus]);
+  }, [user?.id, source, whoopStatus]);
 
   // Auto-refresh every 5 minutes
   useEffect(() => {
@@ -817,7 +829,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
     const syncFn = (source === 'apple' || source === 'health_connect') ? syncFromHealthPlatform : syncFromWhoop;
     const interval = setInterval(() => syncFn(false), 5 * 60 * 1000);
     return () => clearInterval(interval);
-  }, [user, source, syncFromWhoop, syncFromHealthPlatform]);
+  }, [user?.id, source, syncFromWhoop, syncFromHealthPlatform]);
 
   // Sync when app returns to foreground (if >2 min since last sync)
   const lastSyncTimeRef = useRef<number>(Date.now());
@@ -839,7 +851,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
     };
     const sub = AppState.addEventListener('change', handler);
     return () => sub.remove();
-  }, [user, source, syncFromWhoop, syncFromHealthPlatform]);
+  }, [user?.id, source, syncFromWhoop, syncFromHealthPlatform]);
 
   const refresh = useCallback(() => {
     if (source === 'apple' || source === 'health_connect') syncFromHealthPlatform(true);
@@ -976,7 +988,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
     }, HEARTBEAT_MS);
 
     return () => clearInterval(heartbeat);
-  }, [user, source, isOffline]);
+  }, [user?.id, source, isOffline]);
 
   return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, originConflict, refresh, refreshing };
 }

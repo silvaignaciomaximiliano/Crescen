@@ -186,7 +186,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         }
       }
     });
-  }, [user]);
+  }, [user?.id]);
 
   const dismissUnlinkBanner = async () => {
     setUnlinkBanner(null);

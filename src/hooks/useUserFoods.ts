@@ -133,7 +133,7 @@ export function useUserFoods() {
     }
 
     load();
-  }, [user]);
+  }, [user?.id]);
 
   /**
    * Create or update a user food. Returns the food record.

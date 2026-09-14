@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabaseClient';
 import type { Session, User } from '@supabase/supabase-js';
 import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../config/googleSignIn';
+import { addBreadcrumb } from '../lib/sentry';
 
 const LOCK_THRESHOLD_MS = 2 * 60 * 1000; // 2 min
 
@@ -169,6 +170,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Cambios de sesión (login, logout, refresh, recovery)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      // Breadcrumb con evento + timestamp: si el dashboard vuelve a caerse ~2min tras entrar,
+      // se compara la hora con este evento. Un TOKEN_REFRESHED coincidente confirma la causa.
+      addBreadcrumb({ category: 'auth', message: `auth event: ${event}`, level: 'info', data: { event, ts: new Date().toISOString(), hasSession: !!session } });
       setSession(session);
       setUser(session?.user ?? null);
 

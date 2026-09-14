@@ -199,7 +199,10 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     return () => {
       if (retryTimerRef.current) { clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
     };
-  }, [user]);
+    // Key by user?.id, NOT the user object: Supabase TOKEN_REFRESHED replaces the user object
+    // periodically. Keying on the object re-ran the profile load (which restores Whoop tokens to
+    // storage and re-sets onboarded) on every refresh — churn. user?.id only changes on real login.
+  }, [user?.id]);
 
   // Task 5: Revalidate profile when app returns to foreground.
   // Also retries initial load if it failed (profileLoadedRef.current = false + onboarded = null).

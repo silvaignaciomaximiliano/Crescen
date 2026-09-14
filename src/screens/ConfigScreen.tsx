@@ -116,7 +116,7 @@ function NutriProfileSection() {
       if (data?.specialties) setSpecs(data.specialties);
       setLoading(false);
     });
-  }, [user]);
+  }, [user?.id]);
 
   return (
     <>

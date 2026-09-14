@@ -169,7 +169,7 @@ function useSubscriptionInternal() {
     }
 
     load();
-  }, [user]);
+  }, [user?.id]);
 
   /**
    * Clears the session memory of "Apple confirmed expired" so the next block

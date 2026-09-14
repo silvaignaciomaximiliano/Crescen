@@ -83,7 +83,7 @@ export function useNutriSubscription() {
 
     setPatientCount(count ?? 0);
     setLoading(false);
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => { load(); }, [load]);
 

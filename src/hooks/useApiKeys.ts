@@ -45,7 +45,7 @@ export function useApiKeys() {
     }
 
     load();
-  }, [user]);
+  }, [user?.id]);
 
   const saveKeys = useCallback(async (newKeys: ApiKeys) => {
     if (!user) return;

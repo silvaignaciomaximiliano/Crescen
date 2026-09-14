@@ -91,7 +91,7 @@ export function useNutriInvite() {
       setPatients([]);
     }
     setLoading(false);
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => { refresh(); }, [refresh]);
 

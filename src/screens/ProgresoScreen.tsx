@@ -1350,7 +1350,7 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
       .order('date', { ascending: false })
       .limit(10)
       .then(({ data }) => { if (data) setReports(data); setLoading(false); });
-  }, [user]);
+  }, [user?.id]);
 
   const openNew = () => {
     const today = new Date();

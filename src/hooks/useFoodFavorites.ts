@@ -40,7 +40,7 @@ export function useFoodFavorites() {
           })));
         }
       });
-  }, [user]);
+  }, [user?.id]);
 
   const addFavorite = useCallback(async (name: string, items: FavItem[]) => {
     if (!user || !name.trim() || items.length === 0) return;

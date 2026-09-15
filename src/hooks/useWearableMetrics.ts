@@ -1049,6 +1049,37 @@ function useWearableMetricsInternal(): WearableMetricsState {
     prevSourceRef.current = source;
   }, [hasWearableData, connectionState, metrics.kcalBurned, source, whoopStatus, user?.id]);
 
+  // ═══ DETECTOR PUNTO CIEGO — source null con Whoop 'connected' (contradictorio) ═══
+  // Los detectores de arriba miran connectionState/hasWearableData, donde Whoop seguía
+  // 'connected' → no vieron la caída del bug de saveProfile parcial. Este mira lo que el usuario
+  // realmente ve: source cayó a null mientras whoopStatus sigue 'connected'. Eso es imposible en
+  // estado sano (si Whoop está conectado, source debería ser 'whoop') → siempre es un bug.
+  // Edge-triggered (solo en el flanco a la contradicción), gateado por sourceLoaded y user estable.
+  const prevContradictionRef = useRef(false);
+  useEffect(() => {
+    // No evaluar durante carga inicial (source aún resolviéndose) ni en cambio de usuario.
+    if (!sourceLoaded || !user) { prevContradictionRef.current = false; return; }
+    const contradiction = source === null && whoopStatus === 'connected';
+    if (contradiction && !prevContradictionRef.current) {
+      reportEvent({
+        flow: 'sync',
+        level: 'warning',
+        title: '[WEARABLE] source=null con Whoop connected (contradictorio)',
+        provider: 'whoop',
+        outcome: 'blocked',
+        fingerprint: ['wearable-source-null-whoop-connected'],
+        extra: {
+          source: source ?? null,
+          whoopStatus,
+          kcalBurned: metrics.kcalBurned ?? null,
+          connectionState,
+          ts: new Date().toISOString(),
+        },
+      });
+    }
+    prevContradictionRef.current = contradiction;
+  }, [source, whoopStatus, sourceLoaded, user?.id]);
+
   // ═══ HEARTBEAT — independent timer to detect when sync stops running ═══
   const lastSyncAttemptRef = useRef<number>(Date.now());
   const lastForegroundRef = useRef<number>(Date.now());

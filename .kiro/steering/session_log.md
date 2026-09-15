@@ -20,6 +20,17 @@ otro hook de HC/Apple queda montado sin mirar flag+fuente al agregar features nu
 
 ## Deuda técnica pendiente
 
+### Desconexión "sin wearable" con Whoop vivo — ORIGEN 2 SIN IDENTIFICAR (a la espera del detector)
+- **Estado (2026-09-15):** hay DOS orígenes de la misma caída (source=null / "sin wearable" con Whoop `connected` y sync OK).
+  - **Origen 1 — CONFIRMADO y CORREGIDO:** `saveProfile` parcial desde Configuración (editar carbos/objetivos) hacía `setProfile(objeto parcial)` → perdía `activeProvider` en memoria → el effect de `App.tsx` derivaba `source=null`. Fix: merge en `saveProfile` (`useAppStorage.tsx:413`) + defensa undefined≠null en el effect (`App.tsx:778-790`).
+  - **Origen 2 — SIN IDENTIFICAR:** la caída ocurre en cuenta nueva **SIN tocar Configuración**. NO es el TOKEN_REFRESHED / efectos keyed en `[user]`: ese fix (keyeo por `user?.id`) ya estaba aplicado en el build **121/67 y el bug PERSISTIÓ**; y anoche en el **122/68** cayó antes de tocar Configuración. Así que hay un tercer camino que aún no encontramos. **NO inventar la causa.**
+- **Cómo lo vamos a cazar:** el detector del punto 3 (`useWearableMetrics.ts`, `reportEvent` fingerprint `wearable-source-null-whoop-connected`, flow sync/warning) emite cuando `source=null` con `whoopStatus='connected'`. Si ese evento aparece en Sentry **sin** que el usuario haya tocado Configuración, es el origen 2 → buscar el camino con ese dato (timestamp + breadcrumbs adjuntos). NO cerrar hasta tener esa evidencia.
+
+### carbGoal: undefined pisa el estado en memoria pero NO escribe a la DB (inconsistencia)
+- **Dónde:** `src/screens/ConfigScreen.tsx:345,572` mandan `carbGoal: carbGoal || undefined`; `src/hooks/useAppStorage.tsx` `saveProfile` escribe a DB solo `if (prof.carbGoal !== undefined)` (~:394).
+- **Qué pasa:** cuando el usuario vacía el campo carbos, viaja `carbGoal: undefined` (clave PRESENTE). El merge de `saveProfile` (`setProfile(prev => ({...prev, ...prof}))`) aplica ese `undefined` → **borra carbGoal del estado en memoria**. Pero la guarda `!== undefined` hace que **NO se escriba a la DB** → al recargar, carbGoal vuelve al valor viejo de la DB. Memoria y DB divergen hasta el próximo refetch.
+- **Por qué NO ahora:** es otro problema, no el de la desconexión. Descubierto al arreglar el merge de saveProfile (2026-09-15). El fix correcto: decidir si vaciar carbos debe borrarlo en DB (mandar `null` explícito, no `undefined`) o no permitir vaciarlo. Requiere decidir la semántica, no solo el código.
+
 ### Instrumentar el uso del Coach (para fijar DAILY_MAX con datos, no con criterio)
 - **Qué falta:** `app_events` NO registra eventos del Coach — su uso no está instrumentado, así que hoy NO se puede medir el uso real. Agregar un `trackEvent` por mensaje enviado (ej. `coach_message`) en el flujo de envío del Coach (`src/screens/CoachScreen.tsx`, en `sendMessage` tras respuesta OK).
 - **Para qué:** el límite diario del Coach (`DAILY_MAX = 100` en `supabase/functions/ai-coach/index.ts`) es PROVISIONAL / criterio de diseño, no medido. Con el evento instrumentado y usuarios reales, correr `scripts/query_coach_daily_usage.sql` para sacar el p95 y ajustar el tope a ~3-5× p95 (dato en vez de criterio).

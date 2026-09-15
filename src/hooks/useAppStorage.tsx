@@ -410,7 +410,14 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         extra: { code: upsertError.code, details: upsertError.details, hint: upsertError.hint, payload_keys: Object.keys(payload), active_provider_value: payload.active_provider },
       });
     }
-    setProfile(prof);
+    // Merge, NO reemplazar: los editores de Configuración arman un objeto PARCIAL (solo los
+    // campos que editan) y omiten activeProvider/wearableModel. Un setProfile(prof) directo
+    // tumbaba esos campos en memoria → el effect que deriva source los leía como "sin wearable"
+    // y llamaba setSource(null) con Whoop vivo (bug de la desconexión a los ~2min).
+    // Preservar del perfil previo las claves AUSENTES en `prof`. Las claves PRESENTES (aunque
+    // valgan undefined, ej. carbGoal cuando el usuario lo vació) sí se aplican — el spread solo
+    // copia claves propias de `prof`, así "no lo mando" (ausente) ≠ "lo vacío" (presente=undefined).
+    setProfile(prev => (prev ? { ...prev, ...prof } : prof));
   }, [user]);
 
   const resetApp = useCallback(async () => {

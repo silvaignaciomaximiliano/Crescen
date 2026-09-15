@@ -776,8 +776,13 @@ function AppInner() {
     // activeProvider fresh so source recovers without a cold restart.)
     if (profileLoading) return;
     const dbProvider = profile.activeProvider;
-    if (!dbProvider) {
-      // No provider configured — clear source if it was set from stale SecureStore
+    // DEFENSA: distinguir undefined ("no sé" — el caller no mandó el campo) de null ("no hay" —
+    // desconexión explícita). Solo null explícito tumba source. undefined NO toca source: un
+    // guardado parcial de Configuración que omite activeProvider NO debe desconectar el wearable.
+    // (profileLoading no cubre esto porque setProfile es síncrono, no una carga en vuelo.)
+    if (dbProvider === undefined) return; // "no sé" → no tocar source
+    if (dbProvider === null) {
+      // Provider borrado explícitamente (desconexión) — limpiar source.
       if (healthKit.source) {
         healthKit.setSource(null);
         healthKit.setBrand(null);

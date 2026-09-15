@@ -859,9 +859,13 @@ function AppInner() {
     return () => sub.remove();
   }, [user]);
   React.useEffect(() => {
-    if (user && profile) {
-      setSentryUser(user.id, !!profile.isNutri, healthKit.source);
-    } else if (!user) {
+    // Set the Supabase user id as soon as there's a session, NOT gated on profile —
+    // events fired early in the session (the ~2min repro window) were coming out anonymous
+    // because profile hadn't loaded yet. Tags (role/wearable) get enriched once profile arrives.
+    // setSentryUser only sends the id (no email — verified in sentry.ts).
+    if (user) {
+      setSentryUser(user.id, !!profile?.isNutri, healthKit.source);
+    } else {
       clearSentryUser();
     }
   }, [user, profile, healthKit.source]);

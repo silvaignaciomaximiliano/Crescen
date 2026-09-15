@@ -35,6 +35,10 @@ export function initSentry() {
     dist: buildNumber,
     environment: __DEV__ ? 'development' : 'production',
 
+    // Ring buffer de breadcrumbs (default 100). Subido a 200 para no evictar el contexto
+    // temprano de la sesión (auth/initial-load/wearable-debug) antes de que un evento lo arrastre.
+    maxBreadcrumbs: 200,
+
     // Privacy: never send PII automatically
     sendDefaultPii: false,
 

@@ -953,6 +953,102 @@ function useWearableMetricsInternal(): WearableMetricsState {
     return 'connected';
   })();
 
+  // ═══ TRANSITION DETECTOR — captura la desconexión "sin wearable" con dato previo ═══
+  // Camino B: emite un reportEvent (evento real, arrastra breadcrumbs) EXACTAMENTE cuando
+  // hasWearableData cae de true→false, o cuando connectionState pasa a 'disconnected'
+  // teniendo dato previo en memoria. Fingerprint estable → agrupa como issue propio.
+  // Espejo de HoyScreen: hasWearableData = (source resuelto O whoop conectado) Y kcalBurned>0.
+  const hasWearableData = (source !== null || whoopStatus === 'connected') && (metrics.kcalBurned ?? 0) > 0;
+  const prevHasDataRef = useRef(hasWearableData);
+  const prevConnStateRef = useRef(connectionState);
+  const prevKcalRef = useRef(metrics.kcalBurned);
+  const prevSourceRef = useRef(source);
+  const lossAtRef = useRef<number | null>(null); // ts de la última pérdida, para medir duración de la caída
+  const prevUserIdRef = useRef<string | undefined>(user?.id);
+  useEffect(() => {
+    // Guarda: no emitir en logout ni cambio de cuenta. Al cerrar sesión / recrear la cuenta de
+    // prueba, hasWearableData cae a false y connectionState a 'disconnected' como efecto colateral,
+    // NO como el bug. Detectar user null o user.id distinto al render previo → resetear refs y salir.
+    const userChanged = !user || user.id !== prevUserIdRef.current;
+    prevUserIdRef.current = user?.id;
+    if (userChanged) {
+      prevHasDataRef.current = hasWearableData;
+      prevConnStateRef.current = connectionState;
+      prevKcalRef.current = metrics.kcalBurned;
+      prevSourceRef.current = source;
+      lossAtRef.current = null; // descartar cualquier pérdida pendiente de una cuenta anterior
+      return;
+    }
+
+    const prevHad = prevHasDataRef.current;
+    const prevConn = prevConnStateRef.current;
+    const hadDataBefore = (prevKcalRef.current ?? 0) > 0;
+
+    const lostData = prevHad && !hasWearableData;
+    const droppedToDisconnected = connectionState === 'disconnected' && prevConn !== 'disconnected' && hadDataBefore;
+    // Cuenta nueva que recién conectó: 'disconnected' SIN dato previo pero con whoopStatus
+    // 'connected' es contradictorio de por sí → capturarlo aparte.
+    const droppedWhileConnected = connectionState === 'disconnected' && prevConn !== 'disconnected'
+      && !hadDataBefore && whoopStatus === 'connected';
+
+    if (lostData || droppedToDisconnected || droppedWhileConnected) {
+      lossAtRef.current = Date.now();
+      reportEvent({
+        flow: 'sync',
+        level: 'warning',
+        title: '[WEARABLE] hasWearableData cayó / desconexión con contexto',
+        provider: (source === 'apple' ? 'apple' : source === 'health_connect' ? 'health_connect' : source === 'whoop' ? 'whoop' : 'none') as any,
+        outcome: 'blocked',
+        fingerprint: ['wearable-data-lost'],
+        extra: {
+          trigger: lostData ? 'hasWearableData_true_to_false'
+            : droppedToDisconnected ? 'connectionState_to_disconnected'
+            : 'disconnected_while_whoop_connected_no_prior_data',
+          prevKcal: prevKcalRef.current ?? null,
+          newKcal: metrics.kcalBurned ?? null,
+          prevSource: prevSourceRef.current ?? null,
+          newSource: source ?? null,
+          whoopStatus,
+          initialLoadDone: initialLoadDoneRef.current,
+          prevConnectionState: prevConn,
+          newConnectionState: connectionState,
+          ts: new Date().toISOString(),
+        },
+      });
+    }
+
+    // Recuperación: hasWearableData vuelve false→true, o connectionState sale de 'disconnected'.
+    // Mide la duración real de la caída (msSinceLoss), no la estima.
+    const recoveredData = !prevHad && hasWearableData;
+    const leftDisconnected = prevConn === 'disconnected' && connectionState !== 'disconnected';
+    if ((recoveredData || leftDisconnected) && lossAtRef.current != null) {
+      reportEvent({
+        flow: 'sync',
+        level: 'warning',
+        title: '[WEARABLE] recuperación tras caída',
+        provider: (source === 'apple' ? 'apple' : source === 'health_connect' ? 'health_connect' : source === 'whoop' ? 'whoop' : 'none') as any,
+        outcome: 'ok',
+        fingerprint: ['wearable-data-recovered'],
+        extra: {
+          trigger: recoveredData ? 'hasWearableData_false_to_true' : 'connectionState_left_disconnected',
+          msSinceLoss: Date.now() - lossAtRef.current,
+          newKcal: metrics.kcalBurned ?? null,
+          newSource: source ?? null,
+          whoopStatus,
+          prevConnectionState: prevConn,
+          newConnectionState: connectionState,
+          ts: new Date().toISOString(),
+        },
+      });
+      lossAtRef.current = null;
+    }
+
+    prevHasDataRef.current = hasWearableData;
+    prevConnStateRef.current = connectionState;
+    prevKcalRef.current = metrics.kcalBurned;
+    prevSourceRef.current = source;
+  }, [hasWearableData, connectionState, metrics.kcalBurned, source, whoopStatus, user?.id]);
+
   // ═══ HEARTBEAT — independent timer to detect when sync stops running ═══
   const lastSyncAttemptRef = useRef<number>(Date.now());
   const lastForegroundRef = useRef<number>(Date.now());

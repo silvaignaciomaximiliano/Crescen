@@ -54,6 +54,11 @@ export interface DayClosureContextValue {
   runClosureSweep: () => Promise<void>;
   /** Last sweep timestamp */
   lastSweepAt: Date | null;
+  /** Instrumentación (temporal): ms epoch de inicio/fin del sweep real y el kcal_burned que el
+   *  último closeDay escribió. Para medir msSweep vs msIndicator y detectar el reajuste post-apagado. */
+  sweepStartedAt: number | null;
+  sweepEndedAt: number | null;
+  lastClosedBurned: number | null;
 }
 
 const DayClosureContext = createContext<DayClosureContextValue>({
@@ -62,6 +67,9 @@ const DayClosureContext = createContext<DayClosureContextValue>({
   sweepFailed: false,
   runClosureSweep: async () => {},
   lastSweepAt: null,
+  sweepStartedAt: null,
+  sweepEndedAt: null,
+  lastClosedBurned: null,
 });
 
 export function useDayClosure(): DayClosureContextValue {
@@ -120,6 +128,12 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   // Evidencia de fallo del sweep (no un reloj). Progreso usa esto para salir de "actualizando":
   // sweep OK → false; sweep falló → true. Se limpia al iniciar el próximo sweep y al éxito.
   const [sweepFailed, setSweepFailed] = useState(false);
+  // Instrumentación (temporal): timestamps del sweep real y el finalBurned que escribió el último
+  // closeDay. Progreso los lee para medir msSweep vs msIndicator y comparar el kcal de la vista
+  // (cache) contra el finalBurned real, y detectar el reajuste post-apagado del indicador.
+  const [sweepStartedAt, setSweepStartedAt] = useState<number | null>(null);
+  const [sweepEndedAt, setSweepEndedAt] = useState<number | null>(null);
+  const [lastClosedBurned, setLastClosedBurned] = useState<number | null>(null);
   const closureLockRef = useRef(false);
 
   // Fallback: if cycleStart is null but the day's row exists in DB, use its window_start
@@ -226,6 +240,8 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     }
     closureLockRef.current = true;
     setIsClosing(true);
+    setSweepStartedAt(Date.now()); // instrumentación: inicio del sweep real
+    setSweepEndedAt(null);
     setSweepFailed(false); // limpiar evidencia de fallo previo al iniciar un sweep nuevo
     addBreadcrumb({ category: 'day-closure', message: `runClosureSweep STARTED: cycleDateKey=${cycleDateKey}, cycleDateKeyConfirmed=${cycleDateKeyConfirmed}, cycleStart=${cycleStart}, source=${source}`, level: 'info' });
 
@@ -298,6 +314,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
           }
 
           const finalBurned = wearableData?.calories_burned ?? row.kcal_burned;
+          setLastClosedBurned(finalBurned != null ? Math.round(finalBurned) : null); // instrumentación: kcal real escrito al cerrar
 
           await summaryService.closeDay(row.derived_date, {
             kcalBurned: finalBurned != null ? Math.round(finalBurned) : null,
@@ -336,6 +353,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     } finally {
       closureLockRef.current = false;
       setIsClosing(false);
+      setSweepEndedAt(Date.now()); // instrumentación: fin del sweep real (cierre honesto del ciclo)
     }
   }, [user, profile, source, cycleDateKey, cycleDateKeyConfirmed, summaryService]);
 
@@ -665,6 +683,9 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     sweepFailed,
     runClosureSweep,
     lastSweepAt,
+    sweepStartedAt,
+    sweepEndedAt,
+    lastClosedBurned,
   };
 
   return React.createElement(DayClosureContext.Provider, { value }, children);

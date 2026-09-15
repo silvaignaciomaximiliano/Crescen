@@ -21,6 +21,7 @@ import {
 } from '../domain/progreso/dayBreakdown';
 import { classifyMonthPct } from '../domain/nutrition/monthThreshold';
 import { Sentry } from '../lib/sentry';
+import { reportEvent } from '../lib/sentryReport';
 import { SyncBanner } from '../ui/SyncBanner';
 import { utcToLocalDateKey } from '../utils/dateKeys';
 
@@ -254,7 +255,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const { profile } = useAppStorage();
   const { metrics: _wMetrics, loading: wearableLoading } = useWearableMetrics();
   const { getSummaries } = useSummaryService();
-  const { currentDay, isClosing, sweepFailed } = useDayClosure();
+  const { currentDay, isClosing, sweepFailed, lastSweepAt, sweepStartedAt, sweepEndedAt, lastClosedBurned } = useDayClosure();
   const currentDayRef = React.useRef(currentDay);
   currentDayRef.current = currentDay;
 
@@ -496,13 +497,96 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   // (timeout de request), NO un grace en la UI. Mismo criterio que useWearableMetrics.
   const dayInTransition = (() => {
     if (sweepFailed) return false; // evidencia de fallo → salir de "actualizando"
-    if (isClosing) return true;
+    if (isClosing) return true;    // sweep corriendo → siempre en transición
     const cd = currentDay;
     if (!cd) return false;
     const yesterdayStillOpen = data.some(d => d._isClosed === false && d.date < cd.derivedDate);
-    const todayMissing = !data.some(d => d.date === cd.derivedDate);
+    // FLASH FIX: todayMissing distingue "hoy sin materializar" SOLO si ya hubo un sweep que
+    // pudo materializarlo. Antes del primer sweep (lastSweepAt null) o durante la carga inicial
+    // (loading / !initialLoaded), "hoy no está en data" es "todavía no sé", NO "en transición".
+    // Mismo patrón que 'source null ambiguo': no afirmar transición antes de tener evidencia.
+    // isClosing y yesterdayStillOpen NO se tocan — solo se gatea el todayMissing.
+    const settled = initialLoaded && !loading && lastSweepAt != null;
+    const todayMissing = settled && !data.some(d => d.date === cd.derivedDate);
     return yesterdayStillOpen || todayMissing;
   })();
+
+  // Fecha del día que se está cerrando (para mostrar el indicador EN SU FILA, no como banner
+  // global). Es el día abierto anterior al día en curso; si hay varios, el más reciente.
+  // Solo cuando hay transición. Null si no aplica.
+  const closingDate: string | null = (() => {
+    if (!dayInTransition) return null;
+    const cd = currentDay;
+    if (!cd) return null;
+    const openPrior = data
+      .filter(d => d._isClosed === false && d.date < cd.derivedDate)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    return openPrior[0]?.date ?? null;
+  })();
+
+  // ─── Instrumentación: indicador vs sweep real (flow day_closure, warning) ────────────────
+  // El indicador (dayInTransition) y el sweep real (runClosureSweep) son DOS momentos distintos:
+  // el indicador se apaga cuando la vista se da por satisfecha (isClosing=false + data sin
+  // ayer-abierto), que puede ocurrir con datos de CACHE que el sweep después reajusta con el
+  // finalBurned real. Medimos ambos y comparamos el kcal para VER si ese reajuste pasa de verdad.
+  // Un solo reportEvent, emitido cuando YA terminaron el indicador Y el sweep.
+  //   msIndicator: cuánto duró el indicador visible (flanco true→false).
+  //   msSweep: duración real del sweep (sweepStartedAt→sweepEndedAt del provider).
+  //   indicatorEndedBeforeSweep: el indicador se apagó antes de que el sweep terminara.
+  //   viewKcalAtIndicatorEnd: kcal_burned del día que se cerraba, como lo veía la vista al apagarse.
+  //   finalBurned: kcal_burned que el sweep terminó escribiendo (lastClosedBurned del provider).
+  const transitionStartRef = React.useRef<number | null>(null);
+  const prevInTransitionRef = React.useRef(false);
+  // Snapshot pendiente al apagarse el indicador; se emite cuando el sweep también terminó.
+  const pendingRef = React.useRef<{ startedAt: number; endedAt: number; viewKcal: number | null; endedBecauseFailed: boolean } | null>(null);
+  React.useEffect(() => {
+    const prev = prevInTransitionRef.current;
+    if (dayInTransition && !prev) {
+      transitionStartRef.current = Date.now(); // flanco de subida
+    } else if (!dayInTransition && prev && transitionStartRef.current != null) {
+      // flanco de bajada: capturar el kcal del día que se cerraba, tal como lo mostraba la vista.
+      const cd = currentDayRef.current;
+      const closingRow = cd ? data.find(d => d.date < cd.derivedDate && d._isClosed === false)
+        ?? data.filter(d => cd && d.date < cd.derivedDate).sort((a, b) => b.date.localeCompare(a.date))[0]
+        : undefined;
+      pendingRef.current = {
+        startedAt: transitionStartRef.current,
+        endedAt: Date.now(),
+        viewKcal: closingRow?.kcalBurned ?? null,
+        endedBecauseFailed: sweepFailed,
+      };
+      transitionStartRef.current = null;
+    }
+    prevInTransitionRef.current = dayInTransition;
+  }, [dayInTransition, sweepFailed]);
+
+  // Emisor: cuando hay snapshot pendiente Y el sweep terminó (sweepEndedAt ≥ el fin del indicador
+  // o simplemente ya hay un sweepEndedAt posterior al inicio), arma el evento único.
+  React.useEffect(() => {
+    const p = pendingRef.current;
+    if (!p) return;
+    if (sweepStartedAt == null || sweepEndedAt == null || sweepEndedAt < sweepStartedAt) return;
+    pendingRef.current = null;
+    const msIndicator = p.endedAt - p.startedAt;
+    const msSweep = sweepEndedAt - sweepStartedAt;
+    reportEvent({
+      flow: 'day_closure',
+      level: 'warning',
+      title: '[DAY-TRANSITION] indicador vs sweep real en Progreso',
+      outcome: 'ok',
+      fingerprint: ['progreso-day-transition-duration'],
+      extra: {
+        msIndicator,
+        msSweep,
+        indicatorEndedBeforeSweep: p.endedAt < sweepEndedAt,
+        viewKcalAtIndicatorEnd: p.viewKcal,
+        finalBurned: lastClosedBurned,
+        kcalChangedAfterIndicator: p.viewKcal != null && lastClosedBurned != null && p.viewKcal !== lastClosedBurned,
+        endedBecauseFailed: p.endedBecauseFailed,
+        ts: new Date().toISOString(),
+      },
+    });
+  }, [sweepEndedAt, sweepStartedAt, lastClosedBurned]);
 
   // ─── Derived data ───────────────────────────────────────────────────────────
 
@@ -658,14 +742,9 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
       >
         {syncBanner && <SyncBanner type={syncBanner.type} syncTime={syncBanner.time} message={syncBanner.message} onDismiss={() => setSyncBanner(null)} />}
 
-        {/* Día en transición (giro de ciclo). Mantiene la data previa visible y marca que se
-            está actualizando — NO vacía la lista, NO pantalla en blanco. */}
-        {dayInTransition && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 12, marginBottom: 14 }}>
-            <ActivityIndicator size="small" color={colors.brandBlue} />
-            <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }}>Actualizando tu día…</Text>
-          </View>
-        )}
+        {/* El indicador de "cerrando el día anterior" ya NO es un banner global: se muestra en la
+            FILA del día que se está cerrando, dentro de cada tarjeta (ver closingDate en WeekCard/
+            MonthCard). El banner global daba a entender que se actualizaba todo. */}
         {/* Evidencia de fallo del sweep (no reloj): el cierre del día no pudo completarse.
             Mostramos el dato real (que sigue visible) + aviso con acción de reintento. */}
         {sweepFailed && !dayInTransition && (
@@ -701,6 +780,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   title="Calorías"
                   days={weekDays}
                   todayDate={todayDate}
+                  closingDate={closingDate}
                   renderDay={(d) => {
                     if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                     const burned = d.kcalBurned;
@@ -732,6 +812,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                     title="Proteína"
                     days={weekDays}
                     todayDate={todayDate}
+                    closingDate={closingDate}
                     renderDay={(d) => {
                       if (d.prot == null) {
                         const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
@@ -755,6 +836,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                     title="Carbohidratos"
                     days={weekDays}
                     todayDate={todayDate}
+                    closingDate={closingDate}
                     renderDay={(d) => {
                       if (d.carb == null) {
                         const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
@@ -804,6 +886,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                         return { value: `${fmtNum(d.kcalIng)} / ${fmtNum(burned)}`, status: classified?.label ?? '—', statusColor: c, badge: `${bal < 0 ? '−' : '+'}${fmtNum(Math.abs(bal))}`, badgeColor: c };
                       }}
                       todayDate={todayDate}
+                      closingDate={closingDate}
                     />
 
                     {/* Proteína — Mensual */}
@@ -828,6 +911,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                           return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}
                         todayDate={todayDate}
+                        closingDate={closingDate}
                       />
                     ) : (
                       <NoGoalCard title="Proteína" onOpenConfig={onOpenConfig} />
@@ -855,6 +939,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                           return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}
                         todayDate={todayDate}
+                        closingDate={closingDate}
                       />
                     ) : (
                       <NoGoalCard title="Carbohidratos" onOpenConfig={onOpenConfig} />
@@ -926,9 +1011,11 @@ interface WeekCardProps {
   days: DayMetric[];
   todayDate: string;
   renderDay: (d: DayMetric) => DayRender;
+  /** Fecha del día que se está cerrando: su fila muestra "Cerrando el día anterior…" en vez del valor. */
+  closingDate?: string | null;
 }
 
-function WeekCard({ title, days, todayDate, renderDay }: WeekCardProps) {
+function WeekCard({ title, days, todayDate, renderDay, closingDate }: WeekCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   // Empty state: no days at all (account too new or no wearable data yet)
@@ -974,15 +1061,25 @@ function WeekCard({ title, days, todayDate, renderDay }: WeekCardProps) {
           {days.map((d, i) => {
             const dateObj = new Date(d.date + 'T12:00:00');
             const label = d.date === todayDate ? 'Hoy' : `${DAY_NAMES[dateObj.getDay()]} ${dateObj.getDate()}`;
+            const isClosingRow = closingDate != null && d.date === closingDate;
             const r = renderDay(d);
             return (
               <View key={d.date} style={[st.dayRow, i < days.length - 1 && st.dayBorder]}>
-                <Text style={[st.dayLabel, r.statusColor === colors.textFaint && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{label}</Text>
-                <Text style={st.dayVals} maxFontSizeMultiplier={1.2}>{r.value}</Text>
-                <View style={st.dayRight}>
-                  {r.badge && <Text style={[st.dayBadge, { color: r.badgeColor || colors.textMuted }]} maxFontSizeMultiplier={1.2}>{r.badge}</Text>}
-                  <Text style={[st.dayStatus, { color: r.statusColor }]} maxFontSizeMultiplier={1.2}>{r.status}</Text>
-                </View>
+                <Text style={[st.dayLabel, (r.statusColor === colors.textFaint || isClosingRow) && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{label}</Text>
+                {isClosingRow ? (
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <ActivityIndicator size="small" color={colors.brandBlue} />
+                    <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día anterior…</Text>
+                  </View>
+                ) : (
+                  <>
+                    <Text style={st.dayVals} maxFontSizeMultiplier={1.2}>{r.value}</Text>
+                    <View style={st.dayRight}>
+                      {r.badge && <Text style={[st.dayBadge, { color: r.badgeColor || colors.textMuted }]} maxFontSizeMultiplier={1.2}>{r.badge}</Text>}
+                      <Text style={[st.dayStatus, { color: r.statusColor }]} maxFontSizeMultiplier={1.2}>{r.status}</Text>
+                    </View>
+                  </>
+                )}
               </View>
             );
           })}
@@ -1010,6 +1107,8 @@ interface MonthCardProps {
   /** Fine-grained breakdown (calories or macro). When present, renders the
    *  detailed segmented bar + breakdown line instead of the 3-way one. */
   fineBreakdown?: FineBreakdown;
+  /** Fecha del día que se está cerrando: su fila de detalle muestra "Cerrando el día anterior…". */
+  closingDate?: string | null;
 }
 
 /** Discriminated breakdown passed to MonthCard for the detailed line. */
@@ -1129,7 +1228,7 @@ function FineBreakdownView({ fb }: { fb: FineBreakdown }) {
   return <BreakdownBarAndLegend items={items} critical={{ n: b.criticalLow, color: colors.alert, phrase: 'muy por debajo de carbohidratos' }} />;
 }
 
-function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate, fineBreakdown }: MonthCardProps) {
+function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, onToggleWeek, weekRatioFn, renderDayDetail, todayDate, fineBreakdown, closingDate }: MonthCardProps) {
   const [expanded, setExpanded] = useState(false);
   const { inGoal, outOfGoal, noData, total, denom, pct, weeks } = stats;
 
@@ -1218,15 +1317,25 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
                     {w.days.sort((a, b) => a.date.localeCompare(b.date)).map((d, di) => {
                       const dateObj = new Date(d.date + 'T12:00:00');
                       const dayLabel = d.date === todayDate ? 'Hoy' : `${DAY_NAMES[dateObj.getDay()]} ${dateObj.getDate()}`;
+                      const isClosingRow = closingDate != null && d.date === closingDate;
                       const r = renderDayDetail(d);
                       return (
                         <View key={d.date} style={[st.dayRow, di < w.days.length - 1 && st.dayBorder]}>
-                          <Text style={[st.dayLabel, r.statusColor === colors.textFaint && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{dayLabel}</Text>
-                          <Text style={st.dayVals} maxFontSizeMultiplier={1.2}>{r.value}</Text>
-                          <View style={st.dayRight}>
-                            {r.badge && <Text style={[st.dayBadge, { color: r.badgeColor || colors.textMuted }]} maxFontSizeMultiplier={1.2}>{r.badge}</Text>}
-                            <Text style={[st.dayStatus, { color: r.statusColor }]} maxFontSizeMultiplier={1.2}>{r.status}</Text>
-                          </View>
+                          <Text style={[st.dayLabel, (r.statusColor === colors.textFaint || isClosingRow) && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{dayLabel}</Text>
+                          {isClosingRow ? (
+                            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <ActivityIndicator size="small" color={colors.brandBlue} />
+                              <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día anterior…</Text>
+                            </View>
+                          ) : (
+                            <>
+                              <Text style={st.dayVals} maxFontSizeMultiplier={1.2}>{r.value}</Text>
+                              <View style={st.dayRight}>
+                                {r.badge && <Text style={[st.dayBadge, { color: r.badgeColor || colors.textMuted }]} maxFontSizeMultiplier={1.2}>{r.badge}</Text>}
+                                <Text style={[st.dayStatus, { color: r.statusColor }]} maxFontSizeMultiplier={1.2}>{r.status}</Text>
+                              </View>
+                            </>
+                          )}
                         </View>
                       );
                     })}

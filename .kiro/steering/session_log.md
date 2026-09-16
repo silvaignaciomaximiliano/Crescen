@@ -1,5 +1,23 @@
 # Session Log — Hitos recientes
 
+## Regla (2026-09-16) — las migraciones del repo NO se aplican solas; verificar en information_schema
+
+El `.sql` de una migración dice lo que ALGUIEN ESCRIBIÓ, no lo que pasó en la base. Un archivo
+en `scripts/migration_*.sql` commiteado NO implica que la columna/tabla/policy exista en
+producción — hay que correrlo a mano en el editor SQL. **Antes de dar por hecho que una
+migración corrió, verificar en `information_schema` (o `\d`) que el objeto exista.** Es el mismo
+patrón que el del GRANT ALL: la fuente de verdad es la base, no el repo.
+
+**Nos pasó (2026-09-16):** `portion_size_g` quedó en el repo (`migration_food_logs_portion_size.sql`,
+commit `0b22289`) pero la migración nunca se corrió en producción. El insert de comida falló con
+`column "portion_size_g" does not exist`, y el error quedó TAPADO por un mensaje de red engañoso
+("revisa tu conexión") + reporte a Sentry disfrazado de "likely offline" → no me enteré. Ver abajo
+el fix del patrón "fallar en silencio / afirmar causa que no se conoce" en el camino de `addFood`.
+
+Checklist al agregar una migración: (1) commitear el `.sql`; (2) correrlo en el editor SQL; (3)
+verificar con `information_schema.columns` / `\d food_logs` que el objeto exista; (4) recién ahí
+dar por buena la feature que depende de él. No asumir (2)-(3) por tener (1).
+
 ## Hallazgo (2026-09-14) — NON_WHOOP_SOURCES_ENABLED gobierna la UI pero NO los hooks de datos
 
 El flag `NON_WHOOP_SOURCES_ENABLED` (`src/config/featureFlags.ts`) apagaba la UI (selector de
@@ -50,6 +68,20 @@ recordar):**
   `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`.
 
 ## Deuda técnica pendiente
+
+### Toast de "no se pudo guardar" queda detrás de LabelEntrySheet (etiqueta/manual) (2026-09-16)
+- **Qué pasa:** al arreglar el registro que fallaba en silencio (Parte A punto 3), los caminos etiqueta y
+  manual ahora chequean el `false` de `onAddFood` y muestran `showToast(SAVE_FAILED_MSG)` sin cerrar el
+  sheet (así el usuario conserva lo que ingresó y puede reintentar). El fix principal (no fingir que
+  guardó) funciona. PERO `LabelEntrySheet` es un `Modal transparent` montado ENCIMA de `RegistrarSheet`,
+  y el toast se renderiza en `RegistrarSheet` → mientras el sheet de etiqueta está abierto, el toast
+  puede quedar TAPADO detrás del Modal.
+- **Alcance:** solo etiqueta/manual. Los otros 4 caminos (búsqueda/DB, quick add, combos, favoritos) no
+  tienen sheet encima → el toast se ve. Es el mismo mecanismo que el gate offline preexistente de ese
+  sheet (`showToast('Sin conexión...')`), así que no es una regresión nueva.
+- **Fix candidato (su propio ciclo):** que `LabelEntrySheet` muestre el error DENTRO del sheet (estado
+  propio de error, como ya hace con `warning` de rangos), en vez de delegar el toast al padre. Requiere
+  que `onSave` pueda devolver/propagar el fallo al sheet. No ahora.
 
 ### No hay historial de suscripciones — un cambio de canal sobrescribe el estado anterior
 - **Qué falta:** `subscriptions` es UNA fila por `user_id` (todos los upserts `onConflict: 'user_id'`). No hay tabla de historial de la suscripción en sí. Existe `payments` (historial de pagos MP individuales, `webhook-mp`), pero no un registro de "esta cuenta tuvo una sub Apple con tal expires_at antes de pasar a MP". Un cambio de canal (Apple→MP) pisa el estado; si hiciera falta auditar o reconstruir, no hay de dónde.

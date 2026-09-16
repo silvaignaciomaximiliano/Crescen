@@ -29,6 +29,11 @@ import { getQualityMessage } from '../utils/qualitySignals';
 import { Sentry, captureError, addBreadcrumb } from '../lib/sentry';
 import { isNetworkError } from '../lib/isNetworkError';
 
+// Mensaje único cuando el registro NO se guarda (insert devolvió false). NO afirma causa:
+// el fallo puede ser red o de base, y desde el cliente no siempre se distingue. El caso de
+// SIN-CONEXIÓN real ya tiene su propio mensaje ("Sin conexión...") en el gate de NetInfo previo.
+const SAVE_FAILED_MSG = 'No se pudo guardar el registro. Intenta de nuevo.';
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Props {
   visible: boolean;
@@ -202,6 +207,16 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   // Toast
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Declarado acá arriba (no más abajo) porque handleBarcodeRegister y handleQuickAdd
+  // lo referencian en sus deps y se definen antes que la sección de búsqueda.
+  const showToast = useCallback((msg: string, duration?: number) => {
+    setToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    // Errors (no duration) persist until dismissed; confirmations auto-dismiss
+    if (duration) {
+      toastTimer.current = setTimeout(() => setToast(null), duration);
+    }
+  }, []);
 
   // Delete user food confirmation
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
@@ -434,10 +449,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     const carb = Math.round(carb100 * factor * 10) / 10;
     const fat = Math.round(fat100 * factor * 10) / 10;
 
-    // 1. Register in food_logs (today's record) — synchronous state update
+    // 1. Register in food_logs (today's record). Await the result: if the insert failed
+    //    (network or DB), DON'T close — show feedback and let the user retry. Antes se
+    //    cerraba sin chequear → el usuario creía que guardó y no guardó.
     const displayName = `${name} · Estándar · ${gramos}${nutritionBase === '100ml' ? ' ml' : 'g'}`;
     const barcodeUnit: 'g' | 'ml' = nutritionBase === '100ml' ? 'ml' : 'g';
-    onAddFood(displayName, kcal, prot, carb, fat, gramos, undefined, undefined, barcodeUnit);
+    const barcodeResult = await onAddFood(displayName, kcal, prot, carb, fat, gramos, undefined, undefined, barcodeUnit);
+    if (barcodeResult === false) { showToast(SAVE_FAILED_MSG); return; }
 
     // 2. Close FIRST — prevents Modal dismiss race condition on iOS (scroll block bug)
     const origen = userAdjusted ? 'user_adjusted' as const : (source === 'off' ? 'off' as const : 'off' as const);
@@ -466,7 +484,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         extra: { gtin, name },
       });
     });
-  }, [barcodeProduct, onAddFood, upsertFoodByGtin, handleClose, commitPendingFav]);
+  }, [barcodeProduct, onAddFood, upsertFoodByGtin, handleClose, commitPendingFav, showToast]);
 
   // Keyboard height (Android fix — Modal doesn't respect windowSoftInputMode).
   // NOTE: this is the ORIGINAL of the pattern now extracted to useKeyboardHeight()
@@ -544,7 +562,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   // Quick-add flash state
   const [quickFlash, setQuickFlash] = useState<'sugar' | 'oil' | null>(null);
 
-  const handleQuickAdd = useCallback((type: 'sugar' | 'oil') => {
+  const handleQuickAdd = useCallback(async (type: 'sugar' | 'oil') => {
     const name = type === 'sugar' ? 'Azúcar' : 'Aceite de Oliva';
     const kcal = type === 'sugar' ? 20 : 44;
     const carb = type === 'sugar' ? 5 : 0;
@@ -562,20 +580,12 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         return [...prev, { name, kcal, prot: 0, carb, fat, gr: 5 }];
       });
     } else {
-      onAddFood(name, kcal, 0, carb, fat, 5, undefined, true);
+      const result = await onAddFood(name, kcal, 0, carb, fat, 5, undefined, true);
+      if (result === false) { showToast(SAVE_FAILED_MSG); return; }
     }
     setQuickFlash(type);
     setTimeout(() => setQuickFlash(null), 600);
-  }, [onAddFood, trayMode]);
-
-  const showToast = useCallback((msg: string, duration?: number) => {
-    setToast(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    // Errors (no duration) persist until dismissed; confirmations auto-dismiss
-    if (duration) {
-      toastTimer.current = setTimeout(() => setToast(null), duration);
-    }
-  }, []);
+  }, [onAddFood, trayMode, showToast]);
 
   // ─── Search (V2: Tipo-Subtipo pairs + user history + user foods) ──────────────
   const dbResults: FoodSearchResult[] = query.trim().length >= 2 ? searchFoods(query) : [];
@@ -620,8 +630,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
       }
       const result = await onAddFood(name, safeKcal, safeProt, safeCarb, safeFat, safeGr, undefined, undefined, itemUnit, portionSizeG ?? null);
       if (result === false) {
-        // Insert failed (connection dropped mid-operation)
-        showToast('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
+        // Insert failed — NO afirmar causa (puede ser red o base). El detalle real ya se
+        // reportó a Sentry en addFood. El caso de sin-conexión real lo cubre el gate NetInfo previo.
+        showToast(SAVE_FAILED_MSG);
         return; // Don't close modal — user keeps their data
       }
       onAddToHistory(name, safeKcal, safeProt, safeCarb, safeFat, safeGr);
@@ -657,7 +668,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     if (shouldSave) {
       await addFavorite(comboName, [...tray]);
     }
-    onAddFood(comboName, totalKcal, totalProt, totalCarb, totalFat, totalGr, [...tray]);
+    const trayResult = await onAddFood(comboName, totalKcal, totalProt, totalCarb, totalFat, totalGr, [...tray]);
+    if (trayResult === false) { showToast(SAVE_FAILED_MSG); return; } // No cerrar ni vaciar: el usuario conserva su combo para reintentar.
     commitPendingFav(); // Persist any pending favorite action
     trackEvent('tray_registered', 'registrar', { name: comboName, items: tray.length, kcal: totalKcal, saved_favorite: shouldSave });
     // Reset
@@ -665,7 +677,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
     setTraySaveOpen(false); setTraySaveLabel(getLabelByHour()); setTraySaveCustom('');
     onClose();
     setQuery(''); setExpandedIdx(null); setCustomGrams(''); resetAI();
-  }, [tray, onAddFood, addFavorite, onClose, resetAI]);
+  }, [tray, onAddFood, addFavorite, onClose, resetAI, showToast]);
 
   // ─── AI handlers ────────────────────────────────────────────────────────────
   const handleEstimateAI = useCallback(async () => {
@@ -1052,12 +1064,13 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                               </Svg>
                             </Touchable>
                           )}
-                          <Touchable style={trayMode ? st.addBtnOutline : st.addBtn} onPress={() => {
+                          <Touchable style={trayMode ? st.addBtnOutline : st.addBtn} onPress={async () => {
                             if (isCombo && fav) {
                               if (trayMode) {
                                 fav.items.forEach(i => setTray(prev => [...prev, i]));
                               } else {
-                                onAddFood(fav.name, item.kcal, item.prot, item.carb, item.fat, item.gr, fav.items);
+                                const favResult = await onAddFood(fav.name, item.kcal, item.prot, item.carb, item.fat, item.gr, fav.items);
+                                if (favResult === false) { showToast(SAVE_FAILED_MSG); return; } // No cerrar: el usuario reintenta.
                                 onAddToHistory(fav.name, item.kcal, item.prot, item.carb, item.fat, item.gr);
                                 handleClose();
                               }
@@ -1629,7 +1642,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         // transitions overlapping = the freeze. Instead we replicate handleBarcodeRegister:
         // register via onAddFood, then a SINGLE handleClose(). Do NOT re-introduce a
         // second setLabelSheetVisible(false)/close here.
-        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, labelUnit, data.porcion_size_g_user);
+        const labelResult = await onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, labelUnit, data.porcion_size_g_user);
+        if (labelResult === false) { showToast(SAVE_FAILED_MSG); return; } // No cerrar: el usuario conserva lo que ingresó para reintentar.
         onAddToHistory(name, kcal, prot, carb, fat, gramos);
         commitPendingFav();
         trackEvent('food_registered', 'registrar', { name, kcal, source: data.gtin ? 'label_barcode' : 'label' });
@@ -1696,7 +1710,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         // transitions overlapping = the freeze. Instead we replicate handleBarcodeRegister:
         // register via onAddFood, then a SINGLE handleClose(). Do NOT re-introduce a
         // second setManualEntryOpen(false)/close here.
-        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, data.unit, data.porcion_size_g_user);
+        const manualResult = await onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, data.unit, data.porcion_size_g_user);
+        if (manualResult === false) { showToast(SAVE_FAILED_MSG); return; } // No cerrar: el usuario conserva lo que ingresó para reintentar.
         onAddToHistory(name, kcal, prot, carb, fat, gramos);
         commitPendingFav();
         trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });

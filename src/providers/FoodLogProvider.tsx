@@ -19,6 +19,7 @@ import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { FoodItem } from '../types';
 import { readCachedFoods, writeCachedFoods } from '../lib/offlineCache';
 import { captureError, Sentry } from '../lib/sentry';
+import { isNetworkError } from '../lib/isNetworkError';
 import { todayKey } from '../utils/dateKeys';
 import NetInfo from '@react-native-community/netinfo';
 
@@ -272,10 +273,24 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       .single();
 
     if (error || !data) {
-      captureError('Food registration failed (likely offline)', {
-        level: 'warning',
-        tags: { source: 'food_log', reason: error?.message || 'no_data' },
-      });
+      // Distinguir red de bug real. Un fallo de red es el entorno del usuario (warning,
+      // no floodear). Cualquier otro error del insert (columna inexistente, RLS, constraint,
+      // 500) es un BUG que quiero ver en Sentry con el detalle real de Postgres en el TÍTULO
+      // (message + code), no escondido en un tag ni disfrazado de "likely offline".
+      const pgMessage = error?.message || 'no_data';
+      const pgCode = (error as any)?.code as string | undefined;
+      if (isNetworkError(pgMessage)) {
+        captureError('Food registration failed (network)', {
+          level: 'warning',
+          tags: { source: 'food_log', reason: pgMessage },
+        });
+      } else {
+        captureError(`Food insert failed: ${pgMessage}${pgCode ? ` [${pgCode}]` : ''}`, {
+          level: 'error',
+          tags: { source: 'food_log', ...(pgCode ? { pg_code: pgCode } : {}) },
+          extra: { details: (error as any)?.details, hint: (error as any)?.hint },
+        });
+      }
       return false;
     }
 

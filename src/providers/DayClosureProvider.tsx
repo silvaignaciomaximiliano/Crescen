@@ -37,6 +37,7 @@ import { resolveProvider } from '../domain/energySummary/resolveProvider';
 import { CLOSURE_GRACE_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
 import { supabase } from '../lib/supabaseClient';
 import { Sentry, addBreadcrumb, captureError } from '../lib/sentry';
+import { reportEvent } from '../lib/sentryReport';
 import type { DailyEnergySummary, DailyEnergySummaryRow } from '../domain/energySummary/types';
 import { rowToSummary } from '../domain/energySummary/types';
 
@@ -239,8 +240,13 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       return;
     }
     closureLockRef.current = true;
+    const sweepStartMs = Date.now(); // local: para medir msSweep en el finally (los setState son async)
+    // Instrumentación del cierre (evento 'day-closure-sweep'): días efectivamente cerrados en
+    // ESTA pasada + el kcal final escrito por cada uno. Se emite SIEMPRE al terminar el sweep,
+    // esté o no montada Progreso — el cierre real ocurre en background y ahí es donde importa.
+    const closedThisSweep: { date: string; kcalBurned: number | null }[] = [];
     setIsClosing(true);
-    setSweepStartedAt(Date.now()); // instrumentación: inicio del sweep real
+    setSweepStartedAt(sweepStartMs); // instrumentación: inicio del sweep real
     setSweepEndedAt(null);
     setSweepFailed(false); // limpiar evidencia de fallo previo al iniciar un sweep nuevo
     addBreadcrumb({ category: 'day-closure', message: `runClosureSweep STARTED: cycleDateKey=${cycleDateKey}, cycleDateKeyConfirmed=${cycleDateKeyConfirmed}, cycleStart=${cycleStart}, source=${source}`, level: 'info' });
@@ -314,7 +320,9 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
           }
 
           const finalBurned = wearableData?.calories_burned ?? row.kcal_burned;
-          setLastClosedBurned(finalBurned != null ? Math.round(finalBurned) : null); // instrumentación: kcal real escrito al cerrar
+          const finalBurnedRounded = finalBurned != null ? Math.round(finalBurned) : null;
+          setLastClosedBurned(finalBurnedRounded); // instrumentación: kcal real escrito al cerrar
+          closedThisSweep.push({ date: row.derived_date, kcalBurned: finalBurnedRounded }); // instrumentación: día cerrado en esta pasada
 
           await summaryService.closeDay(row.derived_date, {
             kcalBurned: finalBurned != null ? Math.round(finalBurned) : null,
@@ -353,7 +361,27 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     } finally {
       closureLockRef.current = false;
       setIsClosing(false);
-      setSweepEndedAt(Date.now()); // instrumentación: fin del sweep real (cierre honesto del ciclo)
+      const sweepEndMs = Date.now();
+      setSweepEndedAt(sweepEndMs); // instrumentación: fin del sweep real (cierre honesto del ciclo)
+      // Evento del cierre — SIEMPRE, esté o no montada Progreso. daysClosed=0 distingue una pasada
+      // vacía (bloqueada por Guard1 / sin days elegibles) de una real. closedDays trae el kcal final
+      // escrito por cada día cerrado, para ver el valor consolidado en background.
+      reportEvent({
+        flow: 'day_closure',
+        level: 'warning',
+        title: '[DAY-CLOSURE] sweep terminado',
+        outcome: closedThisSweep.length > 0 ? 'ok' : 'skipped',
+        fingerprint: ['day-closure-sweep'],
+        extra: {
+          msSweep: sweepEndMs - sweepStartMs,
+          daysClosed: closedThisSweep.length,
+          closedDays: closedThisSweep, // [{ date, kcalBurned }] por cada día cerrado
+          cycleDateKey,
+          cycleDateKeyConfirmed,
+          source,
+          ts: new Date().toISOString(),
+        },
+      });
     }
   }, [user, profile, source, cycleDateKey, cycleDateKeyConfirmed, summaryService]);
 

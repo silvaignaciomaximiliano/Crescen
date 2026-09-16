@@ -20,6 +20,12 @@ otro hook de HC/Apple queda montado sin mirar flag+fuente al agregar features nu
 
 ## Deuda técnica pendiente
 
+### cycleDateKey se hidrata de cache/DB sin confirmar → sweeps vacíos en cada arranque
+- **Qué pasa:** `cycleDateKey` se restaura de cache (`useWearableMetrics.ts:151`) y de DB (`:213`) SIN setear `cycleDateKeyConfirmed` (comentario explícito en `:49`: "Never from cache/DB"). En un arranque (o giro de día), `cycleDateKey` puede quedar con la fecha VIEJA (día anterior) y `cycleDateKeyConfirmed=false` hasta que el sync de Whoop confirme el ciclo nuevo.
+- **Consecuencia:** el sweep (`runClosureSweep`) se dispara en mount/foreground ANTES de esa confirmación y corre con la fecha del día anterior sin confirmar → `ensureCurrentDayRow` lo frena en Guard1 (`:421`, `!cycleDateKeyConfirmed && !fallbackWindowStart`). **Guard1 lo bloquea, no hay daño visible**, pero en cada arranque hay sweeps que no hacen nada (visible ahora en el evento `day-closure-sweep` con `daysClosed=0`).
+- **Patrón:** es el mismo "la UI concluye antes de que el estado termine de cargar", pero en el sweep: el sweep concluye (y se bloquea) antes de que `cycleDateKey` esté confirmado. Verificado con el trail del 2026-09-16 (STARTED cycleDateKey=2026-09-15 confirmed=false, con el día en curso ya siendo el 16).
+- **NO atacar ahora:** Guard1 protege, así que es ruido/ineficiencia, no bug. Fix candidato (su propio ciclo): no disparar el sweep hasta `cycleDateKeyConfirmed`, o distinguir "cargando cycleDateKey" de "confirmado" antes de correr el sweep.
+
 ### Desconexión "sin wearable" con Whoop vivo — ORIGEN 2 SIN IDENTIFICAR (a la espera del detector)
 - **Estado (2026-09-15):** hay DOS orígenes de la misma caída (source=null / "sin wearable" con Whoop `connected` y sync OK).
   - **Origen 1 — CONFIRMADO y CORREGIDO:** `saveProfile` parcial desde Configuración (editar carbos/objetivos) hacía `setProfile(objeto parcial)` → perdía `activeProvider` en memoria → el effect de `App.tsx` derivaba `source=null`. Fix: merge en `saveProfile` (`useAppStorage.tsx:413`) + defensa undefined≠null en el effect (`App.tsx:778-790`).

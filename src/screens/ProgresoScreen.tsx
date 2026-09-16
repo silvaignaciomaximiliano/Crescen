@@ -581,7 +581,11 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
         indicatorEndedBeforeSweep: p.endedAt < sweepEndedAt,
         viewKcalAtIndicatorEnd: p.viewKcal,
         finalBurned: lastClosedBurned,
-        kcalChangedAfterIndicator: p.viewKcal != null && lastClosedBurned != null && p.viewKcal !== lastClosedBurned,
+        // null cuando no hay con qué comparar (sin finalBurned / sin viewKcal): "no medido",
+        // NUNCA false. Un false que en realidad es "no medido" es dato que nadie sabe de dónde salió.
+        kcalChangedAfterIndicator: (p.viewKcal != null && lastClosedBurned != null)
+          ? p.viewKcal !== lastClosedBurned
+          : null,
         endedBecauseFailed: p.endedBecauseFailed,
         ts: new Date().toISOString(),
       },

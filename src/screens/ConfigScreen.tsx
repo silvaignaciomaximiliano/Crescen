@@ -917,7 +917,13 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             <Text style={s.dangerText}>Cerrar sesión</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
           </Touchable>
-          {Platform.OS !== 'ios' && (
+          {/* Cancelar (MercadoPago) — NUNCA en iOS (IAP se gestiona en Apple). Y NUNCA para una
+              fila apple_iap en no-iOS: cancel-subscription es de MP y no cancela nada en Apple
+              (el usuario creería que canceló y Apple le seguiría cobrando). Nota: sub.paymentChannel
+              solo puede ser 'apple_iap' en la tabla B2C `subscriptions`; los planes nutri IAP se
+              escriben en `nutri_subscriptions` (sin payment_channel), así que sub.paymentChannel
+              nunca vale 'apple_iap' para un nutri → no hace falta gatear por isNutri. */}
+          {Platform.OS !== 'ios' && sub.paymentChannel !== 'apple_iap' && (
           <Touchable style={s.dangerRow} onPress={() => setCancelModal(true)}>
             <Text style={s.dangerText}>{profile?.isNutri ? 'Cancelar plan nutricionista' : 'Cancelar suscripción'}</Text>
             <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
@@ -1169,6 +1175,16 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             <View style={{ marginTop: 16 }}>
               {sub.status === 'trial' && onOpenPaywall ? (
                 <PrimaryButton label="Suscripción" onPress={() => { setPlanModal(false); onOpenPaywall(); }} />
+              ) : sub.paymentChannel === 'apple_iap' && Platform.OS !== 'ios' ? (
+                // Plan Apple visto desde Android/web: itms-apps:// no resuelve fuera de iOS.
+                // Bloque informativo (no advertencia) con dónde gestionarlo. appleid.apple.com sí es tappable acá.
+                <Card style={{ padding: 14, gap: 6 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' }}>Tu plan se gestiona en Apple</Text>
+                  <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 19, fontFamily: 'Inter' }}>
+                    Lo contrataste con tu ID de Apple. Para cambiarlo o cancelarlo, entra desde un iPhone o iPad en Ajustes → tu nombre → Suscripciones, o en{' '}
+                    <Text style={{ color: colors.brandBlue }} onPress={() => Linking.openURL('https://appleid.apple.com')}>appleid.apple.com</Text>.
+                  </Text>
+                </Card>
               ) : sub.paymentChannel === 'apple_iap' || Platform.OS === 'ios' ? (
                 <PrimaryButton label="Gestionar suscripción" onPress={() => { setPlanModal(false); Linking.openURL('itms-apps://apps.apple.com/account/subscriptions'); }} />
               ) : (

@@ -139,7 +139,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           {isNutri && <View style={s.radio}><View style={s.radioDot} /></View>}
         </Pressable>
       </ScrollView>
-      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_started', 'onboarding'); trackEvent('onboarding_step', 'onboarding', { step: 'role', step_number: 1 }); setStep('welcome'); }}>
           <Text style={s.ctaTxt}>Continuar</Text>
         </Pressable>
@@ -175,7 +175,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           </View>
         ))}
       </ScrollView>
-      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_step', 'onboarding', { step: 'welcome', step_number: 2 }); setStep('wearable'); }}><Text style={s.ctaTxt}>Comenzar →</Text></Pressable>
       </View>
     </View>
@@ -271,7 +271,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         })}
         {errors.includes('specialties') && <Text style={{ fontSize: 12, color: '#E2231A', marginTop: 4 }}>Selecciona al menos una especialidad</Text>}
       </ScrollView>
-      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <Pressable style={s.cta} onPress={() => {
           const errs: string[] = [];
           if (!userName.trim() || userName.trim().length < 2) errs.push('name');
@@ -355,7 +355,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         </View>
         <View style={{ height: 24 }} />
       </ScrollView>
-      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <Pressable style={s.cta} onPress={finish}><Text style={s.ctaTxt}>Ir al dashboard →</Text></Pressable>
       </View>
       </KeyboardAvoidingView>
@@ -421,7 +421,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           )}
         </View>
       </View>
-      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <Pressable style={s.cta} onPress={() => {
           // Non-nutri users go to link step (optional nutri code entry)
           if (!isNutri) {
@@ -523,7 +523,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         )}
       </ScrollView>
 
-      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         {linkSuccess ? (
           <Pressable style={s.cta} onPress={finishOnboarding}>
             <Text style={s.ctaTxt}>Abrir Crescen →</Text>
@@ -558,7 +558,7 @@ function WhoopConnectedStep({ onContinue, insetsBottom }: { onContinue: () => vo
         <Text style={s.successTitle}>Whoop conectado</Text>
         <Text style={s.successSub}>Preparando tus datos.{'\n'}Puede tardar un momento.</Text>
       </View>
-      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'android' ? insetsBottom : 0) + 16 }]}>
+      <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insetsBottom) + 16 }]}>
         <Pressable style={s.cta} onPress={onContinue}><Text style={s.ctaTxt}>Continuar →</Text></Pressable>
       </View>
     </View>

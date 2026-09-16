@@ -47,7 +47,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
           <Text style={{ fontSize: 22, color: '#8A93A2', lineHeight: 22 }}>‹</Text>
         </Pressable>
       )}
-      <ScrollView contentContainerStyle={[st.content, { paddingBottom: 22 + 52 + 16 + (Platform.OS === 'android' ? insets.bottom : 0) }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[st.content, { paddingBottom: 22 + 52 + 16 + (Platform.OS === 'web' ? 0 : insets.bottom) }]} showsVerticalScrollIndicator={false}>
         {/* Hero tile */}
         <View style={st.tile}>
           <Svg width={30} height={30} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
@@ -119,7 +119,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
         </View>
       </ScrollView>
 
-      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <PrimaryButton label="Continuar" onPress={onAllow} />
       </View>
     </View>

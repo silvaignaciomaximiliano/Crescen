@@ -25,7 +25,7 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
       : 'Sin acceso a Apple Salud';
 
   return (
-    <View style={[st.container, Platform.OS === 'android' && { paddingBottom: insets.bottom + space.xl }]}>
+    <View style={[st.container, Platform.OS !== 'web' && { paddingBottom: insets.bottom + space.xl }]}>
       {onBack && (
         <Pressable onPress={onBack} style={{ position: 'absolute', top: 56, left: 20 }} hitSlop={12}>
           <Text style={{ fontSize: 22, color: '#8A93A2' }}>‹</Text>

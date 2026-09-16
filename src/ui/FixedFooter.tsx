@@ -19,24 +19,18 @@ interface Props {
  * FixedFooter — anchors content at the bottom of the screen, above the system
  * navigation bar (Android) or home indicator (iOS).
  *
- * Rationale:
- * - The parent SafeAreaView is from `react-native` (not `react-native-safe-area-context`).
- * - On iOS, RN's SafeAreaView applies insets as padding. A child with
- *   `position: absolute, bottom: 0` sits at the bottom of the padded area — already safe.
- * - On Android, RN's SafeAreaView is a no-op. Without explicit insets, content at
- *   `bottom: 0` goes behind the system navigation bar.
- * - On web, there are no system insets.
+ * ⚠️  NO reintroducir el gate `Platform.OS === 'android' ? insets.bottom : 0`.
+ * Esa premisa ("en iOS el SafeAreaView ya reserva el home indicator") es FALSA en
+ * esta app: TODOS los SafeAreaView de App.tsx usan `edges={['top']}` → nunca aplican
+ * el inset inferior en iOS. Con el gate por plataforma, en iOS el footer queda pegado
+ * al borde y el home indicator tapa el botón (verificado en build 125, cuenta nueva iOS).
+ * El bug era sistémico: el gate estaba copiado a mano en 8 pantallas full-screen.
  *
- * Therefore: apply `insets.bottom` only on Android.
- * The design padding (visual space from the edge) is always applied.
- *
- * ⚠️  SUPUESTO: en iOS este componente devuelve 0 de inset porque asume que el
- * padre está envuelto en SafeAreaView (de react-native), que ya reserva el
- * espacio del home indicator. Si una pantalla futura renderiza FixedFooter SIN
- * estar dentro de un SafeAreaView, el footer quedará pegado al borde inferior
- * en iOS sin protección. En ese caso, cambiar la condición a:
- *   const systemInset = Platform.OS === 'web' ? 0 : insets.bottom;
- * o envolver la pantalla en SafeAreaView.
+ * Regla correcta: el inset del sistema aplica en iOS Y Android; solo web es 0.
+ * - iOS: home indicator → insets.bottom.
+ * - Android: barra de navegación → insets.bottom.
+ * - Web: sin insets del sistema → 0.
+ * La design padding (espacio visual desde el borde) siempre se suma.
  */
 export function FixedFooter({
   children,
@@ -47,9 +41,9 @@ export function FixedFooter({
 }: Props) {
   const insets = useSafeAreaInsets();
 
-  // Only Android needs the system inset — iOS SafeAreaView already accounts for it,
-  // and web has no system navigation bar.
-  const systemInset = Platform.OS === 'android' ? insets.bottom : 0;
+  // Inset del sistema en iOS (home indicator) Y Android (barra de nav). Solo web es 0.
+  // NO gatear por Android: los SafeAreaView de la app son edges={['top']} y no protegen abajo.
+  const systemInset = Platform.OS === 'web' ? 0 : insets.bottom;
 
   // Design padding: minimum visual space between the button and the screen edge.
   // This is additive to the system inset.

@@ -1,5 +1,30 @@
 # Session Log — Hitos recientes
 
+## Hallazgo (2026-09-16) — insets inferiores: el gate `Platform.OS === 'android'` es un bug sistémico en iOS
+
+**Síntoma:** en iOS (build 125, cuenta nueva) los botones del onboarding quedaban pegados al borde
+inferior, tapados ~5% por el home indicator.
+
+**Causa raíz:** el patrón `paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + N` estaba
+copiado a mano en 8 pantallas full-screen. La premisa detrás (documentada en `FixedFooter.tsx`) era
+"en iOS el SafeAreaView ya reserva el home indicator, así que solo Android necesita el inset". **Esa
+premisa es FALSA en esta app:** TODOS los `SafeAreaView` de `App.tsx` usan `edges={['top']}` → ninguno
+aplica el inset INFERIOR en iOS. Con el gate por plataforma, en iOS el footer quedaba con solo la
+design-padding (16-18px), sin el inset del home indicator.
+
+**Fix (2026-09-16):** gate correcto `Platform.OS === 'web' ? 0 : insets.bottom` (el inset del sistema
+aplica en iOS Y Android; solo web es 0). Aplicado en las 8: `ScreenOnboarding` (7 footers + el step
+WhoopConnected), `HealthPrePermissionScreen`, `HealthPartialScreen`, `HealthConnectedScreen`,
+`HealthDeniedScreen`, `PrivacyScreen`, `TermsScreen`, `SourcePickerScreen`. Comentario de
+`FixedFooter.tsx` reescrito para dejar constancia de que la premisa es falsa y que NO se reintroduzca
+el gate por Android.
+
+**NO se tocaron los sheets/modales** (`BottomSheetModal`, `LabelEntrySheet`, `InviteCodeModal`, los dos
+sheets de `RegistrarSheet`): ahí iOS SÍ respeta el home indicator porque son `Modal` con
+`justifyContent:'flex-end'` (el Modal iOS reserva el área). Cambiarlos sin verificar en dispositivo
+podría romper lo que funciona. Regla general: **al arreglar un patrón repetido a mano, arreglar TODAS
+las hermanas, no solo la que se reportó** — si no, el patrón se reintroduce.
+
 ## Regla (2026-09-16) — las migraciones del repo NO se aplican solas; verificar en information_schema
 
 El `.sql` de una migración dice lo que ALGUIEN ESCRIBIÓ, no lo que pasó en la base. Un archivo

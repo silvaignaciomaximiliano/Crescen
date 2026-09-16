@@ -58,7 +58,7 @@ export function HealthConnectedScreen({ onContinue, brand, perms }: Props) {
         </View>
       </View>
 
-      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <PrimaryButton label="Ir al dashboard →" onPress={onContinue} />
       </View>
     </View>

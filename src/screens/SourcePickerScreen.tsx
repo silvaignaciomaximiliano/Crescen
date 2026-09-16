@@ -127,7 +127,7 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
           <Text style={{ fontSize: 22, color: colors.textMuted, fontFamily: 'Inter' }}>‹</Text>
         </Pressable>
       )}
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 80 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 80 }} showsVerticalScrollIndicator={false}>
         <Text style={st.title}>{NON_WHOOP_SOURCES_ENABLED ? '¿Qué wearable usas?' : 'Conecta tu Whoop'}</Text>
         <Text style={st.subtitle}>
           {NON_WHOOP_SOURCES_ENABLED

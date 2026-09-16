@@ -102,7 +102,7 @@ export function PrivacyScreen({ onBack, isNutri }: Props) {
       </ScrollView>
 
       {/* Footer button */}
-      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 18 }]}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 18 }]}>
         <Pressable style={st.footerBtn} onPress={() => Linking.openURL(privacyUrl)} accessibilityLabel="Ver versión completa">
           <Text style={st.footerBtnText}>Ver versión completa en crescen.app</Text>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Path d="M7 17L17 7M9 7h8v8" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>

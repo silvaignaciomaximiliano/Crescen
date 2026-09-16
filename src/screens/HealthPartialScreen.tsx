@@ -166,7 +166,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
       </ScrollView>
 
       {/* Footer */}
-      <View style={[st.footer, { paddingBottom: (Platform.OS === 'android' ? insets.bottom : 0) + 16 }]}>
+      <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         {!coreMetricsMissing ? (
           /* Core OK: primary CTA to continue with wearable connected */
           <>

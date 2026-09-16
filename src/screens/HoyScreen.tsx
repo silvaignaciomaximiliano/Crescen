@@ -610,6 +610,13 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                 Objetivo de proteína: {protGoal} g — {profile?.weight ? (parseInt(String(protGoal)) / parseFloat(profile.weight)).toFixed(1) : '2.0'} g/kg según tu peso.{'\n'}Define tu objetivo de carbohidratos en Configuración.
               </Text>
             )}
+            {/* Cierre del día: solo Whoop (usa fin de sueño, no medianoche). Apple/HC usan día
+                calendario → gateado por source, NO por plataforma. Permanente, sin dismiss. */}
+            {source === 'whoop' && (
+              <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
+                El día se cierra cuando Whoop detecta el fin de tu sueño, no a las 00:00.
+              </Text>
+            )}
           </View>
         )}
 

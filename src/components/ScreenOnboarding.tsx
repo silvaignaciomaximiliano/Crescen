@@ -10,7 +10,7 @@ import { CrescenLogo } from '../ui/CrescenLogo';
 import { SourcePickerScreen } from '../screens/SourcePickerScreen';
 import { authFetch } from '../lib/authFetch';
 import { trackEvent } from '../lib/analytics';
-import { NUTRI_ROLE_ENABLED } from '../config/featureFlags';
+import { NUTRI_ROLE_ENABLED, NUTRI_LINK_ENABLED } from '../config/featureFlags';
 
 type Step = 'role' | 'welcome' | 'wearable' | 'whoop-connected' | 'profile' | 'nutri-name' | 'success' | 'link';
 type Goal = 'deficit' | 'manten' | 'super';
@@ -491,28 +491,32 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           </>
         ) : (
           <>
-            <Text style={[s.title, { textAlign: 'center', fontSize: 22 }]}>¿Tienes un código de nutricionista?</Text>
-            <Text style={[s.sub, { textAlign: 'center', maxWidth: 300 }]}>Si tu nutricionista te dio un código de vinculación, ingrésalo aquí para conectar tu cuenta.</Text>
+            <Text style={[s.title, { textAlign: 'center', fontSize: 22 }]}>{NUTRI_LINK_ENABLED ? '¿Tienes un código de nutricionista?' : '¿Trabajas con un nutricionista?'}</Text>
+            <Text style={[s.sub, { textAlign: 'center', maxWidth: 300 }]}>{NUTRI_LINK_ENABLED ? 'Si tu nutricionista te dio un código de vinculación, ingrésalo aquí para conectar tu cuenta.' : 'Muy pronto podrás vincular tu cuenta con un código para que siga tu progreso.'}</Text>
 
+            {/* Gated por NUTRI_LINK_ENABLED: la vinculación aún no va a producción. Campo + botón
+                deshabilitados con "Pronto" (opacity 0.5 + onPress no-op), mismo patrón que las
+                fuentes no-Whoop. La pantalla se mantiene como anticipo de lo que viene. */}
             <TextInput
-              style={[s.input, { width: '100%', maxWidth: 220, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 20, letterSpacing: 4, marginBottom: 12 }, linkError ? s.inputErr : null]}
+              style={[s.input, { width: '100%', maxWidth: 220, textAlign: 'center', fontFamily: 'JetBrains Mono', fontWeight: '700', fontSize: 20, letterSpacing: 4, marginBottom: 12 }, linkError ? s.inputErr : null, !NUTRI_LINK_ENABLED && { opacity: 0.5 }]}
               value={linkCode}
-              onChangeText={(t) => { setLinkCode(t.toUpperCase().slice(0, 6)); setLinkError(''); }}
-              placeholder="ABC123"
+              onChangeText={(t) => { if (!NUTRI_LINK_ENABLED) return; setLinkCode(t.toUpperCase().slice(0, 6)); setLinkError(''); }}
+              placeholder={NUTRI_LINK_ENABLED ? 'ABC123' : 'PRONTO'}
               placeholderTextColor="#565E6E"
               autoCapitalize="characters"
               maxLength={6}
+              editable={NUTRI_LINK_ENABLED}
             />
             {linkError ? <Text style={{ fontSize: 12, color: '#E2231A', marginBottom: 8 }}>{linkError}</Text> : null}
 
             <Pressable
-              style={[s.cta, { width: '100%', maxWidth: 300, marginTop: 8, opacity: linkLoading ? 0.6 : 1 }]}
-              onPress={handleRedeem}
-              disabled={linkLoading}
+              style={[s.cta, { width: '100%', maxWidth: 300, marginTop: 8, opacity: !NUTRI_LINK_ENABLED ? 0.5 : (linkLoading ? 0.6 : 1) }]}
+              onPress={() => { if (!NUTRI_LINK_ENABLED) return; handleRedeem(); }}
+              disabled={!NUTRI_LINK_ENABLED || linkLoading}
             >
               {linkLoading
                 ? <ActivityIndicator color="#fff" />
-                : <Text style={s.ctaTxt}>Vincular</Text>
+                : <Text style={s.ctaTxt}>{NUTRI_LINK_ENABLED ? 'Vincular' : 'Vincular · Pronto'}</Text>
               }
             </Pressable>
           </>
@@ -524,7 +528,13 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
           <Pressable style={s.cta} onPress={finishOnboarding}>
             <Text style={s.ctaTxt}>Abrir Crescen →</Text>
           </Pressable>
+        ) : !NUTRI_LINK_ENABLED ? (
+          // Flag apagado: el campo no se puede usar → esta es la ÚNICA acción → botón primario.
+          <Pressable style={s.cta} onPress={finishOnboarding}>
+            <Text style={s.ctaTxt}>Continuar →</Text>
+          </Pressable>
         ) : (
+          // Flag encendido: acción secundaria (saltar la vinculación opcional).
           <Pressable style={{ alignItems: 'center', paddingVertical: 14 }} onPress={finishOnboarding}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2', fontFamily: 'Inter' }}>No tengo código, continuar</Text>
           </Pressable>

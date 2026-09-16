@@ -92,3 +92,43 @@ export const SOCIAL_LOGIN_ENABLED = true;
  * AND add the missing completeness='none' copy for Android/HC.
  */
 export const NON_WHOOP_SOURCES_ENABLED = false;
+
+/**
+ * NUTRI_LINK_ENABLED
+ *
+ * When `false`, the onboarding "¿Tienes un código de nutricionista?" step still
+ * SHOWS (as a teaser of what's coming), but the code field + "Vincular" button are
+ * disabled with a "Pronto" treatment (opacity 0.5 + no-op onPress) — same pattern as
+ * non-Whoop sources. With the field unusable, the bottom action becomes the ONLY
+ * action: it's promoted to a PRIMARY button ("Continuar →") instead of the secondary
+ * "No tengo código" link.
+ *
+ * When `true`, the step works exactly as it does today: the field accepts a code, the
+ * "Vincular" button calls nutri-invite/redeem, and the bottom action is the secondary
+ * "No tengo código, continuar" link.
+ *
+ * Does NOT touch the database or the edge function: `nutri-invite` redeem still works
+ * server-side. This is pure product availability, reversible with one boolean. Nutris
+ * with the panel (behind NUTRI_ROLE_ENABLED) can still generate codes; this only gates
+ * the PATIENT-side redeem entry point in onboarding.
+ *
+ * Location: src/config/featureFlags.ts
+ * Controls (in-app, gated by this flag):
+ *   - ScreenOnboarding.tsx (step 'link'): code TextInput + "Vincular" button disabled
+ *     with "Pronto"; bottom button primary/secondary + copy.
+ *
+ * ⚠ REVISAR AL REACTIVAR:
+ *   - ScreenOnboarding.tsx step 'link': confirmar que el campo y "Vincular" vuelven a
+ *     habilitarse y el botón inferior vuelve a secundario ("No tengo código, continuar").
+ *   - ConfigScreen.tsx: si existe una entrada "Vincular nutricionista" fuera del onboarding,
+ *     verificar que quede consistente con este flag (hoy el redeem también vive en Config).
+ *   - LANDING (NO gateada por este flag — HTML estático): `web/nutricionistas.html` ya tiene
+ *     el banner "El panel para nutricionistas está en preparación" (~L426) y describe el código
+ *     de 6 chars (~L696). Al reactivar, revisar si ese banner de "en preparación" debe salir y
+ *     si el copy del flujo de vinculación paciente debe mencionarse en la landing consumer
+ *     (web/mibalance.html) — hoy no lo menciona.
+ *
+ * Reactivate: set to true, rebuild/deploy la app, y revisar los puntos de arriba (incluida
+ * la landing si ya anuncia la vinculación como disponible).
+ */
+export const NUTRI_LINK_ENABLED = false;

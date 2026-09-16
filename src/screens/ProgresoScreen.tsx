@@ -309,6 +309,26 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
 
       const summaries = await getSummaries(fromKey, today);
 
+      // Comidas de food_logs por fecha (DESACOPLE del cierre): el ingerido es nuestro y está
+      // completo desde que el usuario lo registró. Para días pasados NO cerrados cuyo summary
+      // aún no tiene kcalIngested (el sweep no cerró todavía), rellenamos ingerido desde acá,
+      // sin esperar a Whoop ni al cierre. Nunca pisa un día cerrado (esos ya traen su valor y
+      // _isClosed=true). El gasto (kcalBurned) sigue pendiente del cierre — solo el ingerido se
+      // desacopla.
+      const foodByDate: Record<string, { kcal: number; prot: number; carb: number }> = {};
+      try {
+        const daysSpan = Math.ceil((new Date(today + 'T12:00:00').getTime() - new Date(fromKey + 'T12:00:00').getTime()) / 86400000) + 1;
+        const history = await getHistory(daysSpan);
+        for (const day of history) {
+          if (day.foods.length === 0) continue;
+          foodByDate[day.date] = {
+            kcal: day.foods.reduce((s, f) => s + f.kcal, 0),
+            prot: day.foods.reduce((s, f) => s + f.prot, 0),
+            carb: day.foods.reduce((s, f) => s + f.carb, 0),
+          };
+        }
+      } catch { /* si falla, se cae al summary como antes — no rompe */ }
+
       let mapped: DayMetric[];
 
       if (summaries && summaries.length > 0) {
@@ -340,12 +360,17 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
               _caloriesCompleteness: cd.caloriesCompleteness,
             };
           }
+          // DESACOPLE: día pasado NO cerrado sin ingerido en el summary → rellenar desde food_logs.
+          // Solo cuando !s.isClosed (un día cerrado ya tiene su valor definitivo y NO se toca) y
+          // el summary no aporta el dato (?? ). El gasto (kcalBurned) NO se rellena: sigue pendiente
+          // del cierre, así el balance queda incompleto (no un déficit/superávit falso).
+          const fb = !s.isClosed ? foodByDate[s.derivedDate] : undefined;
           return {
             date: s.derivedDate,
-            kcalIng: s.kcalIngested,
+            kcalIng: s.kcalIngested ?? fb?.kcal ?? null,
             kcalBurned: s.kcalBurned ?? null,
-            prot: s.protIngested ?? null,
-            carb: s.carbIngested ?? null,
+            prot: s.protIngested ?? fb?.prot ?? null,
+            carb: s.carbIngested ?? fb?.carb ?? null,
             _balanceMin: s.balanceMin,
             _balanceMax: s.balanceMax,
             _goal: s.goal,
@@ -788,7 +813,10 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   renderDay={(d) => {
                     if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                     const burned = d.kcalBurned;
-                    if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                    // null = gasto todavía no llegó (pendiente de Whoop) → "gasto en camino".
+                    // <= 0 = gasto conocido y es cero → "sin gasto". No confundir ambos.
+                    if (burned == null) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto en camino', statusColor: colors.textFaint };
+                    if (burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
                     // Partial calories: balance unreliable → show ingested only + warning
                     if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') {
                       return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto parcial', statusColor: colors.warn };
@@ -877,7 +905,9 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   renderDayDetail={(d) => {
                     if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                         const burned = d.kcalBurned;
-                        if (burned == null || burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
+                        // null = gasto pendiente de Whoop → "gasto en camino"; <= 0 = cero conocido → "sin gasto".
+                        if (burned == null) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto en camino', statusColor: colors.textFaint };
+                        if (burned <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin gasto', statusColor: colors.textFaint };
                         // Partial calories: balance unreliable → show ingested only + warning
                         if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') {
                           return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'gasto parcial', statusColor: colors.warn };

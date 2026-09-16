@@ -18,7 +18,43 @@ pero mientras esté apagado ya no corre código de más. Regla general a recorda
 fuente con un feature flag, gatear también los HOOKS DE DATOS, no solo la UI.** Revisar si algún
 otro hook de HC/Apple queda montado sin mirar flag+fuente al agregar features nuevos.
 
+## Decisión — guarda anti-doble-cobro en checkout (Apple vigente vs MP), 2026-09-16
+
+Contexto: un usuario con sub Apple cancelada pero VIGENTE (Apple da acceso hasta fin de período)
+paga MP en web → doble cobro + la notificación EXPIRED de Apple pisa la fila y le corta el acceso.
+Fix: guarda en `checkout/index.ts` que consulta la App Store Server API (dato autoritativo, NO el
+`expires_at` de la fila que puede estar stale) antes de crear la preapproval MP.
+
+**Matriz de las 4 situaciones (por qué cada una decide distinto):**
+
+| Situación | Usuario | Observabilidad |
+|---|---|---|
+| Apple responde: plan VIGENTE (status 1/3/4 + expira futuro) | **Bloquea** 409 ("plan Apple activo hasta {fecha}") | — |
+| Apple responde: no vigente / not found | **Deja pasar** a MP | — |
+| Apple NO responde, secrets OK (transitorio) | **FAIL-CLOSED** 503 ("intenta más tarde") | console.error warning |
+| **Faltan secrets de Apple (misconfig)** | **FAIL-OPEN** (deja pagar MP) | console.error **ERROR** inequívoco |
+
+**Por qué el misconfig va FAIL-OPEN y el fallo transitorio va FAIL-CLOSED (la parte que nadie va a
+recordar):**
+- **Transitorio (secrets OK, Apple caída):** reintentar PUEDE funcionar. Fail-closed protege sin
+  trabar permanentemente — el usuario reintenta en minutos y pasa. El riesgo (doble cobro) es real
+  y evitable esperando.
+- **Misconfig (faltan secrets):** reintentar NUNCA funciona → fail-closed trabaría TODOS los pagos
+  MP indefinidamente. El caso que la guarda previene (usuario con Apple vigente pagando MP) es RARO
+  hoy (casi nadie tiene sub Apple). Trabar el 100% de los pagos por un caso raro es peor que dejar
+  pasar y arriesgar el caso raro. Y el misconfig es VISIBLE (log ERROR) y ARREGLABLE (configurar los
+  secrets) → apenas se configuran, la guarda vuelve a proteger. El mal menor es fail-open + alerta.
+- Nota: no hay Sentry server-side en edge functions; el canal es Supabase Function Logs (console.error).
+- Secrets requeridos en `checkout` (Supabase secrets son por-proyecto, compartidos con
+  iap-apple-notifications, pero verificar antes de desplegar): `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`,
+  `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`.
+
 ## Deuda técnica pendiente
+
+### No hay historial de suscripciones — un cambio de canal sobrescribe el estado anterior
+- **Qué falta:** `subscriptions` es UNA fila por `user_id` (todos los upserts `onConflict: 'user_id'`). No hay tabla de historial de la suscripción en sí. Existe `payments` (historial de pagos MP individuales, `webhook-mp`), pero no un registro de "esta cuenta tuvo una sub Apple con tal expires_at antes de pasar a MP". Un cambio de canal (Apple→MP) pisa el estado; si hiciera falta auditar o reconstruir, no hay de dónde.
+- **Descubierto** al diagnosticar el doble-cobro Apple↔MP (2026-09-16). No es bloqueante — con los fixes de esta ronda (guarda en checkout + webhook-mp limpia el apple id + iap-apple-notifications no pisa filas MP) el estado ya no se corrompe. El historial sería para auditoría/soporte, no para corrección.
+- **Fix candidato (su propio ciclo):** tabla `subscription_events` append-only (user_id, channel, status, expires_at, source_event, created_at) escrita desde webhook-mp / iap-*. Requiere decidir qué eventos registrar y RLS.
 
 ### frozen_at es un cache de las 8h, NO evidencia externa de finalidad (2026-09-16)
 - **Qué es:** `frozen_at` NO es un dato de Whoop. Lo inventamos: lo escribe `persistClosedCycle` (`useWearableMetrics.ts:1214-1216`) cuando `cycle_ended_at + 8h` (`WHOOP_CONSOLIDATION_GRACE_MS`). La elegibilidad de cierre es "`frozen_at` O `cycle_ended_at + 8h`" (`DayClosureProvider.tsx:283-293`) — pero como `frozen_at` TAMBIÉN se pone a las 8h, las dos ramas colapsan en la MISMA condición de 8h. **La gracia se valida a sí misma:** el "está congelado" viene de nuestro reloj de 8h, no de Whoop.

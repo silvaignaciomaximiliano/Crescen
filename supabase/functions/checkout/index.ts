@@ -1,11 +1,27 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { PLANS } from '../_shared/plans.ts';
+import { getSubscriptionStatus } from '../_shared/appleServerApi.ts';
 
 const MP_ACCESS_TOKEN = Deno.env.get('MP_ACCESS_TOKEN') ?? '';
 const SUPABASE_URL    = Deno.env.get('SUPABASE_URL') ?? '';
 const SUPABASE_KEY    = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const APP_URL         = Deno.env.get('APP_URL') ?? 'https://crescen.app/app';
+
+// App Store Server API creds — para verificar si el usuario tiene un plan Apple VIGENTE
+// (aunque esté cancelado, corriendo hasta fin de período) antes de dejar pagar por MP.
+// Evita el doble cobro + la corrupción de la fila (guarda simétrica a iap-validate-receipt).
+const APPLE_BUNDLE_ID   = Deno.env.get('APPLE_BUNDLE_ID') ?? '';
+const APPLE_ISSUER_ID   = Deno.env.get('APPLE_ISSUER_ID') ?? '';
+const APPLE_KEY_ID      = Deno.env.get('APPLE_KEY_ID') ?? '';
+const APPLE_PRIVATE_KEY = Deno.env.get('APPLE_PRIVATE_KEY') ?? '';
+
+/** Formatea ms epoch a fecha larga en español (ej. "15 de octubre de 2026"). */
+function formatFechaLarga(ms: number): string {
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const d = new Date(ms);
+  return `${d.getDate()} de ${meses[d.getMonth()]} de ${d.getFullYear()}`;
+}
 
 function getCorsHeaders(req: Request) {
   const ALLOWED = ['https://crescen.app', 'http://localhost:8081', 'http://localhost:8082', 'http://localhost:19006'];
@@ -51,6 +67,64 @@ serve(async (req) => {
     }
 
     const planData = PLANS[plan as 'pro' | 'coach' | 'byo'];
+
+    // ─── GUARDA: no dejar pagar por MP si hay un plan Apple VIGENTE ──────────────
+    // Simétrica a iap-validate-receipt (que rechaza IAP si hay MP activo). Sin esto, un
+    // usuario que canceló Apple pero sigue vigente hasta fin de período paga MP en web →
+    // doble cobro + la notificación EXPIRED de Apple pisa la fila y le corta el acceso.
+    // La fecha autoritativa la da Apple (App Store Server API), NO el expires_at de la fila
+    // (que puede estar stale). Fail-CLOSED: si Apple no responde, se traba el pago.
+    {
+      const { data: existingSub } = await supabase
+        .from('subscriptions')
+        .select('apple_original_transaction_id')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      const originalTxnId = existingSub?.apple_original_transaction_id;
+      if (originalTxnId) {
+        // MISCONFIG vs "Apple no responde" — dos causas distintas, trato distinto:
+        //  - Faltan secrets: NO es transitorio, reintentar nunca funciona. Trabar TODOS los
+        //    pagos MP por esto es peor que el caso raro que la guarda previene (usuario con
+        //    Apple vigente pagando MP). Además el misconfig es visible/arreglable. → FAIL-OPEN
+        //    (dejar pagar) + log de ERROR inequívoco para quien despliega (no hay Sentry en edge
+        //    functions; el canal server-side son los Function Logs de Supabase).
+        //  - Apple no responde con secrets OK: transitorio → fail-closed ("intenta más tarde").
+        const secretsMissing = !APPLE_BUNDLE_ID || !APPLE_ISSUER_ID || !APPLE_KEY_ID || !APPLE_PRIVATE_KEY;
+        if (secretsMissing) {
+          console.error('[checkout] MISCONFIG: faltan secrets de Apple (APPLE_BUNDLE_ID/ISSUER_ID/KEY_ID/PRIVATE_KEY). La guarda anti-doble-cobro NO puede verificar el estado de Apple. FAIL-OPEN: se deja pasar el pago MP. Configurar los secrets en la función checkout.');
+          // No hay integración de Sentry server-side en las edge functions; el console.error
+          // queda en los logs de la función (Supabase Dashboard → Functions → Logs), que es el
+          // canal de observabilidad server-side. Marca inequívoca de misconfig, no "intenta más tarde".
+          // Cae fuera del try → sigue el flujo normal de MP (fail-open).
+        } else {
+        try {
+          const appleStatus = await getSubscriptionStatus(originalTxnId, {
+            issuerId: APPLE_ISSUER_ID, keyId: APPLE_KEY_ID, privateKeyPem: APPLE_PRIVATE_KEY, bundleId: APPLE_BUNDLE_ID,
+          });
+          // Vigente = encontrada + status con acceso (1 active, 3 retry, 4 grace) + expira en el futuro.
+          const hasAccess = appleStatus.found && (appleStatus.status === 1 || appleStatus.status === 3 || appleStatus.status === 4);
+          const notExpired = appleStatus.expiresDate != null && appleStatus.expiresDate > Date.now();
+          if (hasAccess && notExpired) {
+            const fecha = formatFechaLarga(appleStatus.expiresDate!);
+            return new Response(JSON.stringify({
+              error: `Tu plan de Apple sigue activo hasta el ${fecha}. Vas a poder suscribirte acá desde ese día.`,
+              code: 'apple_active',
+            }), { status: 409, headers: { ...CORS, 'Content-Type': 'application/json' } });
+          }
+          // found:false o expirado/revocado → no hay plan Apple vigente → seguir con MP.
+        } catch (e) {
+          // FAIL-CLOSED: la App Store Server API no respondió → NO sabemos si Apple está vigente.
+          // Preferimos trabar el pago antes que arriesgar doble cobro + corte de acceso.
+          console.error('checkout: Apple status check failed (fail-closed):', e instanceof Error ? e.message : e);
+          return new Response(JSON.stringify({
+            error: 'No pudimos verificar el estado de tu plan de Apple en este momento. Intenta de nuevo en unos minutos.',
+            code: 'apple_unverifiable',
+          }), { status: 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
+        }
+        } // fin else (secrets presentes)
+      }
+    }
 
     // back_url condicional al CANAL. El DEFAULT (sin returnTo) es el comportamiento
     // VIEJO y es intencional: los canales nativos (iOS + web nativo vía

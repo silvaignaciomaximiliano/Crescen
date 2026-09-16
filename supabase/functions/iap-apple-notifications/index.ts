@@ -264,15 +264,24 @@ serve(async (req) => {
     if (planInfo.role === 'user') {
       const { data: existingSub } = await supabase
         .from('subscriptions')
-        .select('user_id')
+        .select('user_id, payment_channel')
         .eq('apple_original_transaction_id', originalTransactionId)
         .maybeSingle();
       if (existingSub) {
-        matched = true;
-        const { error } = await supabase.from('subscriptions').update({
-          status: newStatus, expires_at: expiresAt, updated_at: new Date().toISOString(),
-        }).eq('apple_original_transaction_id', originalTransactionId);
-        if (error) throw new Error(`subscriptions update failed: ${error.message}`);
+        // Guarda: solo escribir si la fila SIGUE siendo de Apple. Si ya es de MercadoPago, es una
+        // fila MEZCLADA (cambio de canal con apple_original_transaction_id stale) → NO tocarla
+        // (pisaría la sub MP que el usuario paga) y reportar para verla, no corregir en silencio.
+        // Con el fix de webhook-mp (limpia el id) esto ya no debería ocurrir; protege filas viejas.
+        if (existingSub.payment_channel && existingSub.payment_channel !== 'apple_iap') {
+          console.error(`[iap-apple-notifications] FILA MEZCLADA: notificación de Apple para original_transaction_id=${originalTransactionId} pero payment_channel='${existingSub.payment_channel}' (user_id=${existingSub.user_id}). NO se toca (evita pisar la sub MP). Revisar por qué quedó el apple id stale.`);
+          matched = true; // reconocida, pero deliberadamente NO tocada
+        } else {
+          matched = true;
+          const { error } = await supabase.from('subscriptions').update({
+            status: newStatus, expires_at: expiresAt, updated_at: new Date().toISOString(),
+          }).eq('apple_original_transaction_id', originalTransactionId);
+          if (error) throw new Error(`subscriptions update failed: ${error.message}`);
+        }
       }
     } else {
       const { data: existingSub } = await supabase

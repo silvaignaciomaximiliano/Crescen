@@ -142,18 +142,23 @@ serve(async (req) => {
       }
 
       // ─── B2C PAYMENT (existing flow) ───────────────────
+      // payment_channel='mercadopago' + limpiar apple_original_transaction_id: si esta fila venía
+      // de una sub Apple (cambio de canal), dejar esos campos stale era la RAÍZ del bug — la
+      // notificación de Apple encontraba la fila por un ID que ya no debía estar y la pisaba.
       await supabase.from('subscriptions').upsert({
-        user_id:            userId,
-        plan:               plan || 'coach',
+        user_id:                       userId,
+        plan:                          plan || 'coach',
         status,
-        mp_preapproval_id:  String(preapprovalId),
-        amount:             preapproval.auto_recurring?.transaction_amount,
-        currency:           preapproval.auto_recurring?.currency_id || 'CLP',
-        started_at:         preapproval.date_created || new Date().toISOString(),
-        expires_at:         nextPayment.toISOString(),
-        next_billing_at:    preapproval.next_payment_date || null,
-        payment_method:     preapproval.payment_method_id || null,
-        updated_at:         new Date().toISOString(),
+        mp_preapproval_id:             String(preapprovalId),
+        payment_channel:               'mercadopago',
+        apple_original_transaction_id: null,
+        amount:                        preapproval.auto_recurring?.transaction_amount,
+        currency:                      preapproval.auto_recurring?.currency_id || 'CLP',
+        started_at:                    preapproval.date_created || new Date().toISOString(),
+        expires_at:                    nextPayment.toISOString(),
+        next_billing_at:               preapproval.next_payment_date || null,
+        payment_method:                preapproval.payment_method_id || null,
+        updated_at:                    new Date().toISOString(),
       }, { onConflict: 'user_id' });
 
       return new Response('ok', { status: 200, headers: CORS });
@@ -206,19 +211,23 @@ serve(async (req) => {
       }
 
       // ─── B2C PAYMENT (existing flow) ───────────────────
+      // Igual que el path de preapproval: canal MP explícito + limpiar el id de Apple para que
+      // una fila que venía de Apple no quede mezclada (raíz del bug de la notificación EXPIRED).
       await supabase.from('subscriptions').upsert({
-        user_id:          userId,
-        plan:             plan || 'coach',
-        status:           'active',
-        mp_payment_id:    String(paymentId),
-        amount:           payment.transaction_amount,
-        currency:         payment.currency_id || 'CLP',
-        started_at:       payment.date_created || new Date().toISOString(),
-        expires_at:       expiresAt.toISOString(),
-        next_billing_at:  expiresAt.toISOString(),
-        last_payment_at:  payment.date_approved || new Date().toISOString(),
-        payment_method:   cardBrand ? `${cardBrand} ****${cardLast4 || ''}` : paymentMethodType,
-        updated_at:       new Date().toISOString(),
+        user_id:                       userId,
+        plan:                          plan || 'coach',
+        status:                        'active',
+        mp_payment_id:                 String(paymentId),
+        payment_channel:               'mercadopago',
+        apple_original_transaction_id: null,
+        amount:                        payment.transaction_amount,
+        currency:                      payment.currency_id || 'CLP',
+        started_at:                    payment.date_created || new Date().toISOString(),
+        expires_at:                    expiresAt.toISOString(),
+        next_billing_at:               expiresAt.toISOString(),
+        last_payment_at:               payment.date_approved || new Date().toISOString(),
+        payment_method:                cardBrand ? `${cardBrand} ****${cardLast4 || ''}` : paymentMethodType,
+        updated_at:                    new Date().toISOString(),
       }, { onConflict: 'user_id' });
 
       // Guardar en historial de pagos (idempotent)

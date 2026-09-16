@@ -204,7 +204,10 @@ function useSubscriptionInternal() {
       const data = await res.json();
 
       if (data.error) {
-        alert(`Error: ${data.error}`);
+        // 'apple_active' NO es un error: el usuario tiene un plan Apple vigente y el mensaje es
+        // informativo (hasta qué fecha, cuándo puede suscribirse). Se muestra SIN prefijo "Error:".
+        // El resto de los mensajes (plan inválido, MP falló, etc.) sí lo llevan.
+        alert(data.code === 'apple_active' ? data.error : `Error: ${data.error}`);
         return;
       }
 

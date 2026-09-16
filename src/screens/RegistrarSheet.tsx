@@ -33,7 +33,7 @@ import { isNetworkError } from '../lib/isNetworkError';
 interface Props {
   visible: boolean;
   onClose: () => void;
-  onAddFood: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, sub?: FavItem[], accumulate?: boolean, unit?: 'g' | 'ml') => Promise<false | void> | void;
+  onAddFood: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, sub?: FavItem[], accumulate?: boolean, unit?: 'g' | 'ml', portionSizeG?: number | null) => Promise<false | void> | void;
   onAddToHistory: (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number) => void;
   userFoodsExt: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[];
 }
@@ -600,7 +600,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
   );
 
   // ─── Add food (direct or tray) ──────────────────────────────────────────────
-  const addItem = useCallback(async (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, itemUnit?: 'g' | 'ml') => {
+  const addItem = useCallback(async (name: string, kcal: number, prot: number, carb: number, fat: number, gr: number, itemUnit?: 'g' | 'ml', portionSizeG?: number | null) => {
     // Sanitize: clamp to valid ranges
     const safeKcal = Math.max(0, Math.min(Math.round(kcal), 9999));
     const safeProt = Math.max(0, Math.min(Math.round(prot), 999));
@@ -618,7 +618,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         showToast('Sin conexión. No se pudo guardar el registro.');
         return; // Don't close modal — user keeps their data
       }
-      const result = await onAddFood(name, safeKcal, safeProt, safeCarb, safeFat, safeGr, undefined, undefined, itemUnit);
+      const result = await onAddFood(name, safeKcal, safeProt, safeCarb, safeFat, safeGr, undefined, undefined, itemUnit, portionSizeG ?? null);
       if (result === false) {
         // Insert failed (connection dropped mid-operation)
         showToast('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
@@ -1294,7 +1294,8 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                   const g = parseInt(regAmount) || selectedPrep.porcion_default_g;
                   const m = calcMacros(selectedPrep, g);
                   const name = `${selectedTipoSubtipo.subtipo} · ${selectedPrep.preparacion} · ${g}${selectedPrep.unidad === 'ml' ? ' ml' : 'g'}`;
-                  addItem(name, m.kcal, Math.round(m.prot), Math.round(m.carb), Math.round(m.fat), g, selectedPrep.unidad === 'ml' ? 'ml' : undefined);
+                  // portion_size_g: tamaño de una porción, para derivar "N porciones" en HOY.
+                  addItem(name, m.kcal, Math.round(m.prot), Math.round(m.carb), Math.round(m.fat), g, selectedPrep.unidad === 'ml' ? 'ml' : undefined, selectedPrep.porcion_default_g || null);
                   // Reset
                   setSelectedTipoSubtipo(null); setPreparaciones([]); setSelectedPrep(null); setRegAmount(''); setUserFoodOriginId(null);
                 }}>
@@ -1628,7 +1629,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         // transitions overlapping = the freeze. Instead we replicate handleBarcodeRegister:
         // register via onAddFood, then a SINGLE handleClose(). Do NOT re-introduce a
         // second setLabelSheetVisible(false)/close here.
-        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, labelUnit);
+        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, labelUnit, data.porcion_size_g_user);
         onAddToHistory(name, kcal, prot, carb, fat, gramos);
         commitPendingFav();
         trackEvent('food_registered', 'registrar', { name, kcal, source: data.gtin ? 'label_barcode' : 'label' });
@@ -1695,7 +1696,7 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
         // transitions overlapping = the freeze. Instead we replicate handleBarcodeRegister:
         // register via onAddFood, then a SINGLE handleClose(). Do NOT re-introduce a
         // second setManualEntryOpen(false)/close here.
-        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, data.unit);
+        onAddFood(name, kcal, prot, carb, fat, gramos, undefined, undefined, data.unit, data.porcion_size_g_user);
         onAddToHistory(name, kcal, prot, carb, fat, gramos);
         commitPendingFav();
         trackEvent('food_registered', 'registrar', { name, kcal, source: 'manual' });

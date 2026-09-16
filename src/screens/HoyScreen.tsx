@@ -566,12 +566,24 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                         <Text style={s.foodSub}>{food.servings} porciones · {unitSuffix(Math.round(food.grPerServing / food.servings), food.unit)} c/u · {fmtNum(Math.round(food.kcal / food.servings))} kcal/porción</Text>
                       </View>
                     )}
-                    {isExpanded && !isGrouped && !hasMultiServ && (
-                      <View style={{ marginTop: 6 }}>
-                        <Text style={s.foodSub}>{unitSuffix(food.grPerServing, food.unit)} · P:{fmtNum(food.prot)}g · C:{fmtNum(food.carb)}g · G:{fmtNum(food.fat)}g</Text>
-                        {prep && <Text style={s.foodSub}>Preparación: {prep}</Text>}
-                      </View>
-                    )}
+                    {isExpanded && !isGrouped && !hasMultiServ && (() => {
+                      // Derivar porciones del tamaño guardado (portion_size_g). Solo se muestra
+                      // cuando el cociente da más de 1 (redondeado a 0.1). Con 1 porción o sin el
+                      // dato NO se muestra la línea (forzar "1 porción" sería ruido). Todo pasa por
+                      // unitSuffix para respetar g/ml. Las filas viejas quedan con portionSizeG null.
+                      const psize = food.portionSizeG;
+                      const portionCount = psize && psize > 0 ? Math.round(food.grPerServing / psize * 10) / 10 : 1;
+                      const showPortions = psize != null && psize > 0 && portionCount > 1;
+                      return (
+                        <View style={{ marginTop: 6 }}>
+                          {showPortions && (
+                            <Text style={s.foodSub}>{fmtNum(portionCount)} porciones · {unitSuffix(psize!, food.unit)} c/u · {unitSuffix(food.grPerServing, food.unit)} total</Text>
+                          )}
+                          <Text style={s.foodSub}>{unitSuffix(food.grPerServing, food.unit)} · P:{fmtNum(food.prot)}g · C:{fmtNum(food.carb)}g · G:{fmtNum(food.fat)}g</Text>
+                          {prep && <Text style={s.foodSub}>Preparación: {prep}</Text>}
+                        </View>
+                      );
+                    })()}
                     {isExpanded && isGrouped && food.subItems && (
                       <View style={{ marginTop: 8, gap: 6 }}>
                         {food.subItems.map((sub, idx) => {

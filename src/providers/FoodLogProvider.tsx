@@ -45,6 +45,7 @@ export interface FoodLogContextValue {
     subItems?: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[],
     accumulate?: boolean,
     unit?: 'g' | 'ml',
+    portionSizeG?: number | null,
   ) => Promise<false | void>;
   /** Remove a food from today's log */
   removeFood: (id: string) => Promise<void>;
@@ -154,7 +155,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       try {
         const { data, error } = await supabase
           .from('food_logs')
-          .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings, unit')
+          .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings, unit, portion_size_g')
           .eq('user_id', user!.id)
           .eq('date', dateKey)
           .order('created_at', { ascending: true });
@@ -177,6 +178,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
           grPerServing: r.gr,
           servings: r.servings || 1,
           unit: r.unit || undefined,
+          portionSizeG: r.portion_size_g ?? null,
           subItems: r.sub_items ?? undefined,
         }));
         setFoods(mapped);
@@ -219,6 +221,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
     subItems?: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[],
     accumulate?: boolean,
     unit?: 'g' | 'ml',
+    portionSizeG?: number | null,
   ): Promise<false | void> => {
     if (!user || !dateKey) return;
 
@@ -255,6 +258,9 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       servings: 1,
     };
     if (unit) payload.unit = unit;
+    // Tamaño de una porción — solo lo mandan los caminos que lo tienen (búsqueda/DB, etiqueta).
+    // El resto manda null/undefined y la fila queda sin porción definida (se ve como hoy).
+    if (portionSizeG != null && portionSizeG > 0) payload.portion_size_g = portionSizeG;
     if (subItems && subItems.length > 0) {
       payload.sub_items = subItems;
     }
@@ -279,6 +285,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       grPerServing: gr,
       servings: 1,
       unit: unit || undefined,
+      portionSizeG: (portionSizeG != null && portionSizeG > 0) ? portionSizeG : null,
       subItems,
     };
     setFoods(prev => {
@@ -321,7 +328,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       // Restore by reloading
       const { data } = await supabase
         .from('food_logs')
-        .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings, unit')
+        .select('id, name, kcal, prot, carb, fat, gr, sub_items, servings, unit, portion_size_g')
         .eq('user_id', user.id)
         .eq('date', dateKey)
         .order('created_at', { ascending: true });
@@ -329,7 +336,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
         setFoods(data.map((r: any) => ({
           id: r.id, name: r.name, kcal: r.kcal,
           prot: r.prot, carb: r.carb, fat: r.fat,
-          grPerServing: r.gr, servings: r.servings || 1, unit: r.unit || undefined, subItems: r.sub_items,
+          grPerServing: r.gr, servings: r.servings || 1, unit: r.unit || undefined, portionSizeG: r.portion_size_g ?? null, subItems: r.sub_items,
         })));
       }
     }

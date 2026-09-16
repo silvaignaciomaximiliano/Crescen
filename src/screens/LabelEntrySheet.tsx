@@ -36,6 +36,10 @@ interface Props {
     carb100: number;
     fat100: number;
     porcion_default_g: number;
+    /** Tamaño de UNA porción SOLO cuando el usuario lo definió (base 'perPorcion').
+     *  En base 'per100' es null: ahí porcion_default_g vale 100 como fallback de conversión,
+     *  NO una porción real → pasarlo a HOY inventaría porciones que nadie eligió. */
+    porcion_size_g_user: number | null;
     gramos: number;
     gtin?: string;
     /** Whether to persist this food to "mis alimentos" (default true). */
@@ -172,6 +176,9 @@ export function LabelEntrySheet({ visible, onClose, prefill, onSave, gtin, brand
       carb100,
       fat100,
       porcion_default_g: porcionG,
+      // Solo un tamaño de porción REAL (base 'perPorcion') va a HOY. En 'per100', porcionG es
+      // el fallback de conversión (100) → null para no inventar porciones.
+      porcion_size_g_user: base === 'perPorcion' ? porcionG : null,
       gramos: gramosNum,
       gtin: gtin || undefined,
       saveToMyFoods,

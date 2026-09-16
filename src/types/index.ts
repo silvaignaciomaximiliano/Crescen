@@ -9,6 +9,10 @@ export interface FoodItem {
   servings: number;
   ref?: string;
   unit?: 'g' | 'ml';
+  /** Tamaño de UNA porción (en g o ml). Permite derivar el número de porciones como
+   *  grPerServing / portionSizeG en HOY. Null/ausente = el registro no vino de un camino
+   *  con porción definida (escáner, IA, manual, favoritos) → se muestra solo el total. */
+  portionSizeG?: number | null;
   subItems?: { name: string; kcal: number; prot: number; carb: number; fat: number; gr: number }[];
 }
 

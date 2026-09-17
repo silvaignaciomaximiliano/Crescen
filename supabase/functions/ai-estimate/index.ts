@@ -35,6 +35,7 @@ REGLAS:
 2. Si el alimento es AMBIGUO y la variación nutricional entre opciones es significativa (ej: "carne", "ensalada", "pollo", "sandwich"), NO estimes todavía. Devuelve entre 2 y 4 preguntas con opciones cerradas para precisar.
 3. Las porciones siempre deben ofrecer opciones concretas en gramos o medidas caseras claras.
 4. Responde SIEMPRE en JSON válido, sin texto adicional, sin markdown.
+5. Cualquier texto visible (labels de preguntas y opciones) en español chileno neutro con TUTEO, nunca voseo rioplatense (no "elegí"/"mirá"; usa "elige"/"mira").
 
 CAMPOS ESTRUCTURADOS OBLIGATORIOS:
 "tipo" → UNO de: Carne, Pescado y mariscos, Huevo, Lácteo, Fruta, Verdura, Cereal, Legumbre, Fruto seco, Grasa, Bebida, Alcohol, Preparación, Snack, Azúcar y dulces

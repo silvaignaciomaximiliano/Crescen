@@ -124,6 +124,15 @@ compuesto es defensa en profundidad válida, pero requiere primero decidir cómo
 
 ## Deuda técnica pendiente
 
+### SYSTEM_PROMPT de ai-estimate duplicado en prompt.ts y index.ts (2026-09-16)
+- `supabase/functions/ai-estimate/index.ts` tiene un `SYSTEM_PROMPT` inline propio y NO importa el de
+  `ai-estimate/prompt.ts`. Son dos copias que ya DIVERGIERON (el de `prompt.ts` es más largo/detallado).
+  Cualquier cambio al prompt (ej. el blindaje de tuteo de esta ronda) hay que hacerlo en LOS DOS o
+  quedan inconsistentes — riesgo de que se corrija uno y el otro no.
+- **Fix candidato (su propio ciclo):** que `index.ts` importe el `SYSTEM_PROMPT` de `prompt.ts` (fuente
+  única) y borrar la copia inline. Verificar que ambos digan lo mismo hoy antes de unificar (divergieron).
+- Descubierto al agregar la instrucción de tuteo a los prompts de IA (Coach + estimación).
+
 ### Toast de "no se pudo guardar" queda detrás de LabelEntrySheet (etiqueta/manual) (2026-09-16)
 - **Qué pasa:** al arreglar el registro que fallaba en silencio (Parte A punto 3), los caminos etiqueta y
   manual ahora chequean el `false` de `onAddFood` y muestran `showToast(SAVE_FAILED_MSG)` sin cerrar el

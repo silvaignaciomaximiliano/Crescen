@@ -7,6 +7,14 @@ import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
 import { shouldRevalidate, resolveRevalidation } from '../domain/subscription/revalidationDecision';
 import { TRIAL_DAYS, trialDaysLeft } from '../domain/subscription/trialAnchor';
+import { captureError } from '../lib/sentry';
+
+// Ciclos de poll (15s c/u) que esperamos la fila tras volver de un checkout MP antes de mostrar
+// el estado "pago demorado". 8 ciclos ≈ 2 min. NO MEDIDO: criterio de diseño. Un webhook de MP
+// normal llega en segundos a ~1 min; cuando haya usuarios reales, el evento Sentry 'mp-webhook-delayed'
+// dará el tiempo real y se ajusta con datos. Se cuentan CICLOS de poll (intentos reales), no tiempo
+// de reloj: un timeout de pared correría con la app en background y dispararía sin reintentos reales.
+const MP_CHECKOUT_MAX_POLL_CYCLES = 8;
 
 export type PlanType = 'pro' | 'coach' | 'byo' | null;
 export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating';
@@ -65,6 +73,17 @@ function useSubscriptionInternal() {
   const [sub, setSub] = useState<Subscription>({ plan: null, status: 'trial', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: TRIAL_DAYS, source: null });
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // ─── MercadoPago: pago en curso tras volver de un checkout (Android + web) ───
+  // El pago MP se confirma server-side por webhook (asíncrono). El cliente NO tiene un estado
+  // real de "pago en vuelo" como el IAP; la señal es "volví de un checkout". Se marca al volver
+  // (web: ?payment=success; Android: cuando openAuthSessionAsync resuelve) y se limpia SOLA cuando
+  // aparece la fila activa. Sin timeout: el poll de 15s detecta la fila. Tras N ciclos sin fila,
+  // `mpCheckoutDelayed` pasa a true para mostrar un copy distinto (sin dejar de pollear).
+  const [mpCheckoutPending, setMpCheckoutPending] = useState(false);
+  const [mpCheckoutDelayed, setMpCheckoutDelayed] = useState(false);
+  const mpPollCyclesRef = useRef(0);
+  const mpDelayReportedRef = useRef(false);
 
   // ─── IAP revalidation safety net ─────────────────────────────────────────
   // Session-only memory (NOT persisted): once Apple confirms expired, don't
@@ -181,6 +200,18 @@ function useSubscriptionInternal() {
   }, []);
 
   /**
+   * Marca que el usuario volvió de un checkout de MercadoPago y estamos esperando que el webhook
+   * escriba la fila. Lo llama App.tsx (web: al detectar ?payment=success) y este hook (Android: al
+   * resolver openAuthSessionAsync). Reinicia el contador de ciclos y el flag "demorado".
+   */
+  const markMpCheckoutStarted = useCallback(() => {
+    mpPollCyclesRef.current = 0;
+    mpDelayReportedRef.current = false;
+    setMpCheckoutDelayed(false);
+    setMpCheckoutPending(true);
+  }, []);
+
+  /**
    * Inicia el checkout para un plan.
    * Web: abre MercadoPago. Android: abre link a web. iOS: BLOQUEADO (usar IAP paywall).
    */
@@ -218,10 +249,11 @@ function useSubscriptionInternal() {
         } else {
           // Native: open in auth session browser. When MercadoPago redirects to
           // back_url (https://crescen.app/app), the browser auto-closes because
-          // it matches the returnUrl prefix. The AppState listener in this hook
-          // then fires refresh() to pick up the real subscription state.
-          // No banner needed — the subscription state IS the confirmation.
+          // it matches the returnUrl prefix. Al cerrarse (el usuario volvió del checkout),
+          // marcamos "pago MP pendiente" para que la UI muestre "Activando…" en vez del
+          // paywall de vencido mientras el webhook escribe la fila. El poll lo confirma.
           await WebBrowser.openAuthSessionAsync(url, 'https://crescen.app/app');
+          markMpCheckoutStarted();
         }
       } else {
         alert('No se recibió URL de pago. Verifica la configuración de MercadoPago.');
@@ -229,7 +261,7 @@ function useSubscriptionInternal() {
     } catch (e) {
       alert(`Error de conexión: ${e}`);
     }
-  }, [user]);
+  }, [user, markMpCheckoutStarted]);
 
   /**
    * Refrescar estado de suscripción (después de pagar).
@@ -318,6 +350,37 @@ function useSubscriptionInternal() {
   const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating;
   const isNutriPatient = sub.source === 'nutri' && sub.status === 'active';
 
+  // ─── MP checkout: fin de la espera + estado "demorado" ───────────────────────
+  // La señal de FIN es que la suscripción figure activa (la fila apareció) → limpiar pending.
+  // Sin timeout de reloj: contamos CICLOS del poll de 15s (que ya corre mientras status='expired').
+  // Tras MP_CHECKOUT_MAX_POLL_CYCLES sin fila, `mpCheckoutDelayed=true` (copy distinto) y se reporta
+  // UNA vez a Sentry para medir cuántas veces pasa y cuánto tarda de verdad el webhook.
+  useEffect(() => {
+    if (!mpCheckoutPending) return;
+    if (isActive) {
+      // La fila apareció (o el trial cubre): la espera terminó.
+      setMpCheckoutPending(false);
+      setMpCheckoutDelayed(false);
+      mpPollCyclesRef.current = 0;
+      mpDelayReportedRef.current = false;
+      return;
+    }
+    // Contar ciclos alineado con el poll (15s). Un intervalo propio, keyed al pending.
+    const tick = setInterval(() => {
+      mpPollCyclesRef.current += 1;
+      if (mpPollCyclesRef.current >= MP_CHECKOUT_MAX_POLL_CYCLES && !mpDelayReportedRef.current) {
+        mpDelayReportedRef.current = true;
+        setMpCheckoutDelayed(true);
+        captureError('mp-webhook-delayed', {
+          level: 'warning',
+          tags: { source: 'subscription', platform: Platform.OS, event: 'mp_webhook_delayed' },
+          extra: { pollCycles: mpPollCyclesRef.current, approxWaitSec: mpPollCyclesRef.current * 15 },
+        });
+      }
+    }, 15000);
+    return () => clearInterval(tick);
+  }, [mpCheckoutPending, isActive]);
+
   // Detect if patient was recently unlinked by nutri
   const [wasNutriUnlinked, setWasNutriUnlinked] = useState(false);
   useEffect(() => {
@@ -333,7 +396,7 @@ function useSubscriptionInternal() {
     await supabase.from('profiles').update({ nutri_unlinked_at: null, updated_at: new Date().toISOString() }).eq('id', user.id);
   }, [user]);
 
-  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isRevalidating, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, clearRevalidationMemory };
+  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isRevalidating, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, clearRevalidationMemory, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
@@ -346,6 +409,7 @@ const defaultCtx: SubscriptionCtx = {
   hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false, isRevalidating: false,
   isNutriPatient: false, wasNutriUnlinked: false, dismissNutriUnlinked: async () => {},
   clearRevalidationMemory: () => {},
+  mpCheckoutPending: false, mpCheckoutDelayed: false, markMpCheckoutStarted: () => {},
 };
 
 const SubscriptionContext = createContext<SubscriptionCtx>(defaultCtx);

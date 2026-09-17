@@ -741,7 +741,7 @@ function AppInner() {
   const [selectedBrand, setSelectedBrand] = useState<string>('');
   const healthKit = useHealthKitShared();
   const { status: appWhoopStatus, connect: whoopConnectFn, disconnect: whoopDisconnectFn } = useWhoopAuth();
-  const { isActive: subIsActive, sub, checkout, refresh: subRefresh } = useSubscription();
+  const { isActive: subIsActive, sub, checkout, refresh: subRefresh, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted } = useSubscription();
 
   // Flag: user initiated Whoop connection in this session (distinguishes fresh OAuth from mount-time token detection)
   const whoopConnectInitiatedRef = React.useRef(false);
@@ -817,8 +817,13 @@ function AppInner() {
       setShowPaywall(true);
       window.history.replaceState(null, '', window.location.pathname);
     }
-    // Back from checkout: show processing banner (webhook hasn't confirmed yet)
+    // Back from checkout (web): el webhook aún no confirmó. Dos señales:
+    // - markMpCheckoutStarted(): si el usuario NO tiene sub activa, el gate muestra "Activando…"
+    //   en vez del paywall de vencido mientras el webhook escribe la fila.
+    // - paymentProcessing (banner): para el caso trial-vigente-que-paga, donde subIsActive=true y
+    //   no se llega al gate "Activando…" — ahí el banner avisa dentro de las tabs. No coexisten.
     if (params.get('payment') === 'success') {
+      markMpCheckoutStarted();
       setPaymentProcessing(true);
       window.history.replaceState(null, '', window.location.pathname);
     }
@@ -1290,21 +1295,31 @@ function AppInner() {
     );
   }
 
-  // Compra IAP en curso (iOS): mientras StoreKit confirmó pero iap-validate-receipt aún no
-  // escribió la fila, useSubscription lee "sin fila" → status expired/trial y el gate de abajo
-  // mostraría el paywall a un usuario que ACABA de pagar. La señal es el estado real de la compra
-  // (userIAP.purchasing), no un timeout. Solo aplica si la suscripción todavía no figura activa
-  // (evita tapar la app cuando ya está todo bien) y no es el preview manual del paywall.
-  if (userIAP.purchasing && !subIsActive && onboarded && !showPaywall) {
+  // Compra en curso: mientras el pago se confirma pero la fila aún no está escrita, useSubscription
+  // lee "sin fila" → status expired/trial y el gate de abajo mostraría el paywall a un usuario que
+  // ACABA de pagar. La señal es el estado REAL del pago, no un timeout:
+  //   - iOS IAP: userIAP.purchasing (compra client-side en vuelo).
+  //   - Android/web MP: mpCheckoutPending (volvió del checkout; el webhook server-side aún no llegó).
+  // Solo aplica si la suscripción todavía no figura activa y no es el preview manual del paywall.
+  // Misma pantalla "Activando…" para ambos; el copy cambia según el proveedor.
+  if ((userIAP.purchasing || mpCheckoutPending) && !subIsActive && onboarded && !showPaywall) {
+    // Copy del proveedor. MP demorado (mpCheckoutDelayed) muestra un texto distinto que reconoce
+    // la espera y ofrece contacto, SIN alarmar y SIN dejar de esperar (el poll sigue).
+    const activatingTitle = mpCheckoutDelayed ? 'Seguimos esperando la confirmación' : 'Activando tu suscripción…';
+    const activatingMsg = userIAP.purchasing
+      ? 'Estamos confirmando tu compra con Apple. Puede tardar unos segundos.'
+      : mpCheckoutDelayed
+        ? 'Tu pago puede tardar unos minutos. Si ya lo completaste y no se activa, escríbenos a contact@crescen.app.'
+        : 'Estamos confirmando tu pago. Puede tardar unos segundos.';
     return (
       <View style={s.outer}>
         <View style={s.phone}>
           <SafeAreaView style={[s.safe]} edges={['top']}>
             <StatusBar barStyle="light-content" backgroundColor={colors.bgScreen} />
             <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 16 }}>
-              <ActivityIndicator size="large" color={colors.brand} />
-              <Text style={{ fontSize: 16, color: colors.textPrimary, fontFamily: 'Inter', fontWeight: '600', textAlign: 'center' }}>Activando tu suscripción…</Text>
-              <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', textAlign: 'center', lineHeight: 19 }}>Estamos confirmando tu compra con Apple. Puede tardar unos segundos.</Text>
+              {!mpCheckoutDelayed && <ActivityIndicator size="large" color={colors.brand} />}
+              <Text style={{ fontSize: 16, color: colors.textPrimary, fontFamily: 'Inter', fontWeight: '600', textAlign: 'center' }}>{activatingTitle}</Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', textAlign: 'center', lineHeight: 19 }}>{activatingMsg}</Text>
             </View>
           </SafeAreaView>
         </View>

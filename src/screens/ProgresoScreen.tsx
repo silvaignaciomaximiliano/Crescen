@@ -844,7 +844,9 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                     title="Proteína"
                     days={weekDays}
                     todayDate={todayDate}
-                    closingDate={closingDate}
+                    /* Sin closingDate: proteína es INGESTA (food_logs), no depende del wearable.
+                       Debe mostrar su valor normal mientras se cierra el día. El indicador de cierre
+                       solo va en Calorías, cuyo balance necesita el gasto de Whoop. */
                     renderDay={(d) => {
                       if (d.prot == null) {
                         const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
@@ -868,7 +870,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                     title="Carbohidratos"
                     days={weekDays}
                     todayDate={todayDate}
-                    closingDate={closingDate}
+                    /* Sin closingDate: carbos es INGESTA, no depende del wearable (ver Proteína). */
                     renderDay={(d) => {
                       if (d.carb == null) {
                         const label = d.kcalIng != null ? 'sin dato' : 'sin registro';
@@ -945,7 +947,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                           return { value: `${fmtNum(d.prot)}g / ${fmtNum(g.protGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}
                         todayDate={todayDate}
-                        closingDate={closingDate}
+                        /* Sin closingDate: proteína es ingesta, no depende del wearable (ver Semana). */
                       />
                     ) : (
                       <NoGoalCard title="Proteína" onOpenConfig={onOpenConfig} />
@@ -973,7 +975,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                           return { value: `${fmtNum(d.carb)}g / ${fmtNum(g.carbGoal)}g`, status: cls.label, statusColor: color, badge: `${pct}%`, badgeColor: color };
                         }}
                         todayDate={todayDate}
-                        closingDate={closingDate}
+                        /* Sin closingDate: carbos es ingesta, no depende del wearable (ver Semana). */
                       />
                     ) : (
                       <NoGoalCard title="Carbohidratos" onOpenConfig={onOpenConfig} />
@@ -1045,7 +1047,8 @@ interface WeekCardProps {
   days: DayMetric[];
   todayDate: string;
   renderDay: (d: DayMetric) => DayRender;
-  /** Fecha del día que se está cerrando: su fila muestra "Cerrando el día anterior…" en vez del valor. */
+  /** Fecha del día que se está cerrando: su fila muestra "Cerrando el día…" en vez del valor.
+   *  Solo se pasa a la tarjeta de Calorías (balance depende del gasto); proteína/carbos no la reciben. */
   closingDate?: string | null;
 }
 
@@ -1103,7 +1106,7 @@ function WeekCard({ title, days, todayDate, renderDay, closingDate }: WeekCardPr
                 {isClosingRow ? (
                   <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <ActivityIndicator size="small" color={colors.brandBlue} />
-                    <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día anterior…</Text>
+                    <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día…</Text>
                   </View>
                 ) : (
                   <>
@@ -1141,7 +1144,8 @@ interface MonthCardProps {
   /** Fine-grained breakdown (calories or macro). When present, renders the
    *  detailed segmented bar + breakdown line instead of the 3-way one. */
   fineBreakdown?: FineBreakdown;
-  /** Fecha del día que se está cerrando: su fila de detalle muestra "Cerrando el día anterior…". */
+  /** Fecha del día que se está cerrando: su fila de detalle muestra "Cerrando el día…".
+   *  Solo Calorías la recibe (ver WeekCardProps). */
   closingDate?: string | null;
 }
 
@@ -1359,7 +1363,7 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
                           {isClosingRow ? (
                             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                               <ActivityIndicator size="small" color={colors.brandBlue} />
-                              <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día anterior…</Text>
+                              <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día…</Text>
                             </View>
                           ) : (
                             <>

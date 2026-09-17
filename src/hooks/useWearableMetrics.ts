@@ -1181,7 +1181,7 @@ async function persistClosedCycle(
   // Check if row exists and its closed state
   const { data: existing } = await supabase
     .from('wearable_daily_metrics')
-    .select('cycle_ended_at, whoop_cycle_id, frozen_at, calories_burned')
+    .select('cycle_ended_at, whoop_cycle_id, frozen_at, calories_burned, last_cycle_updated_at, whoop_update_count')
     .eq('user_id', userId)
     .eq('provider', 'whoop')
     .eq('metric_date', dateKey)
@@ -1199,14 +1199,36 @@ async function persistClosedCycle(
     if (elapsed < WHOOP_CONSOLIDATION_GRACE_MS) {
       // Still within grace window — update value
       const prevKcal = existing.calories_burned ? Math.round(Number(existing.calories_burned)) : 0;
+      const newKcal = kcalBurned || null;
+      // Instrumentación updated_at (sin histórico): guardar el updated_at de Whoop de ESTE sync y
+      // subir el contador solo si cambió respecto al guardado. Con esto medimos cuándo Whoop deja
+      // de tocar el ciclo (last_cycle_updated_at estable + count deja de subir).
+      const cycleUpdatedAt = cycle.updated_at ?? null;
+      const updatedAtChanged = cycleUpdatedAt != null && cycleUpdatedAt !== existing.last_cycle_updated_at;
+      const nextCount = (existing.whoop_update_count ?? 0) + (updatedAtChanged ? 1 : 0);
       const { error: updateErr } = await supabase
         .from('wearable_daily_metrics')
-        .update({ calories_burned: kcalBurned || null, updated_at: new Date().toISOString() })
+        .update({
+          calories_burned: newKcal,
+          last_cycle_updated_at: cycleUpdatedAt ?? existing.last_cycle_updated_at,
+          whoop_update_count: nextCount,
+          updated_at: new Date().toISOString(),
+        })
         .eq('user_id', userId)
         .eq('provider', 'whoop')
         .eq('metric_date', dateKey);
-      if (!updateErr && kcalBurned !== prevKcal) {
-        crumb('sync', `[consolidation] Updated ${dateKey}: ${prevKcal} → ${kcalBurned} (${Math.round(elapsed / 60000)}min post-close)`);
+      if (!updateErr && (newKcal ?? 0) !== prevKcal) {
+        crumb('sync', `[consolidation] Updated ${dateKey}: ${prevKcal} → ${newKcal} (${Math.round(elapsed / 60000)}min post-close)`);
+        // Evento de corrección: un día YA MOSTRADO cambió de valor. Con el cierre temprano, esto es
+        // lo que el usuario puede llegar a ver moverse. old/new/delta + minutos desde cycle_ended_at
+        // para saber si las correcciones son frecuentes y de qué tamaño (decide si el número basta).
+        reportEvent({
+          flow: 'sync', level: 'warning',
+          title: `[SYNC] cycle correction ${dateKey}: ${prevKcal} → ${newKcal}`,
+          provider: 'whoop', outcome: 'no_change',
+          fingerprint: ['cycle-correction', 'whoop'],
+          extra: { date: dateKey, oldKcal: prevKcal, newKcal, deltaKcal: (newKcal ?? 0) - prevKcal, minSinceCycleEnd: Math.round(elapsed / 60000) },
+        });
       }
     } else {
       // Grace window expired — freeze the row
@@ -1249,6 +1271,10 @@ async function persistClosedCycle(
     // it" from first_closed_seen_at ("when WE looked"). Corrects the open-late
     // bias — even if we observe late, this tells us when Whoop actually scored.
     first_closed_cycle_updated_at: cycle.updated_at ?? null,
+    // Instrumentación updated_at (NO write-once, se sobrescribe en cada sync de consolidación):
+    // baseline en la primera vez que vemos el ciclo cerrado. whoop_update_count arranca en 0.
+    last_cycle_updated_at: cycle.updated_at ?? null,
+    whoop_update_count: 0,
     updated_at: new Date().toISOString(),
   };
 

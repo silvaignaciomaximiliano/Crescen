@@ -156,6 +156,46 @@ compuesto es defensa en profundidad válida, pero requiere primero decidir cómo
 - **Riesgos:** (1) duplicar la lógica de cierre (hoy cliente en `DayClosureProvider`) en Deno → divergencia; (2) mapear webhook→user con el modelo BYO client-id; (3) tokens server-side (hoy cifrados con user.id, deuda A2) para llamar `/cycle`; (4) NO resuelve el hallazgo 1 (finalidad): el kilojoule puede reajustarse post-cierre igual, así que el webhook adelanta pero no elimina la ventana de consolidación / detección de updated_at estable.
 - **Veredicto:** viable pero es "mover el cierre al servidor", no "conectar un webhook". Su propio proyecto.
 
+### Cierre matinal tardío — RESUELTO (2026-09-16): separar "mostrar" de "congelar" + arreglar el disparo
+
+**Medición que lo cerró (build 126, iOS):** el cierre de ayer ocurrió a las 11:50:34 UTC, exactamente
+65s DESPUÉS del umbral de 8h desde `cycle_ended_at` (03:49:29 + 8h = 11:49:29). Los 14 sweeps previos:
+`daysClosed:0`. Confirmado con datos: **el cuello era la ventana de gracia**, no el sync ni el trigger.
+Como `cycle_ended_at` = el momento en que se marca fin de sueño, el resumen de ayer nunca aparecía
+antes de 8h después de despertarse — todos los días.
+
+**Dirección aplicada (NO bajar el número — separar responsabilidades):** el día se cierra y se MUESTRA
+apenas Whoop entrega `cycle_ended_at` (primer sweep de la mañana). La ventana de 8h dejó de decidir
+CUÁNDO cerrar; pasó a definir HASTA CUÁNDO se aceptan correcciones del valor. Balance y clasificación
+se calculan en LECTURA (no hay columna almacenada), así que corregir `kcal_burned` no deja etiqueta
+vieja — hallazgo que hizo viable mostrar temprano sin riesgo.
+
+**Cambios (commit de esta ronda):**
+1. Corrección post-cierre: `updateClosedDayBurned` (`useSummaryService`) — UPDATE de `kcal_burned` con
+   `WHERE is_closed=true` (gemelo de closeDay) + write-through cache. Propagación desde
+   `DayClosureProvider` (paso 2b del sweep), acotada a días Whoop dentro de la ventana (`frozen_at IS
+   NULL` + `cycle_ended_at > now-8h`), NO todo el histórico. Acople resuelto como useIAP/useSubscription:
+   `persistClosedCycle` solo escribe `wearable_daily_metrics`; el provider propaga al summary.
+2. Cierre temprano: elegibilidad `eligible = true` apenas hay `cycle_ended_at` (`DayClosureProvider`),
+   fallback 36h para el caso sin él. `frozen_at` = "no acepto más correcciones".
+3. Disparo (era el otro cuello): el flanco `cycleDateKeyConfirmed false→true` ahora dispara
+   `runClosureSweep()` además de `ensureCurrentDayRow()`. + re-encole del `closureLockRef`
+   (`pendingSweepRef`, chequeado en el `finally`, NO timer): si el sweep de mount tiene el lock cuando
+   llega la confirmación, el disparo no se pierde. Verificado que el sweep NO corría en la confirmación
+   (los 18 eventos con `cycleDateKeyConfirmed=false` lo confirmaban).
+4. Instrumentación: evento `[SYNC] cycle correction` (old/new/delta/minSinceCycleEnd) cuando un día ya
+   cerrado cambia de valor; columnas `last_cycle_updated_at` + `whoop_update_count` en
+   `wearable_daily_metrics` (migración `migration_wearable_updated_at_tracking.sql`) para medir cuándo
+   Whoop deja de tocar el ciclo. Reemplaza el write-once `first_closed_cycle_updated_at` que no podía
+   decir "cuándo se estabilizó" (se fijaba la primera vez que mirábamos).
+
+**Sigue pendiente (punto 7, para después):** reemplazar la ventana de tiempo por la señal de
+`updated_at` estable (cerrar cuando `cycle.updated_at` deja de moverse entre syncs). Las 2 columnas
+nuevas son el prerequisito para medirlo. "Dejó de moverse" reduce el número a "N confirmaciones
+consecutivas" pero no lo elimina del todo (necesita fallback si Whoop no vuelve a syncar en la sesión).
+
+---
+Diagnóstico original (registro):
 ### Cierre matinal tardío: el cierre de AYER espera un trigger de sweep, no la confirmación del ciclo (diagnosticado 2026-09-16, fix pendiente de diseño)
 - **Bug de fondo:** al abrir la app, Progreso muestra ayer sin cerrar/provisorio un rato. La confirmación del ciclo nuevo (`setCycleDateKeyConfirmed(true)`, `useWearableMetrics.ts:394`) dispara SOLO `ensureCurrentDayRow` (`DayClosureProvider.tsx:676`), que materializa HOY — **NO corre `runClosureSweep`**, que es lo único que cierra ayer (loop `:267-317`). El cierre de ayer espera otro trigger de sweep: mount (`:653`, ya pasó) o foreground (`:655`). Si el usuario abre y se queda en la app, el foreground no vuelve → el cierre puede no dispararse en la sesión.
 - **Orden verificado (no es el problema):** la elegibilidad de ayer (`cycle_ended_at`) se escribe en el persist loop (`persistClosedCycle`, `:1239`) ANTES de `setCycleDateKeyConfirmed(true)` (`:394`). Así que un sweep disparado por la confirmación SÍ vería `cycle_ended_at`.

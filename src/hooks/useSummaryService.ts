@@ -68,6 +68,11 @@ export interface SummaryServiceAPI {
     caloriesCompleteness?: string | null;
   }): Promise<void>;
 
+  /** Corrige el kcal_burned de un día YA CERRADO (cierre temprano + corrección post-cierre).
+   *  Solo toca kcal_burned (balance/clasificación se derivan en lectura; completeness Whoop no
+   *  depende del gasto). Write-through al cache. */
+  updateClosedDayBurned(derivedDate: string, kcalBurned: number | null): Promise<void>;
+
   /** Close all pending days before a given date (used on config change). Returns count closed. */
   closePendingDays(beforeDate: string): Promise<number>;
 
@@ -270,6 +275,48 @@ export function useSummaryService(): SummaryServiceAPI {
   }, [user, writeCacheAndBump]);
 
   /**
+   * Corrige el kcal_burned de un día YA CERRADO (a diferencia de closeDay, que filtra is_closed=false).
+   *
+   * Contexto: con el cierre temprano, un día se cierra apenas Whoop entrega cycle_ended_at, con el
+   * valor provisorio. Si un sync posterior (dentro de la ventana de corrección) trae un gasto distinto,
+   * hay que mover el número del summary. NO reabre el día (is_closed sigue true).
+   *
+   * Qué se actualiza y qué NO (verificado):
+   * - kcal_burned: el valor nuevo. ÚNICO dato que cambia.
+   * - balance / clasificación (déficit/mantención/superávit) / porcentaje: NO se almacenan — se
+   *   computan en lectura (classifyEnergyBalance) desde kcal_burned/kcal_ingested. Al corregir el
+   *   número y re-leer, la etiqueta se recalcula sola. No hay "número nuevo con etiqueta vieja".
+   * - calories_completeness: para Whoop es siempre 'complete' (solo Health Connect lo deriva del
+   *   gasto). Un cambio de kcal Whoop NO lo altera → NO se toca.
+   * - kcal_ingested / prot / carb: ingesta, no dependen del wearable → NO se tocan.
+   * Write-through al cache, igual que closeDay, para que Progreso re-lea el valor nuevo sin fetch.
+   */
+  const updateClosedDayBurned = useCallback(async (derivedDate: string, kcalBurned: number | null): Promise<void> => {
+    if (!user) return;
+
+    await supabase
+      .from('daily_energy_summaries')
+      .update({ kcal_burned: kcalBurned, updated_at: new Date().toISOString() })
+      .eq('user_id', user.id)
+      .eq('derived_date', derivedDate)
+      .eq('is_closed', true); // SOLO días cerrados — el gemelo de closeDay que filtra is_closed=false
+
+    // Write-through: reflejar el número nuevo en el cache local (si no, Progreso serviría el viejo).
+    try {
+      const cached = await readCachedSummaries(user.id);
+      if (cached && cached.summaries.length > 0) {
+        const idx = cached.summaries.findIndex(r => r.derived_date === derivedDate);
+        if (idx >= 0) {
+          cached.summaries[idx] = { ...cached.summaries[idx], kcal_burned: kcalBurned } as DailyEnergySummaryRow;
+          await writeCacheAndBump(user.id, { summaries: cached.summaries, fetchedAt: new Date().toISOString() });
+        }
+      }
+    } catch {
+      // Cache write failed — non-critical, next getSummaries will fetch fresh
+    }
+  }, [user, writeCacheAndBump]);
+
+  /**
    * Close all pending (open) days before a given date.
    */
   const closePendingDays = useCallback(async (beforeDate: string): Promise<number> => {
@@ -313,8 +360,8 @@ export function useSummaryService(): SummaryServiceAPI {
   }, [user]);
 
   return useMemo(() => ({
-    getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig, cacheVersion,
-  }), [getSummaries, upsertCurrentDay, closeDay, closePendingDays, updateOpenDayConfig]);
+    getSummaries, upsertCurrentDay, closeDay, updateClosedDayBurned, closePendingDays, updateOpenDayConfig, cacheVersion,
+  }), [getSummaries, upsertCurrentDay, closeDay, updateClosedDayBurned, closePendingDays, updateOpenDayConfig]);
 }
 
 // ─── Module-level helpers (no hooks, no closures over component state) ───────

@@ -28,15 +28,26 @@ export const HEALTH_ZERO_READS_THRESHOLD = 6;
 export const CLOSURE_GRACE_MS = 48 * 60 * 60 * 1000; // 48 hours
 
 /**
- * Grace window for Whoop calorie consolidation.
- * After a cycle ends (cycle_ended_at set), Whoop may still update the total
- * kilojoules for several hours. During this window, calories_burned is updatable.
- * After the window, the value is frozen and the day can be closed.
+ * Ventana de CORRECCIÓN del gasto de Whoop tras el cierre.
  *
- * Only applies to Whoop. Apple Health / Health Connect use calendar days and
- * don't have deferred consolidation.
+ * ─── CAMBIO DE SIGNIFICADO (2026-09-16) ──────────────────────────────────────
+ * ANTES esta ventana decidía CUÁNDO cerrar: el día no se cerraba hasta pasar 8h
+ * desde cycle_ended_at. Eso hacía que el resumen de ayer nunca apareciera antes
+ * de 8h después de despertarse (medido: cierre a 11:50, umbral a 11:49). El cuello
+ * era la ventana, no el sync.
  *
- * ─── DO NOT LOWER OR REMOVE THIS WITHOUT MEASURING — READ THIS ────────────────
+ * AHORA el día se cierra y se MUESTRA apenas Whoop entrega cycle_ended_at (cierre
+ * temprano, en DayClosureProvider). Esta ventana pasó a definir HASTA CUÁNDO se
+ * aceptan CORRECCIONES del valor: si un sync posterior trae un gasto distinto
+ * dentro de la ventana, se corrige el día ya cerrado (updateClosedDayBurned +
+ * persistClosedCycle). `frozen_at` pasó a significar "no acepto más correcciones"
+ * (ya no "recién ahora cierro"). Balance y clasificación se recalculan en lectura,
+ * así que corregir kcal_burned no deja etiqueta vieja.
+ *
+ * Solo aplica a Whoop. Apple Health / Health Connect usan días calendario y no
+ * tienen consolidación diferida.
+ *
+ * ─── NO BAJAR NI QUITAR SIN MEDIR — LEER ─────────────────────────────────────
  * This window is NOT an arbitrary number. It is the PROTECTION against a Whoop
  * cycle changing value AFTER it first reports score_state = SCORED.
  *

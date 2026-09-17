@@ -136,6 +136,16 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   const [sweepEndedAt, setSweepEndedAt] = useState<number | null>(null);
   const [lastClosedBurned, setLastClosedBurned] = useState<number | null>(null);
   const closureLockRef = useRef(false);
+  // Re-encole del sweep: si se solicita un sweep mientras otro está en vuelo (lock tomado), NO se
+  // pierde — se marca pendiente y el finally del sweep en curso lo vuelve a correr UNA vez. Es una
+  // solicitud pendiente chequeada en el finally, NO un reintento por timer. Caso que resuelve: el
+  // sweep de mount corre al abrir la app y la confirmación del ciclo llega segundos después con el
+  // lock aún tomado → sin esto, el trigger de confirmación (donde ocurre el cierre temprano) se
+  // auto-saltea y el cierre vuelve a esperar otro trigger.
+  const pendingSweepRef = useRef(false);
+  // Ref a la última versión de runClosureSweep — para el re-encole del finally sin auto-referencia
+  // dentro del propio useCallback (que no puede nombrarse a sí mismo antes de estar definido).
+  const runClosureSweepRef = useRef<(() => Promise<void>) | null>(null);
 
   // Fallback: if cycleStart is null but the day's row exists in DB, use its window_start
   const [fallbackWindowStart, setFallbackWindowStart] = useState<string | null>(null);
@@ -235,8 +245,14 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   // ─── Closure sweep logic ────────────────────────────────────────────────────
 
   const runClosureSweep = useCallback(async () => {
-    if (!user || !profile || closureLockRef.current) {
-      addBreadcrumb({ category: 'day-closure', message: `runClosureSweep SKIPPED: user=${!!user}, profile=${!!profile}, locked=${closureLockRef.current}`, level: 'info' });
+    if (!user || !profile) {
+      addBreadcrumb({ category: 'day-closure', message: `runClosureSweep SKIPPED: user=${!!user}, profile=${!!profile}`, level: 'info' });
+      return;
+    }
+    if (closureLockRef.current) {
+      // Otro sweep en vuelo → marcar solicitud pendiente (el finally lo re-correrá). No perder el disparo.
+      pendingSweepRef.current = true;
+      addBreadcrumb({ category: 'day-closure', message: 'runClosureSweep DEFERRED: lock held, marked pending', level: 'info' });
       return;
     }
     closureLockRef.current = true;
@@ -285,15 +301,17 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             .eq('metric_date', row.derived_date)
             .maybeSingle();
 
-          if (wMetric?.frozen_at) {
-            // Fully consolidated and frozen — eligible for closure
+          if (wMetric?.cycle_ended_at) {
+            // CIERRE TEMPRANO: apenas Whoop entrega el ciclo terminado (cycle_ended_at no nulo),
+            // el día es elegible — se cierra y se muestra en el primer sweep que lo vea, sin esperar
+            // la ventana de consolidación. Esa ventana ya NO decide CUÁNDO cerrar; su único trabajo
+            // pasa a ser corregir el valor si un sync posterior trae un gasto distinto (paso 2b +
+            // persistClosedCycle dentro de la gracia). frozen_at (que también implica ciclo cerrado)
+            // entra por esta misma rama.
             eligible = true;
-          } else if (wMetric?.cycle_ended_at) {
-            // Cycle ended but not yet frozen — check if grace window expired
-            const elapsed = Date.now() - new Date(wMetric.cycle_ended_at).getTime();
-            eligible = elapsed > WHOOP_CONSOLIDATION_GRACE_MS;
           } else {
-            // FALLBACK: force-close after 36h if API hasn't confirmed (offline, app not opened)
+            // FALLBACK: force-close after 36h if API hasn't confirmed cycle_ended_at
+            // (offline, app not opened, ciclo aún activo del lado de Whoop).
             const dayAgeMs = Date.now() - new Date(row.window_start).getTime();
             eligible = dayAgeMs > 36 * 60 * 60 * 1000;
           }
@@ -344,6 +362,41 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
         }
       }
 
+      // 2b. Corrección post-cierre (Whoop): con el cierre temprano, un día se cierra apenas hay
+      // cycle_ended_at con el valor provisorio. Si un sync posterior trajo un gasto distinto (dentro
+      // de la ventana de corrección), wearable_daily_metrics ya tiene el valor nuevo pero el summary
+      // cerrado quedó con el viejo. Acá se reconcilia. ACOTADO: solo días Whoop cerrados cuyo ciclo
+      // terminó hace MENOS de la ventana de corrección (cycle_ended_at > now - GRACE) — NO todo el
+      // histórico. Pasada la ventana, frozen_at y no se corrige más.
+      const correctionWindowStart = new Date(Date.now() - WHOOP_CONSOLIDATION_GRACE_MS).toISOString();
+      const { data: recentClosed } = await supabase
+        .from('wearable_daily_metrics')
+        .select('metric_date, calories_burned')
+        .eq('user_id', user.id)
+        .eq('provider', 'whoop')
+        .is('frozen_at', null)                       // aún dentro de la ventana (no congelado)
+        .gt('cycle_ended_at', correctionWindowStart) // ciclo terminó dentro de la ventana de corrección
+        .lt('metric_date', today);                   // nunca el día en curso
+      if (recentClosed && recentClosed.length > 0) {
+        for (const wm of recentClosed as { metric_date: string; calories_burned: number | null }[]) {
+          const { data: summaryRow } = await supabase
+            .from('daily_energy_summaries')
+            .select('kcal_burned')
+            .eq('user_id', user.id)
+            .eq('derived_date', wm.metric_date)
+            .eq('is_closed', true)                   // solo días YA cerrados (los abiertos los cierra el loop de arriba)
+            .maybeSingle();
+          if (summaryRow) {
+            const newBurned = wm.calories_burned != null ? Math.round(Number(wm.calories_burned)) : null;
+            const oldBurned = summaryRow.kcal_burned != null ? Math.round(Number(summaryRow.kcal_burned)) : null;
+            if (newBurned !== oldBurned) {
+              await summaryService.updateClosedDayBurned(wm.metric_date, newBurned);
+              addBreadcrumb({ category: 'day-closure', message: `post-close correction ${wm.metric_date}: ${oldBurned} → ${newBurned} kcal`, level: 'info' });
+            }
+          }
+        }
+      }
+
       // 3. Ensure current day has a row
       await ensureCurrentDayRow();
       setLastSweepAt(new Date());
@@ -360,6 +413,14 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       });
     } finally {
       closureLockRef.current = false;
+      // Re-encole: si se solicitó un sweep mientras el lock estaba tomado, correrlo UNA vez ahora
+      // (el lock ya está libre). No es un timer; es la solicitud pendiente atendida en el finally.
+      if (pendingSweepRef.current) {
+        pendingSweepRef.current = false;
+        addBreadcrumb({ category: 'day-closure', message: 'runClosureSweep RE-RUN: pending request after lock release', level: 'info' });
+        // Fire-and-forget: no await (evita recursión en la misma pila del finally).
+        setTimeout(() => { runClosureSweepRef.current?.(); }, 0);
+      }
       setIsClosing(false);
       const sweepEndMs = Date.now();
       setSweepEndedAt(sweepEndMs); // instrumentación: fin del sweep real (cierre honesto del ciclo)
@@ -384,6 +445,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       });
     }
   }, [user, profile, source, cycleDateKey, cycleDateKeyConfirmed, summaryService]);
+  runClosureSweepRef.current = runClosureSweep;
 
   /** Check if a row is eligible for closure based on provider rules.
    * NOTE: Whoop is handled inline in the sweep loop (checks cycle_ended_at first).
@@ -674,6 +736,12 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       // Just became confirmed — bypass cooldown and ensure the day row exists
       lastEnsureRef.current = 0; // Reset cooldown
       ensureCurrentDayRow();
+      // CIERRE TEMPRANO: además de materializar HOY, disparar el sweep para CERRAR AYER. En este
+      // sync ya se escribió cycle_ended_at de ayer (persistClosedCycle corre antes de confirmar el
+      // ciclo), así que el sweep lo ve elegible y cierra en la primera pasada de la mañana. Antes
+      // solo se llamaba ensureCurrentDayRow → el cierre de ayer esperaba un foreground posterior.
+      // Si el sweep de mount aún tiene el lock, el re-encole (pendingSweepRef) no pierde este disparo.
+      runClosureSweep();
     }
     prevConfirmedRef.current = cycleDateKeyConfirmed;
   }, [cycleDateKeyConfirmed]);

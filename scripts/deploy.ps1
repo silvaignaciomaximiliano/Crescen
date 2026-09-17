@@ -27,7 +27,18 @@ Write-Host "  OK - Expo web build complete (dist/)" -ForegroundColor Green
 # 2. Crear directorio de output limpio
 Write-Host ""
 Write-Host "[2/5] Preparing deploy output..." -ForegroundColor Yellow
-if (Test-Path $DEPLOY_DIR) { Remove-Item -Recurse -Force $DEPLOY_DIR }
+if (Test-Path $DEPLOY_DIR) { Remove-Item -Recurse -Force $DEPLOY_DIR -ErrorAction SilentlyContinue }
+# Verificar que la limpieza fue COMPLETA. En Windows, Remove-Item puede fallar parcialmente
+# (archivo bloqueado por el explorador, antivirus, o un handle de Wrangler) y dejar restos.
+# Si seguimos con deploy_output sucio, publicamos un sitio con archivos de un build anterior
+# mezclados — un deploy sucio NO se ve en pantalla; un abort SÍ. Por eso abortamos acá.
+if (Test-Path $DEPLOY_DIR) {
+    Write-Host ""
+    Write-Host "  ERROR: no se pudo limpiar deploy_output por completo." -ForegroundColor Red
+    Write-Host "  Cierra cualquier ventana del explorador o proceso posicionado en esa carpeta" -ForegroundColor Red
+    Write-Host "  y borrala a mano ('rmdir /s /q deploy_output'), luego reintenta el deploy." -ForegroundColor Red
+    throw "deploy_output no quedo limpio — abort para no publicar restos de un build anterior"
+}
 New-Item -ItemType Directory -Path $DEPLOY_DIR | Out-Null
 
 # 3. Copiar landing page al root
@@ -133,6 +144,9 @@ if (Test-Path $assetsDir) {
     $nmDir = Join-Path (Join-Path $DEPLOY_DIR "assets") "node_modules"
     $fontsDir = Join-Path (Join-Path $DEPLOY_DIR "assets") "fonts"
     if (Test-Path $nmDir) {
+        # Idempotente: si un 'fonts' quedó de una corrida anterior (deploy_output sucio),
+        # Rename-Item fallaría con "Acceso denegado" porque el destino ya existe. Borrarlo primero.
+        if (Test-Path $fontsDir) { Remove-Item -Recurse -Force $fontsDir }
         Rename-Item $nmDir $fontsDir
     }
 }

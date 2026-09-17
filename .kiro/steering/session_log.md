@@ -504,8 +504,24 @@ compuesto es defensa en profundidad válida, pero requiere primero decidir cómo
 ### Comando de deploy rápido
 ```cmd
 set NODE_TLS_REJECT_UNAUTHORIZED=0
+powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
+```
+El script YA limpia `deploy_output` solo (paso [2/5]: `Remove-Item -Recurse`) y regenera `dist`
+con `expo export` (paso [1/5]). Para un deploy limpio, correr SOLO el script alcanza.
+
+**Los `rmdir /s /q deploy_output` / `dist` manuales son RED DE SEGURIDAD, no un paso obligatorio.**
+Sirven solo si una corrida anterior dejó `deploy_output` sucio o bloqueado. Falló así (2026-09-16):
+en Windows, `Remove-Item` del [2/5] puede fallar parcialmente (carpeta abierta en el explorador,
+antivirus, handle de Wrangler) y dejar un `assets/fonts` residual; en la re-corrida, `Copy-Item`
+trae `assets/node_modules` encima y el `Rename-Item node_modules → fonts` (`deploy.ps1` ~:139)
+tira "Acceso denegado" porque el destino ya existe. El `rmdir` manual borra el árbol viejo y lo
+destraba. **Fix aplicado (2026-09-16):** (1) rename idempotente — borra `fonts` si existe antes de
+renombrar; (2) el [2/5] ahora VERIFICA que la limpieza fue completa y ABORTA con mensaje si no
+(publicar restos de un build anterior no se ve en pantalla; un abort sí). Con esos dos, el script
+solo debería bastar; el `rmdir` manual queda como escape si el abort avisa que no pudo limpiar.
+```cmd
+:: Solo si el script aborta diciendo que no pudo limpiar deploy_output:
 rmdir /s /q deploy_output
-rmdir /s /q dist
 powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
 ```
 

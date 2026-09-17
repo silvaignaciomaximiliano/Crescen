@@ -1105,8 +1105,11 @@ function WeekCard({ title, days, todayDate, renderDay, closingDate }: WeekCardPr
                 <Text style={[st.dayLabel, (r.statusColor === colors.textFaint || isClosingRow) && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{label}</Text>
                 {isClosingRow ? (
                   <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <ActivityIndicator size="small" color={colors.brandBlue} />
-                    <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día…</Text>
+                    {/* Color = colors.textFaint: el mismo que toma la FECHA de esta fila mientras se
+                        cierra (dayLabel se atenúa a textFaint en isClosingRow). Se integra en vez de
+                        destacar en azul. Spinner igual. */}
+                    <ActivityIndicator size="small" color={colors.textFaint} />
+                    <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.textFaint }} maxFontSizeMultiplier={1.2}>Cerrando el día…</Text>
                   </View>
                 ) : (
                   <>
@@ -1362,8 +1365,10 @@ function MonthCard({ title, monthName, stats, pctColor, showBar, expandedWeek, o
                           <Text style={[st.dayLabel, (r.statusColor === colors.textFaint || isClosingRow) && { color: colors.textFaint }]} maxFontSizeMultiplier={1.2}>{dayLabel}</Text>
                           {isClosingRow ? (
                             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                              <ActivityIndicator size="small" color={colors.brandBlue} />
-                              <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.brandBlue }} maxFontSizeMultiplier={1.2}>Cerrando el día…</Text>
+                              {/* Color = colors.textFaint: el mismo que toma la fecha de esta fila al
+                                  cerrarse (ver WeekCard). Integrado, no azul. */}
+                              <ActivityIndicator size="small" color={colors.textFaint} />
+                              <Text style={{ fontFamily: 'Inter', fontWeight: '500', fontSize: 12, color: colors.textFaint }} maxFontSizeMultiplier={1.2}>Cerrando el día…</Text>
                             </View>
                           ) : (
                             <>

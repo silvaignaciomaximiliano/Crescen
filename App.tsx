@@ -1290,6 +1290,58 @@ function AppInner() {
     );
   }
 
+  // Compra IAP en curso (iOS): mientras StoreKit confirmó pero iap-validate-receipt aún no
+  // escribió la fila, useSubscription lee "sin fila" → status expired/trial y el gate de abajo
+  // mostraría el paywall a un usuario que ACABA de pagar. La señal es el estado real de la compra
+  // (userIAP.purchasing), no un timeout. Solo aplica si la suscripción todavía no figura activa
+  // (evita tapar la app cuando ya está todo bien) y no es el preview manual del paywall.
+  if (userIAP.purchasing && !subIsActive && onboarded && !showPaywall) {
+    return (
+      <View style={s.outer}>
+        <View style={s.phone}>
+          <SafeAreaView style={[s.safe]} edges={['top']}>
+            <StatusBar barStyle="light-content" backgroundColor={colors.bgScreen} />
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 16 }}>
+              <ActivityIndicator size="large" color={colors.brand} />
+              <Text style={{ fontSize: 16, color: colors.textPrimary, fontFamily: 'Inter', fontWeight: '600', textAlign: 'center' }}>Activando tu suscripción…</Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', textAlign: 'center', lineHeight: 19 }}>Estamos confirmando tu compra con Apple. Puede tardar unos segundos.</Text>
+            </View>
+          </SafeAreaView>
+        </View>
+      </View>
+    );
+  }
+
+  // Fallo de validación de una compra IAP (iOS): la compra terminó (no purchasing) pero quedó
+  // un error y la suscripción no figura activa. NO mostrar el paywall de "expirado" — eso afirma
+  // una causa falsa (que la sub venció) a alguien que acaba de intentar pagar. Mostrar que la
+  // COMPRA no se pudo validar, sin afirmar por qué (misma lección que el "revisa tu conexión").
+  // Solo aplica si hay error real de la compra; un usuario genuinamente vencido tiene error=null
+  // y cae al paywall normal de abajo.
+  if (userIAP.error && !userIAP.purchasing && !subIsActive && onboarded && !showPaywall) {
+    return (
+      <View style={s.outer}>
+        <View style={s.phone}>
+          <SafeAreaView style={[s.safe]} edges={['top']}>
+            <StatusBar barStyle="light-content" backgroundColor={colors.bgScreen} />
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32, gap: 16 }}>
+              <Text style={{ fontSize: 18, color: colors.textPrimary, fontFamily: 'Inter', fontWeight: '700', textAlign: 'center' }}>No pudimos validar tu compra</Text>
+              <Text style={{ fontSize: 14, color: colors.textSecondary, fontFamily: 'Inter', textAlign: 'center', lineHeight: 20 }}>
+                No pudimos validar tu compra. Si el cargo aparece en tu cuenta de Apple, escríbenos y lo resolvemos.
+              </Text>
+              <Pressable style={{ marginTop: 8, backgroundColor: colors.brand, borderRadius: 15, height: 52, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center' }} onPress={() => userIAP.restore()}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: '#fff', fontFamily: 'Inter' }}>Reintentar</Text>
+              </Pressable>
+              <Pressable style={{ marginTop: 4 }} onPress={signOut}>
+                <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter' }}>Cerrar sesión</Text>
+              </Pressable>
+            </View>
+          </SafeAreaView>
+        </View>
+      </View>
+    );
+  }
+
   // Paywall — trial expirado o suscripción pausada/cancelada o manual trigger
   if ((!subIsActive || showPaywall) && onboarded) {
     // When manually triggered during active trial, show different title and allow dismiss

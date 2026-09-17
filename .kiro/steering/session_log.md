@@ -92,6 +92,36 @@ recordar):**
   iap-apple-notifications, pero verificar antes de desplegar): `APPLE_BUNDLE_ID`, `APPLE_ISSUER_ID`,
   `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`.
 
+## Hallazgo + fix (2026-09-16) — agujero sandbox↔producción en notificaciones IAP; filtrar por apple_environment
+
+**El agujero:** `iap-apple-notifications` buscaba la fila SOLO por `apple_original_transaction_id`. Ese id
+NO es único entre entornos: sandbox y producción son universos separados de Apple y **pueden reusar el
+mismo `originalTransactionId`** cuando el mismo Apple ID compra en ambos. Sandbox acelera los períodos →
+manda notificaciones (`EXPIRED`, etc.) rápido. Una notif de sandbox podía buscar por el id y **marcar
+expirada una fila de producción**, cortándole el acceso a un usuario que paga. La guarda de
+`payment_channel` NO lo detecta: ambas filas son `apple_iap`.
+
+**Fix (2026-09-16):**
+- Columna `subscriptions.apple_environment` (`'Production'|'Sandbox'`, nullable, CHECK). Migración
+  `migration_subscriptions_apple_environment.sql`. La única fila IAP existente (`570002686589194`) se
+  backfilleó a `'Production'`. Grants sin cambio (ADD COLUMN no dispara default privileges; verificado).
+- `iap-validate-receipt` escribe `apple_environment` leyendo `payload.environment` del JWS StoreKit 2
+  (y `appleResponse.environment` en el path legacy). Normaliza a los dos valores exactos o null.
+- `iap-apple-notifications` filtra el lookup Y el update por `.eq('apple_environment', environment)`
+  además del id. **NO trata NULL como comodín** (el filtro es exacto).
+- **Notificación que no calza entorno NO se descarta en silencio:** si no hay match por (id+entorno)
+  pero SÍ existe una fila con el mismo id y otro entorno (o NULL), se reporta con `console.error` y un
+  outcome propio `env_mismatch` en `iap_notification_log` (200, determinístico — reintentar no cambia el
+  entorno). Distinto de `user_not_found` (transacción genuinamente desconocida). Así se ve, no se pierde.
+
+**Backlog — constraint compuesto (NO ahora):** falta un `UNIQUE (apple_original_transaction_id,
+apple_environment)` para que la base impida DOS filas del mismo id+entorno. NO se hizo en esta ronda por
+dos razones: (1) un `UNIQUE` global sobre `apple_original_transaction_id` sería INCORRECTO — sandbox y
+prod comparten ids legítimamente, y rechazaría la segunda compra; (2) el upsert de `iap-validate-receipt`
+es `onConflict: 'user_id'`; agregar otro conflicto (aunque sea el compuesto) requiere que el upsert lo
+maneje, si no falla el write (y hoy el upsert descarta el error → fallaría en silencio). El constraint
+compuesto es defensa en profundidad válida, pero requiere primero decidir cómo lo maneja el upsert.
+
 ## Deuda técnica pendiente
 
 ### Toast de "no se pudo guardar" queda detrás de LabelEntrySheet (etiqueta/manual) (2026-09-16)

@@ -55,7 +55,7 @@ async function verifyWithApple(receipt: string, useSandbox = false): Promise<any
 }
 
 // Activate plan — always writes 'active' status when called from JWS mode
-async function activatePlan(supabase: any, userId: string, productId: string, originalTransactionId: string, expiresAt: string, startedAt: string) {
+async function activatePlan(supabase: any, userId: string, productId: string, originalTransactionId: string, expiresAt: string, startedAt: string, appleEnvironment: string | null) {
   const planInfo = PRODUCT_MAP[productId];
   if (!planInfo) return { error: 'Producto no reconocido' };
 
@@ -75,6 +75,10 @@ async function activatePlan(supabase: any, userId: string, productId: string, or
       status: 'active',
       payment_channel: 'apple_iap',
       apple_original_transaction_id: originalTransactionId,
+      // Entorno del recibo (Production/Sandbox). Permite que iap-apple-notifications filtre por
+      // entorno y una notificación de sandbox NO pueda tocar una fila de producción con el mismo
+      // originalTransactionId (sandbox y prod son universos separados que pueden reusar el id).
+      apple_environment: appleEnvironment,
       started_at: startedAt,
       expires_at: expiresAt,
       updated_at: new Date().toISOString(),
@@ -137,6 +141,11 @@ serve(async (req) => {
       const originalTransactionId = payload.originalTransactionId || payload.transactionId || 'unknown';
       const expiresDate = payload.expiresDate || payload.expirationDate;
       const purchaseDate = payload.purchaseDate || payload.originalPurchaseDate;
+      // StoreKit 2 JWS trae `environment`: 'Production' | 'Sandbox'. Normalizamos a esos dos
+      // valores exactos (el CHECK de la columna solo acepta esos); cualquier otra cosa → null.
+      const rawEnv = payload.environment;
+      const appleEnvironment: string | null =
+        rawEnv === 'Production' || rawEnv === 'Sandbox' ? rawEnv : null;
 
       let expiresAt: string;
       if (expiresDate) {
@@ -155,7 +164,7 @@ serve(async (req) => {
         ? new Date(typeof purchaseDate === 'number' ? purchaseDate : parseInt(purchaseDate)).toISOString()
         : new Date().toISOString();
 
-      const result = await activatePlan(supabase, user.id, jwsProductId, originalTransactionId, expiresAt, startedAt);
+      const result = await activatePlan(supabase, user.id, jwsProductId, originalTransactionId, expiresAt, startedAt, appleEnvironment);
 
       return new Response(JSON.stringify(result), {
         status: result.error ? 409 : 200,
@@ -193,8 +202,13 @@ serve(async (req) => {
     const expiresMs = parseInt(latestInfo.expires_date_ms || latestInfo.expires_date);
     const expiresAt = new Date(expiresMs).toISOString();
     const startedAt = new Date(parseInt(latestInfo.original_purchase_date_ms)).toISOString();
+    // Legacy verifyReceipt: la respuesta trae "environment" ('Production'|'Sandbox'). El fallback
+    // 21007 (:sandbox) implica Sandbox; igual normalizamos contra el campo declarado por Apple.
+    const legacyEnv = appleResponse.environment;
+    const appleEnvironment: string | null =
+      legacyEnv === 'Production' || legacyEnv === 'Sandbox' ? legacyEnv : null;
 
-    const result = await activatePlan(supabase, user.id, activeProductId, originalTransactionId, expiresAt, startedAt);
+    const result = await activatePlan(supabase, user.id, activeProductId, originalTransactionId, expiresAt, startedAt, appleEnvironment);
 
     return new Response(JSON.stringify(result), {
       status: result.error ? 409 : 200,

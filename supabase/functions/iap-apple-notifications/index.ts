@@ -88,6 +88,7 @@ type Outcome =
   | 'rejected_product'  // 200 — unknown productId
   | 'apple_not_found'   // 200 — Apple Server API has no such transaction (fake/forged id)
   | 'user_not_found'    // 200 — no matching subscription row
+  | 'env_mismatch'      // 200 — fila existe por id pero apple_environment no calza; NO tocada (sandbox↔prod)
   | 'config_error'      // 500 — server misconfiguration (missing env)
   | 'transient_error';  // 500 — DB/unexpected failure or Apple API transport error
 
@@ -261,11 +262,17 @@ serve(async (req) => {
 
     // Apply the update. Any throw here is transient (DB) → 5xx so Apple retries.
     let matched = false;
+    let envMismatch = false; // fila existe por id pero el entorno NO calza → NO tocar, reportar
     if (planInfo.role === 'user') {
+      // Filtrar por (originalTransactionId + environment). Sandbox y producción pueden reusar el
+      // mismo originalTransactionId (universos separados de Apple), así que buscar solo por id
+      // permitiría que una notificación de sandbox pisara una fila de producción. El entorno de la
+      // notificación es la segunda clave. NO se trata NULL como comodín: el CHECK es exacto.
       const { data: existingSub } = await supabase
         .from('subscriptions')
         .select('user_id, payment_channel')
         .eq('apple_original_transaction_id', originalTransactionId)
+        .eq('apple_environment', environment)
         .maybeSingle();
       if (existingSub) {
         // Guarda: solo escribir si la fila SIGUE siendo de Apple. Si ya es de MercadoPago, es una
@@ -279,8 +286,24 @@ serve(async (req) => {
           matched = true;
           const { error } = await supabase.from('subscriptions').update({
             status: newStatus, expires_at: expiresAt, updated_at: new Date().toISOString(),
-          }).eq('apple_original_transaction_id', originalTransactionId);
+          }).eq('apple_original_transaction_id', originalTransactionId)
+            .eq('apple_environment', environment);
           if (error) throw new Error(`subscriptions update failed: ${error.message}`);
+        }
+      } else {
+        // No hubo match por (id + environment). Antes de declararla desconocida, ver si existe una
+        // fila con el MISMO id pero OTRO entorno (o NULL). Si existe, NO es una transacción
+        // desconocida: es un DESAJUSTE DE ENTORNO — exactamente el caso peligroso que este filtro
+        // previene (una notif de sandbox para una fila de producción, o viceversa, o una fila vieja
+        // sin environment). NO se toca la fila, pero NO se descarta en silencio: se reporta.
+        const { data: byIdOnly } = await supabase
+          .from('subscriptions')
+          .select('user_id, payment_channel, apple_environment')
+          .eq('apple_original_transaction_id', originalTransactionId)
+          .maybeSingle();
+        if (byIdOnly) {
+          envMismatch = true;
+          console.error(`[iap-apple-notifications] DESAJUSTE DE ENTORNO: notificación de Apple environment='${environment}' para original_transaction_id=${originalTransactionId}, pero la fila existente tiene apple_environment='${byIdOnly.apple_environment}' (user_id=${byIdOnly.user_id}, payment_channel='${byIdOnly.payment_channel}'). NO se toca (evita que sandbox pise producción o al revés). Revisar por qué el entorno no calza.`);
         }
       }
     } else {
@@ -299,6 +322,17 @@ serve(async (req) => {
     }
 
     if (!matched) {
+      if (envMismatch) {
+        // Existe fila por id pero el entorno no calza. Determinístico (reintentar no cambia el
+        // entorno) → 200, pero con outcome PROPIO y ya logueado con console.error arriba, para
+        // poder distinguirlo de una transacción genuinamente desconocida y NO perderlo de vista.
+        return respond(200, 'ok', {
+          notification_type: notificationType, subtype, environment,
+          original_transaction_id: originalTransactionId, product_id: productId,
+          new_status: newStatus, expires_at: expiresAt,
+          outcome: 'env_mismatch', detail: `row exists for id but apple_environment != '${environment}' — not touched`,
+        });
+      }
       // No row for this transaction. Deterministic — retrying won't create the user.
       return respond(200, 'ok', {
         notification_type: notificationType, subtype, environment,

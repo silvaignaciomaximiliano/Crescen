@@ -86,7 +86,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   })();
 
   // Sync banner state (only after explicit pull-to-refresh)
-  const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error'; time?: Date; message?: string } | null>(null);
+  const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error' | 'info'; time?: Date; message?: string } | null>(null);
   const handleRefresh = async () => {
     const prevUpdated = lastUpdated?.getTime() ?? 0;
     await refresh();
@@ -98,7 +98,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         return;
       }
       if (!source) {
-        setSyncBanner({ type: 'error', message: 'Sin wearable conectado.' });
+        // Sin wearable por elección: NO es un fallo → banner informativo (neutro), no rojo de error.
+        setSyncBanner({ type: 'info', message: 'Sin wearable conectado. Registra tus comidas y sigue tu proteína.' });
         return;
       }
       if (connectionState === 'disconnected' || needsReconnect) {
@@ -383,7 +384,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               wearable conectado → nunca afirmar "sin wearable" aunque source/whoopStatus estén
               cargando todavía (ventana de race en cuenta nueva). Un usuario sin wearable real
               tiene kcalBurned 0/undefined → el copy sí aparece (no oculta el caso legítimo). */}
-          {!hasWearableData && !((metrics.kcalBurned ?? 0) > 0) && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting' && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {/* 'none' = usuario sin wearable por elección: mostrar SIEMPRE el copy que explica el "—"
+              y qué hacer (antes lo tragaba el 'loading' permanente). El resto de la condición cubre
+              los otros casos sin dato (sin afirmar "sin wearable" durante loading/connecting/no_data). */}
+          {(connectionState === 'none' || (!hasWearableData && !((metrics.kcalBurned ?? 0) > 0) && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting')) && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
           {connectionState === 'no_data' && (
             source === 'whoop' ? (
               // Whoop: 'no_data' here means the cycle isn't scored yet (PENDING_SCORE),

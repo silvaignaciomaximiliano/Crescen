@@ -36,7 +36,7 @@ function todayKey(): string {
   return local.toISOString().split('T')[0];
 }
 
-export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected' | 'no_data' | 'origin_conflict' | 'connecting';
+export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected' | 'no_data' | 'origin_conflict' | 'connecting' | 'none';
 
 export interface WearableMetricsState {
   metrics: WhoopData;
@@ -919,6 +919,16 @@ function useWearableMetricsInternal(): WearableMetricsState {
     if (needsReconnect) return 'disconnected';
     if (source === 'whoop' && whoopStatus === 'error') return 'disconnected';
     if (isOffline) return 'offline';
+    // ─── 'none' — SIN WEARABLE POR ELECCIÓN (no "cargando") ────────────────────
+    // El usuario eligió no conectar: source resuelto de storage (sourceLoaded) y es null, sin
+    // Whoop conectado, sin token vencido (needsReconnect ya devolvió 'disconnected' arriba).
+    // Antes este caso caía en `!lastUpdated → 'loading'` (abajo) y quedaba en "cargando"
+    // permanente, porque un usuario sin wearable nunca sincroniza → lastUpdated nunca se puebla.
+    // Va ARRIBA de sourceChosen/connecting/loading para interceptarlo; va DEBAJO de los guards de
+    // error/offline para que un fallo no se lea como "none". `sourceLoaded` (guard de arriba, que
+    // devuelve 'loading' mientras source se resuelve) garantiza que un usuario CON wearable en cold
+    // start NO entre acá: hasta que source no esté resuelto, seguimos en 'loading'.
+    if (sourceLoaded && source === null && whoopStatus !== 'connected' && !needsReconnect) return 'none';
     // ─── 'connecting' — EVIDENCE OF DATA, NOT OF ATTEMPT ───────────────────────
     // Depends on whether the sync brought DATA, not on whether it was tried. "Intenté"
     // ≠ "obtuve": the state the user cares about is the second.

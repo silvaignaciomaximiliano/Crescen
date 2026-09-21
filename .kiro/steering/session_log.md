@@ -124,6 +124,18 @@ compuesto es defensa en profundidad válida, pero requiere primero decidir cómo
 
 ## Deuda técnica pendiente
 
+### Progreso · sección Calorías siempre vacía sin wearable (tema de producto, 2026-09-16)
+- Un usuario sin wearable tiene `kcalBurned = null` todos los días → `classifyDayCal`
+  (`ProgresoScreen.tsx:173`) los marca `'nodata'` SIEMPRE, aunque registre comida. La sección
+  Calorías de Progreso nunca da valor a este perfil (nunca hay "en objetivo", el % mensual queda
+  sin denominador). Proteína y Carbos SÍ funcionan (dependen solo de food_logs).
+- NO está roto (no crashea, los días aparecen); es que la propuesta central de la app (balance
+  calórico) no aplica sin wearable, y no hay un mensaje que redirija a "usá Proteína/Carbos".
+- **Es un tema de producto más grande** (¿ocultar Calorías sin wearable? ¿mensaje explicativo?
+  ¿repensar el valor de la app sin wearable?), no un fix puntual. Descubierto al diagnosticar el
+  camino sin-wearable para los 25 testers Android (2026-09-16). Los 3 fixes de esa ronda
+  (estado `'none'`, copy en HOY, banner informativo) cubren la confusión inmediata; esto queda.
+
 ### SYSTEM_PROMPT de ai-estimate duplicado en prompt.ts y index.ts (2026-09-16)
 - `supabase/functions/ai-estimate/index.ts` tiene un `SYSTEM_PROMPT` inline propio y NO importa el de
   `ai-estimate/prompt.ts`. Son dos copias que ya DIVERGIERON (el de `prompt.ts` es más largo/detallado).

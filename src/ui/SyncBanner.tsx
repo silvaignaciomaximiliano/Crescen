@@ -8,8 +8,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { colors } from '../theme';
 
 interface Props {
-  /** null = hidden, 'success' = show time, 'error' = show message */
-  type: 'success' | 'error' | null;
+  /** null = hidden, 'success' = show time, 'error' = mensaje en rojo, 'info' = mensaje neutro (no es un fallo) */
+  type: 'success' | 'error' | 'info' | null;
   /** ISO timestamp of last successful sync (for success state) */
   syncTime?: Date | null;
   /** Error message (for error state) */

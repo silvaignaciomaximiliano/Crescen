@@ -31,13 +31,13 @@ if (Test-Path $DEPLOY_DIR) { Remove-Item -Recurse -Force $DEPLOY_DIR -ErrorActio
 # Verificar que la limpieza fue COMPLETA. En Windows, Remove-Item puede fallar parcialmente
 # (archivo bloqueado por el explorador, antivirus, o un handle de Wrangler) y dejar restos.
 # Si seguimos con deploy_output sucio, publicamos un sitio con archivos de un build anterior
-# mezclados — un deploy sucio NO se ve en pantalla; un abort SÍ. Por eso abortamos acá.
+# mezclados - un deploy sucio NO se ve en pantalla; un abort SI. Por eso abortamos aca.
 if (Test-Path $DEPLOY_DIR) {
     Write-Host ""
     Write-Host "  ERROR: no se pudo limpiar deploy_output por completo." -ForegroundColor Red
     Write-Host "  Cierra cualquier ventana del explorador o proceso posicionado en esa carpeta" -ForegroundColor Red
     Write-Host "  y borrala a mano ('rmdir /s /q deploy_output'), luego reintenta el deploy." -ForegroundColor Red
-    throw "deploy_output no quedo limpio — abort para no publicar restos de un build anterior"
+    throw "deploy_output no quedo limpio - abort para no publicar restos de un build anterior"
 }
 New-Item -ItemType Directory -Path $DEPLOY_DIR | Out-Null
 
@@ -48,7 +48,7 @@ Write-Host "[3/5] Assembling site structure..." -ForegroundColor Yellow
 $webDir = Join-Path $ROOT "web"
 $distDir = Join-Path $ROOT "dist"
 
-# Landing page (/) - mibalance.html se copia como index.html para servir en raíz
+# Landing page (/) - mibalance.html se copia como index.html para servir en raiz
 Copy-Item (Join-Path $webDir "mibalance.html") (Join-Path $DEPLOY_DIR "index.html")
 # Landing nutricionistas (/nutricionistas)
 $nutriPath = Join-Path $webDir "nutricionistas.html"
@@ -74,7 +74,7 @@ if (Test-Path $ayudaPath) { Copy-Item $ayudaPath (Join-Path $DEPLOY_DIR "ayuda.h
 $headersPath = Join-Path $webDir "_headers"
 if (Test-Path $headersPath) { Copy-Item $headersPath (Join-Path $DEPLOY_DIR "_headers") }
 
-# Suscripcion (Android link-out: minimal page, NOT /app — avoids rotating Whoop tokens)
+# Suscripcion (Android link-out: minimal page, NOT /app - avoids rotating Whoop tokens)
 $suscPath = Join-Path $webDir "suscripcion.html"
 if (Test-Path $suscPath) { Copy-Item $suscPath (Join-Path $DEPLOY_DIR "suscripcion.html") }
 $suscListoPath = Join-Path $webDir "suscripcion-listo.html"
@@ -128,24 +128,24 @@ foreach ($f in $webIconFiles) {
     if (Test-Path $srcPath) { Copy-Item $srcPath (Join-Path $DEPLOY_DIR $f) }
 }
 
-# Copiar _expo (JS bundles) — renamed to 'expo' because Wrangler Pages
+# Copiar _expo (JS bundles) - renamed to 'expo' because Wrangler Pages
 # excludes directories starting with _ from static uploads (reserved for functions)
 $expoDir = Join-Path $distDir "_expo"
 if (Test-Path $expoDir) {
     Copy-Item -Recurse $expoDir (Join-Path $DEPLOY_DIR "expo")
 }
 
-# Copiar assets — rename node_modules subdirectory to 'fonts' because
+# Copiar assets - rename node_modules subdirectory to 'fonts' because
 # Wrangler excludes 'node_modules' from uploads by default
 $assetsDir = Join-Path $distDir "assets"
 if (Test-Path $assetsDir) {
     Copy-Item -Recurse $assetsDir (Join-Path $DEPLOY_DIR "assets")
-    # Rename node_modules → fonts to avoid Wrangler exclusion
+    # Rename node_modules -> fonts to avoid Wrangler exclusion
     $nmDir = Join-Path (Join-Path $DEPLOY_DIR "assets") "node_modules"
     $fontsDir = Join-Path (Join-Path $DEPLOY_DIR "assets") "fonts"
     if (Test-Path $nmDir) {
-        # Idempotente: si un 'fonts' quedó de una corrida anterior (deploy_output sucio),
-        # Rename-Item fallaría con "Acceso denegado" porque el destino ya existe. Borrarlo primero.
+        # Idempotente: si un 'fonts' quedo de una corrida anterior (deploy_output sucio),
+        # Rename-Item fallaria con "Acceso denegado" porque el destino ya existe. Borrarlo primero.
         if (Test-Path $fontsDir) { Remove-Item -Recurse -Force $fontsDir }
         Rename-Item $nmDir $fontsDir
     }
@@ -157,7 +157,7 @@ $appIndexContent = Get-Content $appIndexPath -Raw
 $appIndexContent = $appIndexContent -replace '/_expo/', '/expo/'
 Set-Content $appIndexPath $appIndexContent
 
-# Also patch the JS bundle: references to /assets/node_modules/ → /assets/fonts/
+# Also patch the JS bundle: references to /assets/node_modules/ -> /assets/fonts/
 # The bundle is too large to patch directly; instead create a _redirects rule
 # No: we'll handle this by adding a redirect for the old path
 

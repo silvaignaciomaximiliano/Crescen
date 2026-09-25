@@ -643,6 +643,21 @@ function ScreenAuth() {
                     }
                   </TouchableOpacity>
 
+                  {mode === 'register' && (
+                    <Text style={{ fontSize: 11, color: colors.textFaint, textAlign: 'center', lineHeight: 16, fontFamily: 'Inter', marginTop: 14 }}>
+                      Al crear tu cuenta aceptas nuestros{' '}
+                      <Text
+                        style={{ color: colors.textMuted, textDecorationLine: 'underline' }}
+                        onPress={() => Linking.openURL('https://crescen.app/terminos.html')}
+                      >Términos de uso</Text>
+                      {' '}y nuestra{' '}
+                      <Text
+                        style={{ color: colors.textMuted, textDecorationLine: 'underline' }}
+                        onPress={() => Linking.openURL('https://crescen.app/privacidad.html')}
+                      >Política de Privacidad</Text>.
+                    </Text>
+                  )}
+
                   {mode === 'login' && (
                     <TouchableOpacity
                       onPress={async () => {

@@ -261,6 +261,22 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     }
   };
 
+  // Open the store listing to rate the app. Explicit user action → send to the store
+  // (not StoreReview, whose dialog may silently not appear). iOS: deep link straight to
+  // the review form. Android: market:// (opens the Play app); if Play isn't installed
+  // openURL rejects → fall back to the web listing so it never does nothing.
+  const rateApp = () => {
+    if (Platform.OS === 'ios') {
+      Linking.openURL('itms-apps://apps.apple.com/app/id6786128545?action=write-review').catch(() => {
+        Linking.openURL('https://apps.apple.com/app/id6786128545?action=write-review');
+      });
+    } else if (Platform.OS === 'android') {
+      Linking.openURL('market://details?id=app.crescen.android').catch(() => {
+        Linking.openURL('https://play.google.com/store/apps/details?id=app.crescen.android');
+      });
+    }
+  };
+
   // Load biometric preference on mount
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -941,6 +957,14 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
           <Text style={{ fontSize: 15, color: colors.textPrimary }}>Enviar feedback o reportar problema</Text>
         </Touchable>
+
+        {/* Calificar — solo nativo (no aplica en web) */}
+        {Platform.OS !== 'web' && (
+          <Touchable style={[s.feedbackRow, { marginTop: 12 }]} onPress={rateApp}>
+            <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="none" stroke={colors.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            <Text style={{ fontSize: 15, color: colors.textPrimary }}>Calificar Crescen</Text>
+          </Touchable>
+        )}
 
         {/* Legal */}
         <View style={s.legalSection}>

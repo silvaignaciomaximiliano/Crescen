@@ -1548,9 +1548,10 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
 
   if (showForm) {
     return (
-      // KAV so the lower fields (Músculo/Proteína/Agua/Guardar) rise above the keyboard
-      // on Android. Conservative: iOS undefined (inert — unchanged), Android 'height'.
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
+      // KAV so the lower fields (Músculo/Proteína/Agua/Guardar) rise above the keyboard.
+      // iOS 'padding' (KAV pads the scroll by the keyboard height → the Guardar button
+      // rises), Android 'height'. Same pattern as NutriPatientDetail.
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Touchable onPress={() => setShowForm(false)}><Text style={{ fontSize: 15, color: colors.brand, fontWeight: '600' }}>‹</Text></Touchable>

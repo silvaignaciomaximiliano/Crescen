@@ -289,10 +289,10 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     <View style={s.screen}>
       <NavHeader onBack={() => setStep('wearable')} />
       {/* KAV wraps the scroll + CTA so the focused field (EDAD and below) rises above
-          the keyboard on Android. Conservative: iOS behavior=undefined (inert — iOS
-          keeps its current behavior, unchanged this cycle), Android='height'. NavHeader
-          stays outside (top, never covered). */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
+          the keyboard. iOS 'padding' (pads the scroll by the keyboard height → the CTA
+          rises), Android='height'. Same pattern as NutriPatientDetail. NavHeader stays
+          outside (top, never covered). */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={[s.scroll, { paddingTop: 10 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* Stepper */}
         <View style={s.stepper}>

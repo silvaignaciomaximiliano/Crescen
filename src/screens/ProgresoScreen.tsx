@@ -1571,7 +1571,7 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Músculo</Text><TextInput style={ct.formInput} value={fMusc} onChangeText={setFMusc} keyboardType="decimal-pad" placeholder="52.8" placeholderTextColor={colors.textFaint} /></View>
-          <View style={{ flex: 1 }}><Text style={ct.miniLbl}>M. esquelético</Text><TextInput style={ct.formInput} value={fEsq} onChangeText={setFEsq} keyboardType="decimal-pad" placeholder="3.8" placeholderTextColor={colors.textFaint} /></View>
+          <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Músculo esquelético</Text><TextInput style={ct.formInput} value={fEsq} onChangeText={setFEsq} keyboardType="decimal-pad" placeholder="3.8" placeholderTextColor={colors.textFaint} /></View>
         </View>
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Text style={ct.miniLbl}>Proteína</Text><TextInput style={ct.formInput} value={fProt} onChangeText={setFProt} keyboardType="decimal-pad" placeholder="11.3" placeholderTextColor={colors.textFaint} /></View>
@@ -1652,7 +1652,7 @@ function ComposicionTab({ onOpenConfig }: { onOpenConfig?: () => void }) {
           <View style={ct.stripRow}>
             <View style={ct.stripItem}><Text style={ct.stripNum}>{latest.weight ?? '—'}</Text><Text style={ct.stripLabel}>PESO kg</Text></View>
             <View style={ct.stripSep} />
-            <View style={ct.stripItem}><Text style={ct.stripNum}>{latest.skeletal_kg ?? '—'}</Text><Text style={ct.stripLabel}>M. ESQ kg</Text></View>
+            <View style={ct.stripItem}><Text style={ct.stripNum}>{latest.skeletal_kg ?? '—'}</Text><Text style={ct.stripLabel}>MÚSC. ESQ. kg</Text></View>
             <View style={ct.stripSep} />
             <View style={ct.stripItem}><Text style={ct.stripNum}>{latest.protein_kg ?? '—'}</Text><Text style={ct.stripLabel}>PROTEÍNA kg</Text></View>
             <View style={ct.stripSep} />

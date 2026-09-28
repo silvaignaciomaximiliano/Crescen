@@ -102,7 +102,7 @@ export function buildBodyCompLine(latest?: CoachBodyComp, previous?: CoachBodyCo
   if (latest.weight != null) parts.push(`peso ${latest.weight}kg${previous ? ` (${delta(latest.weight, previous.weight, 'kg')})` : ''}`.replace(' ()', ''));
   if (latest.fatPct != null) parts.push(`grasa ${latest.fatPct}%${previous ? ` (${delta(latest.fatPct, previous.fatPct, '%')})` : ''}`.replace(' ()', ''));
   if (latest.muscleKg != null) parts.push(`músculo ${latest.muscleKg}kg${previous ? ` (${delta(latest.muscleKg, previous.muscleKg, 'kg')})` : ''}`.replace(' ()', ''));
-  if (latest.skeletalKg != null) parts.push(`m. esquelético ${latest.skeletalKg}kg`);
+  if (latest.skeletalKg != null) parts.push(`músculo esquelético ${latest.skeletalKg}kg`);
   if (latest.proteinKg != null) parts.push(`proteína ${latest.proteinKg}kg`);
   if (latest.waterPct != null) parts.push(`agua ${latest.waterPct}%`);
   if (parts.length === 0) return null;

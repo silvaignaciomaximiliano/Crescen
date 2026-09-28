@@ -3,7 +3,7 @@ import {
   View, Text, TouchableOpacity, StyleSheet,
   StatusBar, Platform, ActivityIndicator,
   TextInput, KeyboardAvoidingView, ScrollView, BackHandler, Linking, Pressable, Keyboard, Alert, AppState,
-  useWindowDimensions,
+  useWindowDimensions, ToastAndroid,
 } from 'react-native';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
@@ -199,6 +199,11 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && (_wasEmailConfirm 
 }
 
 type Tab = 'hoy' | 'progreso' | 'coach' | 'nutri';
+
+// Ventana para el doble-toque-para-salir (Android). NO MEDIDO / criterio de diseño:
+// 2s es el estándar de facto en apps Android; suficiente para leer el toast sin que
+// un segundo back accidental salga, y corto para no atrapar al que sí quiere salir.
+const DOUBLE_BACK_EXIT_MS = 2000;
 
 // ===== PANTALLA NUEVA CONTRASEÑA (Recovery) =====
 function ScreenResetPassword() {
@@ -695,6 +700,8 @@ function AppInner() {
   const [configOpen,    setConfigOpen]   = useState(false);
   const [reconectando, setReconectando] = useState(false);
   const [splashTimedOut, setSplashTimedOut] = useState(false);
+  // Timestamp of the last "exit" back press (Android double-tap-to-exit).
+  const lastBackPressRef = React.useRef(0);
 
   // Hide splash screen once auth is resolved, with 5s safety timeout
   React.useEffect(() => {
@@ -911,7 +918,16 @@ function AppInner() {
       if (configOpen) { setConfigOpen(false); return true; }
       if (reconectando) { setReconectando(false); return true; }
       if (activeTab !== 'hoy') { setActiveTab('hoy'); return true; }
-      return false;
+      // Nothing else intercepted (HOY, paywall, onboarding, etc.): require a
+      // double back to exit, with a brief toast between the two presses. Prevents
+      // an accidental single tap from closing the app and losing progress.
+      const now = Date.now();
+      if (now - lastBackPressRef.current < DOUBLE_BACK_EXIT_MS) {
+        return false; // second press within the window → let Android exit
+      }
+      lastBackPressRef.current = now;
+      ToastAndroid.show('Toca de nuevo para salir', ToastAndroid.SHORT);
+      return true; // first press → consume it, don't exit
     };
     const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
     return () => subscription.remove();

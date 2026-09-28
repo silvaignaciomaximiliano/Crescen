@@ -38,6 +38,10 @@ function todayKey(): string {
 
 export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected' | 'no_data' | 'origin_conflict' | 'connecting' | 'none';
 
+/** Result of a refresh(): did the wearable value change, stay the same, or fail?
+ * Feeds the pull-to-refresh banner directly (no timestamp guessing). */
+export type SyncResult = 'changed' | 'unchanged' | 'failed'; 
+
 export interface WearableMetricsState {
   metrics: WhoopData;
   loading: boolean;
@@ -55,7 +59,7 @@ export interface WearableMetricsState {
   calorieCompleteness: CalorieCompleteness;
   /** Non-null when multiple HC apps write calories — user must choose. Contains packageNames. */
   originConflict: string[] | null;
-  refresh: () => void;
+  refresh: () => Promise<SyncResult>;
   refreshing: boolean;
 }
 
@@ -237,15 +241,15 @@ function useWearableMetricsInternal(): WearableMetricsState {
   }, [user?.id]);
 
   // 2a. Sincronizar desde Whoop API en background
-  const syncFromWhoop = useCallback(async (isRefresh = false) => {
-    if (!user) { crumb('sync', 'syncFromWhoop: no user, returning'); return; }
+  const syncFromWhoop = useCallback(async (isRefresh = false): Promise<SyncResult> => {
+    if (!user) { crumb('sync', 'syncFromWhoop: no user, returning'); return 'failed'; }
     if (whoopStatus === 'loading') {
       crumb('sync', 'syncFromWhoop SKIPPED: whoopStatus=loading');
-      return;
+      return 'failed';
     }
     if (syncInProgressRef.current) {
       crumb('sync', 'syncFromWhoop SKIPPED: sync already in progress (mutex)');
-      return;
+      return 'failed';
     }
     syncInProgressRef.current = true;
 
@@ -291,7 +295,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           crumb('sync', `cycleDateKey confirmed via no-token fallback: ${fallbackDateKey}`);
         }
 
-        return;
+        return 'failed';
       }
 
       crumb('sync', 'syncFromWhoop: got token, fetching cycles...');
@@ -310,7 +314,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           fingerprint: ['sync-no-cycles', 'whoop'],
           extra: { isRefresh },
         });
-        return;
+        return 'failed';
       }
 
       // Fetch recovery and sleep for the ACTIVE cycle
@@ -503,17 +507,26 @@ function useWearableMetricsInternal(): WearableMetricsState {
         },
       });
     }
+
+    // Map the internal outcome to the SyncResult the banner consumes.
+    // 'ok' = value changed; 'no_change' = ran fine but same value; anything else = failed.
+    return syncOutcome === 'ok' ? 'changed' : syncOutcome === 'no_change' ? 'unchanged' : 'failed';
   }, [user?.id, whoopStatus, getValidToken]);
 
   // 2b. Sincronizar desde HealthKit (iOS) o Health Connect (Android)
-  const syncFromHealthPlatform = useCallback(async (isRefresh = false) => {
-    if (!user) return;
-    if (Platform.OS !== 'ios' && Platform.OS !== 'android') { setLoading(false); return; }
+  const syncFromHealthPlatform = useCallback(async (isRefresh = false): Promise<SyncResult> => {
+    if (!user) return 'failed';
+    if (Platform.OS !== 'ios' && Platform.OS !== 'android') { setLoading(false); return 'failed'; }
     if (syncInProgressRef.current) {
       crumb('sync', 'syncFromHealthPlatform SKIPPED: sync already in progress (mutex)');
-      return;
+      return 'failed';
     }
     syncInProgressRef.current = true;
+
+    // Capture the previous value BEFORE the sync, to detect whether it changed
+    // (mirror of syncFromWhoop's prevKcal). Feeds the pull-to-refresh banner.
+    const prevKcal = metrics.kcalBurned;
+    let healthResult: SyncResult = 'failed';
 
     // First load: show loading spinner. Revalidation: silent background refresh.
     if (!initialLoadDoneRef.current) setLoading(true);
@@ -534,7 +547,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           setLoading(false);
           setRefreshing(false);
           syncInProgressRef.current = false;
-          return;
+          return 'failed';
         }
       }
 
@@ -564,7 +577,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
               }, { onConflict: 'user_id,provider' });
             setLoading(false);
             setRefreshing(false);
-            return;
+            return 'failed';
           }
         } catch (permErr: any) {
           // Distinguish "library not linked" from "SDK call failed"
@@ -579,7 +592,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           setLoading(false);
           setRefreshing(false);
           syncInProgressRef.current = false;
-          return;
+          return 'failed';
         }
       }
 
@@ -746,6 +759,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
       if (totalBurned > 0) {
         // Got real data — update freshness, reset zero counter, mark connected
+        // Value-changed detection: compare the fresh total against the value shown
+        // before this sync. Rounded to integer to match how kcalBurned is displayed.
+        healthResult = Math.round(totalBurned) === Math.round(prevKcal ?? 0) ? 'unchanged' : 'changed';
         setLastUpdated(new Date());
         setNeedsReconnect(false);
         setIsOffline(false);
@@ -815,6 +831,10 @@ function useWearableMetricsInternal(): WearableMetricsState {
       syncInProgressRef.current = false;
       firstSyncDoneRef.current = true;
     }
+
+    // 'changed'/'unchanged' set only on a successful non-zero read; every other
+    // path (init/permission failure, zero read, exception) leaves 'failed'.
+    return healthResult;
   }, [user?.id]);
 
   // 3. Trigger sync al montar — según source
@@ -872,9 +892,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
     return () => sub.remove();
   }, [user?.id, source, syncFromWhoop, syncFromHealthPlatform]);
 
-  const refresh = useCallback(() => {
-    if (source === 'apple' || source === 'health_connect') syncFromHealthPlatform(true);
-    else syncFromWhoop(true);
+  const refresh = useCallback(async (): Promise<SyncResult> => {
+    if (source === 'apple' || source === 'health_connect') return syncFromHealthPlatform(true);
+    return syncFromWhoop(true);
   }, [source, syncFromWhoop, syncFromHealthPlatform]);
 
   // Network connectivity detection via NetInfo — debounce offline to avoid false positives on iOS screen unlock
@@ -1157,7 +1177,7 @@ const defaultState: WearableMetricsState = {
   connectionState: 'loading', cycleDateKey: undefined,
   cycleDateKeyConfirmed: false, cycleStart: null, cycleEnd: null,
   calorieCompleteness: 'complete', originConflict: null,
-  refresh: () => {}, refreshing: false,
+  refresh: async () => 'failed', refreshing: false,
 };
 
 const WearableMetricsContext = createContext<WearableMetricsState>(defaultState);

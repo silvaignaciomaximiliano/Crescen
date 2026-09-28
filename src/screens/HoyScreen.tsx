@@ -88,45 +88,50 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   // Sync banner state (only after explicit pull-to-refresh)
   const [syncBanner, setSyncBanner] = useState<{ type: 'success' | 'error' | 'info'; time?: Date; message?: string } | null>(null);
   const handleRefresh = async () => {
-    const prevUpdated = lastUpdated?.getTime() ?? 0;
-    await refresh();
-    setTimeout(() => {
-      // 'connecting' = source chosen, first sync in flight. Not an error — don't say
-      // "sin wearable". The render-level connecting banner already tells the story.
-      if (connectionState === 'connecting') {
-        setSyncBanner(null);
-        return;
-      }
-      if (!source) {
-        // Sin wearable por elección: NO es un fallo → banner informativo (neutro), no rojo de error.
-        setSyncBanner({ type: 'info', message: 'Sin wearable conectado. Registra tus comidas y sigue tu proteína.' });
-        return;
-      }
-      if (connectionState === 'disconnected' || needsReconnect) {
-        const msg = source === 'apple'
-          ? 'Permisos de Salud revocados. Revisa Ajustes > Salud > Crescen.'
-          : source === 'health_connect'
-            ? 'Permisos revocados. Revisa Health Connect > Crescen.'
-            : 'Wearable desconectado. Reconecta desde Configuración.';
-        setSyncBanner({ type: 'error', message: msg });
-        return;
-      }
-      // Only declare offline if sync actually failed to update data.
-      // NetInfo can transiently report no connectivity right after screen unlock (iOS).
-      const updatedAfterSync = (lastUpdated?.getTime() ?? 0) > prevUpdated;
-      if (!updatedAfterSync && connectionState === 'offline') {
-        setSyncBanner({ type: 'error', message: 'Sin conexión a internet.' });
-        return;
-      }
-      // Success: either data updated, or state is connected/stale
-      if (updatedAfterSync && lastUpdated) {
-        setSyncBanner({ type: 'success', time: lastUpdated });
-      } else {
-        // Sync ran but no new data — show last known time
-        const lastTime = lastUpdated || new Date(prevUpdated);
-        setSyncBanner({ type: 'success', time: lastTime, message: `Sin datos nuevos · última ${lastTime.toLocaleTimeString('es-CL', { hour: 'numeric', minute: '2-digit', hour12: true })}` });
-      }
-    }, 600); // 600ms: enough for iOS network to settle after screen unlock
+    // refresh() reports whether the wearable value actually changed ('changed' /
+    // 'unchanged' / 'failed') — the banner reads that directly instead of guessing
+    // from a timestamp. No setTimeout: we act on the awaited result.
+    const result = await refresh();
+
+    // 'connecting' = source chosen, first sync in flight. Not an error — don't say
+    // "sin wearable". The render-level connecting banner already tells the story.
+    if (connectionState === 'connecting') {
+      setSyncBanner(null);
+      return;
+    }
+    if (!source) {
+      // Sin wearable por elección: NO es un fallo → banner informativo (neutro), no rojo de error.
+      setSyncBanner({ type: 'info', message: 'Sin wearable conectado. Registra tus comidas y sigue tu proteína.' });
+      return;
+    }
+    if (connectionState === 'disconnected' || needsReconnect) {
+      const msg = source === 'apple'
+        ? 'Permisos de Salud revocados. Revisa Ajustes > Salud > Crescen.'
+        : source === 'health_connect'
+          ? 'Permisos revocados. Revisa Health Connect > Crescen.'
+          : 'Wearable desconectado. Reconecta desde Configuración.';
+      setSyncBanner({ type: 'error', message: msg });
+      return;
+    }
+    // Sync failed to obtain data AND we're offline → network message.
+    if (result === 'failed' && connectionState === 'offline') {
+      setSyncBanner({ type: 'error', message: 'Sin conexión a internet.' });
+      return;
+    }
+    // Decide by the actual value-change result, not by a timestamp.
+    const now = new Date();
+    if (result === 'changed') {
+      setSyncBanner({ type: 'success', time: now, message: `Actualizado · ${now.toLocaleTimeString('es-CL', { hour: 'numeric', minute: '2-digit', hour12: true })}` });
+    } else if (result === 'unchanged') {
+      // Ran fine, same value — show last known time. No "sin datos" that reads like an error.
+      const lastTime = lastUpdated || now;
+      setSyncBanner({ type: 'success', time: lastTime, message: `Ya estabas al día · última ${lastTime.toLocaleTimeString('es-CL', { hour: 'numeric', minute: '2-digit', hour12: true })}` });
+    } else {
+      // 'failed' while online: the sync did not complete, so NOTHING was verified —
+      // do not claim "al día". Report the failure WITHOUT asserting a cause (it may be
+      // network, server, or DB — same trap as the old "revisa tu conexión").
+      setSyncBanner({ type: 'error', message: 'No se pudo actualizar. Intenta de nuevo.' });
+    }
   };
 
   // Freshness tick — recalculates sync status every 30s while visible

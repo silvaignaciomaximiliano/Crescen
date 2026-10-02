@@ -539,19 +539,48 @@ function useWhoopAuthInternal() {
           refreshToken: data.refresh_token || fresh.refreshToken,
           expiresAt: Date.now() + data.expires_in * 1000,
         };
-        await setStoredTokens(refreshed);
+        // Persist the rotated token. Whoop already invalidated the OLD refresh token
+        // the moment this POST succeeded, so FAILING to save the new one leaves a dead
+        // token behind → the next refresh 400s (db_has_same_dead_token, the 108 events).
+        //
+        // ORDER: DB FIRST, storage SECOND. The DB is the recovery source (getTokensFromDB
+        // reads it before refreshing and after a 400). A DB write that failed used to be
+        // silent AND left recovery with the dead token — the actual bug. By writing DB
+        // first, if storage then fails the next getValidToken repairs itself from the DB
+        // (adopts the fresher DB token). The reverse (old order) could not recover: a dead
+        // DB had nothing to recover from. Both writes report their own failure_type.
         setStatus('connected');
         setError(null);
 
-        // Sync to Supabase — BLOCKING, not fire-and-forget, so other devices see the new token
+        // 1) DB — the recovery source. A failure here is the serious one (breaks recovery).
         try {
           if (user) {
             const tokensEnc = await aesEncrypt(JSON.stringify(refreshed), user.id);
-            await supabase.from('profiles')
+            const { error: dbErr } = await supabase.from('profiles')
               .update({ whoop_tokens_enc: tokensEnc, updated_at: new Date().toISOString() })
               .eq('id', user.id);
+            if (dbErr) throw dbErr;
           }
-        } catch {}
+        } catch (dbWriteErr: any) {
+          captureError(new Error(`Whoop token DB write failed: ${dbWriteErr?.message || dbWriteErr}`), {
+            level: 'error',
+            tags: { source: 'whoop_refresh', failure_type: 'db_write' },
+            extra: { platform: Platform.OS, error: dbWriteErr?.message?.slice(0, 200) },
+          });
+        }
+
+        // 2) Local storage — fast path for this session. If it fails, recovery still works
+        // via the DB (written above), so report but don't abort. Classified as
+        // 'storage_write' so it never hides in the general 'network' catch below.
+        try {
+          await setStoredTokens(refreshed);
+        } catch (storageErr: any) {
+          captureError(new Error(`Whoop token storage write failed: ${storageErr?.message || storageErr}`), {
+            level: 'error',
+            tags: { source: 'whoop_refresh', failure_type: 'storage_write' },
+            extra: { platform: Platform.OS, error: storageErr?.message?.slice(0, 200) },
+          });
+        }
 
         return refreshed.accessToken;
       } catch (e: any) {

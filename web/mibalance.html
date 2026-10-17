@@ -6,14 +6,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://fwjuueqfycfvitunesto.supabase.co; img-src 'self' data: https:;">
 <meta http-equiv="Strict-Transport-Security" content="max-age=31536000; includeSubDomains">
 <title>Crescen — Deja de adivinar. Tu balance del día, claro.</title>
-<meta name="description" content="Registras lo que comes en segundos y Crescen lo cruza con las calorías que gastas según tu wearable. Tu balance del día —déficit, mantención o superávit— en un solo número. 7 días gratis, sin tarjeta.">
+<meta name="description" content="Registras lo que comes en segundos y Crescen lo cruza con las calorías que gastas según tu wearable. Tu balance del día —déficit, mantención o superávit— en un solo número. Disponible en el App Store; Google Play muy pronto. 7 días gratis, sin tarjeta.">
 <meta property="og:title" content="Crescen — Deja de adivinar cómo vas">
-<meta property="og:description" content="Lo que gastas menos lo que comes, en un solo número. Registro en segundos, progreso de nutrición y composición. 7 días gratis, sin tarjeta.">
+<meta property="og:description" content="Lo que gastas menos lo que comes, en un solo número. Registro en segundos, progreso de nutrición y composición. Disponible en el App Store. 7 días gratis, sin tarjeta.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://crescen.app">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Crescen — Deja de adivinar cómo vas">
-<meta name="twitter:description" content="Lo que gastas menos lo que comes, en un solo número. Registro en segundos. 7 días gratis.">
+<meta name="twitter:description" content="Lo que gastas menos lo que comes, en un solo número. Ya en el App Store. 7 días gratis.">
 <meta name="theme-color" content="#0A0C10">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M36 12 A17 17 0 0 0 12 36' fill='none' stroke='%23E2231A' stroke-width='6' stroke-linecap='round'/><path d='M36 12 A17 17 0 0 1 12 36' fill='none' stroke='%230B5FBF' stroke-width='6' stroke-linecap='round'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -98,6 +98,11 @@ nav {
 .nav-cta-mobile { display: none; }
 .role-link { font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; color: var(--t2); background: var(--card); border: 1px solid var(--bd2); border-radius: 100px; padding: 7px 14px; text-decoration: none; white-space: nowrap; transition: border-color .2s, color .2s; margin-right: 14px; }
 .role-link:hover { border-color: var(--t4); color: var(--t1); }
+/* Instagram "Síguenos" — enlace discreto, NO compite con el CTA de descarga (que vive
+   en el hero). Ícono + texto chico en desktop; en móvil solo el ícono (el header ya tiene
+   dos líneas a la izquierda con el logo + tagline). */
+.nav-ig { display: inline-flex; align-items: center; gap: 6px; margin-left: 24px; color: var(--t2); text-decoration: none; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: color .2s; }
+.nav-ig:hover { color: var(--t1); }
 .role-link-mobile { display: none; }
 .hero-role-note { margin-top: 22px; font-size: 13px; color: var(--t3); }
 .hero-role-note a { color: var(--blue); font-weight: 600; text-decoration: none; }
@@ -429,6 +434,9 @@ footer { border-top: 1px solid var(--bd); padding: 48px 24px; max-width: 1100px;
   nav { padding: 12px 18px; align-items: center; justify-content: space-between; }
   .nav-links { display: none; }
   .nav-cta-mobile { display: inline-block !important; margin-left: auto; }
+  /* Móvil: solo el ícono de Instagram, sin "Síguenos" (header angosto, logo+tagline a la izq). */
+  .nav-ig { margin-left: auto; }
+  .nav-ig-text { display: none; }
   .features-grid, .steps, .pricing-grid, .taps-grid { grid-template-columns: 1fr; }
   .features-grid .feature-card:last-child:nth-child(3n+1) { grid-column: auto; }
   .hero-pills { justify-content: center; }
@@ -464,6 +472,10 @@ footer { border-top: 1px solid var(--bd); padding: 48px 24px; max-width: 1100px;
     <li><a href="#planes">Planes</a></li>
     <li><a href="#faq">FAQ</a></li>
   </ul>
+  <a class="nav-ig" href="https://www.instagram.com/crescen.app/" target="_blank" rel="noopener" aria-label="Síguenos en Instagram">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+    <span class="nav-ig-text">Síguenos</span>
+  </a>
 </nav>
 
 <!-- HERO -->

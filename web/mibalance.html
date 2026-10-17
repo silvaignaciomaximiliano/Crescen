@@ -434,9 +434,9 @@ footer { border-top: 1px solid var(--bd); padding: 48px 24px; max-width: 1100px;
   nav { padding: 12px 18px; align-items: center; justify-content: space-between; }
   .nav-links { display: none; }
   .nav-cta-mobile { display: inline-block !important; margin-left: auto; }
-  /* Móvil: solo el ícono de Instagram, sin "Síguenos" (header angosto, logo+tagline a la izq). */
+  /* Móvil: ícono + "Síguenos" a la derecha. Entra junto al logo+tagline incluso en 320px
+     (ambos bloques nowrap, el flex los reparte sin solaparse). */
   .nav-ig { margin-left: auto; }
-  .nav-ig-text { display: none; }
   .features-grid, .steps, .pricing-grid, .taps-grid { grid-template-columns: 1fr; }
   .features-grid .feature-card:last-child:nth-child(3n+1) { grid-column: auto; }
   .hero-pills { justify-content: center; }

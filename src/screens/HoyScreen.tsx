@@ -404,10 +404,19 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                   Whoop aún no procesó tu ciclo de hoy. Tus calorías aparecen cuando termine de calcularlo, normalmente en la mañana.
                 </Text>
               </View>
+            ) : source === 'apple' ? (
+              // Apple: 'no_data' here is the normal morning state — HealthKit hasn't recorded
+              // today's expenditure yet. Neutral tone like Whoop's: nothing to fix, the data
+              // arrives when the watch syncs. No "revisá/solucionalo", no Huawei (iPhone).
+              <View style={{ marginBottom: 14 }}>
+                <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
+                  Apple Salud todavía no registró tu gasto de hoy. Aparece cuando tu Apple Watch u otro dispositivo sincronice con la app Salud, normalmente durante la mañana.
+                </Text>
+              </View>
             ) : (
               <View style={{ marginBottom: 14 }}>
                 <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
-                  {`Tu wearable no está enviando datos a ${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'}. Revisa en su app que esté compartiendo las calorías. Algunos wearables, como los Huawei, no comparten el gasto en reposo — en ese caso el balance no estará disponible.`}
+                  {`Tu wearable no está enviando datos a Health Connect. Revisa en su app que esté compartiendo las calorías. Algunos wearables, como los Huawei, no comparten el gasto en reposo — en ese caso el balance no estará disponible.`}
                 </Text>
                 <Touchable onPress={() => Linking.openURL('https://crescen.app/ayuda#wearable-sin-datos')} style={{ marginTop: 6 }}>
                   <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Cómo solucionarlo</Text>
@@ -428,7 +437,9 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           {hasWearableData && isPartialCalories && (
             <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
               <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
-                {`Tu ${profile?.wearableModel || 'wearable'} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`}
+                {source === 'apple'
+                  ? `Tu ${profile?.wearableModel || 'wearable'} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu dispositivo que la sincronización con Apple Salud esté completa.`
+                  : `Tu ${profile?.wearableModel || 'wearable'} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`}
               </Text>
             </View>
           )}

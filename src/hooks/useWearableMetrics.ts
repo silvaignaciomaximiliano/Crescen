@@ -617,6 +617,15 @@ function useWearableMetricsInternal(): WearableMetricsState {
           decisionBranch: (active > 0 && basal > 0) ? 'active_bmr' : active > 0 ? 'active_only' : basal > 0 ? 'bmr_only' : 'none',
           bmrDiscardedReason: null, hoursElapsed, dataOrigins: {}, appliedFilter: null,
         };
+        // Surface completeness on iOS too (Android does this from getHCTotalCalories).
+        // Mapped from the same active/basal values already read — without this, HoyScreen's
+        // partial-calorie warning never fires on iOS (a one-sided read looked "complete").
+        setCalorieCompleteness(
+          (active > 0 && basal > 0) ? 'complete'
+          : active > 0 ? 'partial_no_basal'
+          : basal > 0 ? 'partial_no_active'
+          : 'none'
+        );
         // Write last-data timestamp if we got real data (BMR alone > 0 for any living person)
         if (totalBurned > 0) {
           try { await SecureStore.setItemAsync(`crescen_hk_last_data_${user.id}`, new Date().toISOString()); } catch {}

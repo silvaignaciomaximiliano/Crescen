@@ -81,7 +81,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
       // Still loading sleep data → suppress until resolved
       const sleepLoading = source === 'apple' ? appleSleepData.loading : hcSleepData.loading;
       if (sleepLoading) return null;
-      return '⚠ Sin registro de sueño reciente. El gasto basal de esas horas no se contabiliza y el balance puede estar subestimado.';
+      return '⚠ Sin registro de sueño reciente. El gasto en reposo de esas horas no se contabiliza y el balance puede quedar subestimado. Revisa el permiso de Sueño en Ajustes › Salud › Acceso de apps › Crescen, y asegúrate de dormir con el reloj puesto.';
     }
   })();
 

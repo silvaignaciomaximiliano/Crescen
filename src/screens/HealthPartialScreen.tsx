@@ -96,7 +96,7 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
         <Text style={st.subtitle}>
           {coreMetricsMissing
             ? 'Faltan datos de gasto por movimiento o gasto en reposo. Sin ambos, el gasto total queda incompleto y el balance no es confiable.'
-            : `Gasto por movimiento y en reposo detectados. Las demás métricas enriquecen la experiencia pero no son necesarias para el balance.`
+            : 'Gasto por movimiento y en reposo detectados. Falta el sueño, que usamos para contabilizar el gasto en reposo de esas horas; sin él, el balance puede quedar subestimado.'
           }
         </Text>
 
@@ -137,6 +137,22 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
           </Text>
         </View>
 
+        {/* Sleep guide — core OK but sleep missing. Covers BOTH causes without asserting
+            which (HealthKit can't tell permission-denied from no-data for reads): review the
+            Sleep permission, and if it's on, sleep up is recorded from the device, not the app. */}
+        {!coreMetricsMissing && perms.sleep !== 'active' && (
+          <View style={[st.note, { marginTop: 12 }]}>
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Polygon points="12,2 22,20 2,20" fill="none" stroke={colors.warn} strokeWidth={2} strokeLinejoin="round" />
+            </Svg>
+            <Text style={st.noteText}>
+              <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Para sumar el sueño:</Text>{'\n'}
+              · Revisa que el permiso de Sueño esté activo en Ajustes › Salud › Acceso de apps › Crescen.{'\n'}
+              · Si ya está activo, duerme con el reloj puesto: el sueño se registra desde el dispositivo, no desde la app.
+            </Text>
+          </View>
+        )}
+
         {/* Core metrics warning — covers both causes: permission denied OR sync pending */}
         {coreMetricsMissing && (
           <View style={[st.note, { marginTop: 12, borderColor: 'rgba(226,35,26,0.3)', backgroundColor: 'rgba(226,35,26,0.07)' }]}>
@@ -168,9 +184,16 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
       {/* Footer */}
       <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         {!coreMetricsMissing ? (
-          /* Core OK: primary CTA to continue with wearable connected */
+          /* Core OK: primary CTA to continue with wearable connected. When sleep is still
+             missing, offer a secondary path to Settings (opens the Health app — iOS can't
+             deep-link to the app's exact permission sheet, so the guide text above stays). */
           <>
             <PrimaryButton label="Continuar" onPress={onContinue} />
+            {perms.sleep !== 'active' && (
+              <Pressable style={st.secondaryBtn} onPress={handleOpenSettings}>
+                <Text style={[st.secondaryText, { color: colors.brandBlue }]}>Verificar en Ajustes de Salud</Text>
+              </Pressable>
+            )}
             <Pressable style={st.secondaryBtn} onPress={onChangeWearable}>
               <Text style={st.secondaryText}>Cambiar wearable</Text>
             </Pressable>

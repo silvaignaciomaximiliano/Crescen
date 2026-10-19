@@ -83,14 +83,10 @@ export const SOCIAL_LOGIN_ENABLED = true;
  *   - ConfigScreen.tsx (~L501): "Apple Health · Whoop" vs "Whoop" source-list text (iOS).
  *   - useAppleSleep.ts: the Apple sleep hook (no-op unless iOS + this flag + source 'apple').
  *
- * ⚠ MISSING COPY TO ADD BEFORE REACTIVATING (applies to iOS too):
- * When the wearable returns no usable expenditure for the day, HoyScreen has NO branch
- * for "connected but no gasto today" — it only handles partial_no_basal/partial_no_active
- * (HoyScreen.tsx:151). On iOS the sync NEVER sets calorieCompleteness (that's Android-only,
- * useWearableMetrics.ts:641), so an iOS user WITH Apple Salud connected but no gasto data
- * yet falls into the SAME generic "sin wearable" path as someone who never connected — no
- * explanation. (The old note claimed "iOS unaffected"; that was WRONG — the gap is iOS too,
- * and resolving it is the next step before turning this on.) See session_log.md.
+ * ✓ "connected but no gasto today" / partial copy — RESOLVED before enabling (commit
+ * b9c3ef3): iOS now shows a neutral no_data copy for Apple (like Whoop's) instead of the
+ * generic "sin wearable", and setCalorieCompleteness is set in the iOS branch so the
+ * partial-calorie warning surfaces. HoyScreen has the Apple branches (no_data + partial).
  *
  * ⚠ LANDING IS NOT GATED BY THIS FLAG (static HTML). When you turn this true, manually
  * revert the landing copy narrowed to "Whoop hoy, el resto muy pronto":
@@ -102,7 +98,7 @@ export const SOCIAL_LOGIN_ENABLED = true;
  * Reactivate: set to true, rebuild/deploy, revert the landing files above, AND add the
  * missing "connected but no data today" copy/state.
  */
-export const APPLE_HEALTH_ENABLED = false;
+export const APPLE_HEALTH_ENABLED = true;
 
 /**
  * HEALTH_CONNECT_ENABLED (Android)

@@ -1082,9 +1082,10 @@ function AppInner() {
         case 'pre-permission':
           return (
             <HealthPrePermissionScreen brand={selectedBrand} onBack={() => setHealthStep('source')} onAllow={async () => {
-              setHealthStep('syncing');
               if (Platform.OS === 'android') {
-                // Android: Health Connect permissions
+                // Android: Health Connect permissions. Keeps the "Sincronizando" screen —
+                // HC init + sync can take longer and benefit from the progress checklist.
+                setHealthStep('syncing');
                 try {
                   const { initHealthConnect, requestHealthConnectPermissions } = require('./src/services/healthConnectService');
                   const initialized = await initHealthConnect();
@@ -1109,7 +1110,9 @@ function AppInner() {
                   setHealthStep('denied');
                 }
               } else {
-                // iOS: HealthKit permissions
+                // iOS: HealthKit permissions. NO 'syncing' screen — the reads are local and
+                // <2s; the pre-permission button shows a spinner (authorizing) while we stay
+                // here, then we jump straight to connected/partial/denied.
                 const result = await healthKit.requestPerms();
                 if (result === 'granted_all') {
                   await healthKit.startSync();
@@ -1170,7 +1173,8 @@ function AppInner() {
               onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
               onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
               onRetry={async () => {
-                setHealthStep('syncing');
+                // iOS has no 'syncing' screen (local, <2s); Android keeps it.
+                if (Platform.OS === 'android') setHealthStep('syncing');
                 const result = await healthKit.requestPerms();
                 if (result === 'granted_all' || result === 'core_met') { await healthKit.startSync(); setHealthStep('connected'); }
                 else if (result === 'granted_some') { await healthKit.startSync(); setHealthStep('partial'); }
@@ -1187,7 +1191,8 @@ function AppInner() {
               onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
               onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
               onRetry={async () => {
-                setHealthStep('syncing');
+                // iOS has no 'syncing' screen (local, <2s); Android keeps it.
+                if (Platform.OS === 'android') setHealthStep('syncing');
                 await healthKit.startSync();
                 const hasData = healthKit.perms && (
                   healthKit.perms.active === 'active' ||
@@ -1208,8 +1213,8 @@ function AppInner() {
               onBack={() => { setHealthStep('none'); setConfigOpen(true); }}
               onSyncNow={() => {
                 if (healthKit.source === 'apple') {
-                  // Apple: re-sync HealthKit directly
-                  setHealthStep('syncing');
+                  // Apple: re-sync HealthKit directly. No 'syncing' screen (local, <2s) —
+                  // go straight back to connected when the local reads finish.
                   healthKit.startSync().then(() => setHealthStep('connected'));
                 } else if (healthKit.source === 'whoop' || appWhoopStatus === 'connected') {
                   // Whoop: already connected, nothing to re-auth — just go back (useWearableMetrics auto-refreshes)

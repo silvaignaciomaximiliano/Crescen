@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, Pressable } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform, Pressable, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Line, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
-import { PrimaryButton } from '../ui/PrimaryButton';
 
 interface Props {
   onAllow: () => void;
@@ -37,8 +36,16 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
   const displayBrand = brand || 'Apple Salud';
   const isAndroid = Platform.OS === 'android';
   const [showHelp, setShowHelp] = useState(false);
-  const [showAllMetrics, setShowAllMetrics] = useState(false);
   const insets = useSafeAreaInsets();
+  // iOS removes the "Sincronizando" screen: the native dialog + local reads run inside
+  // onAllow while we stay on THIS screen. Without feedback the screen looks frozen on a
+  // phone with lots of history, so the button shows a spinner until onAllow resolves.
+  const [authorizing, setAuthorizing] = useState(false);
+  const handleAllow = async () => {
+    if (authorizing) return;
+    setAuthorizing(true);
+    try { await onAllow(); } finally { setAuthorizing(false); }
+  };
   const wearableApp = displayBrand === 'Samsung Galaxy Watch' ? 'Samsung Health' : displayBrand === 'Garmin' ? 'Garmin Connect' : displayBrand === 'Huawei Watch' ? 'Huawei Health' : displayBrand === 'Fitbit' ? 'Fitbit' : displayBrand === 'Xiaomi / Amazfit' ? 'Zepp / Mi Fitness' : 'la app de tu wearable';
   return (
     <View style={st.container}>
@@ -55,7 +62,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
 
         <Text style={st.title}>Conecta {displayBrand}</Text>
         <Text style={st.body}>
-          Crescen lee tu actividad{isAndroid ? ' vía Health Connect' : ' desde Apple Salud (HealthKit)'} para cruzar tu gasto con lo que comes.{' '}
+          Crescen lee tu actividad{isAndroid ? ' vía Health Connect' : ' desde Apple Salud'} para cruzar tu gasto con lo que comes.{' '}
           <Text style={{ fontWeight: '700' }}>Solo lectura.</Text>
         </Text>
 
@@ -89,10 +96,11 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
           </View>
         )}
 
-        {/* Metrics list — core metrics always visible, others collapsible */}
+        {/* Metrics list — the three we read, shown directly (hiding one metric behind a
+            "ver todas" toggle added nothing). */}
         <Text style={st.sectionLabel}>{Platform.OS === 'ios' ? 'QUÉ LEEMOS DE APPLE SALUD' : 'QUÉ LEEMOS'}</Text>
         <View style={st.metricsList}>
-          {METRICS.filter((m, i) => showAllMetrics || m.icon === 'active' || m.icon === 'basal').map((m, i, arr) => {
+          {METRICS.map((m, i, arr) => {
             // Only show hint if it differs from the label (avoids "Sueño (Sueño)")
             const showHint = isAndroid && m.hintAndroid && m.hintAndroid.toLowerCase() !== m.label.toLowerCase();
             return (
@@ -105,11 +113,6 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
               </View>
             );
           })}
-          {!showAllMetrics && (
-            <Pressable style={{ paddingVertical: 12, alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.border }} onPress={() => setShowAllMetrics(true)}>
-              <Text style={{ fontSize: 13, color: colors.brandBlue, fontWeight: '600', fontFamily: 'Inter' }}>Ver todas las métricas ({METRICS.length - 2} más)</Text>
-            </Pressable>
-          )}
         </View>
 
         {/* Privacy banner */}
@@ -120,7 +123,11 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
       </ScrollView>
 
       <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
-        <PrimaryButton label="Continuar" onPress={onAllow} />
+        <Pressable style={[st.allowBtn, authorizing && { opacity: 0.6 }]} onPress={handleAllow} disabled={authorizing}>
+          {authorizing
+            ? <ActivityIndicator size="small" color="#fff" />
+            : <Text style={st.allowBtnText}>Continuar</Text>}
+        </Pressable>
       </View>
     </View>
   );
@@ -150,4 +157,6 @@ const st = StyleSheet.create({
   helpStep: { fontSize: 12, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono', letterSpacing: 0.3 },
   helpDetail: { fontSize: 13, color: colors.textMuted, lineHeight: 19, fontFamily: 'Inter', marginBottom: 8 },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: space.xl, backgroundColor: colors.bgScreen },
+  allowBtn: { height: 54, backgroundColor: colors.brand, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  allowBtnText: { fontSize: 16, fontWeight: '700', color: '#fff', fontFamily: 'Inter' },
 });

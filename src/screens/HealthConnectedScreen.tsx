@@ -23,7 +23,9 @@ const ALL_METRICS: MetricDef[] = [
 
 export function HealthConnectedScreen({ onContinue, brand, perms }: Props) {
   const insets = useSafeAreaInsets();
-  const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud';
+  // iOS success copy talks about the DEVICE the user recognizes ("Apple Watch"), not the
+  // Health app. Android keeps "Health Connect" (the real source there).
+  const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Watch';
   const displayBrand = brand || sourceName;
 
   // Filter metrics to only those actually granted (or show all if no perms provided for backward compat)

@@ -25,7 +25,9 @@ const SYNCED_METRICS: MetricId[] = ['sleep', 'active', 'basal'];
 
 export function HealthSyncingScreen({ syncProgress, brand }: Props) {
   const pct = Math.round((syncProgress.completed.length / syncProgress.total) * 100);
-  const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud';
+  // iOS fallback names the DEVICE ("Apple Watch"), consistent with the other screens.
+  // (This screen no longer renders in the iOS flow, but keep the naming aligned.)
+  const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Watch';
   const displayBrand = brand || sourceName;
 
   return (

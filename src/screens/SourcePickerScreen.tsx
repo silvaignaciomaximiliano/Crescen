@@ -38,7 +38,8 @@ const OPTIONS_IOS: Option[] = [
   // The selector doesn't communicate this — consider adding a subtitle like "Requiere cuenta
   // Whoop y autorización externa" or reordering so the simpler options appear first.
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Apple Salud', sub: APPLE_SUB, available: APPLE_HEALTH_ENABLED },
+  // Label names the DEVICE the user recognizes ("Apple Watch"), not the Health app.
+  { id: 'apple', label: 'Apple Watch', sub: APPLE_SUB, available: APPLE_HEALTH_ENABLED },
 ];
 
 // ─── BRAND DETECTION IS NOW AUTOMATIC ─────────────────────────────────────────
@@ -55,9 +56,9 @@ const OPTIONS_ANDROID: Option[] = [
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
 
 export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
-  // Per-platform gate: the user is on a concrete device, so the title/subtitle,
-  // compatibility note and HC banner reflect what THIS platform can do — iOS reads
-  // APPLE_HEALTH_ENABLED, Android reads HEALTH_CONNECT_ENABLED.
+  // Per-platform gate: the user is on a concrete device, so the title/subtitle and HC
+  // banner reflect what THIS platform can do — iOS reads APPLE_HEALTH_ENABLED, Android
+  // reads HEALTH_CONNECT_ENABLED.
   const platformSourceEnabled = Platform.OS === 'ios' ? APPLE_HEALTH_ENABLED : HEALTH_CONNECT_ENABLED;
   const { user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
@@ -274,16 +275,6 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M19 11H5V21H19V11Z" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinejoin="round" /><Path d="M17 11V7A5 5 0 007 7v4" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
         <Text style={{ flex: 1, fontSize: 13, color: '#2FBF71', lineHeight: 19, fontFamily: 'Inter' }}>Solo lectura · tus datos no salen de tu dispositivo.</Text>
       </View>
-
-      {/* Compatibility note — only when THIS platform's source is enabled, so we don't
-          promise brands that aren't selectable yet. */}
-      {platformSourceEnabled && (
-        <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 17, marginBottom: 16 }}>
-          {Platform.OS === 'ios'
-            ? 'Compatible con Apple Watch, Garmin, Oura y Fitbit.'
-            : 'Compatible con Samsung, Garmin, Fitbit y Xiaomi.'}
-        </Text>
-      )}
 
       {extraFooter}
 

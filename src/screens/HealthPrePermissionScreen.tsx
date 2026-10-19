@@ -33,7 +33,10 @@ function MetricIcon({ type }: { type: string }) {
 }
 
 export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
-  const displayBrand = brand || 'Apple Salud';
+  // Title fallback talks about the DEVICE the user recognizes ("Apple Watch"), not the
+  // Health app. Body/label/privacy below keep "Apple Salud" (literal) — those name the
+  // data source / permission, which is the real app name in iOS Settings.
+  const displayBrand = brand || 'Apple Watch';
   const isAndroid = Platform.OS === 'android';
   const [showHelp, setShowHelp] = useState(false);
   const insets = useSafeAreaInsets();

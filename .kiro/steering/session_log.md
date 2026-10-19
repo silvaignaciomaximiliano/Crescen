@@ -1,5 +1,16 @@
 # Session Log — Hitos recientes
 
+## Migración corrida (2026-10-19) — profiles.coach_consent_at
+
+`profiles.coach_consent_at timestamptz` CORRIÓ en producción (ALTER TABLE manual:
+`alter table profiles add column if not exists coach_consent_at timestamptz;`).
+Verificada en `information_schema`: existe como `timestamp with time zone`. Es el consentimiento
+explícito del Coach (Apple 5.1.2(i)) — `.sql` en `scripts/migration_coach_consent.sql`, código de
+app en `src/screens/CoachScreen.tsx` + `src/hooks/useAppStorage.tsx` (commits `cd3b362` migración,
+`b3c461d` código). Sin grants nuevos (ADD COLUMN hereda los de `profiles`; RLS por `auth.uid()` ya
+cubre SELECT/UPDATE del propio row). Dependencia de orden que ya quedó satisfecha: la columna existe
+ANTES de desplegar el código (el select del load de perfil la incluye sin fallback).
+
 ## Rechazo Google Play — permisos Health Connect declarados sin uso (diagnóstico; fix pendiente de aplicar)
 
 **Síntoma:** Google rechazó el build de Play por política de permisos de Health Connect: la app

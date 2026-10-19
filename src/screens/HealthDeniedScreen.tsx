@@ -80,8 +80,12 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
             onPress={onOpenSettings}
           />
         )}
+        {/* iOS shows the native permission dialog only ONCE, so "Reintentar" can't re-prompt.
+            The copy says what the button actually does: re-check after the user enabled it in
+            Settings (also covers "permission granted but watch hasn't synced yet"). Android's
+            getGrantedPermissions reflects changes without a dialog, so "Reintentar" is literal. */}
         <Pressable style={st.retryBtn} onPress={onRetry}>
-          <Text style={st.retryText}>Reintentar</Text>
+          <Text style={st.retryText}>{isAndroid ? 'Reintentar' : 'Ya lo activé, verificar de nuevo'}</Text>
         </Pressable>
         {onSkip && (
           <Pressable style={st.secondaryBtn} onPress={onSkip}>

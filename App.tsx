@@ -1113,17 +1113,46 @@ function AppInner() {
                 // iOS: HealthKit permissions. NO 'syncing' screen — the reads are local and
                 // <2s; the pre-permission button shows a spinner (authorizing) while we stay
                 // here, then we jump straight to connected/partial/denied.
-                const result = await healthKit.requestPerms();
-                if (result === 'granted_all') {
-                  await healthKit.startSync();
-                  trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health' });
-                  setHealthStep('connected');
-                } else if (result === 'granted_some' || result === 'core_met') {
-                  await healthKit.startSync();
-                  trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health', partial: true });
-                  setHealthStep(result === 'core_met' ? 'connected' : 'partial');
-                } else {
-                  trackEvent('wearable_connect_failed', undefined, { provider: 'apple_health', reason: 'permission_denied' });
+                // try/catch mirrors the Android branch: a throw (HealthKit unavailable on an
+                // odd device, native module error) must land on 'denied', not leave the user
+                // stuck on pre-permission with a reset button that looks inert.
+                // Commit the connection the MOMENT HealthKit confirms it (not on the
+                // "Ir al dashboard" button). If the user closes the app on the 'connected'
+                // screen before tapping the button, the source is already persisted to
+                // SecureStore (and DB if online) → reopening lands on the dashboard with Apple
+                // active, instead of losing the whole flow. setSource/setBrand write locally;
+                // saveProfile writes to Supabase but never throws (logs to Sentry + still
+                // updates in-memory state), so a network failure here leaves the source
+                // connected locally and the DB write retried on the next profile save.
+                const commitAppleConnection = () => {
+                  const wasWhoop = healthKit.source === 'whoop';
+                  healthKit.setSource('apple');
+                  healthKit.setBrand(selectedBrand || 'Apple Salud');
+                  if (wasWhoop) whoopDisconnectFn();
+                  if (profile) saveProfile({ ...profile, activeProvider: 'apple', wearableModel: selectedBrand || 'Apple Salud' });
+                };
+                try {
+                  const result = await healthKit.requestPerms();
+                  if (result === 'granted_all') {
+                    await healthKit.startSync();
+                    commitAppleConnection();
+                    trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health' });
+                    setHealthStep('connected');
+                  } else if (result === 'core_met') {
+                    await healthKit.startSync();
+                    commitAppleConnection();
+                    trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health', partial: true });
+                    setHealthStep('connected');
+                  } else if (result === 'granted_some') {
+                    await healthKit.startSync();
+                    trackEvent('wearable_connect_completed', undefined, { provider: 'apple_health', partial: true });
+                    setHealthStep('partial');
+                  } else {
+                    trackEvent('wearable_connect_failed', undefined, { provider: 'apple_health', reason: 'permission_denied' });
+                    setHealthStep('denied');
+                  }
+                } catch {
+                  trackEvent('wearable_connect_failed', undefined, { provider: 'apple_health', reason: 'request_error' });
                   setHealthStep('denied');
                 }
               }
@@ -1133,19 +1162,31 @@ function AppInner() {
           return <HealthSyncingScreen syncProgress={healthKit.syncProgress} brand={selectedBrand} />;
         case 'connected':
           return <HealthConnectedScreen onContinue={() => {
-            const provider = Platform.OS === 'android' ? 'health_connect' : 'apple';
-            const brandName = selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud');
-            // Capture previous source BEFORE changing anything — closures may have stale values
-            const wasWhoop = healthKit.source === 'whoop';
-            healthKit.setSource(provider as any);
-            healthKit.setBrand(brandName);
-            // Revoke Whoop tokens: use captured previous source (not closure-stale appWhoopStatus)
-            if (wasWhoop) whoopDisconnectFn();
-            // Write activeProvider to DB — explicit user choice
-            if (profile) saveProfile({ ...profile, activeProvider: provider as any, wearableModel: brandName });
+            // iOS already committed the connection in onAllow (so closing the app on this
+            // screen doesn't lose it). Here it's navigation only. Android still commits on the
+            // button — its flow doesn't commit early.
+            if (Platform.OS === 'android') {
+              const wasWhoop = healthKit.source === 'whoop';
+              healthKit.setSource('health_connect' as any);
+              healthKit.setBrand(selectedBrand || 'Health Connect');
+              if (wasWhoop) whoopDisconnectFn();
+              if (profile) saveProfile({ ...profile, activeProvider: 'health_connect' as any, wearableModel: selectedBrand || 'Health Connect' });
+            }
             setHealthCompletedOk(true);
             setHealthStep('none');
-          }} brand={selectedBrand} perms={healthKit.perms} />;
+          }} brand={selectedBrand} perms={healthKit.perms}
+          onRevalidate={async () => {
+            // On foreground: re-probe. If the user revoked access while in Settings and the
+            // connection no longer holds (0 active metrics → 'denied'), route to the denied
+            // screen instead of keeping a stale "conectado". Otherwise stay here; the chips
+            // refresh from the updated perms.
+            try {
+              const result = await healthKit.requestPerms();
+              if (result === 'denied' || result === 'unavailable') setHealthStep('denied');
+            } catch {
+              setHealthStep('denied');
+            }
+          }} />;
         case 'partial':
           return (
             <HealthPartialScreen

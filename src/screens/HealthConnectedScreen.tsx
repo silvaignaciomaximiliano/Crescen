@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, Platform } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Platform, AppState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
@@ -12,6 +12,13 @@ interface Props {
   brand?: string;
   /** Actual permission state — chips reflect reality */
   perms?: HealthPerms;
+  /**
+   * Re-probe permissions/data when the app returns to foreground. The user can leave to
+   * Settings and revoke access while on this screen; without a revalidation the screen keeps
+   * claiming "conectado" with stale chips. The parent re-probes and, if the connection no
+   * longer holds (core lost), routes away to the denied screen.
+   */
+  onRevalidate?: () => Promise<void>;
 }
 
 type MetricDef = { id: keyof HealthPerms; label: string };
@@ -21,12 +28,26 @@ const ALL_METRICS: MetricDef[] = [
   { id: 'basal', label: 'Gasto en reposo' },
 ];
 
-export function HealthConnectedScreen({ onContinue, brand, perms }: Props) {
+export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }: Props) {
   const insets = useSafeAreaInsets();
   // iOS success copy talks about the DEVICE the user recognizes ("Apple Watch"), not the
   // Health app. Android keeps "Health Connect" (the real source there).
   const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Watch';
   const displayBrand = brand || sourceName;
+
+  // Revalidate on foreground: if the user left to Settings and revoked access, re-probe so we
+  // don't keep showing "conectado". Guarded by a ref to avoid overlapping probes. Listener is
+  // cleaned up on unmount (same pattern as HealthPartialScreen).
+  const revalidatingRef = useRef(false);
+  useEffect(() => {
+    if (!onRevalidate) return;
+    const sub = AppState.addEventListener('change', async (state) => {
+      if (state !== 'active' || revalidatingRef.current) return;
+      revalidatingRef.current = true;
+      try { await onRevalidate(); } finally { revalidatingRef.current = false; }
+    });
+    return () => sub.remove();
+  }, [onRevalidate]);
 
   // Filter metrics to only those actually granted (or show all if no perms provided for backward compat)
   const activeMetrics = perms

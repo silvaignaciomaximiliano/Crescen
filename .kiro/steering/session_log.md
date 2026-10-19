@@ -1,5 +1,21 @@
 # Session Log — Hitos recientes
 
+## Deuda (2026-10-19) — flujo Apple: partial.onContinue no revoca tokens Whoop (hueco 2.4)
+
+**Qué pasa:** en el flujo de conexión de Apple Salud (iOS), al llegar a `partial` y tocar
+"Continuar" (`App.tsx:~1156`, `onContinue` de `HealthPartialScreen`), se setea
+`healthKit.setSource('apple')` pero NO se revocan los tokens de Whoop si el usuario venía de
+Whoop. En cambio, el camino `connected` SÍ lo hace (`App.tsx:~1137-1143`: captura
+`wasWhoop = healthKit.source === 'whoop'` → `whoopDisconnectFn()`). Resultado: `source='apple'`
+con tokens Whoop vivos (huérfanos). Funcionalmente el sync usa `source` (lee Apple), pero quedan
+tokens sin revocar — mismo patrón de la deuda ya anotada de "tokens de Whoop huérfanos en
+SecureStore".
+
+**Fix candidato (su propio ciclo):** replicar en `partial.onContinue` el `wasWhoop →
+whoopDisconnectFn()` de `connected`. No se tocó ahora a pedido (auditoría del flujo Apple,
+2026-10-19). Descubierto junto con los tres huecos ALTO que sí se corrigieron (try/catch en
+`onAllow` iOS, revalidación en `HealthConnectedScreen`, y el caso de cierre en `connected`).
+
 ## Bug (2026-10-19) — reset de contraseña: la app web no maneja type=recovery en el hash
 
 **Síntoma:** el enlace de recuperación de contraseña de Supabase lleva a la app web con

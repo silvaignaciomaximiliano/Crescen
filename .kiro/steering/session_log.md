@@ -1,5 +1,23 @@
 # Session Log — Hitos recientes
 
+## Bug (2026-10-19) — reset de contraseña: la app web no maneja type=recovery en el hash
+
+**Síntoma:** el enlace de recuperación de contraseña de Supabase lleva a la app web con
+`type=recovery` en el hash de la URL, pero la app NO lo maneja: inicia sesión con el token de
+recovery y muestra el paywall/dashboard en vez del formulario de "nueva contraseña". Le pasa a
+CUALQUIER usuario real que olvide su clave — no es solo de prueba.
+
+**Contexto conocido (ya figuraba en Pendientes de sesiones viejas, punto 5 del checklist de
+producción):** "Flujo Reset password incompleto — el email se envía pero la app no detecta el token
+de recovery en la URL ni muestra formulario Nueva contraseña. Requiere: detectar `type=recovery` en
+URL → mostrar form → `supabase.auth.updateUser({ password })`." Confirmado que sigue sin resolverse.
+
+**NO corregido** (anotado a pedido). Fix pendiente: detectar `type=recovery` (hash en web / deep link
+en nativo) ANTES de que el gate de sesión lleve al dashboard, y mostrar un `ScreenResetPassword` (ya
+existe uno para `recoveryMode` en App.tsx — verificar si se dispara solo por el flujo nativo y no por
+el hash web). El `recoveryMode` de `useAuth` cubre parte; falta la detección del hash web
+`type=recovery` que hoy no entra en ese modo.
+
 ## Migración corrida (2026-10-19) — profiles.coach_consent_at
 
 `profiles.coach_consent_at timestamptz` CORRIÓ en producción (ALTER TABLE manual:

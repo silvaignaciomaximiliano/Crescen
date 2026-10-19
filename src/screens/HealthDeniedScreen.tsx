@@ -22,7 +22,7 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
     ? 'Sin datos de wearable'
     : isAndroid
       ? 'Sin acceso a Health Connect'
-      : 'Sin acceso a Apple Salud';
+      : 'No pudimos leer tus datos de Apple Salud';
 
   return (
     <View style={[st.container, Platform.OS !== 'web' && { paddingBottom: insets.bottom + space.xl }]}>
@@ -41,7 +41,7 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
       <Text style={st.title}>{title}</Text>
 
       <View style={st.card}>
-        <Text style={st.cardLabel}>{noDevice ? 'QUÉ NECESITAS' : 'CÓMO ACTIVARLO'}</Text>
+        <Text style={st.cardLabel}>{noDevice ? 'QUÉ NECESITAS' : isAndroid ? 'CÓMO ACTIVARLO' : 'QUÉ REVISAR'}</Text>
         {noDevice ? (
           <>
             <Text style={st.cardBody}>
@@ -63,9 +63,12 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
         ) : (
           <>
             <Text style={st.cardBody}>
-              iOS recuerda tu elección, así que el popup no vuelve a aparecer. Actívalo en:
+              Puede ser que no concediste el permiso, o que lo concediste pero tu reloj aún no sincronizó datos con Apple Salud. Si no diste el permiso, actívalo en:
             </Text>
             <Text style={st.cardPath}>Ajustes › Salud › Acceso de apps › Crescen</Text>
+            <Text style={[st.cardBody, { marginTop: 12, marginBottom: 0 }]}>
+              Si ya lo diste, espera unos minutos y toca "Reintentar".
+            </Text>
           </>
         )}
       </View>

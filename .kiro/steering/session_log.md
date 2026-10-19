@@ -1,5 +1,72 @@
 # Session Log — Hitos recientes
 
+## Rechazo Google Play — permisos Health Connect declarados sin uso (diagnóstico; fix pendiente de aplicar)
+
+**Síntoma:** Google rechazó el build de Play por política de permisos de Health Connect: la app
+declara acceso a tipos de datos que ninguna función activa usa (porque Health Connect está apagado
+por `NON_WHOOP_SOURCES_ENABLED = false`, `src/config/featureFlags.ts:94`). Google señaló: HeartRate,
+HeartRateVariabilityRmssd, OxygenSaturation, SleepSession, StepsCadence/Steps.
+
+**Dónde se declaran (fuente ÚNICA):** `plugins/withHealthConnect.js:25-33` — array `permissions`.
+No hay AndroidManifest.xml propio en el repo (managed workflow; el manifiesto se genera en build
+desde este plugin). `app.json` NO declara permisos de salud. Los 8 declarados hoy:
+1. `android.permission.health.READ_HEART_RATE`
+2. `android.permission.health.READ_SLEEP`
+3. `android.permission.health.READ_ACTIVE_CALORIES_BURNED`
+4. `android.permission.health.READ_BASAL_METABOLIC_RATE`
+5. `android.permission.health.READ_TOTAL_CALORIES_BURNED`
+6. `android.permission.health.READ_HEART_RATE_VARIABILITY`
+7. `android.permission.health.READ_OXYGEN_SATURATION`
+8. `android.permission.health.READ_STEPS`
+
+**Hallazgo clave — hay dos niveles de "sin uso":**
+- Con el flag APAGADO, los 8 están sin uso (ningún camino HC corre: `useHealthConnectSleep.ts:34`,
+  `SourcePickerScreen.tsx` gate, `requestHealthPermissions` nunca se llama).
+- Pero AUN CON EL FLAG ENCENDIDO, el servicio solo pediría 6 (`healthConnectService.ts:65-71`:
+  ActiveCalories, BasalMetabolicRate, TotalCalories, SleepSession, HeartRate, Steps) y solo LEE
+  calorías para el balance (`getTotalCaloriesBurned`). **HRV (`READ_HEART_RATE_VARIABILITY`) y
+  OxygenSaturation (`READ_OXYGEN_SATURATION`) NO los pide ni lee NINGÚN código, ni con el flag
+  encendido** — son declaraciones muertas que sobraron. HeartRate/Sleep/Steps sí los leería el
+  servicio al reactivar, aunque hoy el balance solo usa calorías.
+
+**FIX APLICADO — `plugins/withHealthConnect.js` NEUTRALIZADO (no-op).** No se quitaron solo los 8
+permisos: se removió TODA la relación con HC del manifiesto, porque declarar la pantalla de uso de
+permisos de salud (activity-alias + intent-filter de rationale) sin pedir ningún permiso es
+contradictorio y puede confundir la revisión. El binario ahora declara CERO relación con Health
+Connect. El plugin quedó como función que devuelve `config` sin tocar nada; el cuerpo original está
+en el historial de git y documentado en el header del propio archivo.
+
+**BLOQUE COMPLETO REMOVIDO (restaurar al reactivar HC) — todo estaba en `withHealthConnect.js`:**
+- **Parte 1 (AndroidManifest):**
+  - (a) 8 `uses-permission` de salud. Al restaurar, poner SOLO los 6 que el código usa
+    (`healthConnectService.ts:65-71`): READ_HEART_RATE, READ_SLEEP, READ_ACTIVE_CALORIES_BURNED,
+    READ_BASAL_METABOLIC_RATE, READ_TOTAL_CALORIES_BURNED, READ_STEPS. **NO** restaurar los dos
+    muertos (READ_HEART_RATE_VARIABILITY, READ_OXYGEN_SATURATION) salvo que exista un uso real —
+    nadie los pide ni lee ni con el flag encendido.
+  - (b) intent-filter `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` en `.MainActivity`.
+  - (c) activity-alias `ViewPermissionUsageActivity` (VIEW_PERMISSION_USAGE + category
+    HEALTH_PERMISSIONS).
+  - (d) `queries` package `com.google.android.apps.healthdata`.
+- **Parte 2 (MainActivity.kt):** import `HealthConnectPermissionDelegate` +
+  `HealthConnectPermissionDelegate.setPermissionDelegate(this)` en onCreate. Se removió también —
+  quitarlo NO rompe el build (el código que lo necesita, `requestPermission`, no corre con el flag
+  apagado). Al reactivar HC hay que restaurarlo o `requestPermission` crashea con "lateinit property
+  requestPermission has not been initialized".
+
+Es volver a poner el bloque (está en git), no reconstruir desde cero.
+
+**IMPORTANTE — reactivar HC = NUEVA revisión de Google.** Volver a declarar permisos de Health
+Connect dispara otra revisión de la política de HC en Play Console. No es gratis: planificarlo junto
+con el resto de la reactivación de HC (ver también en `featureFlags.ts` la lista "MISSING COPY TO ADD
+BEFORE REACTIVATING").
+
+**Play Console (punto 5):** además del manifiesto, Health Connect tiene una **declaración de uso de
+datos en Play Console** (formulario de la política de Health Connect: qué tipos se acceden y para
+qué). Al quitar los permisos del build, esa declaración queda inconsistente/vacía — hay que
+actualizarla/retirarla en Play Console para que coincida con "la app no accede a HC hoy". Al
+reactivar, se vuelve a completar. Esto es del lado de la consola (lo hace el usuario), no del repo.
+NO verificado el estado actual del formulario (sin acceso a Play Console en la sesión).
+
 ## Hallazgo (2026-09-16) — insets inferiores: el gate `Platform.OS === 'android'` es un bug sistémico en iOS
 
 **Síntoma:** en iOS (build 125, cuenta nueva) los botones del onboarding quedaban pegados al borde

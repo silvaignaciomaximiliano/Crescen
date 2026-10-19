@@ -25,7 +25,7 @@ import { authFetch } from '../lib/authFetch';
 import { buildUserDataExport } from '../lib/dataExport';
 import { deliverExport } from '../lib/dataExportShare';
 import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBalance';
-import { NON_WHOOP_SOURCES_ENABLED } from '../config/featureFlags';
+import { APPLE_HEALTH_ENABLED, HEALTH_CONNECT_ENABLED } from '../config/featureFlags';
 import Svg, { Path } from 'react-native-svg';
 import { trackEvent } from '../lib/analytics';
 import { HealthSource } from '../hooks/useHealthKit';
@@ -498,9 +498,9 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                 <View>
                   <Text style={{ fontSize: 15, fontWeight: '600', color: colors.textPrimary, fontFamily: 'Inter' }}>Conecta tu wearable</Text>
                   <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 3, fontFamily: 'Inter' }}>
-                    {NON_WHOOP_SOURCES_ENABLED
-                      ? (Platform.OS === 'ios' ? 'Apple Health · Whoop' : 'Health Connect · Whoop')
-                      : 'Whoop'}
+                    {Platform.OS === 'ios'
+                      ? (APPLE_HEALTH_ENABLED ? 'Apple Health · Whoop' : 'Whoop')
+                      : (HEALTH_CONNECT_ENABLED ? 'Health Connect · Whoop' : 'Whoop')}
                   </Text>
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Conectar</Text>

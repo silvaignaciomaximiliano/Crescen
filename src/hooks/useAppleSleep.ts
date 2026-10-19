@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Platform } from 'react-native';
 import { getSleep, SleepSample } from '../services/healthKitService';
-import { NON_WHOOP_SOURCES_ENABLED } from '../config/featureFlags';
+import { APPLE_HEALTH_ENABLED } from '../config/featureFlags';
 
 export interface AppleSleepData {
   todayMinutes: number | null;
@@ -76,7 +76,7 @@ export function useAppleSleep(source?: string | null): AppleSleepData {
 
   useEffect(() => {
     // Gate: solo iOS + fuente Apple + feature flag encendido. Si no aplica, no-op silencioso.
-    if (Platform.OS !== 'ios' || !NON_WHOOP_SOURCES_ENABLED || source !== 'apple') {
+    if (Platform.OS !== 'ios' || !APPLE_HEALTH_ENABLED || source !== 'apple') {
       setData(prev => ({ ...prev, loading: false }));
       return;
     }

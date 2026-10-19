@@ -10,7 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { getHealthConnectAvailability, HCAvailability } from '../services/healthConnectService';
-import { NON_WHOOP_SOURCES_ENABLED } from '../config/featureFlags';
+import { APPLE_HEALTH_ENABLED, HEALTH_CONNECT_ENABLED } from '../config/featureFlags';
 
 interface Props {
   onSelect: (source: HealthSource, label?: string) => void;
@@ -26,9 +26,11 @@ interface Props {
 
 type Option = { id: HealthSource; label: string; sub: string; available: boolean };
 
-// Non-Whoop sources are gated behind NON_WHOOP_SOURCES_ENABLED: shown but disabled
-// with "Pronto" until re-enabled. Whoop is always available.
-const NON_WHOOP_SUB = NON_WHOOP_SOURCES_ENABLED ? 'Disponible' : 'Pronto';
+// Non-Whoop sources are gated per platform: Apple on iOS (APPLE_HEALTH_ENABLED),
+// Health Connect on Android (HEALTH_CONNECT_ENABLED). Shown but disabled with "Pronto"
+// until re-enabled. Whoop is always available.
+const APPLE_SUB = APPLE_HEALTH_ENABLED ? 'Disponible' : 'Pronto';
+const HC_SUB = HEALTH_CONNECT_ENABLED ? 'Disponible' : 'Pronto';
 
 const OPTIONS_IOS: Option[] = [
   // ABANDONMENT NOTE: Two organic users (Aug 2026) chose Whoop, then cancelled at 13s.
@@ -36,7 +38,7 @@ const OPTIONS_IOS: Option[] = [
   // The selector doesn't communicate this — consider adding a subtitle like "Requiere cuenta
   // Whoop y autorización externa" or reordering so the simpler options appear first.
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'apple', label: 'Apple Salud', sub: NON_WHOOP_SUB, available: NON_WHOOP_SOURCES_ENABLED },
+  { id: 'apple', label: 'Apple Salud', sub: APPLE_SUB, available: APPLE_HEALTH_ENABLED },
 ];
 
 // ─── BRAND DETECTION IS NOW AUTOMATIC ─────────────────────────────────────────
@@ -47,12 +49,16 @@ const OPTIONS_IOS: Option[] = [
 // ─────────────────────────────────────────────────────────────────────────────
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'health_connect', label: 'Health Connect', sub: NON_WHOOP_SUB, available: NON_WHOOP_SOURCES_ENABLED },
+  { id: 'health_connect', label: 'Health Connect', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
 ];
 
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
 
 export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
+  // Per-platform gate: the user is on a concrete device, so the title/subtitle,
+  // compatibility note and HC banner reflect what THIS platform can do — iOS reads
+  // APPLE_HEALTH_ENABLED, Android reads HEALTH_CONNECT_ENABLED.
+  const platformSourceEnabled = Platform.OS === 'ios' ? APPLE_HEALTH_ENABLED : HEALTH_CONNECT_ENABLED;
   const { user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
   const { connectionState, lastUpdated } = useWearableMetrics();
@@ -128,9 +134,9 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         </Pressable>
       )}
       <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 80 }} showsVerticalScrollIndicator={false}>
-        <Text style={st.title}>{NON_WHOOP_SOURCES_ENABLED ? '¿Qué wearable usas?' : 'Conecta tu Whoop'}</Text>
+        <Text style={st.title}>{platformSourceEnabled ? '¿Qué wearable usas?' : 'Conecta tu Whoop'}</Text>
         <Text style={st.subtitle}>
-          {NON_WHOOP_SOURCES_ENABLED
+          {platformSourceEnabled
             ? 'Leemos tu gasto calórico y tu sueño para calcular el balance.'
             : 'Hoy leemos el gasto calórico y el sueño desde Whoop. Más wearables, muy pronto.'}
         </Text>
@@ -138,7 +144,7 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
       {/* Health Connect not available banner (Android only) — suppressed while HC is
           gated as "Pronto"; it would be confusing to prompt installing HC for a
           source the user can't pick yet. */}
-      {hcBlocked && NON_WHOOP_SOURCES_ENABLED && (
+      {hcBlocked && platformSourceEnabled && (
         <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 12, padding: 14, marginBottom: 16, gap: 8 }}>
           <Text style={{ fontSize: 12, fontWeight: '700', color: colors.warn, fontFamily: 'JetBrains Mono', letterSpacing: 0.5, textTransform: 'uppercase' }}>
             {hcAvailability === 'not_installed' ? 'HEALTH CONNECT NO INSTALADO' : hcAvailability === 'update_required' ? 'HEALTH CONNECT REQUIERE ACTUALIZACIÓN' : 'HEALTH CONNECT NO DISPONIBLE'}
@@ -269,9 +275,9 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         <Text style={{ flex: 1, fontSize: 13, color: '#2FBF71', lineHeight: 19, fontFamily: 'Inter' }}>Solo lectura · tus datos no salen de tu dispositivo.</Text>
       </View>
 
-      {/* Compatibility note — only when non-Whoop sources are enabled, so we don't
+      {/* Compatibility note — only when THIS platform's source is enabled, so we don't
           promise brands that aren't selectable yet. */}
-      {NON_WHOOP_SOURCES_ENABLED && (
+      {platformSourceEnabled && (
         <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 17, marginBottom: 16 }}>
           {Platform.OS === 'ios'
             ? 'Compatible con Apple Watch, Garmin, Oura y Fitbit.'

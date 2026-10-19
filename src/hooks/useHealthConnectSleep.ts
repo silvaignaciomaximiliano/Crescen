@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import { getSleepMinutes, getSleepLast7Nights } from '../services/healthConnectService';
-import { NON_WHOOP_SOURCES_ENABLED } from '../config/featureFlags';
+import { HEALTH_CONNECT_ENABLED } from '../config/featureFlags';
 
 export interface HealthConnectSleepData {
   todayMinutes: number | null;
@@ -31,7 +31,7 @@ export function useHealthConnectSleep(source?: string | null): HealthConnectSlee
   useEffect(() => {
     // Gate: solo Android + fuente Health Connect + feature flag encendido.
     // Si no aplica, no-op silencioso (no consulta HC, no reporta a Sentry).
-    if (Platform.OS !== 'android' || !NON_WHOOP_SOURCES_ENABLED || source !== 'health_connect') {
+    if (Platform.OS !== 'android' || !HEALTH_CONNECT_ENABLED || source !== 'health_connect') {
       setData(prev => ({ ...prev, loading: false }));
       return;
     }

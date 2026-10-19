@@ -48,50 +48,83 @@ export const NUTRI_ROLE_ENABLED = false;
 export const SOCIAL_LOGIN_ENABLED = true;
 
 /**
- * NON_WHOOP_SOURCES_ENABLED
+ * Non-Whoop wearable sources — split per platform (was a single
+ * NON_WHOOP_SOURCES_ENABLED, split 2026 so iOS can reactivate independently of Android).
  *
- * When `false`, the wearable source picker offers ONLY Whoop as selectable.
- * Apple Salud / Health Connect still appear, but disabled with the subtitle
- * "Pronto" — so users see they exist and are on the way, without being able to
- * pick them yet. The compatibility note (brand list) is also hidden while the
- * flag is off, to avoid promising brands that aren't selectable.
+ * APPLE_HEALTH_ENABLED  → gates Apple Salud (HealthKit) on iOS.
+ * HEALTH_CONNECT_ENABLED → gates Health Connect on Android.
  *
- * When `true`, all platform sources are selectable again (Whoop + Apple on iOS,
- * Whoop + Health Connect on Android) and the compatibility note shows.
+ * When a flag is `false`, its source still appears in the picker but disabled with
+ * the subtitle "Pronto" — users see it's coming without being able to pick it.
+ * When `true`, that source becomes selectable and its compatibility note shows.
+ * The selector title/subtitle and the compatibility note are decided PER PLATFORM
+ * (iOS reads APPLE_HEALTH_ENABLED, Android reads HEALTH_CONNECT_ENABLED) — the user
+ * is on a concrete device, the text reflects what they can do there.
  *
- * Does NOT touch the database: active_provider still accepts 'whoop' | 'apple' |
- * 'health_connect'. This is pure product availability, reversible with one boolean.
- * Existing accounts on any source keep working — nothing is migrated.
+ * Neither flag touches the database: active_provider still accepts 'whoop' | 'apple' |
+ * 'health_connect'. Pure product availability, reversible per platform. Existing
+ * accounts on any source keep working — nothing is migrated.
  *
- * Location: src/config/featureFlags.ts
- * Controls (in-app, gated by this flag):
- *   - SourcePickerScreen: option availability, title/subtitle, compatibility note,
- *     HC-not-installed banner.
- *   - ConfigScreen.tsx (~L333): "Conecta tu wearable" source list text.
- *
- * ⚠ LANDING IS NOT GATED BY THIS FLAG (it's static HTML, no build-time constant).
- * When you set this to true, you MUST manually revert the landing copy that was
- * narrowed to "Whoop hoy, el resto muy pronto":
- *   - web/mibalance.html  hero badge-sub (~L444-445)  → restore both platform brand lists
- *   - web/mibalance.html  FAQ "dispositivos compatibles" (~L912) → restore full brand lists
- *   - web/ayuda.html      "¿Cuándo termina mi día?" (~L188) → restore "los demás" (midnight) text
- *   - web/ayuda.html      "no veo el gasto" (~L217) → restore Garmin/Samsung/Fitbit troubleshooting
- * Otherwise the app will offer the sources but the landing won't mention them.
- *
- * ⚠ MISSING COPY TO ADD BEFORE REACTIVATING (Health Connect / Android):
- * When Health Connect returns no usable expenditure for the day, the read produces
- * completeness='none' (decisionBranch='none' in healthConnectService.ts:358). HoyScreen
- * has NO branch for 'none' — it only handles partial_no_basal/partial_no_active
- * (HoyScreen.tsx:136). So an Android user WITH Health Connect connected but no gasto data
- * yet sees the SAME "sin wearable" screen as someone who never connected — no explanation.
- * Before reactivating HC as a selectable source, add a copy/state that distinguishes
- * "conectado, sync OK, pero sin datos de gasto hoy" from "no conectaste nada". iOS/web
- * are unaffected (decisionBranch is Health-Connect-only, Android). See session_log.md.
- *
- * Reactivate: set to true, rebuild/deploy the app, revert the landing files above,
- * AND add the missing completeness='none' copy for Android/HC.
+ * ⚠ ANDROID MANIFEST IS INDEPENDENT OF THESE FLAGS. Health Connect manifest
+ * permissions live in plugins/withHealthConnect.js (currently NEUTRALIZED, no-op, to
+ * pass Google review). That plugin does NOT read these runtime flags — it's build-time
+ * Expo config. Turning APPLE_HEALTH_ENABLED on does NOT reintroduce any Health Connect
+ * declaration into the Android build. Reactivating HEALTH_CONNECT_ENABLED is NOT enough
+ * either: you must ALSO restore withHealthConnect.js (see session_log.md) and it triggers
+ * a NEW Google review.
  */
-export const NON_WHOOP_SOURCES_ENABLED = false;
+
+/**
+ * APPLE_HEALTH_ENABLED (iOS)
+ *
+ * Controls (gated by this flag):
+ *   - SourcePickerScreen: "Apple Salud" option availability + "Pronto" subtitle;
+ *     iOS title/subtitle and iOS compatibility note.
+ *   - ConfigScreen.tsx (~L501): "Apple Health · Whoop" vs "Whoop" source-list text (iOS).
+ *   - useAppleSleep.ts: the Apple sleep hook (no-op unless iOS + this flag + source 'apple').
+ *
+ * ⚠ MISSING COPY TO ADD BEFORE REACTIVATING (applies to iOS too):
+ * When the wearable returns no usable expenditure for the day, HoyScreen has NO branch
+ * for "connected but no gasto today" — it only handles partial_no_basal/partial_no_active
+ * (HoyScreen.tsx:151). On iOS the sync NEVER sets calorieCompleteness (that's Android-only,
+ * useWearableMetrics.ts:641), so an iOS user WITH Apple Salud connected but no gasto data
+ * yet falls into the SAME generic "sin wearable" path as someone who never connected — no
+ * explanation. (The old note claimed "iOS unaffected"; that was WRONG — the gap is iOS too,
+ * and resolving it is the next step before turning this on.) See session_log.md.
+ *
+ * ⚠ LANDING IS NOT GATED BY THIS FLAG (static HTML). When you turn this true, manually
+ * revert the landing copy narrowed to "Whoop hoy, el resto muy pronto":
+ *   - web/mibalance.html  hero badge-sub (~L444-445)  → restore platform brand lists
+ *   - web/mibalance.html  FAQ "dispositivos compatibles" (~L912) → restore full brand lists
+ *   - web/ayuda.html      "¿Cuándo termina mi día?" (~L188) → restore "los demás" text
+ *   - web/ayuda.html      "no veo el gasto" (~L217) → restore wearable troubleshooting
+ *
+ * Reactivate: set to true, rebuild/deploy, revert the landing files above, AND add the
+ * missing "connected but no data today" copy/state.
+ */
+export const APPLE_HEALTH_ENABLED = false;
+
+/**
+ * HEALTH_CONNECT_ENABLED (Android)
+ *
+ * Controls (gated by this flag):
+ *   - SourcePickerScreen: "Health Connect" option availability + "Pronto" subtitle;
+ *     Android title/subtitle, Android compatibility note, HC-not-installed banner.
+ *   - ConfigScreen.tsx (~L501): "Health Connect · Whoop" vs "Whoop" source-list text (Android).
+ *   - useHealthConnectSleep.ts: the HC sleep hook (no-op unless Android + this flag + source 'health_connect').
+ *
+ * ⚠ REACTIVATING THIS IS NOT ENOUGH ON ANDROID. The manifest permissions were removed
+ * (plugins/withHealthConnect.js neutralized, to pass Google review). To actually use HC
+ * again you must ALSO restore withHealthConnect.js (the 6 used permissions, intent-filter,
+ * activity-alias, queries, MainActivity delegate — full list in session_log.md), re-complete
+ * the Health Connect data-use declaration in Play Console, and expect a NEW Google review.
+ *
+ * ⚠ MISSING COPY (same completeness='none' gap as iOS): an Android user WITH Health Connect
+ * connected but no gasto data yet (decisionBranch='none', healthConnectService.ts:358) sees
+ * the SAME "sin wearable" screen. Add the "connected but no data today" copy/state before
+ * reactivating. See session_log.md.
+ */
+export const HEALTH_CONNECT_ENABLED = false;
 
 /**
  * NUTRI_LINK_ENABLED

@@ -340,7 +340,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     // cleared `source`, and showed "Sin wearable conectado" in red despite live data.
     // The caller (App.tsx onComplete) sets prof.activeProvider from the actual flow
     // (Whoop via tokens, Apple/HC via the picked brand). When Apple/HC get re-enabled
-    // behind NON_WHOOP_SOURCES_ENABLED, this covers them too — no special case.
+    // behind APPLE_HEALTH_ENABLED / HEALTH_CONNECT_ENABLED, this covers them too — no special case.
     if (prof.activeProvider) payload.active_provider = prof.activeProvider;
     if (specialties && specialties.length) payload.specialties = specialties;
     if (cid) payload.whoop_client_id = cid;

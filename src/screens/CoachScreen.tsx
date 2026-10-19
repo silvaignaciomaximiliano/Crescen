@@ -24,7 +24,7 @@ type Msg = { id: string; role: 'user' | 'ai'; text: string };
 interface Props { onOpenConfig: () => void; onOpenPaywall?: () => void; }
 
 export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
-  const { profile } = useAppStorage();
+  const { profile, saveProfile } = useAppStorage();
   const { metrics, cycleDateKey, loading: metricsLoading, lastUpdated } = useWearableMetrics();
   const { source, brand } = useHealthKitShared();
   const { foods } = useFoodLogProvider();
@@ -167,7 +167,39 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
 
+  // ─── Coach consent (Apple 5.1.2(i)) ─────────────────────────────────────────
+  // Explicit permission before sending the day's data to Anthropic (Claude). Source of
+  // truth is profile.coachConsentAt (DB column, auditable, cross-device). DB-FIRST: the
+  // Coach only unlocks after the write confirms, so a failed write never leaves the user
+  // chatting without a recorded consent, and once stored it never re-appears.
+  const hasConsent = !!profile?.coachConsentAt;
+  const [consentSaving, setConsentSaving] = useState(false);
+  const [consentError, setConsentError] = useState(false);
+
+  const acceptConsent = async () => {
+    if (consentSaving || !profile) return;
+    setConsentSaving(true);
+    setConsentError(false);
+    const now = new Date().toISOString();
+    try {
+      // DB-first: write the column directly and verify the error. Only on success do we
+      // propagate to the in-memory profile (saveProfile merges + caches). If the write
+      // fails, we do NOT unlock — show an error and let the user retry.
+      if (!user) throw new Error('no user');
+      const { error } = await supabase.from('profiles').update({ coach_consent_at: now }).eq('id', user.id);
+      if (error) throw error;
+      await saveProfile({ ...profile, coachConsentAt: now });
+    } catch (e) {
+      captureError(e instanceof Error ? e : new Error(String(e)), { level: 'warning', tags: { source: 'coach_consent' } });
+      setConsentError(true);
+    }
+    setConsentSaving(false);
+  };
+
   const sendMessage = async (text?: string) => {
+    // HARD GATE: no consent → no send, regardless of entry point (chip, enter key, button).
+    // This is the real barrier; the visual block below just reflects it.
+    if (!hasConsent) return;
     const msg = (text || input).trim();
     if (!msg) return;
     const userMsg: Msg = { id: Date.now().toString(), role: 'user', text: msg };
@@ -272,8 +304,8 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
         ))}
         {loading && <View style={st.bubbleAi}><ActivityIndicator size="small" color={colors.textMuted} /></View>}
 
-        {/* Quick suggestions */}
-        {messages.length <= 2 && !loading && (
+        {/* Quick suggestions — hidden until consent (they also call sendMessage) */}
+        {hasConsent && messages.length <= 2 && !loading && (
           <View style={st.chips}>
             {['¿Debería entrenar hoy?', '¿Cómo viene mi proteína?'].map(q => (
               <Touchable key={q} style={st.chip} onPress={() => sendMessage(q)}>
@@ -285,19 +317,48 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
         <View style={{ height: 10 }} />
       </ScrollView>
 
-      {/* Input — Android lifts the row by the real keyboard height (KAV is inert there) */}
-      <View style={[st.inputRow, Platform.OS === 'android' && kbHeight > 0 && { paddingBottom: kbHeight + 12 }]}>
-        <TextInput style={st.input} value={input} onChangeText={setInput} placeholder="Escribe tu pregunta..." placeholderTextColor={colors.textFaint} returnKeyType="send" onSubmitEditing={() => sendMessage()} />
-        <Touchable style={[st.sendBtn, !input.trim() && { opacity: 0.4 }]} onPress={() => sendMessage()} disabled={!input.trim()}>
-          <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-        </Touchable>
-      </View>
+      {/* ─── Consent gate (Apple 5.1.2(i)) — blocks the input until accepted ─── */}
+      {!hasConsent ? (
+        <View style={[st.consent, Platform.OS === 'android' && kbHeight > 0 && { paddingBottom: kbHeight + 16 }]}>
+          <Text style={st.consentTitle}>Tu Coach usa IA de Anthropic</Text>
+          <Text style={st.consentBody}>
+            Para responderte con tu contexto real, enviamos a Anthropic (Claude) los datos de tu día —calorías, proteína, carbohidratos, peso y, si usas Whoop, recovery, sueño y strain—, tus promedios recientes y tu composición corporal si la registraste. Anthropic no usa estos datos para entrenar sus modelos.
+          </Text>
+          {consentError && (
+            <Text style={st.consentErr}>No se pudo guardar. Intenta de nuevo.</Text>
+          )}
+          <Touchable style={[st.consentBtn, consentSaving && { opacity: 0.6 }]} onPress={acceptConsent} disabled={consentSaving}>
+            {consentSaving
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Text style={st.consentBtnText}>Entendido, usar el Coach</Text>}
+          </Touchable>
+          <Touchable style={st.consentLink} onPress={() => { const { Linking: L } = require('react-native'); L.openURL('https://crescen.app/privacidad'); }}>
+            <Text style={st.consentLinkText}>Ver política de privacidad</Text>
+          </Touchable>
+        </View>
+      ) : (
+        /* Input — Android lifts the row by the real keyboard height (KAV is inert there) */
+        <View style={[st.inputRow, Platform.OS === 'android' && kbHeight > 0 && { paddingBottom: kbHeight + 12 }]}>
+          <TextInput style={st.input} value={input} onChangeText={setInput} placeholder="Escribe tu pregunta..." placeholderTextColor={colors.textFaint} returnKeyType="send" onSubmitEditing={() => sendMessage()} />
+          <Touchable style={[st.sendBtn, !input.trim() && { opacity: 0.4 }]} onPress={() => sendMessage()} disabled={!input.trim()}>
+            <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+          </Touchable>
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgScreen },
+  consent: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bgCard, padding: 18, gap: 10 },
+  consentTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, fontFamily: 'Inter' },
+  consentBody: { fontSize: 13, color: colors.textSecondary, lineHeight: 20, fontFamily: 'Inter' },
+  consentErr: { fontSize: 12, color: colors.brand, fontFamily: 'Inter' },
+  consentBtn: { height: 48, backgroundColor: colors.brand, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  consentBtnText: { fontSize: 15, fontWeight: '700', color: '#fff', fontFamily: 'Inter' },
+  consentLink: { alignItems: 'center', paddingVertical: 6 },
+  consentLinkText: { fontSize: 13, color: colors.textMuted, textDecorationLine: 'underline', fontFamily: 'Inter' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, paddingHorizontal: 20, paddingBottom: 14 },
   headerTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, letterSpacing: -0.4 },
   cfgBtn: { width: 36, height: 36, borderRadius: 11, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },

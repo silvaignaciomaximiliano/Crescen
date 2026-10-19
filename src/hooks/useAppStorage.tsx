@@ -34,6 +34,9 @@ export interface AppProfile {
   isNutri?: boolean;
   nutriCaloricRef?: number;       // Referencia calórica del nutricionista (informativa)
   nutriCaloricRefDate?: string;   // Fecha de la referencia (YYYY-MM-DD)
+  /** ISO timestamp of explicit Coach consent (Apple 5.1.2(i)). undefined = not yet
+   * accepted → Coach shows the gate and blocks sending. Set only after the DB confirms. */
+  coachConsentAt?: string;
 }
 
 // — SecureStore helpers —
@@ -97,7 +100,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     async function load() {
       const { data, error } = await supabase
         .from('profiles')
-        .select('name, weight, height, age, goal, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, goals_customized, balance_min, balance_max, wearable_model, wearable_data_origin, active_provider, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed')
+        .select('name, weight, height, age, goal, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, goals_customized, balance_min, balance_max, wearable_model, wearable_data_origin, active_provider, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed, coach_consent_at')
         .eq('id', user!.id)
         .single();
 
@@ -162,6 +165,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         isNutri: data.is_nutri || false,
         nutriCaloricRef: data.nutri_caloric_ref || undefined,
         nutriCaloricRefDate: data.nutri_caloric_ref_date || undefined,
+        coachConsentAt: data.coach_consent_at || undefined,
       });
 
       // Restaurar credenciales Whoop desde Supabase → localStorage
@@ -399,6 +403,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     if (prof.wearableModel !== undefined) payload.wearable_model = prof.wearableModel || null;
     if (prof.wearableDataOrigin !== undefined) payload.wearable_data_origin = prof.wearableDataOrigin || null;
     if (prof.activeProvider !== undefined) payload.active_provider = prof.activeProvider || null;
+    if (prof.coachConsentAt !== undefined) payload.coach_consent_at = prof.coachConsentAt || null;
     if (prof.balanceMin) payload.balance_min = parseInt(prof.balanceMin);
     if (prof.balanceMax) payload.balance_max = parseInt(prof.balanceMax);
 

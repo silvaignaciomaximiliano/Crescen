@@ -1,5 +1,32 @@
 # Session Log — Hitos recientes
 
+## Hallazgo CONFIRMADO (2026-10-21) — el sueño de Apple llega como NÚMERO de enum, no string
+
+**El bug:** el sueño de Apple Salud NUNCA funcionó. `@kingstinct/react-native-healthkit` v14
+devuelve el valor de la muestra de sueño (`HKCategoryValueSleepAnalysis`) como **número de enum**,
+no como string. `getSleep` (`healthKitService.ts`) hace `String(s.value)`, así que llega como
+`"0"`, `"3"`, `"5"`, etc. El filtro viejo en `useAppleSleep.groupByNight` comparaba contra los
+strings `"ASLEEP"` / `"INBED"` (formato de la vieja lib `react-native-health`) → **ningún valor
+matcheaba nunca** → todas las muestras descartadas → `todayMinutes` siempre null → banner "falta
+el sueño" permanente para TODOS los usuarios de Apple.
+
+**Confirmado con datos de Sentry (tester real, 2026-10-21):** `valueType = "number"`, valores
+crudos `3` y `5` (sueño profundo y REM). Con el fix: 12 muestras, 11 matchean, 1 descartada (un
+`2` = vigilia, que corresponde descartar).
+
+**Valores del enum `HKCategoryValueSleepAnalysis`:** `0`=inBed, `1`=asleepUnspecified, `2`=awake,
+`3`=asleepCore, `4`=asleepDeep, `5`=asleepREM. Cuentan como "dormido" todos menos el `2` (awake).
+
+**Fix (vigente):** `isAsleepValue(value)` en `useAppleSleep.ts` acepta LOS DOS formatos — strings
+(`asleep`/`inbed`/`in_bed`, substring case-insensitive, cubre ASLEEP_CORE/DEEP/REM) Y los números
+de enum stringificados (set `{'0','1','3','4','5'}`, excluye `'2'` awake). **Si alguien toca ese
+filtro en el futuro: NO volver a comparar solo contra strings.** La lib devuelve números; el
+formato string es defensa por si una versión futura o el path legacy devuelve palabras.
+
+La instrumentación temporal (`[HEALTH DIAG] getSleep raw values` y `[HEALTH DIAG] sleep filter
+match`) ya cumplió su función y se removió para no ensuciar Sentry.
+
+
 ## HALLAZGO GRAVE (2026-10-21) — las FK a auth.users NUNCA se aplicaron: `CREATE TABLE IF NOT EXISTS` sobre tablas preexistentes es un no-op silencioso
 
 **Qué pasó:** verificando el borrado de cuentas, una consulta a `information_schema` en

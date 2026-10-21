@@ -3,15 +3,20 @@
 -- Fecha: 2026-10-21
 -- Ejecutar en Supabase SQL Editor (NO corre solo — ver session_log).
 --
--- CONTEXTO (hallazgo 2026-10-21): delete-account confía en admin.deleteUser +
--- cascade de FKs a auth.users, PERO una consulta a information_schema en producción
--- devolvió CERO FKs hacia auth.users. Las migraciones del Grupo A declaraban
--- `REFERENCES auth.users(id) ON DELETE CASCADE` dentro de `CREATE TABLE IF NOT EXISTS`,
--- pero como las tablas ya existían (creadas a mano en el dashboard), el IF NOT EXISTS
--- fue un no-op y la FK NUNCA se aplicó. El Grupo B (profiles, food_logs, etc.) ni
--- siquiera tiene migración. Resultado: admin.deleteUser borra solo auth.users y deja
--- todos los datos huérfanos. Verificado: HOY hay CERO huérfanos (nadie usó el botón),
--- así que esta migración se puede aplicar sin limpieza previa.
+-- CONTEXTO (hallazgo 2026-10-21): delete-account confía en admin.deleteUser + cascade de
+-- FKs a auth.users. Las FK realmente FALTABAN (confirmado con pg_constraint). Las migraciones
+-- del Grupo A declaraban `REFERENCES auth.users(id) ON DELETE CASCADE` dentro de
+-- `CREATE TABLE IF NOT EXISTS`, pero como las tablas ya existían (creadas a mano en el
+-- dashboard), el IF NOT EXISTS fue un no-op y la FK NUNCA se aplicó. El Grupo B (profiles,
+-- food_logs, etc.) ni siquiera tiene migración. Resultado: admin.deleteUser borraba solo
+-- auth.users y dejaba todos los datos huérfanos.
+--
+-- OJO con el detector: la investigación arrancó por una query a `information_schema` que dio
+-- CERO FKs — pero esa query es INVÁLIDA para FKs hacia auth.users (information_schema no ve el
+-- schema `auth`, así que da cero AUNQUE existan). El cero real sí coincidió con que faltaban,
+-- pero por casualidad: para verificar FKs contra auth.users SIEMPRE usar pg_constraint (ver
+-- VERIFICACIÓN POST-MIGRACIÓN al final). Verificado: HOY hay CERO huérfanos (nadie usó el
+-- botón), así que esta migración se aplicó sin limpieza previa.
 --
 -- Esta migración agrega las FK que faltan. CASCADE para datos del usuario; SET NULL
 -- para historial que se conserva anonimizado (payments, feedback, telemetry_config,
@@ -253,20 +258,28 @@ COMMIT;
 
 
 -- ─── VERIFICACIÓN POST-MIGRACIÓN ─────────────────────────────────────────────
--- Debe devolver 17 filas (13 CASCADE + 4 SET NULL). Si devuelve menos, alguna
--- tabla/columna no matcheó (nombre distinto) — revisar contra el PASO 0.
+-- USAR pg_constraint, NO information_schema. information_schema NO tiene visibilidad del
+-- schema `auth`: su JOIN contra constraint_column_usage filtra por la tabla referenciada
+-- (auth.users), que no aparece → devuelve CERO filas AUNQUE las FK existan. Fue justamente
+-- ese falso cero el que disparó toda esta investigación; la query nunca fue un detector
+-- válido para FKs hacia auth.users (verificado 2026-10-21: con las 17 FKs ya creadas, la
+-- query de information_schema sigue devolviendo cero). pg_constraint sí las ve.
 --
---   SELECT tc.table_name, kcu.column_name, rc.delete_rule
---   FROM information_schema.table_constraints tc
---   JOIN information_schema.key_column_usage kcu
---     ON tc.constraint_name = kcu.constraint_name
---   JOIN information_schema.constraint_column_usage ccu
---     ON tc.constraint_name = ccu.constraint_name
---   JOIN information_schema.referential_constraints rc
---     ON tc.constraint_name = rc.constraint_name
---   WHERE tc.constraint_type = 'FOREIGN KEY'
---     AND ccu.table_schema = 'auth' AND ccu.table_name = 'users'
---   ORDER BY rc.delete_rule, tc.table_name;
+-- Debe devolver 17 filas: 13 con confdeltype='c' (CASCADE) + 4 con 'n' (SET NULL).
+--
+--   SELECT con.conname,
+--          rel.relname            AS tabla,
+--          con.confdeltype,       -- 'c' = CASCADE, 'n' = SET NULL
+--          att.attname            AS columna
+--   FROM pg_constraint con
+--   JOIN pg_class      rel ON rel.oid = con.conrelid
+--   JOIN pg_class      ref ON ref.oid = con.confrelid
+--   JOIN pg_namespace  rns ON rns.oid = ref.relnamespace
+--   JOIN pg_attribute  att ON att.attrelid = con.conrelid AND att.attnum = con.conkey[1]
+--   WHERE con.contype = 'f'
+--     AND rns.nspname = 'auth'
+--     AND ref.relname = 'users'
+--   ORDER BY con.confdeltype, rel.relname;
 
 
 -- ─── CUMPLIMIENTO — feedback.user_email: RESUELTO en el PASO 3 ───────────────

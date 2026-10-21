@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
   TextInput, Platform, ActivityIndicator, Alert, KeyboardAvoidingView,
+  useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, G } from 'react-native-svg';
@@ -12,7 +13,7 @@ import { authFetch } from '../lib/authFetch';
 import { trackEvent } from '../lib/analytics';
 import { NUTRI_ROLE_ENABLED, NUTRI_LINK_ENABLED } from '../config/featureFlags';
 
-type Step = 'role' | 'welcome' | 'wearable' | 'whoop-connected' | 'profile' | 'nutri-name' | 'success' | 'link';
+type Step = 'role' | 'welcome' | 'concept' | 'wearable' | 'whoop-connected' | 'profile' | 'nutri-name' | 'success' | 'link';
 type Goal = 'deficit' | 'manten' | 'super';
 
 interface Props {
@@ -32,6 +33,8 @@ interface Props {
 
 export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri, initialWearableModel, initialName }: Props) {
   const insets = useSafeAreaInsets();
+  // Width of a concept-carousel slide = screen width, so pagingEnabled/snapToInterval align.
+  const { width: conceptWidth } = useWindowDimensions();
   const initialStepResolved: Step = reconectarMode
     ? 'wearable'
     : initialStep
@@ -59,6 +62,8 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     </View>
   );
   const [wearableModel, setWearableModel] = useState(initialWearableModel || '');
+  // Concept carousel: index of the active slide (0–3). CTA shows only on the last one.
+  const [conceptSlide, setConceptSlide] = useState(0);
 
   React.useEffect(() => { if (reconectarMode) whoopDisconnect(); }, [reconectarMode]);
   // Clear stale tokens from previous user (SecureStore persists across logouts)
@@ -70,6 +75,14 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     if (initialStep) return; // Don't override if coming back from health flow
     if (localStorage.getItem('whoop_tokens')) setStep('wearable');
   }, []);
+
+  // Track reaching the concept carousel and reset it to the first slide on (re)entry.
+  React.useEffect(() => {
+    if (step === 'concept') {
+      setConceptSlide(0);
+      trackEvent('onboarding_step', 'onboarding', { step: 'concept', step_number: 2 });
+    }
+  }, [step]);
 
   const [userName, setUserName] = useState(initialName || '');
   const [weight, setWeight] = useState('');
@@ -176,10 +189,98 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         ))}
       </ScrollView>
       <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
-        <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_step', 'onboarding', { step: 'welcome', step_number: 2 }); setStep('wearable'); }}><Text style={s.ctaTxt}>Comenzar →</Text></Pressable>
+        <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_step', 'onboarding', { step: 'welcome', step_number: 2 }); setStep('concept'); }}><Text style={s.ctaTxt}>Comenzar →</Text></Pressable>
       </View>
     </View>
   );
+
+  // ===== STEP CONCEPT: Carrusel explicativo — por qué el objetivo cambia cada día =====
+  if (step === 'concept') {
+    const goToWearable = () => setStep('wearable');
+    const onComplete = () => { trackEvent('onboarding_carousel_complete', 'onboarding'); goToWearable(); };
+    const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const i = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, conceptWidth));
+      if (i !== conceptSlide) setConceptSlide(i);
+    };
+    // Four static slides. Width = screen width so pagingEnabled/snapToInterval align.
+    const slides = [
+      // 1 · El dato
+      (
+        <View style={cs.slideInner}>
+          <Text style={cs.bigNum}>1.200 kcal</Text>
+          <Text style={cs.slideBody}>de diferencia entre un día de carga y uno de descanso.</Text>
+        </View>
+      ),
+      // 2 · El contraste
+      (
+        <View style={cs.slideInner}>
+          <View style={cs.contrastRow}>
+            <View style={cs.contrastCol}>
+              <Text style={cs.contrastLabel}>DÍA DE CARGA</Text>
+              <Text style={cs.contrastNum}>2.800</Text>
+              <Text style={cs.contrastUnit}>kcal</Text>
+            </View>
+            <View style={cs.contrastCol}>
+              <Text style={cs.contrastLabel}>DÍA DE DESCANSO</Text>
+              <Text style={cs.contrastNum}>1.600</Text>
+              <Text style={cs.contrastUnit}>kcal</Text>
+            </View>
+          </View>
+          <Text style={cs.slideTitle}>Tu gasto cambia cada día.</Text>
+        </View>
+      ),
+      // 3 · La consecuencia
+      (
+        <View style={cs.slideInner}>
+          <Text style={cs.slideTitle}>Si tu gasto es una estimación fija, tu déficit también es una suposición.</Text>
+        </View>
+      ),
+      // 4 · La respuesta
+      (
+        <View style={cs.slideInner}>
+          <Text style={cs.slideTitle}>Balance real, no estimado.</Text>
+          <Text style={cs.slideBody}>Crescen cruza el gasto real de tu wearable con lo que comes.</Text>
+        </View>
+      ),
+    ];
+    return (
+      <View style={s.screen}>
+        {/* No skip: the only way forward is the CTA on the last slide. Small top spacer to
+            match the breathing room the other steps get from their NavHeader (the screen is
+            already inside a SafeAreaView edges={['top']} at the App level). */}
+        <View style={{ height: 20 }} />
+        <ScrollView
+          horizontal
+          pagingEnabled
+          snapToInterval={conceptWidth}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onMomentumScrollEnd={onScrollEnd}
+          style={{ flex: 1 }}
+        >
+          {slides.map((node, i) => (
+            <View key={i} style={{ width: conceptWidth, height: '100%' }}>{node}</View>
+          ))}
+        </ScrollView>
+        {/* Dots — same tokens as the profile stepper (gray inactive, red active) */}
+        <View style={cs.dotsRow}>
+          {slides.map((_, i) => (
+            <View key={i} style={i === conceptSlide ? cs.dotActive : cs.dotInactive} />
+          ))}
+        </View>
+        <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
+          {conceptSlide === slides.length - 1 ? (
+            <Pressable style={s.cta} onPress={onComplete}><Text style={s.ctaTxt}>Continuar →</Text></Pressable>
+          ) : (
+            // Keep the footer height stable across slides so the layout doesn't jump.
+            <View style={{ height: 52 }} />
+          )}
+        </View>
+      </View>
+    );
+  }
 
   // ===== STEP WEARABLE =====
   // ===== STEP WEARABLE — uses SourcePickerScreen for consistency =====
@@ -614,4 +715,20 @@ const s = StyleSheet.create({
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 },
   summaryKey: { fontSize: 14, color: '#8A93A2' },
   summaryVal: { fontSize: 14, fontWeight: '700', color: '#EEF1F5' },
+});
+
+// Concept carousel — reuses the app's design tokens (colors, Inter/JetBrains Mono, spacing).
+const cs = StyleSheet.create({
+  slideInner: { flex: 1, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center', gap: 16 },
+  bigNum: { fontSize: 44, fontWeight: '800', color: '#E2231A', fontFamily: 'JetBrains Mono', textAlign: 'center' },
+  slideTitle: { fontSize: 22, fontWeight: '800', color: '#EEF1F5', textAlign: 'center', lineHeight: 30, fontFamily: 'Inter' },
+  slideBody: { fontSize: 15, color: '#8A93A2', textAlign: 'center', lineHeight: 22, fontFamily: 'Inter', maxWidth: 300 },
+  contrastRow: { flexDirection: 'row', gap: 16, marginBottom: 8 },
+  contrastCol: { flex: 1, alignItems: 'center', backgroundColor: '#14181F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', borderRadius: 18, paddingVertical: 22, paddingHorizontal: 12 },
+  contrastLabel: { fontSize: 10, letterSpacing: 0.8, color: '#565E6E', fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase', marginBottom: 10, textAlign: 'center' },
+  contrastNum: { fontSize: 30, fontWeight: '800', color: '#EEF1F5', fontFamily: 'JetBrains Mono' },
+  contrastUnit: { fontSize: 12, color: '#8A93A2', fontFamily: 'JetBrains Mono', marginTop: 2 },
+  dotsRow: { flexDirection: 'row', justifyContent: 'center', gap: 7, paddingVertical: 20 },
+  dotInactive: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.18)' },
+  dotActive: { width: 22, height: 8, borderRadius: 4, backgroundColor: '#E2231A' },
 });

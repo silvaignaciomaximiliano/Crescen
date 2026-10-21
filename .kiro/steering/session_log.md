@@ -1,5 +1,57 @@
 # Session Log — Hitos recientes
 
+## HALLAZGO GRAVE (2026-10-21) — las FK a auth.users NUNCA se aplicaron: `CREATE TABLE IF NOT EXISTS` sobre tablas preexistentes es un no-op silencioso
+
+**Qué pasó:** verificando el borrado de cuentas, una consulta a `information_schema` en
+producción (FKs que apuntan a `auth.users`) devolvió **CERO filas**. `delete-account` confía en
+`admin.deleteUser` + cascade de FKs para borrar todos los datos del usuario. Sin FKs, borra solo
+la fila de `auth.users` y **deja huérfanos** `profiles`, `food_logs`, `body_composition`,
+`app_events`, `subscriptions` y el resto de las ~16 tablas con `user_id`. El comentario del header
+de `delete-account/index.ts` que lista 13 tablas que "cascadean" es **falso**.
+
+**Causa raíz (el patrón a recordar):** varias migraciones del repo declaran
+`user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE` DENTRO de un
+`CREATE TABLE IF NOT EXISTS` (ej. `migration_multiwearable.sql`, `migration_daily_energy_summaries.sql`,
+`create_app_events.sql`, `migration_user_foods.sql`, `create_food_favorites.sql`, `migration_nutri*.sql`).
+Pero esas tablas YA EXISTÍAN (creadas a mano en el dashboard antes de la disciplina de migraciones).
+**`CREATE TABLE IF NOT EXISTS` sobre una tabla que ya existe es un NO-OP TOTAL** — no agrega la FK,
+no agrega columnas, no hace nada. Entonces el `.sql` dice CASCADE pero la FK nunca entró. Y las
+tablas más viejas (`profiles`, `food_logs`, `body_composition`, `subscriptions`, `payments`,
+`ai_estimates_cache`, `shared_foods`) NI SIQUIERA tienen migración en el repo.
+
+**Es la misma clase de error que ya está documentado** ("las migraciones del repo no se aplican
+solas; el .sql dice lo que alguien escribió, no lo que pasó en la base"), pero con un agravante
+nuevo: acá el `.sql` SÍ se "corrió" — solo que `IF NOT EXISTS` lo convirtió en no-op sin avisar.
+**Regla a sumar al checklist:** una FK/columna/constraint agregada dentro de `CREATE TABLE IF NOT
+EXISTS` NO modifica una tabla preexistente. Para cambiar una tabla que ya existe hay que usar
+`ALTER TABLE ... ADD CONSTRAINT/COLUMN`, nunca confiar en que el `CREATE` la "actualice". Verificar
+SIEMPRE en `information_schema`/`pg_constraint` que la FK exista, no asumirla por el `.sql`.
+
+**Esto puede haber pasado con otras cosas:** cualquier columna/índice/constraint declarada dentro
+de un `CREATE TABLE IF NOT EXISTS` de una tabla que ya existía está en duda. Auditar con
+`information_schema` las columnas/constraints que se "agregaron" por esa vía, no solo las FKs.
+
+**Estado:** HOY hay CERO huérfanos en las 14 tablas (nadie usó el botón "Eliminar cuenta" todavía),
+así que NO hay incumplimiento activo de la política (borrar identificable en 30 días) y la migración
+de FKs se puede aplicar SIN limpieza previa (la limpieza era prerequisito solo si había huérfanos:
+`ADD CONSTRAINT` valida las filas existentes y falla si hay un `user_id` sin dueño).
+
+**Fix escrito, NO corrido:** `scripts/migration_fk_cascade_auth_users.sql` agrega las 17 FK
+(13 CASCADE para datos del usuario + 4 SET NULL para historial: `payments`, `feedback`,
+`telemetry_config`, `nutri_patients.patient_id`). Idempotente (guard por `pg_constraint`), con un
+PASO 0 de descubrimiento de nulabilidad (payments/feedback no tienen migración → verificar NOT NULL
+antes, porque SET NULL necesita columna nullable) y verificación post. `shared_foods` NO se toca
+(catálogo anónimo, sin columna de usuario — verificado en `migration_shared_foods_security.sql`).
+`rate_limits` NO se toca (user_id NOT NULL sin FK A PROPÓSITO, filas efímeras barridas).
+
+**`feedback.user_email` — RESUELTO en la misma migración (PASO 3):** `feedback` guarda `user_email`
+ADEMÁS de `user_id` (`send-feedback/index.ts:52`). SET NULL sobre `user_id` solo no borra el email →
+quedaría identificable. Se agregó un trigger `BEFORE DELETE ON auth.users`
+(`anonymize_feedback_on_user_delete`, SECURITY DEFINER + search_path fijo, sin EXECUTE a
+anon/authenticated) que hace `UPDATE feedback SET user_email = NULL WHERE user_id = OLD.id` antes de
+que la fila de auth.users desaparezca. Criterio: el contenido del feedback se conserva, la identidad
+no. Decisión del usuario (2026-10-21): "si decimos que anonimizamos, que sea de verdad".
+
 ## Deuda (2026-10-19) — flujo Apple: partial.onContinue no revoca tokens Whoop (hueco 2.4)
 
 **Qué pasa:** en el flujo de conexión de Apple Salud (iOS), al llegar a `partial` y tocar

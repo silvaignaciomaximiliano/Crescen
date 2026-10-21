@@ -54,7 +54,9 @@ export function DataSourceSettingsScreen({ source, wearableModel, perms, activeC
         <View style={st.sourceCard}>
           <View style={st.sourceRow}>
             <View style={{ flex: 1 }}>
-              <Text style={st.sourceName}>{brandName}{wearableModel ? ` · ${wearableModel}` : ''}</Text>
+              {/* Show "· {model}" only for a real brand; "Otro wearable" is a generic label that
+                  adds nothing after the source name (would read "Health Connect · Otro wearable"). */}
+              <Text style={st.sourceName}>{brandName}{wearableModel && wearableModel !== 'Otro wearable' ? ` · ${wearableModel}` : ''}</Text>
               <Text style={st.sourceSub}>{source ? '✓ Conectado' : 'Sin conexión'}</Text>
             </View>
           </View>

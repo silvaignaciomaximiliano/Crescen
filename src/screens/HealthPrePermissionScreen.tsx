@@ -49,7 +49,14 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
     setAuthorizing(true);
     try { await onAllow(); } finally { setAuthorizing(false); }
   };
-  const wearableApp = displayBrand === 'Samsung Galaxy Watch' ? 'Samsung Health' : displayBrand === 'Garmin' ? 'Garmin Connect' : displayBrand === 'Huawei Watch' ? 'Huawei Health' : displayBrand === 'Fitbit' ? 'Fitbit' : displayBrand === 'Xiaomi / Amazfit' ? 'Zepp / Mi Fitness' : 'la app de tu wearable';
+  // Maps the short brand label from the selector (Samsung, Garmin, Fitbit, Xiaomi, Otro wearable)
+  // to the companion app the user must have syncing to Health Connect. Keeps the row label and
+  // this copy consistent. Unknown/"Otro wearable" → generic fallback.
+  const wearableApp = displayBrand === 'Samsung' ? 'Samsung Health'
+    : displayBrand === 'Garmin' ? 'Garmin Connect'
+    : displayBrand === 'Fitbit' ? 'Fitbit'
+    : displayBrand === 'Xiaomi' ? 'Zepp / Mi Fitness'
+    : 'la app de tu wearable';
   return (
     <View style={st.container}>
       {onBack && (
@@ -63,7 +70,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
           <Svg width={30} height={30} viewBox="0 0 24 24"><Path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z" fill="none" stroke={colors.brand} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </View>
 
-        <Text style={st.title}>Conecta {displayBrand}</Text>
+        <Text style={st.title}>{displayBrand === 'Otro wearable' ? 'Conecta tu wearable' : `Conecta ${displayBrand}`}</Text>
         <Text style={st.body}>
           Crescen lee tu actividad{isAndroid ? ' vía Health Connect' : ' desde Apple Salud'} para cruzar tu gasto con lo que comes.{' '}
           <Text style={{ fontWeight: '700' }}>Solo lectura.</Text>

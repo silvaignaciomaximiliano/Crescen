@@ -439,9 +439,15 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           {hasWearableData && isPartialCalories && (
             <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
               <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
-                {source === 'apple'
-                  ? `Tu ${profile?.wearableModel || 'wearable'} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu dispositivo que la sincronización con Apple Salud esté completa.`
-                  : `Tu ${profile?.wearableModel || 'wearable'} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`}
+                {/* "Otro wearable" is a generic picker label, not a device name — fall back to
+                    "wearable" so the sentence reads "Tu wearable…", not "Tu Otro wearable…". */}
+                {(() => {
+                  const m = profile?.wearableModel;
+                  const dev = (!m || m === 'Otro wearable') ? 'wearable' : m;
+                  return source === 'apple'
+                    ? `Tu ${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu dispositivo que la sincronización con Apple Salud esté completa.`
+                    : `Tu ${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`;
+                })()}
               </Text>
             </View>
           )}

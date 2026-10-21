@@ -48,9 +48,19 @@ const OPTIONS_IOS: Option[] = [
 // is identified automatically and stored in profile.wearable_data_origin.
 // See healthConnectService.ts for why dataOriginFilter exists (deduplication).
 // ─────────────────────────────────────────────────────────────────────────────
+// Users recognize their brand, not "Health Connect" (a Google app they likely never opened).
+// All brand rows route to the SAME Health Connect flow (id 'health_connect'); the label is
+// passed as selectedBrand and personalizes the pre-permission copy. No brand logos — the shared
+// monoline icon from the design system. Huawei is NOT listed on purpose: its HC calorie write is
+// incomplete (partial_no_basal), so promoting it would promise something that doesn't work well;
+// it's covered by "Otro wearable". "Otro wearable" catches any other app that writes to HC.
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'health_connect', label: 'Health Connect', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  { id: 'health_connect', label: 'Samsung', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  { id: 'health_connect', label: 'Garmin', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  { id: 'health_connect', label: 'Fitbit', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  { id: 'health_connect', label: 'Xiaomi', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  { id: 'health_connect', label: 'Otro wearable', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
 ];
 
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';

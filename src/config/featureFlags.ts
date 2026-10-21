@@ -120,7 +120,7 @@ export const APPLE_HEALTH_ENABLED = true;
  * the SAME "sin wearable" screen. Add the "connected but no data today" copy/state before
  * reactivating. See session_log.md.
  */
-export const HEALTH_CONNECT_ENABLED = false;
+export const HEALTH_CONNECT_ENABLED = true;
 
 /**
  * NUTRI_LINK_ENABLED

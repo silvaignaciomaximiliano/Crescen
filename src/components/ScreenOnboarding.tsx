@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
   TextInput, Platform, ActivityIndicator, Alert, KeyboardAvoidingView,
-  useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent,
+  NativeSyntheticEvent, NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline, G } from 'react-native-svg';
@@ -33,8 +33,6 @@ interface Props {
 
 export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri, initialWearableModel, initialName }: Props) {
   const insets = useSafeAreaInsets();
-  // Width of a concept-carousel slide = screen width, so pagingEnabled/snapToInterval align.
-  const { width: conceptWidth } = useWindowDimensions();
   const initialStepResolved: Step = reconectarMode
     ? 'wearable'
     : initialStep
@@ -64,6 +62,13 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   const [wearableModel, setWearableModel] = useState(initialWearableModel || '');
   // Concept carousel: index of the active slide (0–3). CTA shows only on the last one.
   const [conceptSlide, setConceptSlide] = useState(0);
+  // Measured size of the carousel area (onLayout). We measure BOTH width and height from the
+  // container, NOT useWindowDimensions: on web the app is capped at maxWidth 500 (s.phone), so
+  // the window width (e.g. 1440) ≠ the real container width → paging/snap would be miscalibrated.
+  // height:'100%' on slide wrappers also collapsed to 0 inside the horizontal ScrollView on web.
+  // 0 until measured; slides render once we have real dimensions.
+  const [conceptSize, setConceptSize] = useState({ w: 0, h: 0 });
+  const conceptScrollRef = React.useRef<ScrollView>(null);
 
   React.useEffect(() => { if (reconectarMode) whoopDisconnect(); }, [reconectarMode]);
   // Clear stale tokens from previous user (SecureStore persists across logouts)
@@ -199,21 +204,30 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     const goToWearable = () => setStep('wearable');
     const onComplete = () => { trackEvent('onboarding_carousel_complete', 'onboarding'); goToWearable(); };
     const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const i = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, conceptWidth));
+      const i = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, conceptSize.w));
       if (i !== conceptSlide) setConceptSlide(i);
     };
-    // Four static slides. Width = screen width so pagingEnabled/snapToInterval align.
+    // Tappable dots: on desktop web, dragging horizontally with a mouse isn't natural, so the
+    // dots double as navigation. Works the same on touch. Scrolls to the slide and updates state.
+    const goToSlide = (i: number) => {
+      conceptScrollRef.current?.scrollTo({ x: i * conceptSize.w, animated: true });
+      setConceptSlide(i);
+    };
+    // Four static slides. Each slide's CONTENT is what varies; the vertical ScrollView + maxWidth
+    // wrapper is applied once below (SlideFrame) so content centers, caps its width on wide
+    // screens (tablet), and scrolls instead of clipping if it's taller than the measured area.
     const slides = [
-      // 1 · El dato
+      // 1 · El dato — número y unidad separados (como la lámina 2), para que no roce el borde en SE.
       (
-        <View style={cs.slideInner}>
-          <Text style={cs.bigNum}>1.200 kcal</Text>
+        <>
+          <Text style={cs.bigNum}>1.200</Text>
+          <Text style={cs.bigUnit}>kcal</Text>
           <Text style={cs.slideBody}>de diferencia entre un día de carga y uno de descanso.</Text>
-        </View>
+        </>
       ),
       // 2 · El contraste
       (
-        <View style={cs.slideInner}>
+        <>
           <View style={cs.contrastRow}>
             <View style={cs.contrastCol}>
               <Text style={cs.contrastLabel}>DÍA DE CARGA</Text>
@@ -227,20 +241,18 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
             </View>
           </View>
           <Text style={cs.slideTitle}>Tu gasto cambia cada día.</Text>
-        </View>
+        </>
       ),
       // 3 · La consecuencia
       (
-        <View style={cs.slideInner}>
-          <Text style={cs.slideTitle}>Si tu gasto es una estimación fija, tu déficit también es una suposición.</Text>
-        </View>
+        <Text style={cs.slideTitle}>Si tu gasto es una estimación fija, tu déficit también es una suposición.</Text>
       ),
       // 4 · La respuesta
       (
-        <View style={cs.slideInner}>
+        <>
           <Text style={cs.slideTitle}>Balance real, no estimado.</Text>
           <Text style={cs.slideBody}>Crescen cruza el gasto real de tu wearable con lo que comes.</Text>
-        </View>
+        </>
       ),
     ];
     return (
@@ -249,25 +261,51 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
             match the breathing room the other steps get from their NavHeader (the screen is
             already inside a SafeAreaView edges={['top']} at the App level). */}
         <View style={{ height: 20 }} />
-        <ScrollView
-          horizontal
-          pagingEnabled
-          snapToInterval={conceptWidth}
-          decelerationRate="fast"
-          disableIntervalMomentum
-          showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onMomentumScrollEnd={onScrollEnd}
-          style={{ flex: 1 }}
-        >
-          {slides.map((node, i) => (
-            <View key={i} style={{ width: conceptWidth, height: '100%' }}>{node}</View>
-          ))}
-        </ScrollView>
-        {/* Dots — same tokens as the profile stepper (gray inactive, red active) */}
+        {/* Measuring container: height:'100%' collapsed to 0 inside the horizontal ScrollView on
+            web, so we measure the available area here and pass an explicit pixel height to each
+            slide wrapper. flex:1 makes this View take the space between the spacer and the dots. */}
+        <View style={{ flex: 1 }} onLayout={(e) => {
+          const { width: w, height: h } = e.nativeEvent.layout;
+          const rw = Math.round(w), rh = Math.round(h);
+          if (rw > 0 && rh > 0 && (rw !== conceptSize.w || rh !== conceptSize.h)) setConceptSize({ w: rw, h: rh });
+        }}>
+          {conceptSize.w > 0 && conceptSize.h > 0 && (
+            <ScrollView
+              ref={conceptScrollRef}
+              horizontal
+              pagingEnabled
+              snapToInterval={conceptSize.w}
+              decelerationRate="fast"
+              disableIntervalMomentum
+              showsHorizontalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onMomentumScrollEnd={onScrollEnd}
+            >
+              {slides.map((node, i) => (
+                // Each slide = horizontal page (fixed width/height from measure) containing a
+                // VERTICAL ScrollView that centers the content and scrolls only if it's taller
+                // than the page (prevents clipping on short screens like the SE). The inner
+                // vertical scroll doesn't fight the horizontal swipe: axes are perpendicular and,
+                // when content fits (the normal case), it has no overflow to capture the drag.
+                <View key={i} style={{ width: conceptSize.w, height: conceptSize.h }}>
+                  <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={cs.slideScrollContent}
+                  >
+                    <View style={cs.slideInner}>{node}</View>
+                  </ScrollView>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+        {/* Dots — same tokens as the profile stepper (gray inactive, red active). Tappable so
+            desktop web users can navigate without dragging (touch still works via swipe). */}
         <View style={cs.dotsRow}>
           {slides.map((_, i) => (
-            <View key={i} style={i === conceptSlide ? cs.dotActive : cs.dotInactive} />
+            <Pressable key={i} onPress={() => goToSlide(i)} hitSlop={10}>
+              <View style={i === conceptSlide ? cs.dotActive : cs.dotInactive} />
+            </Pressable>
           ))}
         </View>
         <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
@@ -719,8 +757,13 @@ const s = StyleSheet.create({
 
 // Concept carousel — reuses the app's design tokens (colors, Inter/JetBrains Mono, spacing).
 const cs = StyleSheet.create({
-  slideInner: { flex: 1, paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center', gap: 16 },
-  bigNum: { fontSize: 44, fontWeight: '800', color: '#E2231A', fontFamily: 'JetBrains Mono', textAlign: 'center' },
+  // Vertical scroll content: center the slide and let it grow; scrolls only if content is taller.
+  slideScrollContent: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 24 },
+  // Content column: capped width so it doesn't stretch across wide screens (tablet native has no
+  // maxWidth frame; web is already capped at 500 but this keeps the text column comfortable).
+  slideInner: { width: '100%', maxWidth: 420, paddingHorizontal: 32, alignItems: 'center', gap: 16 },
+  bigNum: { fontSize: 48, fontWeight: '800', color: '#E2231A', fontFamily: 'JetBrains Mono', textAlign: 'center' },
+  bigUnit: { fontSize: 16, color: '#8A93A2', fontFamily: 'JetBrains Mono', textAlign: 'center', marginTop: -8 },
   slideTitle: { fontSize: 22, fontWeight: '800', color: '#EEF1F5', textAlign: 'center', lineHeight: 30, fontFamily: 'Inter' },
   slideBody: { fontSize: 15, color: '#8A93A2', textAlign: 'center', lineHeight: 22, fontFamily: 'Inter', maxWidth: 300 },
   contrastRow: { flexDirection: 'row', gap: 16, marginBottom: 8 },

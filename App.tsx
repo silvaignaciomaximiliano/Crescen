@@ -757,7 +757,7 @@ function AppInner() {
   }, []);
 
   // Apple Health flow state
-  type HealthFlowStep = 'none' | 'source' | 'pre-permission' | 'connected' | 'partial' | 'denied' | 'settings' | 'no-device';
+  type HealthFlowStep = 'none' | 'source' | 'pre-permission' | 'connected' | 'partial' | 'denied' | 'settings' | 'no-device' | 'hc-unavailable';
   const [healthStep, setHealthStep] = useState<HealthFlowStep>('none');
   // Mirror of healthStep for async guards: an onAllow permission request can resolve AFTER the
   // user left the flow (back button, app backgrounded). Before applying the result we check this
@@ -766,6 +766,9 @@ function AppInner() {
   const healthStepRef = React.useRef<HealthFlowStep>('none');
   React.useEffect(() => { healthStepRef.current = healthStep; }, [healthStep]);
   const [selectedBrand, setSelectedBrand] = useState<string>('');
+  // Why Health Connect itself is the blocker (not a denied permission) — drives the copy/CTA
+  // of the 'hc-unavailable' step: install vs update vs unsupported device.
+  const [hcUnavailableReason, setHcUnavailableReason] = useState<'not_installed' | 'update_required' | 'unavailable'>('not_installed');
   const healthKit = useHealthKitShared();
   const { status: appWhoopStatus, connect: whoopConnectFn, disconnect: whoopDisconnectFn } = useWhoopAuth();
   const { isActive: subIsActive, sub, checkout, refresh: subRefresh, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted } = useSubscription();
@@ -1095,17 +1098,30 @@ function AppInner() {
                 // spinner via handleAllow's try/finally, same as iOS. Abandonment guard: if the
                 // user left the flow while the dialog was open, drop the late result.
                 try {
-                  const { initHealthConnect, requestHealthConnectPermissions } = require('./src/services/healthConnectService');
-                  const initialized = await initHealthConnect();
+                  const { getHealthConnectAvailability, requestHealthConnectPermissions } = require('./src/services/healthConnectService');
+                  // Distinguish "HC app is the blocker" from "permission denied": if HC isn't
+                  // installed / is outdated / unsupported, route to the install-or-unsupported
+                  // screen (Play Store / no-op), NOT to the "activate permissions in Settings"
+                  // copy, which would be wrong (there's nothing to activate yet).
+                  const availability = await getHealthConnectAvailability();
                   if (healthStepRef.current !== 'pre-permission') return; // user left — drop result
-                  if (!initialized) {
-                    trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'init_failed' });
-                    setHealthStep('denied');
+                  if (availability !== 'available') {
+                    trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: `hc_${availability}` });
+                    setHcUnavailableReason(availability);
+                    setHealthStep('hc-unavailable');
                     return;
                   }
                   const result = await requestHealthConnectPermissions();
                   if (healthStepRef.current !== 'pre-permission') return; // user left — drop result
                   if (result === 'all') {
+                    // Commit the connection the MOMENT HC confirms it (not on the dashboard
+                    // button), so closing the app on 'connected' doesn't lose it. Capture wasWhoop
+                    // BEFORE setSource (closures can go stale), same as iOS.
+                    const wasWhoop = healthKit.source === 'whoop';
+                    healthKit.setSource('health_connect');
+                    healthKit.setBrand(selectedBrand || 'Health Connect');
+                    if (wasWhoop) whoopDisconnectFn();
+                    if (profile) saveProfile({ ...profile, activeProvider: 'health_connect', wearableModel: selectedBrand || 'Health Connect' });
                     trackEvent('wearable_connect_completed', undefined, { provider: 'health_connect' });
                     setHealthStep('connected');
                   } else if (result === 'partial') {
@@ -1175,16 +1191,9 @@ function AppInner() {
           );
         case 'connected':
           return <HealthConnectedScreen onContinue={() => {
-            // iOS already committed the connection in onAllow (so closing the app on this
-            // screen doesn't lose it). Here it's navigation only. Android still commits on the
-            // button — its flow doesn't commit early.
-            if (Platform.OS === 'android') {
-              const wasWhoop = healthKit.source === 'whoop';
-              healthKit.setSource('health_connect' as any);
-              healthKit.setBrand(selectedBrand || 'Health Connect');
-              if (wasWhoop) whoopDisconnectFn();
-              if (profile) saveProfile({ ...profile, activeProvider: 'health_connect' as any, wearableModel: selectedBrand || 'Health Connect' });
-            }
+            // Both platforms now commit the connection in onAllow (the moment the OS confirms
+            // permission), so closing the app on this screen doesn't lose it. Here it's
+            // navigation only.
             setHealthCompletedOk(true);
             setHealthStep('none');
           }} brand={selectedBrand} perms={healthKit.perms}
@@ -1252,6 +1261,23 @@ function AppInner() {
                   healthKit.perms.sleep === 'active'
                 );
                 setHealthStep(hasData ? 'none' : 'no-device');
+              }}
+            />
+          );
+        case 'hc-unavailable':
+          return (
+            <HealthDeniedScreen
+              hcAvailability={hcUnavailableReason}
+              onBack={() => setHealthStep('pre-permission')}
+              onOpenSettings={() => healthKit.openHealthSettings()}
+              onOpenPlayStore={() => Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata')}
+              onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
+              onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
+              onRetry={() => {
+                // After installing/updating HC, re-run the whole onAllow (which re-checks
+                // availability and then requests permissions). Going back to pre-permission is
+                // the simplest re-entry; the user taps "Continuar" again.
+                setHealthStep('pre-permission');
               }}
             />
           );

@@ -12,17 +12,44 @@ interface Props {
   onBack?: () => void;
   onSkip?: () => void;
   noDevice?: boolean;
+  /**
+   * Android only — when Health Connect itself is the blocker (not a denied permission):
+   *   'not_installed'   → HC app missing → CTA to Play Store
+   *   'update_required' → HC too old → CTA to Play Store
+   *   'unavailable'     → device can't run HC → no Play Store / Settings (they'd do nothing),
+   *                       only "Continuar sin wearable"
+   * When absent, the screen behaves as before (permission-denied / no-data variants).
+   */
+  hcAvailability?: 'not_installed' | 'update_required' | 'unavailable';
+  /** Opens the Health Connect Play Store page (for not_installed / update_required). */
+  onOpenPlayStore?: () => void;
 }
 
-export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack, onSkip, noDevice }: Props) {
+export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack, onSkip, noDevice, hcAvailability, onOpenPlayStore }: Props) {
   const insets = useSafeAreaInsets();
   const isAndroid = Platform.OS === 'android';
 
-  const title = noDevice
-    ? 'Sin datos de wearable'
-    : isAndroid
-      ? 'Sin acceso a Health Connect'
-      : 'No pudimos leer tus datos de Apple Salud';
+  // HC-availability variants take precedence: the blocker is the HC app, not a permission.
+  const needsInstall = hcAvailability === 'not_installed';
+  const needsUpdate = hcAvailability === 'update_required';
+  const unsupported = hcAvailability === 'unavailable';
+  const isHcAvailabilityCase = needsInstall || needsUpdate || unsupported;
+
+  const title = unsupported
+    ? 'Health Connect no está disponible'
+    : needsInstall
+      ? 'Necesitas Health Connect'
+      : needsUpdate
+        ? 'Actualiza Health Connect'
+        : noDevice
+          ? 'Sin datos de wearable'
+          : isAndroid
+            ? 'Sin acceso a Health Connect'
+            : 'No pudimos leer tus datos de Apple Salud';
+
+  const cardLabel = isHcAvailabilityCase
+    ? 'QUÉ FALTA'
+    : noDevice ? 'QUÉ NECESITAS' : isAndroid ? 'CÓMO ACTIVARLO' : 'QUÉ REVISAR';
 
   return (
     <View style={[st.container, Platform.OS !== 'web' && { paddingBottom: insets.bottom + space.xl }]}>
@@ -41,8 +68,20 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
       <Text style={st.title}>{title}</Text>
 
       <View style={st.card}>
-        <Text style={st.cardLabel}>{noDevice ? 'QUÉ NECESITAS' : isAndroid ? 'CÓMO ACTIVARLO' : 'QUÉ REVISAR'}</Text>
-        {noDevice ? (
+        <Text style={st.cardLabel}>{cardLabel}</Text>
+        {unsupported ? (
+          <Text style={st.cardBody}>
+            Tu dispositivo no es compatible con Health Connect, así que no podemos conectar un wearable. Puedes seguir usando Crescen para registrar tus comidas y seguir tu proteína.
+          </Text>
+        ) : needsInstall ? (
+          <Text style={st.cardBody}>
+            Crescen lee tu actividad a través de Health Connect, la app de Google que conecta tu wearable. No la tienes instalada todavía.
+          </Text>
+        ) : needsUpdate ? (
+          <Text style={st.cardBody}>
+            Tu versión de Health Connect es demasiado antigua para conectar tu wearable. Actualízala desde Google Play y vuelve a intentar.
+          </Text>
+        ) : noDevice ? (
           <>
             <Text style={st.cardBody}>
               Crescen necesita al menos <Text style={{ color: colors.textPrimary, fontWeight: '700' }}>Sueño, Gasto por movimiento y Gasto en reposo</Text> para calcular tu balance diario.
@@ -74,23 +113,47 @@ export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack
       </View>
 
       <View style={st.actions}>
-        {!noDevice && (
-          <PrimaryButton
-            label={isAndroid ? 'Abrir Ajustes' : 'Abrir Ajustes de Salud'}
-            onPress={onOpenSettings}
-          />
-        )}
-        {/* iOS shows the native permission dialog only ONCE, so "Reintentar" can't re-prompt.
-            The copy says what the button actually does: re-check after the user enabled it in
-            Settings (also covers "permission granted but watch hasn't synced yet"). Android's
-            getGrantedPermissions reflects changes without a dialog, so "Reintentar" is literal. */}
-        <Pressable style={st.retryBtn} onPress={onRetry}>
-          <Text style={st.retryText}>{isAndroid ? 'Reintentar' : 'Ya lo activé, verificar de nuevo'}</Text>
-        </Pressable>
-        {onSkip && (
-          <Pressable style={st.secondaryBtn} onPress={onSkip}>
-            <Text style={st.secondaryText}>Continuar sin wearable</Text>
-          </Pressable>
+        {unsupported ? (
+          // Device can't run HC: Play Store / Settings would do nothing. The only path forward
+          // is continuing without a wearable — make it the primary action.
+          <PrimaryButton label="Continuar sin wearable" onPress={onSkip || onRetry} />
+        ) : (needsInstall || needsUpdate) ? (
+          <>
+            <PrimaryButton
+              label={needsUpdate ? 'Actualizar Health Connect' : 'Instalar Health Connect'}
+              onPress={onOpenPlayStore || onOpenSettings}
+            />
+            {/* After installing/updating, re-check without leaving. */}
+            <Pressable style={st.retryBtn} onPress={onRetry}>
+              <Text style={st.retryText}>Reintentar</Text>
+            </Pressable>
+            {onSkip && (
+              <Pressable style={st.secondaryBtn} onPress={onSkip}>
+                <Text style={st.secondaryText}>Continuar sin wearable</Text>
+              </Pressable>
+            )}
+          </>
+        ) : (
+          <>
+            {!noDevice && (
+              <PrimaryButton
+                label={isAndroid ? 'Abrir Ajustes' : 'Abrir Ajustes de Salud'}
+                onPress={onOpenSettings}
+              />
+            )}
+            {/* iOS shows the native permission dialog only ONCE, so "Reintentar" can't re-prompt.
+                The copy says what the button actually does: re-check after the user enabled it in
+                Settings (also covers "permission granted but watch hasn't synced yet"). Android's
+                getGrantedPermissions reflects changes without a dialog, so "Reintentar" is literal. */}
+            <Pressable style={st.retryBtn} onPress={onRetry}>
+              <Text style={st.retryText}>{isAndroid ? 'Reintentar' : 'Ya lo activé, verificar de nuevo'}</Text>
+            </Pressable>
+            {onSkip && (
+              <Pressable style={st.secondaryBtn} onPress={onSkip}>
+                <Text style={st.secondaryText}>Continuar sin wearable</Text>
+              </Pressable>
+            )}
+          </>
         )}
       </View>
     </View>

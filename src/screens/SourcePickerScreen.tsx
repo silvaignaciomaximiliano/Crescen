@@ -59,7 +59,10 @@ const OPTIONS_ANDROID: Option[] = [
   { id: 'health_connect', label: 'Samsung', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
   { id: 'health_connect', label: 'Garmin', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
   { id: 'health_connect', label: 'Fitbit', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
-  { id: 'health_connect', label: 'Xiaomi', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  { id: 'health_connect', label: 'Polar', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  { id: 'health_connect', label: 'Oura', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  // Xiaomi/Amazfit removed: Zepp / Mi Fitness only write explicit-workout calories to Health
+  // Connect, not total or basal → balance breaks. Covered by "Otro wearable".
   { id: 'health_connect', label: 'Otro wearable', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
 ];
 

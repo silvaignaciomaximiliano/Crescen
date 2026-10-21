@@ -79,6 +79,11 @@ const PACKAGE_BY_BRAND: Record<string, string> = {
   'Samsung': 'com.samsung.android.shealth',
   'Garmin': 'com.garmin.android.apps.connectmobile',
   'Fitbit': 'com.fitbit.FitbitMobile',
+  'Oura': 'com.oura.android', // same package already trusted in BRAND_BY_PACKAGE
+  // 'Polar' NOT mapped: not certain of the Polar Flow package (fi.polar.polarflow is likely but
+  //   unverified). Leaving it out means the brand-not-writing diagnosis won't fire for Polar
+  //   (falls back to the neutral copy) — safer than accusing with a wrong package. Same call as
+  //   Xiaomi earlier. Map it once the package is confirmed on a real device.
 };
 
 // Días que miramos el dataOrigin para concluir que la marca NO está escribiendo a Health

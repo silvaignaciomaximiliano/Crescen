@@ -80,7 +80,8 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack, context }: P
   const wearableApp = displayBrand === 'Samsung' ? 'Samsung Health'
     : displayBrand === 'Garmin' ? 'Garmin Connect'
     : displayBrand === 'Fitbit' ? 'Fitbit'
-    : displayBrand === 'Xiaomi' ? 'Zepp / Mi Fitness'
+    : displayBrand === 'Polar' ? 'Polar Flow'
+    : displayBrand === 'Oura' ? 'Oura'
     : 'la app de tu wearable';
   return (
     <View style={st.container}>

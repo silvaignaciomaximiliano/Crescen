@@ -428,6 +428,8 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                 const companion = brand === 'Samsung' ? 'Samsung Health'
                   : brand === 'Garmin' ? 'Garmin Connect'
                   : brand === 'Fitbit' ? 'Fitbit'
+                  : brand === 'Polar' ? 'Polar Flow'
+                  : brand === 'Oura' ? 'Oura'
                   : 'la app de tu wearable';
                 const dev = brand && brand !== 'Otro wearable' ? brand : 'tu wearable';
                 return (

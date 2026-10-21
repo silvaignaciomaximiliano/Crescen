@@ -1228,22 +1228,41 @@ function AppInner() {
               }}
             />
           );
-        case 'denied':
+        case 'denied': {
+          // Shared commit: reaching 'connected' from the denied screen (retry OR foreground
+          // revalidation) must persist the connection too — the onAllow commit was skipped on
+          // this path. Capture wasWhoop before setSource, like onAllow.
+          const provider = Platform.OS === 'android' ? 'health_connect' : 'apple';
+          const brandName = selectedBrand || (Platform.OS === 'android' ? 'Health Connect' : 'Apple Salud');
+          const commitHealthConnection = () => {
+            const wasWhoop = healthKit.source === 'whoop';
+            healthKit.setSource(provider as any);
+            healthKit.setBrand(brandName);
+            if (wasWhoop) whoopDisconnectFn();
+            if (profile) saveProfile({ ...profile, activeProvider: provider as any, wearableModel: brandName });
+          };
+          const revalidate = async () => {
+            const result = await healthKit.requestPerms();
+            if (result === 'granted_all' || result === 'core_met') { await healthKit.startSync(); commitHealthConnection(); setHealthStep('connected'); }
+            else if (result === 'granted_some') { await healthKit.startSync(); setHealthStep('partial'); }
+            else setHealthStep('denied');
+          };
           return (
             <HealthDeniedScreen
               onBack={() => setHealthStep('pre-permission')}
               onOpenSettings={() => healthKit.openHealthSettings()}
               onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
               onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
-              onRetry={async () => {
-                // No 'syncing' screen on either platform now; the button shows its own feedback.
-                const result = await healthKit.requestPerms();
-                if (result === 'granted_all' || result === 'core_met') { await healthKit.startSync(); setHealthStep('connected'); }
-                else if (result === 'granted_some') { await healthKit.startSync(); setHealthStep('partial'); }
-                else setHealthStep('denied');
+              onRetry={revalidate}
+              onForeground={async () => {
+                // Back from Settings: re-check permissions and advance on its own if granted.
+                // Guard so a late result doesn't fire after the user navigated away.
+                if (healthStepRef.current !== 'denied') return;
+                await revalidate();
               }}
             />
           );
+        }
         case 'no-device':
           return (
             <HealthDeniedScreen
@@ -1278,6 +1297,17 @@ function AppInner() {
                 // availability and then requests permissions). Going back to pre-permission is
                 // the simplest re-entry; the user taps "Continuar" again.
                 setHealthStep('pre-permission');
+              }}
+              onForeground={async () => {
+                // Came back from Play Store: re-check availability. If HC is now usable, leave
+                // this dead-end screen and return to pre-permission so the user can finish.
+                // Guard against acting on a late result if the user already navigated away.
+                if (healthStepRef.current !== 'hc-unavailable') return;
+                const { getHealthConnectAvailability } = require('./src/services/healthConnectService');
+                const availability = await getHealthConnectAvailability();
+                if (healthStepRef.current !== 'hc-unavailable') return;
+                if (availability === 'available') setHealthStep('pre-permission');
+                else setHcUnavailableReason(availability); // still blocked — refresh the reason/copy
               }}
             />
           );

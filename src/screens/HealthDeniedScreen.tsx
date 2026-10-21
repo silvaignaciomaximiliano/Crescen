@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, Pressable, StyleSheet, Platform, AppState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Polygon, Path } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
@@ -23,11 +23,32 @@ interface Props {
   hcAvailability?: 'not_installed' | 'update_required' | 'unavailable';
   /** Opens the Health Connect Play Store page (for not_installed / update_required). */
   onOpenPlayStore?: () => void;
+  /**
+   * Called when the app returns to foreground (user came back from Play Store / Settings).
+   * Lets the parent re-check availability/permissions and advance the flow on its own, without
+   * the user tapping "Reintentar". Same pattern as HealthPartialScreen. Guarded against
+   * overlapping runs; listener is removed on unmount.
+   */
+  onForeground?: () => void;
 }
 
-export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack, onSkip, noDevice, hcAvailability, onOpenPlayStore }: Props) {
+export function HealthDeniedScreen({ onOpenSettings, onUseWhoop, onRetry, onBack, onSkip, noDevice, hcAvailability, onOpenPlayStore, onForeground }: Props) {
   const insets = useSafeAreaInsets();
   const isAndroid = Platform.OS === 'android';
+
+  // Re-validate on foreground: the user may have installed/updated HC or toggled the permission
+  // in Settings and come back. Re-check so the flow advances without a manual "Reintentar".
+  // revalidatingRef prevents overlapping runs if the user flips in/out quickly.
+  const revalidatingRef = useRef(false);
+  useEffect(() => {
+    if (!onForeground) return;
+    const sub = AppState.addEventListener('change', async (state) => {
+      if (state !== 'active' || revalidatingRef.current) return;
+      revalidatingRef.current = true;
+      try { await onForeground(); } finally { revalidatingRef.current = false; }
+    });
+    return () => sub.remove();
+  }, [onForeground]);
 
   // HC-availability variants take precedence: the blocker is the HC app, not a permission.
   const needsInstall = hcAvailability === 'not_installed';

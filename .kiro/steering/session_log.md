@@ -71,6 +71,29 @@ anon/authenticated) que hace `UPDATE feedback SET user_email = NULL WHERE user_i
 que la fila de auth.users desaparezca. Criterio: el contenido del feedback se conserva, la identidad
 no. Decisión del usuario (2026-10-21): "si decimos que anonimizamos, que sea de verdad".
 
+## Deuda (2026-10-21) — dos caminos de permisos de Health Connect que pueden divergir
+
+Hay DOS funciones que resuelven "qué permisos/datos tiene el usuario" en Android, y se usan en
+momentos distintos del flujo:
+- `requestHealthConnectPermissions` (`healthConnectService.ts:59`) — la usa el `onAllow` del
+  pre-permiso (`App.tsx`). Solo mira PERMISOS (`requestPermission` + `getGrantedPermissions`),
+  NO lee datos. Devuelve `'all'` si hay permiso de calorías.
+- `requestPerms` (rama Android de `useHealthKit.ts`) — además de `getGrantedPermissions`, LEE
+  datos (`getTotalCaloriesBurned`, `getSleepMinutes`) y clasifica `granted_all`/`core_met`/
+  `granted_some`/`denied`. La usan los `onRetry`/`onRevalidate` de denied/partial.
+
+**El riesgo:** para la misma situación, una puede decir `all` (permiso ok) y la otra
+`granted_some` (permiso ok pero sin datos). No es un bug HOY porque corren en momentos distintos
+y el copy neutro de `completeness='none'` en HOY cubre el "conectado sin datos". Pero son dos
+fuentes para la misma decisión — misma clase de deuda que el SYSTEM_PROMPT duplicado. Si alguien
+cambia la lógica de una y no la otra, divergen.
+
+**Decisión (2026-10-21):** NO unificar para bloquear `connected` — exigir datos en el `onAllow`
+reintroduciría el bug que evitamos en iOS (usuario que conecta a las 7am sin gasto aún caería en
+partial/denied falso). El permiso basta para entrar; el dato llega después y el copy neutro de HOY
+lo cubre. Fix candidato futuro (su propio ciclo): que ambos caminos compartan una sola función de
+"estado de permisos" y que la de datos sea una capa aparte, sin mezclar. No ahora.
+
 ## Riesgo a verificar (2026-10-21) — "Samsung escribe TotalCaloriesBurned" viene de docs, NO de un Galaxy real
 
 La decision table de `src/services/healthConnectService.ts` (comentario ~:148-166) asume que

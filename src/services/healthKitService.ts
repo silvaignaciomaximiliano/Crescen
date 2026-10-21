@@ -168,7 +168,25 @@ export async function getSleep(start: Date, end: Date): Promise<SleepSample[]> {
       filter: { date: { startDate: start, endDate: end } },
       limit: -1, // all samples in range
     });
-    const result = (samples || []).map((s: any) => ({
+    const raw = samples || [];
+    // DIAGNOSTIC (sleep-not-appearing): report the RAW shape of s.value before we stringify it.
+    // Hypothesis: @kingstinct v14 returns the category value as an enum NUMBER (0=inBed,
+    // 1=asleep, 3=core, 4=deep, 5=REM), so the old string filter ("ASLEEP"/"INBED") never
+    // matched → all sleep discarded. This tells us the real typeof + first raw values from the
+    // tester's device, without converting. Remove once confirmed.
+    reportEvent({
+      flow: 'sync', level: 'info',
+      title: '[HEALTH DIAG] getSleep raw values',
+      provider: 'apple', outcome: 'ok',
+      fingerprint: ['healthkit-sleep-raw-diag'],
+      extra: {
+        count: raw.length,
+        valueType: raw[0] !== undefined ? typeof raw[0].value : 'no-samples',
+        rawValues: raw.slice(0, 3).map((s: any) => ({ value: s.value, type: typeof s.value })),
+        start: start.toISOString(), end: end.toISOString(),
+      },
+    });
+    const result = raw.map((s: any) => ({
       value: String(s.value), startDate: s.startDate, endDate: s.endDate,
     }));
     crumb('sync', `[HealthKit] sleep: ${result.length} samples`, {

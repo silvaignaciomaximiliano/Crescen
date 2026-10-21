@@ -176,8 +176,10 @@ END $$;
 -- payments.user_id o feedback.user_id como NOT NULL, descomentá el DROP NOT NULL
 -- correspondiente ANTES del ADD CONSTRAINT, o la migración fallará al primer borrado.
 --
--- ALTER TABLE public.payments ALTER COLUMN user_id DROP NOT NULL;
--- ALTER TABLE public.feedback ALTER COLUMN user_id DROP NOT NULL;
+-- payments.user_id es NOT NULL (verificado en PASO 0, 2026-10-21) → SET NULL fallaría al
+-- borrar. Lo hacemos nullable para poder desvincular el pago del usuario conservando la fila
+-- (criterio contable). feedback.user_id YA es nullable → no necesita DROP NOT NULL.
+ALTER TABLE public.payments ALTER COLUMN user_id DROP NOT NULL;
 
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_payments_user') THEN

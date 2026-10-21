@@ -414,13 +414,15 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                 </Text>
               </View>
             ) : (
+              // Health Connect: 'no_data'/completeness='none' here is the normal morning state —
+              // HC connected and synced but no expenditure recorded yet today. Neutral tone, like
+              // Apple/Whoop: nothing to fix, the data arrives when the wearable syncs. The genuinely
+              // incomplete case (active but no basal — e.g. Huawei) is covered by the partial banner
+              // below (isPartialCalories), where the troubleshooting belongs.
               <View style={{ marginBottom: 14 }}>
-                <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
-                  {`Tu wearable no está enviando datos a Health Connect. Revisa en su app que esté compartiendo las calorías. Algunos wearables, como los Huawei, no comparten el gasto en reposo — en ese caso el balance no estará disponible.`}
+                <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
+                  Tu wearable todavía no registró tu gasto de hoy. Aparece cuando sincronice con Health Connect, normalmente durante la mañana.
                 </Text>
-                <Touchable onPress={() => Linking.openURL('https://crescen.app/ayuda#wearable-sin-datos')} style={{ marginTop: 6 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brandBlue, fontFamily: 'Inter' }}>Cómo solucionarlo</Text>
-                </Touchable>
               </View>
             )
           )}

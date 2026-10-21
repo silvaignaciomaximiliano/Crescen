@@ -13,15 +13,16 @@
  * Restore, in this order:
  *
  * Part 1 — AndroidManifest.xml (withAndroidManifest):
- *   a) uses-permission — ONLY the record types the code actually reads
- *      (src/services/healthConnectService.ts:65-71). Do NOT restore the two dead ones
- *      (READ_HEART_RATE_VARIABILITY, READ_OXYGEN_SATURATION) unless a real use exists:
- *        android.permission.health.READ_HEART_RATE
- *        android.permission.health.READ_SLEEP
+ *   a) uses-permission — ONLY the 4 record types the code actually reads
+ *      (src/services/healthConnectService.ts requestHealthConnectPermissions). The app needs
+ *      active+basal calories + sleep, OR total calories (=active+basal) + sleep. Nothing else.
+ *      Do NOT restore the dead ones that were removed for Google policy:
+ *      READ_HEART_RATE (only the probe read it, no longer), READ_STEPS (never had a reader),
+ *      READ_HEART_RATE_VARIABILITY, READ_OXYGEN_SATURATION (HC doesn't even expose them):
  *        android.permission.health.READ_ACTIVE_CALORIES_BURNED
  *        android.permission.health.READ_BASAL_METABOLIC_RATE
  *        android.permission.health.READ_TOTAL_CALORIES_BURNED
- *        android.permission.health.READ_STEPS
+ *        android.permission.health.READ_SLEEP
  *   b) intent-filter androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE on .MainActivity
  *   c) activity-alias ViewPermissionUsageActivity (VIEW_PERMISSION_USAGE +
  *      category HEALTH_PERMISSIONS)

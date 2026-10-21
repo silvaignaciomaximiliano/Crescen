@@ -152,34 +152,35 @@ export function useHealthKit() {
         const hasTotal = granted.some(p => p.recordType === 'TotalCaloriesBurned' && p.accessType === 'read');
         const hasActive = granted.some(p => p.recordType === 'ActiveCaloriesBurned' && p.accessType === 'read');
         const hasSleep = granted.some(p => p.recordType === 'SleepSession' && p.accessType === 'read');
-        const hasHR = granted.some(p => p.recordType === 'HeartRate' && p.accessType === 'read');
 
         // Probe for data (last 7 days) — same criterion as iOS
         const now = new Date();
         const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000);
         const results: HealthPerms = { ...DEFAULT_PERMS };
 
-        const { getTotalCaloriesBurned, getSleepMinutes, getHeartRate: getHCHeartRate } = require('../services/healthConnectService');
+        const { getTotalCaloriesBurned, getSleepMinutes } = require('../services/healthConnectService');
 
-        const [totalCal, sleepMin, hrData] = await Promise.all([
+        const [totalCal, sleepMin] = await Promise.all([
           (hasTotal || hasActive) ? getTotalCaloriesBurned(sevenDaysAgo, now) : Promise.resolve(0),
           hasSleep ? getSleepMinutes(sevenDaysAgo, now) : Promise.resolve(0),
-          hasHR ? getHCHeartRate(sevenDaysAgo, now) : Promise.resolve([]),
         ]);
 
         // TotalCaloriesBurned > 0 means both active and basal are working
         results.active = totalCal > 0 ? 'active' : (hasTotal || hasActive) ? 'no_data' : 'off';
         results.basal = results.active; // Same source — TotalCaloriesBurned is the combined value
         results.sleep = sleepMin > 0 ? 'active' : hasSleep ? 'no_data' : 'off';
-        results.hr = (hrData as any[]).length > 0 ? 'active' : hasHR ? 'no_data' : 'off';
-        results.hrv = 'no_data'; // HC doesn't expose HRV directly
-        results.spo2 = 'no_data'; // HC doesn't expose SpO2 directly
+        // hr/hrv/spo2 are no longer requested (not used by the balance): left 'off' (DEFAULT_PERMS).
+        results.hr = 'off';
+        results.hrv = 'off';
+        results.spo2 = 'off';
 
         setPerms(results);
 
+        // Only 3 metrics are reachable now (sleep, active, basal). granted_all required all 6
+        // and was already unreachable on Android (hrv/spo2 never 'active') — the decision that
+        // matters is core_met (active+basal). Keep the 0 → denied and core → connected logic.
         const activeCount = Object.values(results).filter(v => v === 'active').length;
         if (activeCount === 0) return 'denied';
-        if (activeCount === 6) return 'granted_all';
         if (results.active === 'active' && results.basal === 'active') return 'core_met';
         return 'granted_some';
       } catch {

@@ -61,13 +61,15 @@ export async function requestHealthConnectPermissions(): Promise<HCPermissionRes
   const HC = getHC();
   if (!HC) return 'denied';
   try {
+    // The app needs exactly: active + basal calories + sleep, OR total calories (= active+basal)
+    // + sleep. Nothing else. Steps and HeartRate were requested but NEVER fed the balance
+    // (Steps had no reader at all; HeartRate was read only by the permission probe, which no
+    // longer needs it) — removed to not declare permissions the app doesn't use (Google policy).
     const permissions = [
       { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
       { accessType: 'read', recordType: 'BasalMetabolicRate' },
       { accessType: 'read', recordType: 'TotalCaloriesBurned' },
       { accessType: 'read', recordType: 'SleepSession' },
-      { accessType: 'read', recordType: 'HeartRate' },
-      { accessType: 'read', recordType: 'Steps' },
     ];
     await HC.requestPermission(permissions);
 

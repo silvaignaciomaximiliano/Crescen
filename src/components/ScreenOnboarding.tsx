@@ -230,14 +230,14 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         <>
           <View style={cs.contrastRow}>
             <View style={cs.contrastCol}>
-              <Text style={cs.contrastLabel}>DÍA DE CARGA</Text>
-              <Text style={cs.contrastNum}>2.800</Text>
-              <Text style={cs.contrastUnit}>kcal</Text>
+              <Text style={cs.contrastLabel} numberOfLines={1}>CARGA</Text>
+              <Text style={cs.contrastNum} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>2.800</Text>
+              <Text style={cs.contrastUnit} numberOfLines={1}>kcal</Text>
             </View>
             <View style={cs.contrastCol}>
-              <Text style={cs.contrastLabel}>DÍA DE DESCANSO</Text>
-              <Text style={cs.contrastNum}>1.600</Text>
-              <Text style={cs.contrastUnit}>kcal</Text>
+              <Text style={cs.contrastLabel} numberOfLines={1}>DESCANSO</Text>
+              <Text style={cs.contrastNum} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>1.600</Text>
+              <Text style={cs.contrastUnit} numberOfLines={1}>kcal</Text>
             </View>
           </View>
           <Text style={cs.slideTitle}>Tu gasto cambia cada día.</Text>
@@ -245,7 +245,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
       ),
       // 3 · La consecuencia
       (
-        <Text style={cs.slideTitle}>Si tu gasto es una estimación fija, tu déficit también es una suposición.</Text>
+        <Text style={cs.slideTitle}>Comer lo mismo todos los días cuando tus días no son iguales no tiene sentido.</Text>
       ),
       // 4 · La respuesta
       (

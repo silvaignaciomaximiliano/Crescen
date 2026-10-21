@@ -27,7 +27,6 @@ import { identifyUser, trackScreen, trackEvent, trackAppOpened, markColdStartTra
 import { SourcePickerScreen } from './src/screens/SourcePickerScreen';
 import { NutriScreen } from './src/screens/NutriScreen';
 import { HealthPrePermissionScreen } from './src/screens/HealthPrePermissionScreen';
-import { HealthSyncingScreen } from './src/screens/HealthSyncingScreen';
 import { HealthConnectedScreen } from './src/screens/HealthConnectedScreen';
 import { HealthPartialScreen } from './src/screens/HealthPartialScreen';
 import { HealthDeniedScreen } from './src/screens/HealthDeniedScreen';
@@ -758,8 +757,14 @@ function AppInner() {
   }, []);
 
   // Apple Health flow state
-  type HealthFlowStep = 'none' | 'source' | 'pre-permission' | 'syncing' | 'connected' | 'partial' | 'denied' | 'settings' | 'no-device';
+  type HealthFlowStep = 'none' | 'source' | 'pre-permission' | 'connected' | 'partial' | 'denied' | 'settings' | 'no-device';
   const [healthStep, setHealthStep] = useState<HealthFlowStep>('none');
+  // Mirror of healthStep for async guards: an onAllow permission request can resolve AFTER the
+  // user left the flow (back button, app backgrounded). Before applying the result we check this
+  // ref — if the user is no longer on 'pre-permission', we drop the late result instead of
+  // popping a health screen over the dashboard. Kept in sync via the effect below.
+  const healthStepRef = React.useRef<HealthFlowStep>('none');
+  React.useEffect(() => { healthStepRef.current = healthStep; }, [healthStep]);
   const [selectedBrand, setSelectedBrand] = useState<string>('');
   const healthKit = useHealthKitShared();
   const { status: appWhoopStatus, connect: whoopConnectFn, disconnect: whoopDisconnectFn } = useWhoopAuth();
@@ -1083,18 +1088,23 @@ function AppInner() {
           return (
             <HealthPrePermissionScreen brand={selectedBrand} onBack={() => setHealthStep('source')} onAllow={async () => {
               if (Platform.OS === 'android') {
-                // Android: Health Connect permissions. Keeps the "Sincronizando" screen —
-                // HC init + sync can take longer and benefit from the progress checklist.
-                setHealthStep('syncing');
+                // Android: Health Connect permissions. NO 'syncing' screen — it synced nothing
+                // (requestHealthConnectPermissions only opens the native HC dialog + reads
+                // granted perms; the real data pull happens later in useWearableMetrics). The
+                // native dialog covers the screen while open; the "Continuar" button shows a
+                // spinner via handleAllow's try/finally, same as iOS. Abandonment guard: if the
+                // user left the flow while the dialog was open, drop the late result.
                 try {
                   const { initHealthConnect, requestHealthConnectPermissions } = require('./src/services/healthConnectService');
                   const initialized = await initHealthConnect();
+                  if (healthStepRef.current !== 'pre-permission') return; // user left — drop result
                   if (!initialized) {
                     trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'init_failed' });
                     setHealthStep('denied');
                     return;
                   }
                   const result = await requestHealthConnectPermissions();
+                  if (healthStepRef.current !== 'pre-permission') return; // user left — drop result
                   if (result === 'all') {
                     trackEvent('wearable_connect_completed', undefined, { provider: 'health_connect' });
                     setHealthStep('connected');
@@ -1106,6 +1116,7 @@ function AppInner() {
                     setHealthStep('denied');
                   }
                 } catch {
+                  if (healthStepRef.current !== 'pre-permission') return; // user left — drop result
                   trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'init_error' });
                   setHealthStep('denied');
                 }
@@ -1133,6 +1144,9 @@ function AppInner() {
                 };
                 try {
                   const result = await healthKit.requestPerms();
+                  // Abandonment guard: if the user left the flow while the native sheet was up,
+                  // drop the late result instead of popping a health screen over the dashboard.
+                  if (healthStepRef.current !== 'pre-permission') return;
                   if (result === 'granted_all') {
                     await healthKit.startSync();
                     commitAppleConnection();
@@ -1152,14 +1166,13 @@ function AppInner() {
                     setHealthStep('denied');
                   }
                 } catch {
+                  if (healthStepRef.current !== 'pre-permission') return;
                   trackEvent('wearable_connect_failed', undefined, { provider: 'apple_health', reason: 'request_error' });
                   setHealthStep('denied');
                 }
               }
             }} />
           );
-        case 'syncing':
-          return <HealthSyncingScreen syncProgress={healthKit.syncProgress} brand={selectedBrand} />;
         case 'connected':
           return <HealthConnectedScreen onContinue={() => {
             // iOS already committed the connection in onAllow (so closing the app on this
@@ -1214,8 +1227,7 @@ function AppInner() {
               onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
               onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
               onRetry={async () => {
-                // iOS has no 'syncing' screen (local, <2s); Android keeps it.
-                if (Platform.OS === 'android') setHealthStep('syncing');
+                // No 'syncing' screen on either platform now; the button shows its own feedback.
                 const result = await healthKit.requestPerms();
                 if (result === 'granted_all' || result === 'core_met') { await healthKit.startSync(); setHealthStep('connected'); }
                 else if (result === 'granted_some') { await healthKit.startSync(); setHealthStep('partial'); }
@@ -1232,8 +1244,7 @@ function AppInner() {
               onUseWhoop={() => { healthKit.setSource('whoop'); setHealthStep('none'); setReconectando(true); }}
               onSkip={() => { setHealthCompletedOk(true); setHealthStep('none'); }}
               onRetry={async () => {
-                // iOS has no 'syncing' screen (local, <2s); Android keeps it.
-                if (Platform.OS === 'android') setHealthStep('syncing');
+                // No 'syncing' screen on either platform now; the button shows its own feedback.
                 await healthKit.startSync();
                 const hasData = healthKit.perms && (
                   healthKit.perms.active === 'active' ||

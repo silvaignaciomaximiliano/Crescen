@@ -140,6 +140,24 @@ policy que la protege. Al auditar en la base: leer el `.sql` no alcanza (el gran
 implícito) — verificar con `\dp` / `information_schema.role_table_grants` (tablas) o `\df+` /
 `information_schema.routine_privileges` (funciones).
 
+### Verificar FKs hacia `auth.users` — usar `pg_constraint`, NUNCA `information_schema`
+
+`information_schema` NO tiene visibilidad del schema `auth`: una query de FKs que filtre por la
+tabla referenciada `auth.users` devuelve CERO filas AUNQUE las FK existan. (Hallazgo 2026-10-21:
+un falso cero de `information_schema` fue lo que hizo creer que faltaban todas las FK a
+`auth.users`; las faltaban de verdad, pero el detector igual era inválido — con las FK ya creadas
+sigue dando cero.) Para auditar FKs contra `auth.users` (o cualquier objeto del schema `auth`):
+```sql
+SELECT con.conname, rel.relname AS tabla, con.confdeltype  -- 'c'=CASCADE, 'n'=SET NULL
+FROM pg_constraint con
+JOIN pg_class rel ON rel.oid = con.conrelid
+JOIN pg_class ref ON ref.oid = con.confrelid
+JOIN pg_namespace rns ON rns.oid = ref.relnamespace
+WHERE con.contype = 'f' AND rns.nspname = 'auth' AND ref.relname = 'users';
+```
+Para grants (tablas/funciones de `public`) `information_schema.role_table_grants`/
+`routine_privileges` sigue siendo válido — el problema es solo el cross-reference al schema `auth`.
+
 
 ## Seguridad — verify_jwt de las edge functions (estado esperado)
 

@@ -31,7 +31,26 @@ SIEMPRE en `information_schema`/`pg_constraint` que la FK exista, no asumirla po
 de un `CREATE TABLE IF NOT EXISTS` de una tabla que ya existía está en duda. Auditar con
 `information_schema` las columnas/constraints que se "agregaron" por esa vía, no solo las FKs.
 
-**Estado:** HOY hay CERO huérfanos en las 14 tablas (nadie usó el botón "Eliminar cuenta" todavía),
+**CORRECCIÓN del detector (2026-10-21) — `information_schema` NO sirve para FKs hacia
+`auth.users`; usar `pg_constraint`.** La investigación arrancó por una query a
+`information_schema` (table_constraints + constraint_column_usage + referential_constraints,
+filtrando `ccu.table_schema = 'auth'`) que devolvió CERO filas. Resultó que **esa query es
+inválida**: `information_schema` no tiene visibilidad del schema `auth`, así que devuelve cero
+AUNQUE las FK existan. Confirmado DESPUÉS de aplicar la migración: con las 17 FK ya creadas y
+verificadas en `pg_constraint`, la misma query de `information_schema` **sigue devolviendo cero**.
+El cero inicial coincidió con que las FK realmente faltaban, pero fue casualidad — el detector
+nunca fue válido. **Regla:** para verificar o auditar FKs contra `auth.users` (o cualquier objeto
+del schema `auth`) usar SIEMPRE `pg_constraint` (JOIN a `pg_class`/`pg_namespace`, filtrar
+`contype='f'` + `nspname='auth'` + `relname='users'`; `confdeltype` da la regla: `'c'`=CASCADE,
+`'n'`=SET NULL), NUNCA `information_schema`. La query de verificación del `.sql` se corrigió a
+`pg_constraint`. `information_schema.columns` sobre tablas de `public` SÍ es válido (lo usa el
+PASO 0 para nulabilidad) — el problema es solo el cross-reference al schema `auth`.
+
+**APLICADA (2026-10-21):** la migración corrió en producción. `pg_constraint` muestra las 17 FK
+(13 con `confdeltype='c'`, 4 con `'n'`) y el trigger `trg_anonymize_feedback_on_user_delete` quedó
+instalado. `delete-account` ahora sí borra/anonimiza los datos vía cascade.
+
+**Estado previo:** HOY había CERO huérfanos en las 14 tablas (nadie usó el botón "Eliminar cuenta"),
 así que NO hay incumplimiento activo de la política (borrar identificable en 30 días) y la migración
 de FKs se puede aplicar SIN limpieza previa (la limpieza era prerequisito solo si había huérfanos:
 `ADD CONSTRAINT` valida las filas existentes y falla si hay un `user_id` sin dueño).

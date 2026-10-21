@@ -1089,7 +1089,7 @@ function AppInner() {
           );
         case 'pre-permission':
           return (
-            <HealthPrePermissionScreen brand={selectedBrand} onBack={() => setHealthStep('source')} onAllow={async () => {
+            <HealthPrePermissionScreen brand={selectedBrand} context={onboarded ? 'config' : 'onboarding'} onBack={() => setHealthStep('source')} onAllow={async () => {
               if (Platform.OS === 'android') {
                 // Android: Health Connect permissions. NO 'syncing' screen — it synced nothing
                 // (requestHealthConnectPermissions only opens the native HC dialog + reads

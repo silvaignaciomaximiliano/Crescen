@@ -59,9 +59,34 @@ export interface WearableMetricsState {
   calorieCompleteness: CalorieCompleteness;
   /** Non-null when multiple HC apps write calories — user must choose. Contains packageNames. */
   originConflict: string[] | null;
+  /**
+   * Health Connect only: true when the user's chosen brand package wrote NO records over the
+   * diagnostic window (HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS) → it's not syncing to Health Connect
+   * (a config problem, not "didn't move today"). HoyScreen shows a brand-specific "revisa la
+   * sincronización" message. Never true for Whoop/Apple, nor for brands we can't map to a
+   * package (e.g. "Otro wearable"). Takes precedence over the neutral completeness='none' copy.
+   */
+  brandNotWriting: boolean;
   refresh: () => Promise<SyncResult>;
   refreshing: boolean;
 }
+
+// Expected Health Connect packageName per selector brand label. Only the packages we're
+// confident about (see session_log: Samsung corrected to com.samsung.android.shealth; Xiaomi is
+// fragmented across Mi Fitness/Zepp so NOT mapped — can't reliably know the expected package).
+// A brand not in this map → we can't diagnose "brand not writing" and never flag it.
+const PACKAGE_BY_BRAND: Record<string, string> = {
+  'Samsung': 'com.samsung.android.shealth',
+  'Garmin': 'com.garmin.android.apps.connectmobile',
+  'Fitbit': 'com.fitbit.FitbitMobile',
+};
+
+// Días que miramos el dataOrigin para concluir que la marca NO está escribiendo a Health
+// Connect (vs. "no se movió hoy"). CRITERIO DE DISEÑO, NO MEDIDO: 3 días equilibra no dar
+// falso positivo por inactividad corta (un fin de semana sin usar el reloj) contra avisar
+// tarde. El gasto basal nunca es 0 si el wearable sincroniza, así que "cero registros de la
+// marca en N días" es señal de config, no de sedentarismo. Revisar con datos reales.
+const HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS = 3; // NO MEDIDO
 
 /**
  * Hook que maneja métricas de wearables.
@@ -83,6 +108,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
   const [calorieCompleteness, setCalorieCompleteness] = useState<CalorieCompleteness>('complete');
   /** Multiple apps writing to HC detected — user must choose which is their wearable */
   const [originConflict, setOriginConflict] = useState<string[] | null>(null);
+  /** HC only: the user's brand hasn't written any records in the diagnostic window. */
+  const [brandNotWriting, setBrandNotWriting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -602,6 +629,10 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
       let hcDiagnostics: CalorieReadDiagnostics | null = null;
 
+      // Reset the brand-not-writing flag every sync; only the Android/HC branch below can set it
+      // true. Guarantees Whoop/Apple never carry a stale true and keeps the diagnosis HC-only.
+      setBrandNotWriting(false);
+
       if (Platform.OS === 'ios') {
         // iOS: HealthKit
         const [active, basal] = await Promise.all([
@@ -632,17 +663,20 @@ function useWearableMetricsInternal(): WearableMetricsState {
         }
       } else {
         // Android: Health Connect
-        // Read the configured dataOrigin filter from profile (prevents calorie duplication)
+        // Read the configured dataOrigin filter + the chosen brand from profile (the filter
+        // prevents calorie duplication; the brand drives the brand-not-writing diagnosis).
         let hcOriginFilter: string[] | undefined;
+        let hcBrandModel: string | undefined;
         try {
           const { data: profRow } = await supabase
             .from('profiles')
-            .select('wearable_data_origin')
+            .select('wearable_data_origin, wearable_model')
             .eq('id', user.id)
             .maybeSingle();
           if (profRow?.wearable_data_origin) {
             hcOriginFilter = [profRow.wearable_data_origin];
           }
+          hcBrandModel = profRow?.wearable_model ?? undefined;
         } catch {}
 
         const hcResult = await getHCTotalCalories(todayStart, now, hcOriginFilter);
@@ -671,6 +705,25 @@ function useWearableMetricsInternal(): WearableMetricsState {
         } else if (hcOriginFilter) {
           setOriginConflict(null); // Filter active, no conflict
         }
+
+        // ─── Brand-not-writing diagnosis ──────────────────────────────────────
+        // If today produced no usable data AND the user has a mappable brand, widen the window
+        // to HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS: if that brand's package wrote NOTHING in that span,
+        // it's a config problem (not "didn't move today"). Only for a real conflict-free source;
+        // when there's an origin conflict the message is the conflict one, not this.
+        let brandNotWritingNow = false;
+        const expectedPkg = hcBrandModel ? PACKAGE_BY_BRAND[hcBrandModel] : undefined;
+        const hadUsableData = hcResult.recordCount > 0 && hcResult.completeness !== 'none';
+        if (expectedPkg && !hadUsableData && !(originConflict && originConflict.length > 1)) {
+          const windowStart = new Date(now.getTime() - HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS * 86400000);
+          try {
+            const diag = await getHCTotalCalories(windowStart, now); // discovery (no filter)
+            const brandWroteSomething = (diag.diagnostics.dataOrigins[expectedPkg] ?? 0) > 0;
+            brandNotWritingNow = !brandWroteSomething;
+            crumb('sync', `[HC] brand-not-writing check: expected=${expectedPkg} wrote=${brandWroteSomething} over ${HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS}d`);
+          } catch { brandNotWritingNow = false; } // read failed → don't accuse, stay neutral
+        }
+        setBrandNotWriting(brandNotWritingNow);
 
         Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${hcResult.total} kcal, ${hcResult.recordCount} records, completeness=${hcResult.completeness}`, 'info');
         // Write last-data timestamp if we got actual records (not just 0 from empty)
@@ -1175,7 +1228,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
     return () => clearInterval(heartbeat);
   }, [user?.id, source, isOffline]);
 
-  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, originConflict, refresh, refreshing };
+  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, originConflict, brandNotWriting, refresh, refreshing };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
@@ -1185,7 +1238,7 @@ const defaultState: WearableMetricsState = {
   loading: true, lastUpdated: null, needsReconnect: false,
   connectionState: 'loading', cycleDateKey: undefined,
   cycleDateKeyConfirmed: false, cycleStart: null, cycleEnd: null,
-  calorieCompleteness: 'complete', originConflict: null,
+  calorieCompleteness: 'complete', originConflict: null, brandNotWriting: false,
   refresh: async () => 'failed', refreshing: false,
 };
 

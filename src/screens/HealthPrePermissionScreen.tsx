@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, Platform, Pressable, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Line, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
+import { trackEvent } from '../lib/analytics';
 
 interface Props {
   onAllow: () => void;
   brand?: string;
   onBack?: () => void;
+  /** Where the flow runs — distinguishes an abandon during first-time onboarding (worse: never
+   *  reached the app) from reconnecting in Config. Used only for the abandonment telemetry. */
+  context?: 'onboarding' | 'config';
 }
 
 // Metric labels: neutral description + platform-specific hint where verified.
@@ -32,7 +36,7 @@ function MetricIcon({ type }: { type: string }) {
   }
 }
 
-export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
+export function HealthPrePermissionScreen({ onAllow, brand, onBack, context }: Props) {
   // Title fallback talks about the DEVICE the user recognizes ("Apple Watch"), not the
   // Health app. Body/label/privacy below keep "Apple Salud" (literal) — those name the
   // data source / permission, which is the real app name in iOS Settings.
@@ -40,12 +44,33 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
   const isAndroid = Platform.OS === 'android';
   const [showHelp, setShowHelp] = useState(false);
   const insets = useSafeAreaInsets();
+
+  // Abandonment telemetry: we can't detect if the user lacks the companion app (no package
+  // detection yet), so we're blind to people who leave because they didn't know they needed it.
+  // Emit on UNMOUNT if they left without tapping "Continuar" — covers every exit path (the ‹,
+  // Android back, or any navigation) in one place. continuedRef flips true on Continuar → no event.
+  const continuedRef = useRef(false);
+  const everOpenedHelpRef = useRef(false);
+  const mountedAtRef = useRef(Date.now());
+  useEffect(() => {
+    return () => {
+      if (continuedRef.current) return; // advanced to permissions — not an abandon
+      trackEvent('prepermission_abandoned', 'onboarding', {
+        brand: brand || null,
+        opened_help: everOpenedHelpRef.current,
+        seconds_on_screen: Math.round((Date.now() - mountedAtRef.current) / 1000),
+        platform: Platform.OS,
+        context: context || null,
+      });
+    };
+  }, []);
   // iOS removes the "Sincronizando" screen: the native dialog + local reads run inside
   // onAllow while we stay on THIS screen. Without feedback the screen looks frozen on a
   // phone with lots of history, so the button shows a spinner until onAllow resolves.
   const [authorizing, setAuthorizing] = useState(false);
   const handleAllow = async () => {
     if (authorizing) return;
+    continuedRef.current = true; // tapped Continuar → not an abandon
     setAuthorizing(true);
     try { await onAllow(); } finally { setAuthorizing(false); }
   };
@@ -88,7 +113,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
         {/* Help link (Android only) — the ONLY place with setup steps (the always-on 3-step
             banner was removed: redundant with this, and noise for users already set up). */}
         {isAndroid && (
-          <Pressable onPress={() => setShowHelp(!showHelp)} style={st.helpLink}>
+          <Pressable onPress={() => { if (!showHelp) everOpenedHelpRef.current = true; setShowHelp(!showHelp); }} style={st.helpLink}>
             <Text style={st.helpLinkText}>{showHelp ? '▾ Cerrar ayuda' : '¿Cómo conecto mi wearable?'}</Text>
           </Pressable>
         )}

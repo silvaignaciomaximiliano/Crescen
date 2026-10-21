@@ -31,7 +31,7 @@ interface Props {
 export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpenPaywall }: Props) {
   const { profile } = useAppStorage();
   const { status: whoopStatus } = useWhoopAuth();
-  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, calorieCompleteness, originConflict, refresh } = useWearableMetrics();
+  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, calorieCompleteness, originConflict, brandNotWriting, refresh } = useWearableMetrics();
   const { foods, foodsLoaded, removeFood, addFood, addFoodToHistory, getUserFoods } = useFoodLogProvider();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { source } = useHealthKitShared();
@@ -418,6 +418,26 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                   Apple Salud todavía no registró tu gasto de hoy. Aparece cuando tu Apple Watch u otro dispositivo sincronice con la app Salud, normalmente durante la mañana.
                 </Text>
               </View>
+            ) : brandNotWriting ? (
+              // Health Connect: the user's brand wrote NOTHING over the 3-day diagnostic window
+              // → config problem, not "didn't move today". Takes PRECEDENCE over the neutral copy
+              // below. Suggestive (could still be "didn't use the watch") but actionable: names
+              // the companion app and what to check. brandNotWriting is HC-only (never Whoop/Apple).
+              (() => {
+                const brand = profile?.wearableModel;
+                const companion = brand === 'Samsung' ? 'Samsung Health'
+                  : brand === 'Garmin' ? 'Garmin Connect'
+                  : brand === 'Fitbit' ? 'Fitbit'
+                  : 'la app de tu wearable';
+                const dev = brand && brand !== 'Otro wearable' ? brand : 'tu wearable';
+                return (
+                  <View style={{ marginBottom: 14 }}>
+                    <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
+                      {`No estamos recibiendo datos de ${dev} en Health Connect. Abre ${companion}, entra en Health Connect y confirma que el permiso de calorías y sueño esté activo. Si recién lo conectaste, puede tardar unos minutos.`}
+                    </Text>
+                  </View>
+                );
+              })()
             ) : (
               // Health Connect: 'no_data'/completeness='none' here is the normal morning state —
               // HC connected and synced but no expenditure recorded yet today. Neutral tone, like

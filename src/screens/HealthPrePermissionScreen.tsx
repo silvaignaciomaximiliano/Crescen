@@ -71,38 +71,38 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack }: Props) {
         </View>
 
         <Text style={st.title}>{displayBrand === 'Otro wearable' ? 'Conecta tu wearable' : `Conecta ${displayBrand}`}</Text>
-        <Text style={st.body}>
-          Crescen lee tu actividad{isAndroid ? ' vía Health Connect' : ' desde Apple Salud'} para cruzar tu gasto con lo que comes.{' '}
-          <Text style={{ fontWeight: '700' }}>Solo lectura.</Text>
-        </Text>
-
-        {/* Android: requisito Health Connect */}
-        {isAndroid && (
-          <View style={st.requirementBanner}>
-            <Text style={st.requirementTitle}>Antes de continuar</Text>
-            <Text style={st.requirementText}>1. Instala Health Connect desde Google Play (Android 14+ lo trae por defecto)</Text>
-            <Text style={st.requirementText}>2. Instala la app de tu wearable ({wearableApp})</Text>
-            <Text style={st.requirementText}>3. Activa la sincronización con Health Connect desde esa app</Text>
-          </View>
+        {isAndroid ? (
+          // Explain what Health Connect IS — the user tapped their brand and has never heard of
+          // this Google app. Bold on first mention to anchor the new term.
+          <Text style={st.body}>
+            Crescen lee tu actividad desde <Text style={{ fontWeight: '700' }}>Health Connect</Text>, la app de Google que conecta tu reloj con otras apps. Así cruzamos tu gasto con lo que comes.{' '}
+            <Text style={{ fontWeight: '700' }}>Solo lectura.</Text>
+          </Text>
+        ) : (
+          <Text style={st.body}>
+            Crescen lee tu actividad desde Apple Salud para cruzar tu gasto con lo que comes.{' '}
+            <Text style={{ fontWeight: '700' }}>Solo lectura.</Text>
+          </Text>
         )}
 
-        {/* Help link (Android only) */}
+        {/* Help link (Android only) — the ONLY place with setup steps (the always-on 3-step
+            banner was removed: redundant with this, and noise for users already set up). */}
         {isAndroid && (
           <Pressable onPress={() => setShowHelp(!showHelp)} style={st.helpLink}>
-            <Text style={st.helpLinkText}>{showHelp ? '▾ Cerrar ayuda' : '¿Necesitas ayuda con estos pasos?'}</Text>
+            <Text style={st.helpLinkText}>{showHelp ? '▾ Cerrar ayuda' : '¿Cómo conecto mi wearable?'}</Text>
           </Pressable>
         )}
 
         {isAndroid && showHelp && (
           <View style={st.helpBox}>
-            <Text style={st.helpStep}>Paso 1 · Health Connect</Text>
-            <Text style={st.helpDetail}>Abre Google Play Store → busca "Health Connect" → Instalar. Si tienes Android 14 o superior, ya lo tienes instalado.</Text>
-            <Text style={st.helpStep}>Paso 2 · App del wearable</Text>
-            <Text style={st.helpDetail}>Abre Google Play Store → busca "{wearableApp}" → Instalar (si no la tienes). Conecta tu reloj/banda desde esa app.</Text>
-            <Text style={st.helpStep}>Paso 3 · Activar sincronización</Text>
-            <Text style={st.helpDetail}>Abre {wearableApp} → Configuración (o Perfil) → busca "Health Connect" → Activa los permisos de lectura (calorías, sueño, frecuencia cardíaca).</Text>
+            <Text style={st.helpStep}>Paso 1 · Instala Health Connect</Text>
+            <Text style={st.helpDetail}>Desde Google Play. Si tienes Android 14 o superior, ya viene instalado.</Text>
+            <Text style={st.helpStep}>Paso 2 · Conecta tu reloj</Text>
+            <Text style={st.helpDetail}>Instala {wearableApp} (si no la tienes) y vincula tu reloj o banda desde esa app.</Text>
+            <Text style={st.helpStep}>Paso 3 · Activa la sincronización</Text>
+            <Text style={st.helpDetail}>En {wearableApp}, busca Health Connect y activa el permiso de calorías y sueño.</Text>
             <Text style={st.helpStep}>Paso 4 · Vuelve aquí</Text>
-            <Text style={st.helpDetail}>Toca "Continuar" abajo y acepta los permisos que te muestre Android.</Text>
+            <Text style={st.helpDetail}>Toca "Continuar" y acepta los permisos que te muestre Android.</Text>
           </View>
         )}
 
@@ -158,9 +158,6 @@ const st = StyleSheet.create({
   metricDesc: { fontSize: 12, color: colors.textMuted, marginTop: 2, fontFamily: 'Inter' },
   privacyBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(47,191,113,0.07)', borderRadius: 12, padding: 14 },
   privacyText: { fontSize: 13, color: colors.ok, flex: 1, fontFamily: 'Inter' },
-  requirementBanner: { backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.2)', borderRadius: 12, padding: 14, marginBottom: 12, gap: 6 },
-  requirementTitle: { fontSize: 12, fontWeight: '700', color: colors.brandBlue, fontFamily: 'JetBrains Mono', letterSpacing: 0.5, textTransform: 'uppercase', marginBottom: 4 },
-  requirementText: { fontSize: 13, color: colors.textSecondary, lineHeight: 19, fontFamily: 'Inter' },
   helpLink: { marginBottom: 20, paddingVertical: 4 },
   helpLinkText: { fontSize: 13, color: colors.brandBlue, fontWeight: '600', fontFamily: 'Inter' },
   helpBox: { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 16, marginBottom: 20, gap: 8 },

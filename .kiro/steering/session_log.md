@@ -71,6 +71,23 @@ anon/authenticated) que hace `UPDATE feedback SET user_email = NULL WHERE user_i
 que la fila de auth.users desaparezca. Criterio: el contenido del feedback se conserva, la identidad
 no. Decisión del usuario (2026-10-21): "si decimos que anonimizamos, que sea de verdad".
 
+## Riesgo a verificar (2026-10-21) — "Samsung escribe TotalCaloriesBurned" viene de docs, NO de un Galaxy real
+
+La decision table de `src/services/healthConnectService.ts` (comentario ~:148-166) asume que
+Samsung y Garmin escriben `TotalCaloriesBurned` (activo+basal combinado) y que Huawei/Fitbit escriben
+separado (`ActiveCaloriesBurned` + `BasalMetabolicRate`). **Esa clasificación viene de documentación,
+no de un dispositivo Samsung real.** No hay nota "confirmado en Galaxy Watch" para las CALORÍAS (sí la
+hay para los hints de permisos en `HealthPrePermissionScreen.tsx:14`, que es otra cosa).
+
+**Antes de publicar Health Connect hay que probar en un Samsung real** qué record type escribe de
+verdad para el gasto. Si Samsung NO escribe Total y en cambio escribe Active + BMR separado (o solo
+Active), el usuario caería en `partial_no_basal` (subestima ~60%) o en el combinado Active+BMR con las
+guardas de plausibilidad del BMR — comportamiento distinto al asumido. El `dataOriginFilter`
+(deduplicación entre orígenes) tampoco está verificado con dos fuentes reales simultáneas en un Galaxy.
+
+Parte del trabajo de reactivación de HC (junto con restaurar el plugin, el copy de `completeness='none'`
+y la revisión de Google). No bloquea el desarrollo, sí la publicación.
+
 ## Deuda (2026-10-19) — flujo Apple: partial.onContinue no revoca tokens Whoop (hueco 2.4)
 
 **Qué pasa:** en el flujo de conexión de Apple Salud (iOS), al llegar a `partial` y tocar

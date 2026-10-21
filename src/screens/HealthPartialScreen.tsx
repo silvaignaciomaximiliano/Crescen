@@ -147,8 +147,8 @@ export function HealthPartialScreen({ perms, activeCount, onOpenSettings, onCont
             </Svg>
             <Text style={st.noteText}>
               <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Para sumar el sueño:</Text>{'\n'}
-              · Revisa que el permiso de Sueño esté activo en Ajustes › Salud › Acceso de apps › Crescen.{'\n'}
-              · Si ya está activo, duerme con el reloj puesto: el sueño se registra desde el dispositivo, no desde la app.
+              · En Ajustes › Salud › Acceso de apps › Crescen, activa Sueño y dale acceso completo (no limitado).{'\n'}
+              · Si ya está así, duerme con el reloj puesto: el sueño se registra desde el dispositivo.
             </Text>
           </View>
         )}

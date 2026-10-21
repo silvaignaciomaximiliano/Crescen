@@ -81,7 +81,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
       // Still loading sleep data → suppress until resolved
       const sleepLoading = source === 'apple' ? appleSleepData.loading : hcSleepData.loading;
       if (sleepLoading) return null;
-      return '⚠ Sin registro de sueño reciente. El gasto en reposo de esas horas no se contabiliza y el balance puede quedar subestimado. Revisa el permiso de Sueño en Ajustes › Salud › Acceso de apps › Crescen, y asegúrate de dormir con el reloj puesto.';
+      return '⚠ Sin registro de sueño reciente. El gasto en reposo de esas horas no se contabiliza y el balance puede quedar subestimado. En Ajustes › Salud › Acceso de apps › Crescen, verifica que Sueño esté activo y con acceso completo (no limitado). Si ya lo está, duerme con el reloj puesto.';
     }
   })();
 
@@ -91,7 +91,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
     // refresh() reports whether the wearable value actually changed ('changed' /
     // 'unchanged' / 'failed') — the banner reads that directly instead of guessing
     // from a timestamp. No setTimeout: we act on the awaited result.
-    const result = await refresh();
+    // Sleep is read by a separate hook (useAppleSleep/useHealthConnectSleep) that otherwise
+    // only loads once at mount — re-read it here too so pull-to-refresh refreshes sleep, not
+    // just expenditure. reload() doesn't flip the hook's `loading`, so the banner won't blink
+    // (and it's hidden anyway while `refreshing` is true, via the sleepAlert Guard 3).
+    const sleepReload = source === 'apple' ? appleSleepData.reload : source === 'health_connect' ? hcSleepData.reload : null;
+    const [result] = await Promise.all([refresh(), sleepReload?.()]);
 
     // 'connecting' = source chosen, first sync in flight. Not an error — don't say
     // "sin wearable". The render-level connecting banner already tells the story.

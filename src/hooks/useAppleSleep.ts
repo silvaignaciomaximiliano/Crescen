@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Platform } from 'react-native';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Platform, AppState } from 'react-native';
 import { getSleep, SleepSample } from '../services/healthKitService';
 import { APPLE_HEALTH_ENABLED } from '../config/featureFlags';
 
@@ -8,6 +8,12 @@ export interface AppleSleepData {
   last7: (number | null)[];  // 7 values, index 6 = most recent night
   avgMinutes: number | null;
   loading: boolean;
+  /**
+   * Re-read sleep from HealthKit on demand (pull-to-refresh / foreground). Does NOT flip
+   * `loading` — it refreshes the values in place so the sleep banner doesn't blink
+   * (shown→loading→shown). `loading` stays meaning "first read not done yet".
+   */
+  reload: () => Promise<void>;
 }
 
 /**
@@ -67,43 +73,62 @@ function groupByNight(samples: SleepSample[], days: number): (number | null)[] {
  *   no tiene sentido leer HealthKit de una fuente que no se usa.
  */
 export function useAppleSleep(source?: string | null): AppleSleepData {
-  const [data, setData] = useState<AppleSleepData>({
+  const [data, setData] = useState<Omit<AppleSleepData, 'reload'>>({
     todayMinutes: null,
     last7: Array(7).fill(null),
     avgMinutes: null,
     loading: true,
   });
+  // Prevents overlapping reads (foreground + pull-to-refresh near-simultaneous). A second
+  // reload while one is in flight is skipped — getSleep queries 7 days, not cheap to double-run.
+  const loadingRef = useRef(false);
 
-  useEffect(() => {
-    // Gate: solo iOS + fuente Apple + feature flag encendido. Si no aplica, no-op silencioso.
+  // Stable loader. Reads sleep and updates values in place. Does NOT set loading:true — the
+  // banner reads `loading`, and flipping it mid-reload would blink the alert off and on.
+  // `loading` only ever goes true→false, on the very first read.
+  const reload = useCallback(async () => {
+    // Gate: solo iOS + fuente Apple + feature flag encendido. Si no aplica, no-op silencioso
+    // (y marcar loading:false para no quedar "cargando" para siempre con otra fuente).
     if (Platform.OS !== 'ios' || !APPLE_HEALTH_ENABLED || source !== 'apple') {
       setData(prev => ({ ...prev, loading: false }));
       return;
     }
+    if (loadingRef.current) return; // read already in flight — skip
+    loadingRef.current = true;
+    try {
+      const now = new Date();
+      const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000);
+      const samples = await getSleep(sevenDaysAgo, now);
 
-    async function load() {
-      try {
-        const now = new Date();
-        const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000);
-        const samples = await getSleep(sevenDaysAgo, now);
+      const nights = groupByNight(samples, 7);
+      const todayMinutes = nights[6]; // most recent night
 
-        const nights = groupByNight(samples, 7);
-        const todayMinutes = nights[6]; // most recent night
+      const validNights = nights.filter((n): n is number => n !== null && n > 0);
+      const avgMinutes = validNights.length > 0
+        ? Math.round(validNights.reduce((s, n) => s + n, 0) / validNights.length)
+        : null;
 
-        // Calculate average (excluding null)
-        const validNights = nights.filter((n): n is number => n !== null && n > 0);
-        const avgMinutes = validNights.length > 0
-          ? Math.round(validNights.reduce((s, n) => s + n, 0) / validNights.length)
-          : null;
-
-        setData({ todayMinutes, last7: nights, avgMinutes, loading: false });
-      } catch {
-        setData(prev => ({ ...prev, loading: false }));
-      }
+      setData({ todayMinutes, last7: nights, avgMinutes, loading: false });
+    } catch {
+      setData(prev => ({ ...prev, loading: false }));
+    } finally {
+      loadingRef.current = false;
     }
-
-    load();
   }, [source]);
 
-  return data;
+  // Initial read when the source becomes Apple (or re-runs if source changes).
+  useEffect(() => { reload(); }, [reload]);
+
+  // Re-read on foreground: the user may have changed the Sleep permission (off→on, or
+  // limited→full history) in Settings and come back. Encapsulated here so any consumer of the
+  // hook benefits; cleaned up on unmount. The loadingRef prevents doubling with pull-to-refresh.
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !APPLE_HEALTH_ENABLED || source !== 'apple') return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') reload();
+    });
+    return () => sub.remove();
+  }, [source, reload]);
+
+  return { ...data, reload };
 }

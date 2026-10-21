@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Platform, AppState } from 'react-native';
 import { getSleep, SleepSample } from '../services/healthKitService';
-import { reportEvent } from '../lib/sentryReport';
 import { APPLE_HEALTH_ENABLED } from '../config/featureFlags';
 
 export interface AppleSleepData {
@@ -115,18 +114,6 @@ export function useAppleSleep(source?: string | null): AppleSleepData {
       const now = new Date();
       const sevenDaysAgo = new Date(now.getTime() - 7 * 86400000);
       const samples = await getSleep(sevenDaysAgo, now);
-
-      // DIAGNOSTIC (remove once confirmed): how many of the 7-day samples the dual-format filter
-      // accepts vs discards. If `matched` jumps from 0 (old string-only filter) to >0, the enum
-      // hypothesis was right and this filter fixed it. Reported once per reload.
-      const matched = samples.filter(s => isAsleepValue(s.value)).length;
-      reportEvent({
-        flow: 'sync', level: 'info',
-        title: '[HEALTH DIAG] sleep filter match',
-        provider: 'apple', outcome: 'ok',
-        fingerprint: ['apple-sleep-filter-diag'],
-        extra: { total: samples.length, matched, discarded: samples.length - matched, firstValues: samples.slice(0, 3).map(s => s.value) },
-      });
 
       const nights = groupByNight(samples, 7);
       const todayMinutes = nights[6]; // most recent night

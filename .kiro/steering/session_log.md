@@ -1,5 +1,33 @@
 # Session Log — Hitos recientes
 
+## Fix (2026-10-22) — relectura pre-cierre del gasto Apple/HC + a verificar: el basal llega con retraso
+
+**Bug:** el gasto de un día Apple/HC se congelaba con un valor PARCIAL. El sync en vivo solo lee el
+día EN CURSO (medianoche→now) y escribe el `metric_date` de hoy; cuando pasa medianoche nunca
+re-lee ayer. El `closeDay` del sweep usaba el valor ALMACENADO (`wearable_daily_metrics.calories_burned`),
+no una relectura. Resultado: el día cerraba con lo último que el sync vio mientras era "hoy".
+
+**Caso del tester (662061b9-3763-4003-bc69-1b4f2261b2df, 2026-10-21):** Apple Watch mostraba 2.843
+total (828 activo + 2.015 basal); Crescen leyó 2.418 a las 22:22 local y cerró con eso 11h después.
+Faltaban 425 kcal. **A VERIFICAR con el primer cierre con relectura:** 425 son ~5h de basal
+(2.015/24h ≈ 84 kcal/h), MÁS que las ~1,6h del tramo final del día que no se alcanzó a leer. Eso
+sugiere que el reloj escribe el basal con RETRASO y que la lectura de las 22:22 ya venía incompleta
+en su propio tramo, no solo que faltara el final. Confirmar cuando haya un cierre con relectura: si
+el total recuperado ≈ 2.843, el mecanismo (leer la ventana completa a +48h, cuando el reloj terminó
+de escribir) es correcto.
+
+**Fix aplicado:** antes de cerrar un día Apple/HC, `rereadFullDayBurned` (DayClosureProvider) relee
+el gasto con la ventana ABSOLUTA del row (`window_start`→`window_end` en UTC, NO recalcular medianoche
+local → absorbe cambios de zona horaria) y cierra con `max(relectura, guardado)`. Fallo o relectura
+menor → conserva el guardado (nunca empeora). Actualiza `wearable_daily_metrics` también, para que
+ambas tablas queden consistentes. Solo cliente (HealthKit on-device; el sweep ya corre en foreground).
+
+**Decisión — NO extender la corrección post-cierre de Whoop a Apple:** Whoop cierra TEMPRANO con un
+provisorio y reconcilia después; Apple cierra a las 48h con el dato ya final (gracias a la relectura).
+No hay nada que reconciliar post-cierre en Apple → agregarlo sería redundante. La gracia de 48h recién
+ahora tiene sentido pleno: da tiempo a que el reloj termine de escribir, y al cerrar se lee el total.
+
+
 ## Hallazgo CONFIRMADO (2026-10-21) — el sueño de Apple llega como NÚMERO de enum, no string
 
 **El bug:** el sueño de Apple Salud NUNCA funcionó. `@kingstinct/react-native-healthkit` v14

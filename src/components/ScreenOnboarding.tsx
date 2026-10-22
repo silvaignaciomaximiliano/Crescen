@@ -5,7 +5,7 @@ import {
   NativeSyntheticEvent, NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Polyline, G } from 'react-native-svg';
+import Svg, { Path, Polyline, Polygon, G } from 'react-native-svg';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { CrescenLogo } from '../ui/CrescenLogo';
 import { SourcePickerScreen } from '../screens/SourcePickerScreen';
@@ -60,7 +60,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     </View>
   );
   const [wearableModel, setWearableModel] = useState(initialWearableModel || '');
-  // Concept carousel: index of the active slide (0–3). CTA shows only on the last one.
+  // Concept carousel: index of the active slide (0–5). CTA shows only on the last one.
   const [conceptSlide, setConceptSlide] = useState(0);
   // Measured size of the carousel area (onLayout). We measure BOTH width and height from the
   // container, NOT useWindowDimensions: on web the app is capped at maxWidth 500 (s.phone), so
@@ -213,7 +213,8 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
       conceptScrollRef.current?.scrollTo({ x: i * conceptSize.w, animated: true });
       setConceptSlide(i);
     };
-    // Four static slides. Each slide's CONTENT is what varies; the vertical ScrollView + maxWidth
+    // Six static slides (4 sobre el porqué del balance + 2 sobre lo rápido que es registrar).
+    // Each slide's CONTENT is what varies; the vertical ScrollView + maxWidth
     // wrapper is applied once below (SlideFrame) so content centers, caps its width on wide
     // screens (tablet), and scrolls instead of clipping if it's taller than the measured area.
     const slides = [
@@ -252,6 +253,26 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         <>
           <Text style={cs.slideTitle}>Balance real, no estimado.</Text>
           <Text style={cs.slideBody}>Crescen cruza el gasto real de tu wearable con lo que comes.</Text>
+        </>
+      ),
+      // 5 · Qué tan rápido es registrar (caso general). Número medido, no cambia.
+      (
+        <>
+          <Text style={cs.bigNum}>3 toques</Text>
+          <Text style={cs.slideBody}>para registrar un alimento: búscalo, escanéalo o descríbelo con IA.</Text>
+        </>
+      ),
+      // 6 · El atajo para lo que repites (después del caso general, a propósito: los 2 toques
+      // requieren haber guardado el alimento antes). Estrella = el mismo ícono de favoritos de
+      // la app (Polygon + ámbar #E5A23B de RegistrarSheet) para que el usuario lo reconozca.
+      (
+        <>
+          <Svg width={34} height={34} viewBox="0 0 24 24" style={{ marginBottom: 4 }}>
+            <Polygon points="12,2 15,9 22,9.5 17,14 18.5,21 12,17.5 5.5,21 7,14 2,9.5 9,9" fill="#E5A23B" stroke="#E5A23B" strokeWidth={2} strokeLinejoin="round" />
+          </Svg>
+          <Text style={cs.bigNum}>2 toques</Text>
+          <Text style={cs.slideBody}>para lo que repites: guarda un alimento o una comida entera con la estrella y queda en "lo de siempre".</Text>
+          <Text style={cs.slideCaption}>Por ejemplo, tu desayuno: huevos, pan y leche.</Text>
         </>
       ),
     ];
@@ -766,6 +787,9 @@ const cs = StyleSheet.create({
   bigUnit: { fontSize: 16, color: '#8A93A2', fontFamily: 'JetBrains Mono', textAlign: 'center', marginTop: -8 },
   slideTitle: { fontSize: 22, fontWeight: '800', color: '#EEF1F5', textAlign: 'center', lineHeight: 30, fontFamily: 'Inter' },
   slideBody: { fontSize: 15, color: '#8A93A2', textAlign: 'center', lineHeight: 22, fontFamily: 'Inter', maxWidth: 300 },
+  // Caption secundario (ej. concreto bajo la bajada). Tono más tenue (#565E6E = textFaint) y
+  // menor que slideBody, para que se lea como "ejemplo" sin competir con la bajada. Solo lámina 6.
+  slideCaption: { fontSize: 13, color: '#565E6E', textAlign: 'center', lineHeight: 19, fontFamily: 'Inter', maxWidth: 300 },
   contrastRow: { flexDirection: 'row', gap: 16, marginBottom: 8 },
   contrastCol: { flex: 1, alignItems: 'center', backgroundColor: '#14181F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', borderRadius: 18, paddingVertical: 22, paddingHorizontal: 12 },
   contrastLabel: { fontSize: 10, letterSpacing: 0.8, color: '#565E6E', fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase', marginBottom: 10, textAlign: 'center' },

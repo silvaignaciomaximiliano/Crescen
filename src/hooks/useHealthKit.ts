@@ -156,7 +156,17 @@ export function useHealthKit() {
    */
   const requestPerms = useCallback(async (): Promise<'granted_all' | 'core_met' | 'granted_some' | 'denied' | 'unavailable'> => {
     if (Platform.OS === 'android') {
-      // ─── Android: Health Connect — check via getGrantedPermissions (no dialog) ───
+      // ─── Android: Health Connect ──────────────────────────────────────────
+      // MUST initialize the client before any HC operation. Without this, getGrantedPermissions
+      // throws "Health Connect client is not initialized" after a suspend/resume (the client
+      // is not preserved across process suspensions). That throw used to land in the catch
+      // which returned 'denied' — sending the user to "Sin acceso" even though nothing was
+      // wrong. Same fix as requestHealthConnectPermissions (the service): init first, and if
+      // it fails, return 'unavailable' (not 'denied') so the caller routes to the right screen.
+      const { initHealthConnect } = require('../services/healthConnectService');
+      const initialized = await initHealthConnect();
+      if (!initialized) return 'unavailable';
+
       try {
         const HC = require('react-native-health-connect');
         const granted: { accessType: string; recordType: string }[] = await HC.getGrantedPermissions();
@@ -202,7 +212,11 @@ export function useHealthKit() {
         if (results.active === 'active' && results.basal === 'active') return 'core_met';
         return 'granted_some';
       } catch {
-        return 'denied'; // getGrantedPermissions failed — real error, not 'unavailable'
+        // getGrantedPermissions or data probe failed — not an init failure (that's handled
+        // above as 'unavailable'). Could be a transient HC error. Return 'denied' is still
+        // imprecise but the init case (the one that caused the false "Sin acceso" on resume)
+        // is now caught before this try block. If this catch fires often, add telemetry.
+        return 'denied';
       }
     }
 

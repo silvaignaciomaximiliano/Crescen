@@ -1209,11 +1209,17 @@ function AppInner() {
             // connection no longer holds (0 active metrics → 'denied'), route to the denied
             // screen instead of keeping a stale "conectado". Otherwise stay here; the chips
             // refresh from the updated perms.
+            //
+            // 'unavailable' = HC client failed to initialize (transitorio tras suspend/resume).
+            // Do NOT route to 'denied' — the user has permissions, the client just didn't init
+            // in time. Staying on 'connected' is correct: the data and perms are still valid.
+            // The next sync will re-init and succeed.
             try {
               const result = await healthKit.requestPerms();
-              if (result === 'denied' || result === 'unavailable') setHealthStep('denied');
+              if (result === 'denied') setHealthStep('denied');
             } catch {
-              setHealthStep('denied');
+              // A throw from requestPerms is also not necessarily a denial — don't route to
+              // 'denied' on a transient error. Stay on 'connected' and let the next sync retry.
             }
           }} />;
         case 'partial':

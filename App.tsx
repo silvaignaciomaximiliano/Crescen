@@ -922,7 +922,31 @@ function AppInner() {
     const handler = () => {
       if (searchOpen) { setSearchOpen(false); return true; }
       if (legalScreen !== 'none') { setLegalScreen('none'); return true; }
-      if (healthStep !== 'none') { setHealthStep('none'); return true; }
+      if (healthStep !== 'none') {
+        // Android back retrocede UN paso del flujo (igual que el ‹ en pantalla), no sale entero.
+        // Usa healthStepRef para leer el paso actual sin depender del closure.
+        const step = healthStepRef.current;
+        if (step === 'pre-permission') {
+          setHealthStep('source');
+        } else if (step === 'denied' || step === 'no-device' || step === 'hc-unavailable') {
+          setHealthStep('pre-permission');
+        } else if (step === 'partial') {
+          // Todavía decidiendo → el retroceso natural es el selector.
+          setHealthStep('source');
+        } else if (step === 'connected') {
+          // Estado terminal (ya conectó): no hay paso previo natural → sale del flujo.
+          setHealthStep('none');
+        } else {
+          // step === 'source' (primer paso): replica su onBack — sale del flujo. En onboarding
+          // vuelve al step de wearable; si ya onboarded, abre Config.
+          if (!onboarded || pendingOnboarding) {
+            setHealthStep('none');
+          } else {
+            setHealthStep('none'); setConfigOpen(true);
+          }
+        }
+        return true;
+      }
       if (configOpen) { setConfigOpen(false); return true; }
       if (reconectando) { setReconectando(false); return true; }
       if (activeTab !== 'hoy') { setActiveTab('hoy'); return true; }
@@ -939,7 +963,7 @@ function AppInner() {
     };
     const subscription = BackHandler.addEventListener('hardwareBackPress', handler);
     return () => subscription.remove();
-  }, [searchOpen, legalScreen, healthStep, configOpen, reconectando, activeTab]);
+  }, [searchOpen, legalScreen, healthStep, configOpen, reconectando, activeTab, onboarded, pendingOnboarding]);
 
   const titles: Record<Tab, string> = {
     hoy: 'Hoy',

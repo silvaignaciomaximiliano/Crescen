@@ -166,18 +166,6 @@ export async function getHealthConnectAvailability(): Promise<HCAvailability> {
 }
 
 /**
- * Get total calories burned (active + basal) for a date range.
- *
- * Resilient read strategy:
- * 1. Try TotalCaloriesBurned (includes active + BMR) — preferred
- * 2. If NO RECORDS (not just 0 value), fallback to ActiveCaloriesBurned
- *    (partial data is better than no data — BMR will be missing but active
- *    calories from exercises will show)
- *
- * The fallback triggers on EMPTY records, not on value=0.
- * Value 0 with records present means legitimate inactivity.
- *
-/**
  * ═══ HEALTH CONNECT CALORIE DECISION TABLE ═══
  *
  * Different wearable manufacturers write different record type combinations:
@@ -185,40 +173,52 @@ export async function getHealthConnectAvailability(): Promise<HCAvailability> {
  * - Huawei, Fitbit: ActiveCaloriesBurned + BasalMetabolicRate (separate)
  * - Apple Health: own path, not affected (always active + basal as accrued values)
  *
- * | Total | Active | BMR | Strategy                    | Completeness       |
- * |-------|--------|-----|-----------------------------|-------------------|
- * | ✓     | any    | any | Use Total (ignore others)   | complete          |
- * | ✗     | ✓      | ✓*  | Active + BMR×hours/24       | complete          |
- * | ✗     | ✓      | ✗   | Active only                 | partial_no_basal  |
- * | ✗     | ✗      | ✓*  | BMR×hours/24 only           | partial_no_active |
- * | ✗     | ✗      | ✗   | No data                     | none              |
+ * We read via the NATIVE AGGREGATION (aggregateRecord), NOT raw records:
+ *   TotalCaloriesBurned  → ENERGY_TOTAL          (kcal, already active+basal)
+ *   ActiveCaloriesBurned → ACTIVE_CALORIES_TOTAL (kcal)
+ *   BasalMetabolicRate   → BASAL_CALORIES_TOTAL  (kcal, integrated over the interval)
  *
- * (*) BMR is accepted only if it passes plausibility guards:
- *   - Guard 1: record count < 12 (≥12 suggests accumulated writes disguised as rate)
- *   - Guard 2: value in [800, 3000] kcal/day (human adult range)
- *   If a guard fails, BMR is discarded and the day is treated as if BMR were absent.
+ * | Total | Active | Basal | Strategy                  | Completeness      | Branch       |
+ * |-------|--------|-------|---------------------------|-------------------|--------------|
+ * | ✓     | any    | any   | Use Total (ignore others) | complete          | total        |
+ * | ✗     | ✓      | ✓     | Active + Basal (summed)   | complete          | active_basal |
+ * | ✗     | ✓      | ✗     | Active only               | partial_no_basal  | active_only  |
+ * | ✗     | ✗      | ✓     | Basal only                | partial_no_active | basal_only   |
+ * | ✗     | ✗      | ✗     | No data                   | none              | none         |
  *
- * RULE: Total includes Active+Basal. If Total exists, NEVER add Active or BMR.
- * BMR is a RATE (kcal/day), must be prorated: BMR × hoursElapsed / 24.
+ * RULE: Total includes Active+Basal. If Total exists, NEVER add Active or Basal.
  *
- * partial_no_basal underestimates by ~60% — the app MUST declare this.
+ * NO PRORATION. The old code read BasalMetabolicRate as raw InstantRecords (exposed as a
+ * RATE, inKilocaloriesPerDay) and did `BMR × hoursElapsed / 24` — a straight-line estimate
+ * that assumed the basal was constant all day, and needed two plausibility guards to catch
+ * manufacturers writing accumulated values disguised as a rate. The native aggregation
+ * BASAL_CALORIES_TOTAL returns the basal energy already integrated over the interval, so the
+ * proration and the guards are gone. `partial_no_active` now means "real basal, no activity",
+ * NOT "estimated basal" — the app no longer invents the basal component.
+ *
+ * partial_no_basal still underestimates (active without basal) — the app MUST declare it.
+ *
+ * ─── PENDING DEVICE VERIFICATION (not confirmable from the repo) ──────────
+ * 1. aggregateRecord with a single-origin dataOriginFilter returns the correct total and does
+ *    NOT re-sum across records of that same origin.
+ * 2. AggregateResult.dataOrigins is actually POPULATED by react-native-health-connect v3.5.3.
+ *    It's the discriminator for "has data" vs "value is 0". The hasData() helper below has a
+ *    fallback (kcal > 0) so that IF dataOrigins comes empty on a real device, the completeness
+ *    states degrade toward "show the measured expenditure" rather than collapsing to 'none' —
+ *    it fails toward no-data-shown, never toward an invented number. Confirm on a Galaxy.
+ * 3. BASAL_CALORIES_TOTAL on a real Samsung device returns the expected daily basal.
+ * ─────────────────────────────────────────────────────────────────────────
  */
 
 export type CalorieCompleteness = 'complete' | 'partial_no_basal' | 'partial_no_active' | 'none';
 
-/** Diagnostic data from a calorie read — enough to reconstruct why the result was what it was */
+/** Diagnostic data from a calorie read — enough to reconstruct why the result was what it was. */
 export interface CalorieReadDiagnostics {
-  totalRecords: number;
-  activeRecords: number;
-  bmrRecords: number;
-  totalKcalRaw: number;
-  activeKcalRaw: number;
-  bmrPerDayRaw: number | null;
-  bmrProrated: number | null;
-  decisionBranch: 'total' | 'active_bmr' | 'active_only' | 'bmr_only' | 'none';
-  bmrDiscardedReason: string | null;
-  hoursElapsed: number;
-  /** Map of dataOrigin packageName → record count. Multiple entries = potential duplication. */
+  totalKcal: number;
+  activeKcal: number;
+  basalKcal: number;
+  decisionBranch: 'total' | 'active_basal' | 'active_only' | 'basal_only' | 'none';
+  /** Map of dataOrigin packageName → presence (1). Multiple entries = potential duplication. */
   dataOrigins: Record<string, number>;
   /** The filter applied (null = discovery mode, no filter) */
   appliedFilter: string | null;
@@ -226,56 +226,34 @@ export interface CalorieReadDiagnostics {
 
 export interface CalorieReadResult {
   total: number;
+  /** Number of calorie record types that returned data (0 = nothing). Used as a has-data signal. */
   recordCount: number;
   completeness: CalorieCompleteness;
   diagnostics: CalorieReadDiagnostics;
 }
 
 /**
- * Read calorie expenditure from Health Connect.
- * Reads all 3 record types in parallel and applies the decision table.
+ * Read calorie expenditure from Health Connect via the native aggregation.
+ * Aggregates the 3 record types in parallel and applies the decision table above.
  *
  * ─── WHY dataOriginFilter EXISTS ─────────────────────────────────────────
- * Health Connect's readRecords returns ALL records from ALL apps that wrote
- * that record type, WITHOUT deduplication. The user-configured priority in
- * Health Connect settings does NOT apply to direct reads.
+ * Health Connect does NOT deduplicate across the apps that wrote the same record type: the
+ * user-configured priority does not apply to reads, and aggregation SUMS across origins. If
+ * Garmin and Samsung both write 2400 kcal for the same day, the aggregate would be 4800.
  *
- * WORSE: for TotalCaloriesBurned, even aggregate() does NOT deduplicate —
- * it SUMS across origins. If Garmin and Samsung both write 2400 kcal for the
- * same day, readRecords returns both and our sum would be 4800.
+ * The dataOriginFilter prevents this by restricting the read to a single source. It is set
+ * after the discovery read identifies which apps are writing. DO NOT remove the filter — it
+ * prevents calorie inflation that leads to real-world overconsumption based on false data.
+ * (With a single-origin filter, the aggregation sums only that one origin — no inflation.)
  *
- * The dataOriginFilter prevents this by restricting reads to a single source.
- * It is set after the discovery read identifies which apps are writing.
- * DO NOT remove the filter thinking it's unnecessary — it prevents calorie
- * inflation that leads to real-world overconsumption based on false data.
- *
- * NOTE: iOS (HealthKit) uses the OPPOSITE strategy ON PURPOSE. There, we use
- * queryStatisticsForQuantity with cumulativeSum, which deduplicates across
- * sources automatically using the user's configured priority. We do NOT filter
- * by source on iOS because HealthKit already handles it. These are different
- * strategies for the same problem, driven by platform capability differences.
- * DO NOT unify them — the platforms behave differently at the API level.
- * ─────────────────────────────────────────────────────────────────────────
- *
- * ─── WHY BMR IS PRORATED ────────────────────────────────────────────────
- * BasalMetabolicRate in Health Connect is an InstantRecord (single point in
- * time with `time` field), NOT an IntervalRecord (which has startTime/endTime).
- * Its value is exposed as `inKilocaloriesPerDay` — a unit of POWER (energy/time),
- * not energy. The SDK has no getter in absolute energy units for this type.
- *
- * This means: regardless of what the manufacturer intended, the API contract
- * says "this is kcal per 24h" and must be prorated by elapsed hours.
- * ActiveCaloriesBurned and TotalCaloriesBurned are IntervalRecords with
- * `.energy.inKilocalories` — those are absolute energy accumulated over the
- * interval and are summed directly.
- *
- * DO NOT remove the proration thinking it's a bug. If a manufacturer writes
- * accumulated basal as multiple InstantRecords, the plausibility guards below
- * will catch it and mark the day as partial instead of showing a wrong number.
+ * NOTE: iOS (HealthKit) uses the OPPOSITE strategy ON PURPOSE. There, queryStatisticsForQuantity
+ * with cumulativeSum deduplicates across sources automatically via the user's configured
+ * priority, so we do NOT filter by source on iOS. Different strategies for the same problem,
+ * driven by platform capability differences. DO NOT unify them.
  * ─────────────────────────────────────────────────────────────────────────
  */
 export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginFilter?: string[]): Promise<CalorieReadResult> {
-  const emptyDiag: CalorieReadDiagnostics = { totalRecords: 0, activeRecords: 0, bmrRecords: 0, totalKcalRaw: 0, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null, decisionBranch: 'none', bmrDiscardedReason: null, hoursElapsed: 0, dataOrigins: {}, appliedFilter: dataOriginFilter?.[0] ?? null };
+  const emptyDiag: CalorieReadDiagnostics = { totalKcal: 0, activeKcal: 0, basalKcal: 0, decisionBranch: 'none', dataOrigins: {}, appliedFilter: dataOriginFilter?.[0] ?? null };
   if (Platform.OS !== 'android') return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
   const HC = getHC();
   if (!HC) return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
@@ -283,117 +261,78 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
   const timeFilter = { operator: 'between' as const, startTime: start.toISOString(), endTime: end.toISOString() };
 
   try {
-    // Build read options — include dataOriginFilter if provided
-    const readOpts: any = { timeRangeFilter: timeFilter };
-    if (dataOriginFilter && dataOriginFilter.length > 0) {
-      readOpts.dataOriginFilter = dataOriginFilter;
-    }
+    // Aggregate request shared by the 3 types (dataOriginFilter included only when provided).
+    const req = (recordType: string): any => {
+      const r: any = { recordType, timeRangeFilter: timeFilter };
+      if (dataOriginFilter && dataOriginFilter.length > 0) r.dataOriginFilter = dataOriginFilter;
+      return r;
+    };
 
-    // Read all 3 types in parallel (Health Connect is on-device, negligible cost)
-    const [totalResult, activeResult, bmrResult] = await Promise.all([
-      HC.readRecords('TotalCaloriesBurned', readOpts).catch(() => ({ records: [] })),
-      HC.readRecords('ActiveCaloriesBurned', readOpts).catch(() => ({ records: [] })),
-      HC.readRecords('BasalMetabolicRate', readOpts).catch(() => ({ records: [] })),
+    // Aggregate all 3 types in parallel (Health Connect is on-device, negligible cost).
+    // A failing aggregate for one type resolves to null → treated as "no data" for that type.
+    const [totalAgg, activeAgg, basalAgg] = await Promise.all([
+      HC.aggregateRecord(req('TotalCaloriesBurned')).catch(() => null),
+      HC.aggregateRecord(req('ActiveCaloriesBurned')).catch(() => null),
+      HC.aggregateRecord(req('BasalMetabolicRate')).catch(() => null),
     ]);
 
-    const totalRecords = totalResult?.records || [];
-    const activeRecords = activeResult?.records || [];
-    const bmrRecords = bmrResult?.records || [];
+    // kcal from each aggregate (0 if the aggregate is missing).
+    const totalKcal = Math.round(totalAgg?.ENERGY_TOTAL?.inKilocalories || 0);
+    const activeKcal = Math.round(activeAgg?.ACTIVE_CALORIES_TOTAL?.inKilocalories || 0);
+    const basalKcal = Math.round(basalAgg?.BASAL_CALORIES_TOTAL?.inKilocalories || 0);
 
-    const hasTotal = totalRecords.length > 0;
-    const hasActive = activeRecords.length > 0;
-    const hasBmr = bmrRecords.length > 0;
+    // "Has data" per type. Primary signal: dataOrigins is non-empty (distinguishes a real 0
+    // from "nothing written"). Fallback: kcal > 0 — if the bridge doesn't populate dataOrigins
+    // in this library version, a positive total still can't come from nothing, so we treat it
+    // as data. This degrades gracefully toward showing the measured value, never toward an
+    // invented one (a real 0 with empty dataOrigins is the only case it can't distinguish, and
+    // an aggregate of exactly 0 contributes nothing to the balance anyway).
+    const hasData = (agg: any, kcal: number): boolean => ((agg?.dataOrigins?.length ?? 0) > 0) || kcal > 0;
+    const hasTotal = hasData(totalAgg, totalKcal);
+    const hasActive = hasData(activeAgg, activeKcal);
+    const hasBasal = hasData(basalAgg, basalKcal);
 
-    // Build map of all dataOrigins with record counts (for deduplication detection)
+    // Merge dataOrigins from all 3 aggregates into a presence map (consumers check keys for
+    // discovery / conflict detection — >1 key = potential duplication).
     const dataOrigins: Record<string, number> = {};
-    const allRecords = [...totalRecords, ...activeRecords, ...bmrRecords];
-    for (const r of allRecords) {
-      const pkg = r?.metadata?.dataOrigin?.packageName;
-      if (pkg) dataOrigins[pkg] = (dataOrigins[pkg] || 0) + 1;
+    for (const agg of [totalAgg, activeAgg, basalAgg]) {
+      for (const o of (agg?.dataOrigins ?? [])) dataOrigins[o] = 1;
     }
-
-    const hoursElapsed = (end.getTime() - start.getTime()) / 3600_000;
+    const appliedFilter = dataOriginFilter?.[0] ?? null;
 
     // === Decision table ===
 
     if (hasTotal) {
-      // Total exists — use exclusively (already includes active + basal)
-      const totalKcalRaw = totalRecords.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0);
-      const total = Math.round(totalKcalRaw);
-      crumb('sync', `[HC] Strategy: Total — ${total} kcal, ${totalRecords.length} rec`, {
-        start: start.toISOString(), end: end.toISOString(), total,
-        ignored: { active: activeRecords.length, bmr: bmrRecords.length },
+      // Total exists — use exclusively (already includes active + basal). Never add the others.
+      crumb('sync', `[HC] Strategy: Total — ${totalKcal} kcal`, {
+        start: start.toISOString(), end: end.toISOString(), total: totalKcal,
+        ignored: { active: activeKcal, basal: basalKcal },
       });
       const diagnostics: CalorieReadDiagnostics = {
-        totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
-        totalKcalRaw, activeKcalRaw: 0, bmrPerDayRaw: null, bmrProrated: null,
-        decisionBranch: 'total', bmrDiscardedReason: null, hoursElapsed, dataOrigins, appliedFilter: dataOriginFilter?.[0] ?? null,
+        totalKcal, activeKcal: 0, basalKcal: 0, decisionBranch: 'total', dataOrigins, appliedFilter,
       };
-      return { total, recordCount: totalRecords.length, completeness: 'complete', diagnostics };
+      return { total: totalKcal, recordCount: 1, completeness: 'complete', diagnostics };
     }
 
-    // No Total — compute from Active + BMR
-    const activeKcalRaw = hasActive
-      ? activeRecords.reduce((sum: number, r: any) => sum + (r.energy?.inKilocalories || 0), 0)
-      : 0;
-    const activeTotal = Math.round(activeKcalRaw);
-
-    // BMR is a RATE (kcal/day) — see doc above. Prorate by hours elapsed.
-    // Plausibility guards: if the value looks wrong, discard and mark partial.
-    let basalEstimate = 0;
-    let bmrPlausible = false;
-    let bmrPerDayRaw: number | null = null;
-    let bmrDiscardedReason: string | null = null;
-    if (hasBmr) {
-      // Guard 1: Record count. A legitimate BMR is 1 sample/day (InstantRecord).
-      // ≥ 12 records suggests a manufacturer writing hourly fractions as separate
-      // InstantRecords — effectively an accumulated value disguised as rate samples.
-      if (bmrRecords.length >= 12) {
-        crumb('sync', `[HC] BMR DISCARDED: ${bmrRecords.length} records in period (≥12 suggests accumulated writes)`, {
-          start: start.toISOString(), end: end.toISOString(), count: bmrRecords.length,
-        });
-        bmrPlausible = false;
-        bmrDiscardedReason = 'record_count_12+';
-      } else {
-        const latestBmr = bmrRecords[bmrRecords.length - 1];
-        const bmrValue = latestBmr.basalMetabolicRate?.inKilocaloriesPerDay || 0;
-        bmrPerDayRaw = bmrValue;
-
-        // Guard 2: Range. Human BMR is 800–3000 kcal/day.
-        // < 800 → likely pre-divided (manufacturer divided by 24 before writing)
-        // > 3000 → likely absolute kcal written into a rate field
-        if (bmrValue < 800 || bmrValue > 3000) {
-          crumb('sync', `[HC] BMR DISCARDED: value ${bmrValue} kcal/day outside plausible range [800–3000]`, {
-            start: start.toISOString(), end: end.toISOString(), bmrPerDay: bmrValue, recordCount: bmrRecords.length,
-          });
-          bmrPlausible = false;
-          bmrDiscardedReason = 'range_outside_800_3000';
-        } else {
-          basalEstimate = Math.round(bmrValue * hoursElapsed / 24);
-          bmrPlausible = true;
-        }
-      }
-    }
-
-    const combined = activeTotal + basalEstimate;
-    const recordCount = activeRecords.length + bmrRecords.length;
+    // No Total — compose from Active + Basal, both aggregated real values (no proration).
+    const combined = (hasActive ? activeKcal : 0) + (hasBasal ? basalKcal : 0);
 
     let completeness: CalorieCompleteness;
     let decisionBranch: CalorieReadDiagnostics['decisionBranch'];
-    if (hasActive && hasBmr && bmrPlausible) { completeness = 'complete'; decisionBranch = 'active_bmr'; }
-    else if (hasActive && (!hasBmr || !bmrPlausible)) { completeness = 'partial_no_basal'; decisionBranch = 'active_only'; }
-    else if (!hasActive && hasBmr && bmrPlausible) { completeness = 'partial_no_active'; decisionBranch = 'bmr_only'; }
+    if (hasActive && hasBasal) { completeness = 'complete'; decisionBranch = 'active_basal'; }
+    else if (hasActive && !hasBasal) { completeness = 'partial_no_basal'; decisionBranch = 'active_only'; }
+    else if (!hasActive && hasBasal) { completeness = 'partial_no_active'; decisionBranch = 'basal_only'; }
     else { completeness = 'none'; decisionBranch = 'none'; }
 
-    crumb('sync', `[HC] Strategy: Active+BMR — active=${activeTotal}, basal=${basalEstimate}, total=${combined}, ${completeness}`, {
-      start: start.toISOString(), end: end.toISOString(),
-      activeCount: activeRecords.length, bmrCount: bmrRecords.length, combined, completeness,
+    const recordCount = (hasActive ? 1 : 0) + (hasBasal ? 1 : 0);
+
+    crumb('sync', `[HC] Strategy: Active+Basal — active=${activeKcal}, basal=${basalKcal}, total=${combined}, ${completeness}`, {
+      start: start.toISOString(), end: end.toISOString(), combined, completeness,
     });
 
     const diagnostics: CalorieReadDiagnostics = {
-      totalRecords: totalRecords.length, activeRecords: activeRecords.length, bmrRecords: bmrRecords.length,
-      totalKcalRaw: 0, activeKcalRaw, bmrPerDayRaw, bmrProrated: bmrPlausible ? basalEstimate : null,
-      decisionBranch, bmrDiscardedReason, hoursElapsed, dataOrigins, appliedFilter: dataOriginFilter?.[0] ?? null,
+      totalKcal: 0, activeKcal: hasActive ? activeKcal : 0, basalKcal: hasBasal ? basalKcal : 0,
+      decisionBranch, dataOrigins, appliedFilter,
     };
     return { total: combined, recordCount, completeness, diagnostics };
   } catch (e) {

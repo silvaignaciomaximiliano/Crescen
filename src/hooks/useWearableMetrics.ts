@@ -645,13 +645,13 @@ function useWearableMetricsInternal(): WearableMetricsState {
           getBasalCalories(todayStart, now),
         ]);
         totalBurned = active + basal;
-        // Build diagnostics for Apple (no decision table, but same structure for consistency)
-        const hoursElapsed = (now.getTime() - todayStart.getTime()) / 3600_000;
+        // Build diagnostics for Apple (no decision table, but same structure for consistency).
+        // iOS reads active/basal as absolute accrued energy — no proration, so basalKcal is the
+        // measured value directly. Branch names match the HC ones (active_basal/basal_only).
         hcDiagnostics = {
-          totalRecords: 0, activeRecords: active > 0 ? 1 : 0, bmrRecords: basal > 0 ? 1 : 0,
-          totalKcalRaw: 0, activeKcalRaw: active, bmrPerDayRaw: null, bmrProrated: basal,
-          decisionBranch: (active > 0 && basal > 0) ? 'active_bmr' : active > 0 ? 'active_only' : basal > 0 ? 'bmr_only' : 'none',
-          bmrDiscardedReason: null, hoursElapsed, dataOrigins: {}, appliedFilter: null,
+          totalKcal: 0, activeKcal: active, basalKcal: basal,
+          decisionBranch: (active > 0 && basal > 0) ? 'active_basal' : active > 0 ? 'active_only' : basal > 0 ? 'basal_only' : 'none',
+          dataOrigins: {}, appliedFilter: null,
         };
         // Surface completeness on iOS too (Android does this from getHCTotalCalories).
         // Mapped from the same active/basal values already read — without this, HoyScreen's

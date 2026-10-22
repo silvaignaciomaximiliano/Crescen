@@ -466,11 +466,17 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           {hasWearableData && isPartialCalories && (
             <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 10, padding: 11, marginBottom: 12 }}>
               <Text style={{ fontSize: 12, color: colors.warn, fontFamily: 'Inter', lineHeight: 17 }}>
-                {/* "Otro wearable" is a generic picker label, not a device name — fall back to
-                    "wearable" so the sentence reads "Tu wearable…", not "Tu Otro wearable…". */}
+                {/* Two partial states, opposite in meaning — must not share copy:
+                    · partial_no_basal → has activity, missing resting burn. Underestimates.
+                    · partial_no_active → has REAL basal (aggregated, not estimated), no activity yet.
+                    "Otro wearable" is a generic picker label → fall back to "wearable". */}
                 {(() => {
                   const m = profile?.wearableModel;
                   const dev = (!m || m === 'Otro wearable') ? 'wearable' : m;
+                  if (calorieCompleteness === 'partial_no_active') {
+                    // Basal is a measured aggregate now — do NOT say "estimated".
+                    return 'Por ahora solo tenemos tu gasto en reposo; tu ' + dev + ' todavía no registró actividad hoy. El balance se calcula cuando lleguen ambos.';
+                  }
                   return source === 'apple'
                     ? `Tu ${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu dispositivo que la sincronización con Apple Salud esté completa.`
                     : `Tu ${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`;
@@ -489,8 +495,15 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           )}
           <View style={s.equation}>
             <View style={s.eqItem}>
-              <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{hasWearableData ? fmtNum(metrics.kcalBurned ?? 0) : '—'}</Text>
-              <Text style={s.eqLabel}>{isPartialCalories ? 'ACTIVIDAD' : 'GASTO'}</Text>
+              {/* Hide the number when the expenditure is partial (only basal, or only active):
+                  without both components it isn't a usable gasto — a basal-only value even GROWS
+                  through the day without the user moving. Show '—', same as the balance already
+                  does (dataReady is false when partial). The banner above explains what's missing.
+                  Label stays GASTO: naming the component (REPOSO/ACTIVIDAD) of a number we chose
+                  NOT to show would contradict hiding it. Complete case is unaffected
+                  (isPartialCalories is false → number shows as before). */}
+              <Text style={[s.eqNum, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{hasWearableData && !isPartialCalories ? fmtNum(metrics.kcalBurned ?? 0) : '—'}</Text>
+              <Text style={s.eqLabel}>GASTO</Text>
             </View>
             <Text style={s.eqOp}>−</Text>
             <View style={s.eqItem}>

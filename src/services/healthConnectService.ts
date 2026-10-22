@@ -308,6 +308,41 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
         start: start.toISOString(), end: end.toISOString(), total: totalKcal,
         ignored: { active: activeKcal, basal: basalKcal },
       });
+
+      // ─── TEMPORAL — DUPLICATE-RECORD DIAGNOSTIC (remove once confirmed) ──────
+      // The aggregate sums ALL TotalCaloriesBurned records from the origin. If the wearable
+      // rewrites records (accumulative) and HC keeps old versions, the sum inflates. This
+      // reads the individual records to see if they overlap or are contiguous.
+      try {
+        const diagOpts: any = { timeRangeFilter: timeFilter };
+        if (dataOriginFilter && dataOriginFilter.length > 0) diagOpts.dataOriginFilter = dataOriginFilter;
+        const rawRecords = await HC.readRecords('TotalCaloriesBurned', diagOpts);
+        const records = rawRecords?.records || [];
+        const perRecord = records.map((r: any) => ({
+          start: r.startTime,
+          end: r.endTime,
+          kcal: r.energy?.inKilocalories ?? 0,
+        }));
+        const manualSum = perRecord.reduce((s: number, r: any) => s + r.kcal, 0);
+        reportEvent({
+          flow: 'sync', level: 'info',
+          title: '[HC DIAG] TotalCaloriesBurned individual records',
+          provider: 'health_connect', outcome: 'ok',
+          fingerprint: ['hc-total-records-diag'],
+          extra: {
+            appliedFilter,
+            recordCount: records.length,
+            aggregateTotal: totalKcal,
+            manualSum: Math.round(manualSum),
+            matches: Math.round(manualSum) === totalKcal,
+            records: perRecord,
+          },
+        });
+      } catch (diagErr) {
+        crumb('sync', '[HC DIAG] readRecords for diagnostic failed', { error: (diagErr as any)?.message });
+      }
+      // ─── END TEMPORAL ───────────────────────────────────────────────────────
+
       const diagnostics: CalorieReadDiagnostics = {
         totalKcal, activeKcal: 0, basalKcal: 0, decisionBranch: 'total', dataOrigins, appliedFilter,
       };

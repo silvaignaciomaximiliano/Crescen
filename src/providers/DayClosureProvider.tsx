@@ -35,6 +35,8 @@ import { useHealthKitShared } from '../hooks/useHealthKit';
 import { calculateDerivedDate } from '../domain/energySummary/derivedDate';
 import { resolveProvider } from '../domain/energySummary/resolveProvider';
 import { CLOSURE_GRACE_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
+import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
+import { getTotalCaloriesBurned as getHCTotalCalories } from '../services/healthConnectService';
 import { supabase } from '../lib/supabaseClient';
 import { Sentry, addBreadcrumb, captureError } from '../lib/sentry';
 import { reportEvent } from '../lib/sentryReport';
@@ -78,6 +80,54 @@ export function useDayClosure(): DayClosureContextValue {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * Re-read the FULL-DAY gasto from HealthKit / Health Connect for an Apple/HC day, right before
+ * closing it. WHY: the live sync only ever reads the day IN PROGRESS (midnight→now) and writes
+ * today's metric_date; once midnight passes it never re-reads yesterday. So the stored value is
+ * whatever the last sync of that day happened to see — often partial (the watch writes calories,
+ * especially basal, with delay). Reading the full window at close time (after the 48h grace, when
+ * the watch has finished writing) recovers the complete total.
+ *
+ * Window: uses the row's ABSOLUTE window_start/window_end (UTC timestamps), NOT a recomputed
+ * local-midnight — so a timezone change between row creation and close still asks for the correct
+ * calendar day the user actually lived (the absolute range already represents it).
+ *
+ * Safety: returns the GREATER of (re-read, stored) — day gasto is monotonic, so a smaller re-read
+ * is an incomplete/transient read, never a real downward correction. On any failure returns the
+ * stored value unchanged. A re-read can only raise or keep the value, never lower it, and an error
+ * never worsens what we already had.
+ */
+async function rereadFullDayBurned(
+  provider: string,
+  windowStartISO: string | null,
+  windowEndISO: string | null,
+  storedBurned: number | null,
+  dataOriginFilter?: string[],
+): Promise<number | null> {
+  if (!windowStartISO || !windowEndISO) return storedBurned; // no window → can't re-read
+  const start = new Date(windowStartISO);
+  const end = new Date(windowEndISO);
+  try {
+    let reread: number;
+    if (provider === 'apple') {
+      const [active, basal] = await Promise.all([
+        getActiveCalories(start, end),
+        getBasalCalories(start, end),
+      ]);
+      reread = (active || 0) + (basal || 0);
+    } else if (provider === 'health_connect') {
+      const res = await getHCTotalCalories(start, end, dataOriginFilter);
+      reread = res.total || 0;
+    } else {
+      return storedBurned; // not an Apple/HC provider — leave as is
+    }
+    if (reread <= 0) return storedBurned; // empty/failed read → keep stored
+    return storedBurned != null ? Math.max(reread, storedBurned) : reread;
+  } catch {
+    return storedBurned; // read threw → keep stored, never worsen
+  }
+}
 
 /**
  * Re-aggregate food totals from food_logs for a given day.
@@ -337,7 +387,36 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             addBreadcrumb({ category: 'day-closure', message: `closeDay: no wearable_daily_metrics for provider=${row.provider}, date=${row.derived_date}`, level: 'warning' });
           }
 
-          const finalBurned = wearableData?.calories_burned ?? row.kcal_burned;
+          let finalBurned = wearableData?.calories_burned ?? row.kcal_burned;
+
+          // ─── Pre-close re-read (Apple / Health Connect) ───────────────────────
+          // The stored value is whatever the LAST live sync of that day saw (midnight→that
+          // moment) — usually partial, since the watch writes calories (esp. basal) with delay
+          // and the day is never re-read once it stops being "today". Re-read the FULL window at
+          // close time (after the 48h grace, watch finished writing) and keep the greater value.
+          // Whoop is NOT handled here — its value is the accumulated cycle + post-close correction.
+          if (row.provider === 'apple' || row.provider === 'health_connect') {
+            let hcOriginFilter: string[] | undefined;
+            if (row.provider === 'health_connect') {
+              try {
+                const { data: profRow } = await supabase
+                  .from('profiles').select('wearable_data_origin').eq('id', user.id).maybeSingle();
+                if (profRow?.wearable_data_origin) hcOriginFilter = [profRow.wearable_data_origin];
+              } catch {}
+            }
+            const stored = finalBurned != null ? Number(finalBurned) : null;
+            const reread = await rereadFullDayBurned(row.provider, row.window_start, row.window_end, stored, hcOriginFilter);
+            if (reread != null && reread !== stored) {
+              // Keep both tables consistent: write the recovered total to wearable_daily_metrics
+              // too, so the summary and the metrics row agree.
+              await supabase
+                .from('wearable_daily_metrics')
+                .update({ calories_burned: reread, updated_at: new Date().toISOString() })
+                .eq('user_id', user.id).eq('metric_date', row.derived_date).eq('provider', row.provider);
+              addBreadcrumb({ category: 'day-closure', message: `pre-close re-read ${row.provider} ${row.derived_date}: ${stored} -> ${reread} kcal`, level: 'info' });
+            }
+            finalBurned = reread;
+          }
           const finalBurnedRounded = finalBurned != null ? Math.round(finalBurned) : null;
           setLastClosedBurned(finalBurnedRounded); // instrumentación: kcal real escrito al cerrar
           closedThisSweep.push({ date: row.derived_date, kcalBurned: finalBurnedRounded }); // instrumentación: día cerrado en esta pasada

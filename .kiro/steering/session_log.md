@@ -1,5 +1,39 @@
 # Session Log — Hitos recientes
 
+## Decisión de producto (2026-10-22) — Health Connect lee SOLO de la marca elegida, no de cualquier fuente
+
+**Motivo:** el usuario compara Crescen contra la app de SU marca. Si eligió Garmin y ve datos de
+Samsung Health (aunque sea 1 kcal de diferencia), pierde confianza en el número. En un Galaxy,
+Samsung Health viene preinstalado y escribe a Health Connect → el discovery automático tomaba
+Samsung aunque el usuario eligiera Garmin (bug confirmado con el tester del SM-A166M).
+
+**Fix (`useWearableMetrics.ts`, rama Android del sync):** el `dataOriginFilter` ahora sale de la
+MARCA ELEGIDA (`PACKAGE_BY_BRAND[wearable_model]`), NO del descubrimiento automático. Dos caminos:
+- **Marca mapeada** (Samsung/Garmin/Fitbit/Oura) → filtra por el paquete de esa marca. Sin
+  discovery, sin conflicto posible (una sola fuente por construcción). `wearable_data_origin` ya
+  NO se consulta ni se escribe para estas marcas (dejó de gobernar la lectura; sin migración).
+- **"Otro wearable" / Polar** (sin paquete conocido) → DISCOVERY como antes (único camino posible
+  sin saber el paquete): un origen → usar + persistir; múltiples → conflicto. El estado
+  `origin_conflict` y el auto-detect siguen vivos SOLO acá.
+
+**Polar sigue sin mapear a propósito:** `fi.polar.polarflow` no está confirmado en dispositivo. Si
+estuviera mal, filtrar por él daría CERO datos SIEMPRE para todo usuario de Polar — peor que el
+problema original. Queda en discovery hasta confirmar el paquete en un Polar real; ese día se agrega
+a `PACKAGE_BY_BRAND` y pasa solo al camino de filtro por marca.
+
+**Caso 4 (elegí Garmin, Garmin no escribe, otra app sí):** antes veía datos ajenos; ahora el filtro
+por Garmin da `completeness='none'` (no ve número ajeno) y el diagnóstico `brandNotWriting` (que ya
+existía) confirma si Garmin escribió algo en la ventana de `HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS` → si no,
+muestra "revisá la sincronización de Garmin con Health Connect". `brandNotWriting` pasó de extra a
+ser la red que sostiene este caso. Para "Otro wearable"/Polar no aplica (sin paquete no se diagnostica;
+van por discovery y ven lo que haya).
+
+**EFECTO ESPERADO a tener registrado (por si alguien reporta "dejó de funcionar"):** un usuario en un
+Galaxy que eligió Garmin y HOY ve datos de Samsung Health va a PASAR A NO VER DATOS + el aviso de que
+su marca no está escribiendo. **Es el arreglo, no una regresión** — estaba viendo datos de una fuente
+que no eligió. El que realmente usa la marca que eligió no nota cambio. No mitigar: es el
+comportamiento correcto.
+
 ## Operativo (2026-10-22) — corregir a mano un día CERRADO requiere desactivar `trg_prevent_closed_update`
 
 **Qué pasó:** al corregir el gasto del tester (662061b9-3763-4003-bc69-1b4f2261b2df, 2026-10-21 →

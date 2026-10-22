@@ -668,34 +668,46 @@ function useWearableMetricsInternal(): WearableMetricsState {
         }
       } else {
         // Android: Health Connect
-        // Read the configured dataOrigin filter + the chosen brand from profile (the filter
-        // prevents calorie duplication; the brand drives the brand-not-writing diagnosis).
-        let hcOriginFilter: string[] | undefined;
+        // ─── Read ONLY from the brand the user chose ──────────────────────────
+        // Product decision: the user compares Crescen against THEIR brand's app. If they picked
+        // Garmin and we show Samsung Health's numbers — even off by one calorie — they lose trust.
+        // So the dataOrigin filter comes from the CHOSEN BRAND (PACKAGE_BY_BRAND), not from auto-
+        // discovery of whatever app happens to write to Health Connect.
+        //
+        // Two paths:
+        //   · Mapped brand (Samsung/Garmin/Fitbit/Oura) → filter by that brand's package. No
+        //     discovery, no conflict possible (single source by construction). wearable_data_origin
+        //     is NOT consulted and NOT written here — it no longer governs the read for these.
+        //   · "Otro wearable" / Polar (no known package) → fall back to DISCOVERY, the only option
+        //     when we don't know the package. Single origin → use + persist; multiple → conflict.
         let hcBrandModel: string | undefined;
         try {
           const { data: profRow } = await supabase
             .from('profiles')
-            .select('wearable_data_origin, wearable_model')
+            .select('wearable_model')
             .eq('id', user.id)
             .maybeSingle();
-          if (profRow?.wearable_data_origin) {
-            hcOriginFilter = [profRow.wearable_data_origin];
-          }
           hcBrandModel = profRow?.wearable_model ?? undefined;
         } catch {}
+
+        const brandPkg = hcBrandModel ? PACKAGE_BY_BRAND[hcBrandModel] : undefined;
+        const hcOriginFilter: string[] | undefined = brandPkg ? [brandPkg] : undefined;
 
         const hcResult = await getHCTotalCalories(todayStart, now, hcOriginFilter);
         totalBurned = hcResult.total;
         setCalorieCompleteness(hcResult.completeness);
         hcDiagnostics = hcResult.diagnostics;
 
-        // ─── Origin discovery: auto-detect or signal conflict ─────────────────
-        if (!hcOriginFilter && hcResult.recordCount > 0) {
+        if (brandPkg) {
+          // Filtered by the chosen brand → single source, no conflict. Discovery does not apply.
+          setOriginConflict(null);
+        } else if (hcResult.recordCount > 0) {
+          // ─── No known package ("Otro wearable" / Polar): DISCOVERY ──────────
           const origins = Object.keys(hcResult.diagnostics.dataOrigins);
           if (origins.length === 1) {
-            // Single origin — auto-save as filter. No user interaction needed.
+            // Single origin — auto-save as the resolved origin. No user interaction needed.
             const detectedOrigin = origins[0];
-            crumb('sync', `[HC] Auto-detected single origin: ${detectedOrigin}`);
+            crumb('sync', `[HC] Auto-detected single origin (no-package path): ${detectedOrigin}`);
             setOriginConflict(null);
             await supabase
               .from('profiles')
@@ -707,8 +719,6 @@ function useWearableMetricsInternal(): WearableMetricsState {
             setOriginConflict(origins);
             totalBurned = 0; // Discard — could be inflated
           }
-        } else if (hcOriginFilter) {
-          setOriginConflict(null); // Filter active, no conflict
         }
 
         // ─── Brand-not-writing diagnosis ──────────────────────────────────────

@@ -1,5 +1,20 @@
 # Session Log — Hitos recientes
 
+## Dato para diagnóstico (2026-10-22) — la inflación de la agregación varía entre cuentas
+
+**Contexto:** Garmin Connect muestra 763 kcal totales (13 activo + 750 basal). Crescen leyó 1.172
+en la primera cuenta y 596 en una cuenta nueva, contra los mismos 763. La diferencia **no es fija**
+(1.172 ≠ 596 ≠ 763), lo que refuerza la hipótesis de duplicación: la agregación suma los registros
+que HC conserva del paquete de Garmin, y cuáles existen en cada momento depende de cuándo Garmin
+sincronizó y reescribió. Un desfase fijo sugeriría un factor de conversión o un bug de cálculo; un
+desfase variable confirma que es la suma de registros individuales que cambian entre lecturas.
+
+**Instrumentación temporal activa (commit `6de680d`):** dumpea los registros individuales de
+`TotalCaloriesBurned` en Sentry (`[HC DIAG] TotalCaloriesBurned individual records`) con start/end/kcal
+de cada uno, la suma manual y el total de la agregación. El reporte del build 81 (con la
+instrumentación) confirmará si los registros se solapan (duplicados acumulativos que HC no
+deduplica) o si hay otro mecanismo. Pendiente de leer el reporte en Sentry.
+
 ## Decisión de producto (2026-10-22) — Health Connect lee SOLO de la marca elegida, no de cualquier fuente
 
 **Motivo:** el usuario compara Crescen contra la app de SU marca. Si eligió Garmin y ve datos de

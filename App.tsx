@@ -1089,7 +1089,7 @@ function AppInner() {
           );
         case 'pre-permission':
           return (
-            <HealthPrePermissionScreen brand={selectedBrand} context={onboarded ? 'config' : 'onboarding'} onBack={() => setHealthStep('source')} onAllow={async () => {
+            <HealthPrePermissionScreen brand={selectedBrand} context={onboarded ? 'config' : 'onboarding'} onBack={() => setHealthStep('source')} onOpenPlayStore={() => Linking.openURL('https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata')} onAllow={async () => {
               if (Platform.OS === 'android') {
                 // Android: Health Connect permissions. NO 'syncing' screen — it synced nothing
                 // (requestHealthConnectPermissions only opens the native HC dialog + reads
@@ -1127,6 +1127,13 @@ function AppInner() {
                   } else if (result === 'partial') {
                     trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'partial_no_calories' });
                     setHealthStep('partial');
+                  } else if (result === 'unavailable') {
+                    // HC client failed to initialize (not a denial) → route to the not-available
+                    // screen, NOT to "no access". getSdkStatus said available but initialize()
+                    // failed; treat it as unavailable so the copy matches reality.
+                    trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'hc_init_failed' });
+                    setHcUnavailableReason('unavailable');
+                    setHealthStep('hc-unavailable');
                   } else {
                     trackEvent('wearable_connect_failed', undefined, { provider: 'health_connect', reason: 'permission_denied' });
                     setHealthStep('denied');

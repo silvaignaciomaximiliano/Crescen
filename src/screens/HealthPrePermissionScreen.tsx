@@ -1,9 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform, Pressable, ActivityIndicator, AppState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect, Line, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { trackEvent } from '../lib/analytics';
+
+/** Health Connect availability on the device (Android). null = still probing. */
+type HCAvail = 'available' | 'not_installed' | 'update_required' | 'unavailable' | null;
 
 interface Props {
   onAllow: () => void;
@@ -12,6 +15,9 @@ interface Props {
   /** Where the flow runs — distinguishes an abandon during first-time onboarding (worse: never
    *  reached the app) from reconnecting in Config. Used only for the abandonment telemetry. */
   context?: 'onboarding' | 'config';
+  /** Opens the Health Connect Play Store page. Used by the "Instalar/Actualizar" button when HC
+   *  is missing/outdated. URL lives in App.tsx (shared with the hc-unavailable screen). */
+  onOpenPlayStore?: () => void;
 }
 
 // Metric labels: neutral description + platform-specific hint where verified.
@@ -36,28 +42,73 @@ function MetricIcon({ type }: { type: string }) {
   }
 }
 
-export function HealthPrePermissionScreen({ onAllow, brand, onBack, context }: Props) {
+export function HealthPrePermissionScreen({ onAllow, brand, onBack, context, onOpenPlayStore }: Props) {
   // Title fallback talks about the DEVICE the user recognizes ("Apple Watch"), not the
   // Health app. Body/label/privacy below keep "Apple Salud" (literal) — those name the
   // data source / permission, which is the real app name in iOS Settings.
   const displayBrand = brand || 'Apple Watch';
   const isAndroid = Platform.OS === 'android';
-  const [showHelp, setShowHelp] = useState(false);
   const insets = useSafeAreaInsets();
+
+  // Health Connect availability drives which requirements block shows:
+  //   available        → "activate sync in your brand app" (most users land here)
+  //   not_installed /  → "install Health Connect first" (Play Store button)
+  //     update_required
+  //   unavailable      → device can't run HC — shown here, no store button (no navigation away)
+  // Probed on mount and RE-PROBED on foreground, so a user who leaves to install HC and comes
+  // back sees the screen advance to the "activate sync" variant on its own — the copy
+  // "lo detectamos solo, no tienes que tocar nada" depends on this listener actually firing.
+  const [hcAvail, setHcAvail] = useState<HCAvail>(null);
+  const probeAvailability = async () => {
+    if (!isAndroid) return;
+    try {
+      const { getHealthConnectAvailability } = require('../services/healthConnectService');
+      const a = await getHealthConnectAvailability();
+      setHcAvail(a);
+    } catch {
+      setHcAvail('unavailable');
+    }
+  };
+  useEffect(() => { probeAvailability(); }, []);
+  // Foreground re-probe: came back from Play Store / Settings → refresh availability so the
+  // screen updates itself. Guarded against overlapping runs; listener removed on unmount.
+  // Same pattern as HealthDeniedScreen.onForeground.
+  const probingRef = useRef(false);
+  useEffect(() => {
+    if (!isAndroid) return;
+    const sub = AppState.addEventListener('change', async (state) => {
+      if (state !== 'active' || probingRef.current) return;
+      probingRef.current = true;
+      try { await probeAvailability(); } finally { probingRef.current = false; }
+    });
+    return () => sub.remove();
+  }, [isAndroid]);
+
+  const hcNeedsInstall = hcAvail === 'not_installed';
+  const hcNeedsUpdate = hcAvail === 'update_required';
+  const hcUnsupported = hcAvail === 'unavailable';
+  // "Install first" state: HC is the blocker (missing/outdated/unsupported). The footer button
+  // becomes a Play Store CTA (except unsupported, where a store link would do nothing → it
+  // falls back to onAllow, which re-checks and routes to the proper dead-end if still blocked).
+  const hcIsBlocker = isAndroid && (hcNeedsInstall || hcNeedsUpdate || hcUnsupported);
 
   // Abandonment telemetry: we can't detect if the user lacks the companion app (no package
   // detection yet), so we're blind to people who leave because they didn't know they needed it.
   // Emit on UNMOUNT if they left without tapping "Continuar" — covers every exit path (the ‹,
   // Android back, or any navigation) in one place. continuedRef flips true on Continuar → no event.
   const continuedRef = useRef(false);
-  const everOpenedHelpRef = useRef(false);
   const mountedAtRef = useRef(Date.now());
+  // Snapshot the availability variant the user saw, read on unmount. The old 4-step expander
+  // (opened_help) is gone; this replaces it with something more useful for diagnosing abandons:
+  // did they bail on "install HC first" vs "activate sync"? Updated whenever hcAvail resolves.
+  const hcAvailRef = useRef<HCAvail>(null);
+  hcAvailRef.current = hcAvail;
   useEffect(() => {
     return () => {
       if (continuedRef.current) return; // advanced to permissions — not an abandon
       trackEvent('prepermission_abandoned', 'onboarding', {
         brand: brand || null,
-        opened_help: everOpenedHelpRef.current,
+        hc_availability: hcAvailRef.current,
         seconds_on_screen: Math.round((Date.now() - mountedAtRef.current) / 1000),
         platform: Platform.OS,
         context: context || null,
@@ -111,25 +162,41 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack, context }: P
           </Text>
         )}
 
-        {/* Help link (Android only) — the ONLY place with setup steps (the always-on 3-step
-            banner was removed: redundant with this, and noise for users already set up). */}
-        {isAndroid && (
-          <Pressable onPress={() => { if (!showHelp) everOpenedHelpRef.current = true; setShowHelp(!showHelp); }} style={st.helpLink}>
-            <Text style={st.helpLinkText}>{showHelp ? '▾ Cerrar ayuda' : '¿Cómo conecto mi wearable?'}</Text>
-          </Pressable>
-        )}
-
-        {isAndroid && showHelp && (
-          <View style={st.helpBox}>
-            <Text style={st.helpStep}>Paso 1 · Instala Health Connect</Text>
-            <Text style={st.helpDetail}>Desde Google Play. Si tienes Android 14 o superior, ya viene instalado.</Text>
-            <Text style={st.helpStep}>Paso 2 · Conecta tu reloj</Text>
-            <Text style={st.helpDetail}>Instala {wearableApp} (si no la tienes) y vincula tu reloj o banda desde esa app.</Text>
-            <Text style={st.helpStep}>Paso 3 · Activa la sincronización</Text>
-            <Text style={st.helpDetail}>En {wearableApp}, busca Health Connect y activa el permiso de calorías y sueño.</Text>
-            <Text style={st.helpStep}>Paso 4 · Vuelve aquí</Text>
-            <Text style={st.helpDetail}>Toca "Continuar" y acepta los permisos que te muestre Android.</Text>
-          </View>
+        {/* Requirements block (Android only) — replaces the old "¿Cómo conecto mi wearable?"
+            4-step expander. ONE thing on screen, picked by HC availability. Hidden until the
+            availability probe resolves (hcAvail !== null) to avoid a flash of the wrong variant. */}
+        {isAndroid && hcAvail !== null && (
+          hcIsBlocker ? (
+            // ── HC not installed / outdated / unsupported: install first. Nothing about sync. ──
+            <View style={st.reqBox}>
+              <Text style={st.reqLabel}>
+                {hcNeedsUpdate ? 'ACTUALIZA HEALTH CONNECT'
+                  : hcUnsupported ? 'HEALTH CONNECT NO DISPONIBLE'
+                  : 'PRIMERO, INSTALA HEALTH CONNECT'}
+              </Text>
+              <Text style={st.reqPrimary}>
+                {hcNeedsUpdate
+                  ? 'Tu versión de Health Connect está desactualizada. Actualízala desde Google Play para continuar.'
+                  : hcUnsupported
+                    ? 'Tu teléfono no puede ejecutar Health Connect, así que no podemos leer tu wearable en este dispositivo.'
+                    : 'Health Connect es la app de Google que conecta tu reloj con Crescen. Instálala desde Google Play para continuar.'}
+              </Text>
+              {!hcUnsupported && (
+                <Text style={st.reqSecondary}>Cuando termines, vuelve a Crescen. Lo detectamos solo, no tienes que tocar nada.</Text>
+              )}
+            </View>
+          ) : (
+            // ── HC available: activate the sync in the brand app. Most users land here. ──
+            <View style={st.reqBox}>
+              <Text style={st.reqLabel}>ACTIVA LA SINCRONIZACIÓN</Text>
+              <Text style={st.reqPrimary}>
+                Abre <Text style={{ fontWeight: '700' }}>{wearableApp}</Text> y activa ahí la sincronización con Health Connect.
+              </Text>
+              <Text style={st.reqSecondary}>
+                Tu reloj o banda debe estar sincronizado con {wearableApp === 'la app de tu wearable' ? 'esa app' : wearableApp}.
+              </Text>
+            </View>
+          )
         )}
 
         {/* Metrics list — the three we read, shown directly (hiding one metric behind a
@@ -159,11 +226,19 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack, context }: P
       </ScrollView>
 
       <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
-        <Pressable style={[st.allowBtn, authorizing && { opacity: 0.6 }]} onPress={handleAllow} disabled={authorizing}>
-          {authorizing
-            ? <ActivityIndicator size="small" color="#fff" />
-            : <Text style={st.allowBtnText}>Continuar</Text>}
-        </Pressable>
+        {(hcNeedsInstall || hcNeedsUpdate) ? (
+          // HC missing/outdated → the primary action is installing it, not requesting permissions.
+          // Opens Play Store; on return the foreground probe advances the screen to the sync variant.
+          <Pressable style={st.allowBtn} onPress={() => onOpenPlayStore?.()}>
+            <Text style={st.allowBtnText}>{hcNeedsUpdate ? 'Actualizar Health Connect' : 'Instalar Health Connect'}</Text>
+          </Pressable>
+        ) : (
+          <Pressable style={[st.allowBtn, authorizing && { opacity: 0.6 }]} onPress={handleAllow} disabled={authorizing}>
+            {authorizing
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Text style={st.allowBtnText}>Continuar</Text>}
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -184,11 +259,12 @@ const st = StyleSheet.create({
   metricDesc: { fontSize: 12, color: colors.textMuted, marginTop: 2, fontFamily: 'Inter' },
   privacyBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(47,191,113,0.07)', borderRadius: 12, padding: 14 },
   privacyText: { fontSize: 13, color: colors.ok, flex: 1, fontFamily: 'Inter' },
-  helpLink: { marginBottom: 20, paddingVertical: 4 },
-  helpLinkText: { fontSize: 13, color: colors.brandBlue, fontWeight: '600', fontFamily: 'Inter' },
-  helpBox: { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 16, marginBottom: 20, gap: 8 },
-  helpStep: { fontSize: 12, fontWeight: '700', color: colors.textPrimary, fontFamily: 'JetBrains Mono', letterSpacing: 0.3 },
-  helpDetail: { fontSize: 13, color: colors.textMuted, lineHeight: 19, fontFamily: 'Inter', marginBottom: 8 },
+  // Requirements block (replaces the old help expander). One card, bold primary instruction +
+  // muted secondary line. Reuses the card look of metricsList.
+  reqBox: { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: 16, marginBottom: 20 },
+  reqLabel: { fontSize: 10, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.8, color: colors.textFaint, textTransform: 'uppercase', marginBottom: 10 },
+  reqPrimary: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, lineHeight: 22, fontFamily: 'Inter' },
+  reqSecondary: { fontSize: 13, color: colors.textMuted, lineHeight: 19, fontFamily: 'Inter', marginTop: 8 },
   footer: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: space.xl, backgroundColor: colors.bgScreen },
   allowBtn: { height: 54, backgroundColor: colors.brand, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
   allowBtnText: { fontSize: 16, fontWeight: '700', color: '#fff', fontFamily: 'Inter' },

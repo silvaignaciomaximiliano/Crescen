@@ -48,18 +48,44 @@ export async function initHealthConnect(): Promise<boolean> {
  * 'all' = critical calorie perms + others granted
  * 'partial' = some perms granted but NO calorie perms (can't read expenditure)
  * 'denied' = nothing granted or request failed
+ * 'unavailable' = the HC client could not be initialized (SDK not ready). This is NOT the
+ *   same as the user denying: it must route to the "Health Connect not available" screen,
+ *   never to the "activate permissions in Settings" copy.
  */
-export type HCPermissionResult = 'all' | 'partial' | 'denied';
+export type HCPermissionResult = 'all' | 'partial' | 'denied' | 'unavailable';
 
 /**
  * Request permissions for all required record types, then VERIFY what was actually granted.
  * The verification step (getGrantedPermissions) is critical: requestPermission returns
  * after the dialog closes regardless of user action, and may include stale grants.
+ *
+ * FIRST STEP — initialize the client. HC.requestPermission / getGrantedPermissions throw
+ * "Health Connect client is not initialized" if initialize() wasn't awaited first.
+ * getSdkStatus() (used by getHealthConnectAvailability) does NOT initialize the client, so a
+ * caller that only checked availability still needs this. We init HERE, inside the function
+ * that uses the client, so every caller is covered without having to remember (the sync path
+ * also inits on its own; initialize() is idempotent, so a double init is harmless). A failed
+ * init returns 'unavailable' → the caller routes to the not-available screen, not "no access".
  */
 export async function requestHealthConnectPermissions(): Promise<HCPermissionResult> {
   if (Platform.OS !== 'android') return 'denied';
   const HC = getHC();
   if (!HC) return 'denied';
+
+  // Initialize the native client before any HC operation. Without this, requestPermission
+  // throws "Health Connect client is not initialized" and the user falls into "no access"
+  // even though HC is installed and working.
+  const initialized = await initHealthConnect();
+  if (!initialized) {
+    reportEvent({
+      flow: 'sync', level: 'warning',
+      title: '[HC WARN] initialize failed before requestPermission',
+      provider: 'health_connect', outcome: 'failed',
+      fingerprint: ['hc-init-before-request'],
+    });
+    return 'unavailable';
+  }
+
   try {
     // The app needs exactly: active + basal calories + sleep, OR total calories (= active+basal)
     // + sleep. Nothing else. Steps and HeartRate were requested but NEVER fed the balance

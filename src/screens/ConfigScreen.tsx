@@ -28,7 +28,7 @@ import { RANGE_PRESETS_BY_GOAL } from '../domain/energyBalance/classifyEnergyBal
 import { APPLE_HEALTH_ENABLED, HEALTH_CONNECT_ENABLED } from '../config/featureFlags';
 import Svg, { Path } from 'react-native-svg';
 import { trackEvent } from '../lib/analytics';
-import { HealthSource } from '../hooks/useHealthKit';
+import { HealthSource, openHealthSettings } from '../hooks/useHealthKit';
 
 interface Props { onBack: () => void; onReconectarWhoop: () => void; onDisconnectWearable?: () => void; onOpenPrivacy?: () => void; onOpenTerms?: () => void; onOpenPaywall?: () => void; healthSource?: HealthSource; healthBrand?: string | null; }
 type Goal = 'deficit' | 'manten' | 'super';
@@ -254,12 +254,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     prevKbHeightRef.current = kbHeight;
   }, [kbHeight, maybeScrollActiveIntoView]);
 
-  const openHealthSettings = () => {
-    if (Platform.OS === 'ios') Linking.openURL('x-apple-health://');
-    else if (Platform.OS === 'android') {
-      try { require('react-native-health-connect').openHealthConnectSettings(); } catch {}
-    }
-  };
+  // openHealthSettings imported from useHealthKit — single shared implementation (iOS deep
+  // link + Android ACTION_HEALTH_CONNECT_SETTINGS via the library). No local copy.
 
   // Open the store listing to rate the app. Explicit user action → send to the store
   // (not StoreReview, whose dialog may silently not appear). iOS: deep link straight to

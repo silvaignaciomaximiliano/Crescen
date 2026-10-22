@@ -30,6 +30,24 @@ export interface SyncProgress {
 
 const DEFAULT_PERMS: HealthPerms = { hr: 'off', hrv: 'off', sleep: 'off', active: 'off', basal: 'off', spo2: 'off' };
 
+/**
+ * Open the platform's health settings — SINGLE shared implementation.
+ *
+ * iOS: deep-links to the Apple Health app.
+ * Android: uses the library's openHealthConnectSettings(), which fires the system intent
+ *   ACTION_HEALTH_CONNECT_SETTINGS. Do NOT use a raw `content://` URL — Android can't resolve
+ *   it to a specific activity and shows the "Open with" chooser (Google/Messages) instead of
+ *   Health Connect. Both onboarding (via the useHealthKit hook) and Config call THIS function,
+ *   so there is exactly one path.
+ */
+export function openHealthSettings() {
+  if (Platform.OS === 'ios') {
+    Linking.openURL('x-apple-health://');
+  } else if (Platform.OS === 'android') {
+    try { require('react-native-health-connect').openHealthConnectSettings(); } catch {}
+  }
+}
+
 // Persist source selection
 async function loadSource(userId?: string): Promise<HealthSource> {
   try {
@@ -264,19 +282,10 @@ export function useHealthKit() {
   }, []);
 
   /**
-   * Open iOS Health Settings (for enabling denied permissions).
+   * Open the platform's health settings. Delegates to the single shared implementation
+   * (openHealthSettings) so onboarding and Config use ONE path.
    */
-  const openHealthSettings = useCallback(() => {
-    if (Platform.OS === 'ios') {
-      Linking.openURL('x-apple-health://');
-    } else if (Platform.OS === 'android') {
-      // Open Health Connect app settings
-      Linking.openURL('content://com.google.android.apps.healthdata').catch(() => {
-        // Fallback: open Android app settings
-        Linking.openSettings();
-      });
-    }
-  }, []);
+  const openHealthSettingsCb = useCallback(() => { openHealthSettings(); }, []);
 
   // Derived
   const activeCount = Object.values(perms).filter(v => v === 'active').length;
@@ -288,7 +297,7 @@ export function useHealthKit() {
     syncProgress,
     requestPerms,
     startSync,
-    openHealthSettings,
+    openHealthSettings: openHealthSettingsCb,
   };
 }
 

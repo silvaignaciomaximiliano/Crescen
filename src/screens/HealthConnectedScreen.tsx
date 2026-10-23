@@ -103,8 +103,11 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
         {Platform.OS === 'ios'
           // iOS: el reloj sincroniza directo con Apple Salud (no hay app de marca intermedia como
           // en Android), así que no se nombra "{app} sincronizando con {destino}" — sería redundante.
-          ? `Usa tu ${displayBrand} como siempre y deja que sincronice con Apple Salud —normalmente ya viene activada—. Crescen lee tus datos desde ahí para mantener tu balance al día.`
-          : `Usa tu ${displayBrand} como siempre y deja ${wearableApp} sincronizando con ${syncDest} —normalmente ya viene activada—. Crescen lee tus datos desde ahí para mantener tu balance al día.`}
+          // "cuando te muevas —ahí registra tu actividad—": el gasto en reposo se calcula igual sin
+          // el reloj (perfil 24h), pero el gasto por MOVIMIENTO solo se registra con el reloj puesto.
+          // Ni "todo el día" (innecesario) ni "cuando quieras" (sugeriría que el número sale igual).
+          ? `Úsalo cuando te muevas —ahí registra tu actividad— y deja que sincronice con Apple Salud (normalmente ya viene activada). Crescen lee tus datos desde ahí para mantener tu balance al día.`
+          : `Úsalo cuando te muevas —ahí registra tu actividad— y deja ${wearableApp} sincronizando con ${syncDest} (normalmente ya viene activada). Crescen lee tus datos desde ahí para mantener tu balance al día.`}
       </Text>
 
       <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>

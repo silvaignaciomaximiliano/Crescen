@@ -66,23 +66,16 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
     //
     // Without Guard 1, this inference doesn't hold. Anyone modifying this code
     // must preserve that dependency.
-    if (source === 'whoop') {
-      // Whoop provides sleep as a percentage. null = not loaded yet, > 0 = slept.
-      if (metrics.sleep === null || metrics.sleep > 0) return null;
-      return '⚠ Sin registro de sueño en las últimas 2 noches. Sin sueño detectado, Whoop no cierra el ciclo y tu historial se detiene.';
-    } else {
-      // Apple / Health Connect: check actual sleep hours from the dedicated hook.
-      // todayMinutes > 0 = sleep recorded → no alert.
-      // todayMinutes === null = no sleep sessions found in the period → alert.
-      const sleepMinutes = source === 'apple'
-        ? appleSleepData.todayMinutes
-        : hcSleepData.todayMinutes;
-      if (sleepMinutes !== null && sleepMinutes > 0) return null;
-      // Still loading sleep data → suppress until resolved
-      const sleepLoading = source === 'apple' ? appleSleepData.loading : hcSleepData.loading;
-      if (sleepLoading) return null;
-      return '⚠ Sin registro de sueño reciente. El gasto en reposo de esas horas no se contabiliza y el balance puede quedar subestimado. En Ajustes › Salud › Acceso de apps › Crescen, verifica que Sueño esté activo y con acceso completo (no limitado). Si ya lo está, duerme con el reloj puesto.';
-    }
+    // SOLO Whoop. Garmin/Apple/Samsung/Fitbit/Polar calculan el gasto basal de las 24h a partir
+    // del perfil, esté el dispositivo puesto o no → el basal nocturno YA está en el total aunque
+    // el usuario no duerma con el reloj. El aviso de "sin sueño el balance queda subestimado" era
+    // FALSO para Apple/HC y agregaba fricción — removido. Whoop SÍ depende de la medición continua
+    // (su ciclo es sleep-to-sleep y necesita la FC con el dispositivo puesto), y su aviso es sobre
+    // OTRA cosa: sin sueño detectado el ciclo no cierra y el historial se detiene.
+    if (source !== 'whoop') return null;
+    // Whoop provides sleep as a percentage. null = not loaded yet, > 0 = slept.
+    if (metrics.sleep === null || metrics.sleep > 0) return null;
+    return '⚠ Sin registro de sueño en las últimas 2 noches. Sin sueño detectado, Whoop no cierra el ciclo y tu historial se detiene.';
   })();
 
   // Sync banner state (only after explicit pull-to-refresh)

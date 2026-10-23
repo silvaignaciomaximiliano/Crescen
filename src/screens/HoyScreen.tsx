@@ -443,7 +443,12 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               // below (isPartialCalories), where the troubleshooting belongs.
               <View style={{ marginBottom: 14 }}>
                 <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
-                  Tu wearable todavía no registró tu gasto de hoy. Aparece cuando sincronice con Health Connect, normalmente durante la mañana.
+                  {/* "normalmente durante la mañana" era del ciclo de Whoop (procesa al despertar).
+                      En HC los datos llegan cuando el reloj sincroniza con la app de la marca, a
+                      cualquier hora. Sirve para los dos casos indistinguibles: el que ya sincroniza
+                      y aún no tiene datos de hoy (1a frase, neutra), y el que nunca activó la sync
+                      (2a frase, condicional → no acusa al primero, orienta al segundo). */}
+                  Tu gasto de hoy aparece cuando tu reloj sincronice con Health Connect. Si no aparece, revisa que la app de tu wearable tenga la sincronización activada.
                 </Text>
               </View>
             )

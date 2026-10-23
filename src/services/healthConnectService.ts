@@ -309,37 +309,74 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
         ignored: { active: activeKcal, basal: basalKcal },
       });
 
-      // ─── TEMPORAL — DUPLICATE-RECORD DIAGNOSTIC (remove once confirmed) ──────
-      // The aggregate sums ALL TotalCaloriesBurned records from the origin. If the wearable
-      // rewrites records (accumulative) and HC keeps old versions, the sum inflates. This
-      // reads the individual records to see if they overlap or are contiguous.
+      // ─── TEMPORAL — SOURCE-OF-TRUTH DIAGNOSTIC (remove once confirmed) ──────
+      // Garmin Connect shows 763 but our read brings 1.415, and no other app writes calories on
+      // that phone. The read doesn't match what Garmin wrote and can't come from a known source.
+      // Dump everything needed to find where the value comes from:
+      //   (1) packageName of each record (is it really Garmin? another app? none?)
+      //   (2) readRecords + dump for the THREE types, not just Total (the value could be BMR)
+      //   (3) the raw aggregate object, to see which field the value enters by
+      //   (4) the exact window queried, UTC AND local — to rule out a bad todayEnd pulling >24h
+      //       (the day-complete window change is unproven; a wrong todayEnd could sum another day)
       try {
         const diagOpts: any = { timeRangeFilter: timeFilter };
         if (dataOriginFilter && dataOriginFilter.length > 0) diagOpts.dataOriginFilter = dataOriginFilter;
-        const rawRecords = await HC.readRecords('TotalCaloriesBurned', diagOpts);
-        const records = rawRecords?.records || [];
-        const perRecord = records.map((r: any) => ({
-          start: r.startTime,
-          end: r.endTime,
-          kcal: r.energy?.inKilocalories ?? 0,
-        }));
-        const manualSum = perRecord.reduce((s: number, r: any) => s + r.kcal, 0);
+
+        const dumpType = async (recordType: string) => {
+          try {
+            const raw = await HC.readRecords(recordType, diagOpts);
+            const records = raw?.records || [];
+            return {
+              recordCount: records.length,
+              records: records.map((r: any) => ({
+                start: r.startTime,
+                end: r.endTime,
+                // energy for interval records (Total/Active); rate for BMR (per-day)
+                kcal: r.energy?.inKilocalories ?? null,
+                bmrPerDay: r.basalMetabolicRate?.inKilocaloriesPerDay ?? null,
+                pkg: r?.metadata?.dataOrigin?.packageName ?? null,
+              })),
+            };
+          } catch (e) {
+            return { error: (e as any)?.message };
+          }
+        };
+
+        const [totalDump, activeDump, basalDump] = await Promise.all([
+          dumpType('TotalCaloriesBurned'),
+          dumpType('ActiveCaloriesBurned'),
+          dumpType('BasalMetabolicRate'),
+        ]);
+
+        // Window in UTC and local, + its span in hours (should be exactly 24 for day-complete).
+        const spanHours = (end.getTime() - start.getTime()) / 3600_000;
+        const windowInfo = {
+          startUTC: start.toISOString(),
+          endUTC: end.toISOString(),
+          startLocal: start.toString(),
+          endLocal: end.toString(),
+          spanHours: Math.round(spanHours * 100) / 100,
+        };
+
         reportEvent({
           flow: 'sync', level: 'info',
-          title: '[HC DIAG] TotalCaloriesBurned individual records',
+          title: '[HC DIAG] calorie source of truth',
           provider: 'health_connect', outcome: 'ok',
-          fingerprint: ['hc-total-records-diag'],
+          fingerprint: ['hc-source-of-truth-diag'],
           extra: {
             appliedFilter,
-            recordCount: records.length,
-            aggregateTotal: totalKcal,
-            manualSum: Math.round(manualSum),
-            matches: Math.round(manualSum) === totalKcal,
-            records: perRecord,
+            window: windowInfo,
+            decisionBranch: 'total',
+            aggregate: { totalKcal, activeKcal, basalKcal },
+            // Raw aggregate objects — see which field the value enters by (ENERGY_TOTAL vs other).
+            rawTotalAgg: totalAgg,
+            rawActiveAgg: activeAgg,
+            rawBasalAgg: basalAgg,
+            readRecords: { total: totalDump, active: activeDump, basal: basalDump },
           },
         });
       } catch (diagErr) {
-        crumb('sync', '[HC DIAG] readRecords for diagnostic failed', { error: (diagErr as any)?.message });
+        crumb('sync', '[HC DIAG] source-of-truth diagnostic failed', { error: (diagErr as any)?.message });
       }
       // ─── END TEMPORAL ───────────────────────────────────────────────────────
 

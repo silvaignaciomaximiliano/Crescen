@@ -315,6 +315,12 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
                   >
                     <View style={cs.slideInner}>{node}</View>
                   </ScrollView>
+                  {/* Section label (top-right overlay). Groups 1-4 as "TU BALANCE" (why the goal
+                      changes) and 5-6 as "TU REGISTRO" (how to log food), smoothing the topic jump
+                      between slide 4 and 5. Absolute → does NOT push the vertically-centered
+                      content; floats over the empty top band (secondary tone, won't compete with
+                      the big number). */}
+                  <Text style={cs.sectionBadge}>{i < 4 ? 'TU BALANCE' : 'TU REGISTRO'}</Text>
                 </View>
               ))}
             </ScrollView>
@@ -790,6 +796,10 @@ const cs = StyleSheet.create({
   // Caption secundario (ej. concreto bajo la bajada). Tono más tenue (#565E6E = textFaint) y
   // menor que slideBody, para que se lea como "ejemplo" sin competir con la bajada. Solo lámina 6.
   slideCaption: { fontSize: 13, color: '#565E6E', textAlign: 'center', lineHeight: 19, fontFamily: 'Inter', maxWidth: 300 },
+  // Section label — absolute overlay, top-right of each slide. Mono/uppercase/faint (same tokens
+  // as sectionLabel/contrastLabel), so it reads as secondary and never competes with the bigNum.
+  // position:absolute keeps it out of the flow → doesn't displace the centered content.
+  sectionBadge: { position: 'absolute', top: 0, right: 8, fontSize: 10, fontWeight: '700', fontFamily: 'JetBrains Mono', letterSpacing: 0.8, color: '#565E6E', textTransform: 'uppercase' },
   contrastRow: { flexDirection: 'row', gap: 16, marginBottom: 8 },
   contrastCol: { flex: 1, alignItems: 'center', backgroundColor: '#14181F', borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', borderRadius: 18, paddingVertical: 22, paddingHorizontal: 12 },
   contrastLabel: { fontSize: 10, letterSpacing: 0.8, color: '#565E6E', fontFamily: 'JetBrains Mono', fontWeight: '700', textTransform: 'uppercase', marginBottom: 10, textAlign: 'center' },

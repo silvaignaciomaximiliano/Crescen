@@ -839,11 +839,12 @@ const cs = StyleSheet.create({
   // Content column: capped width so it doesn't stretch across wide screens (tablet native has no
   // maxWidth frame; web is already capped at 500 but this keeps the text column comfortable).
   slideInner: { width: '100%', maxWidth: 420, paddingHorizontal: 32, alignItems: 'center', gap: 16 },
-  // Lámina de bienvenida: las featureCard son filas (ícono + texto) y necesitan ancho para que
-  // el texto no quede apretado. El slideInner aplica paddingHorizontal:32 + alignItems:center,
-  // que angostaría las tarjetas; este contenedor recupera ancho (margen negativo que contrarresta
-  // parte de ese padding) y estira las tarjetas a lo ancho. Ajuste de CONTENEDOR, no de tipografía.
-  welcomeInner: { width: '100%', alignSelf: 'stretch', marginHorizontal: -16 },
+  // Lámina de bienvenida: las featureCard son filas (ícono + texto) y necesitan ancho. El
+  // slideInner ya aplica alignItems:center + maxWidth; este contenedor solo ocupa el 100% de
+  // ESE ancho (sin margen negativo). El marginHorizontal:-16 anterior descentraba las tarjetas
+  // (se veían pegadas a la izquierda, build 84): width:'100%' + alignSelf:'stretch' + margen
+  // negativo peleaban con el centrado del padre. Full-width centrado, sin hack de margen.
+  welcomeInner: { width: '100%' },
   bigNum: { fontSize: 48, fontWeight: '800', color: '#E2231A', fontFamily: 'JetBrains Mono', textAlign: 'center' },
   bigUnit: { fontSize: 16, color: '#8A93A2', fontFamily: 'JetBrains Mono', textAlign: 'center', marginTop: -8 },
   slideTitle: { fontSize: 22, fontWeight: '800', color: '#EEF1F5', textAlign: 'center', lineHeight: 30, fontFamily: 'Inter' },

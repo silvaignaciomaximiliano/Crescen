@@ -1,5 +1,34 @@
 # Session Log — Hitos recientes
 
+## RESUELTO + CONFIRMADO (2026-10-22) — HC: leer el DÍA COMPLETO, nunca "hasta ahora" (bloque de 24h de Garmin)
+
+**No cambiar la ventana del read de Health Connect a "hasta ahora" (`todayStart→now`). Debe ser el
+día completo (`todayStart→todayEnd`).** Confirmado en dispositivo (build 82): con día completo el
+gasto cuadra con Garmin Connect; con "hasta ahora" daba valores inflados y VARIABLES (1.172, 596,
+1.415 contra 763 real — el desfase no era fijo).
+
+**Causa raíz:** Garmin, Oura y Xiaomi escriben UN registro de intervalo de 24h (00:00→23:59) cuyo
+`energy.inKilocalories` es el acumulado del día, que van reescribiendo en vivo. (Samsung/Fitbit/Polar
+escriben por tramos.) Al consultar una ventana PARCIAL (medianoche→ahora) de ese bloque de 24h,
+`aggregateRecord` (`ENERGY_TOTAL`) **RECORTA** el registro a la porción que cae dentro de la ventana
+— y como el acumulado NO es lineal en el tiempo, el recorte da un número mal prorrateado que depende
+de la hora de la lectura. Por eso el desfase variaba. No era duplicación entre marcas (eso ya lo
+descartaba el filtro por paquete), ni registros residuales, ni otra app: era el recorte del bloque.
+
+**Fix (`useWearableMetrics.ts`, rama Android/HC del sync, commit `2d7852c`):** la ventana pasó a
+`todayStart→todayEnd` (fin del día local = medianoche de mañana). Con el día completo la ventana
+COINCIDE con el bloque de 24h → `aggregateRecord` lo toma entero, sin recortar. Las marcas por
+intervalos no se afectan: los tramos futuros no existen todavía, así que no se suma nada de más.
+**iOS NO usa esto** (sigue `todayStart→now`): HealthKit entrega el basal ACUMULADO, no un bloque de
+24h — otro mecanismo, sin el problema del recorte. El cierre del día (`rereadFullDayBurned`) ya usaba
+la ventana absoluta completa, así que no cambió; el fix solo alineó el sync en vivo con eso.
+
+**Diagnóstico que descartó las pistas falsas (quedó en la instrumentación temporal, ya removida):**
+el desfase variable + "Garmin Connect muestra 763 pero leemos 1.415" + "no hay otra app escribiendo"
+apuntaban a un valor espurio; la pista que lo cerró fue que los timestamps de las lecturas eran UTC
+(00:26/00:42 UTC = 21:26/21:42 Chile, casi fin del día) → 1.400 a esa hora es NORMAL, no espurio.
+Confirmado con build 82: el único problema real era el recorte de la ventana parcial.
+
 ## Dato para diagnóstico (2026-10-22) — la inflación de la agregación varía entre cuentas
 
 **Contexto:** Garmin Connect muestra 763 kcal totales (13 activo + 750 basal). Crescen leyó 1.172

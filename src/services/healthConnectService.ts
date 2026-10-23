@@ -276,6 +276,60 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
       HC.aggregateRecord(req('BasalMetabolicRate')).catch(() => null),
     ]);
 
+    // ─── DIAGNÓSTICO TEMPORAL — gasto fantasma (REMOVER una vez confirmado) ───────
+    // Caso del build 83: agregado total=1565 con dataOrigins vacío tras borrar los datos de
+    // Health Connect y tener solo Garmin conectado. Este readRecords lee TotalCaloriesBurned en
+    // la MISMA ventana y el MISMO filtro que la agregación, y vuelca por cada registro su
+    // packageName / inicio / fin / kcal, más el conteo y el agregado al lado. Distingue:
+    //   - CERO registros + agregado 1565 → el bug está en la librería/bridge (agrega algo que no
+    //     existe como registro leíble).
+    //   - registros con packageName de Garmin → el borrado desde la UI de HC no eliminó nada.
+    // Es solo lectura, acotado al total (el tipo del caso), y no afecta el cálculo. BUSCAR
+    // "[HC DIAG] ghost total" PARA REMOVER TODO ESTE BLOQUE.
+    try {
+      const rr = await HC.readRecords('TotalCaloriesBurned', {
+        timeRangeFilter: timeFilter,
+        ...(dataOriginFilter && dataOriginFilter.length > 0 ? { dataOriginFilter } : {}),
+      });
+      const recs = (rr?.records ?? []) as any[];
+      // dataOrigin puede venir como string (packageName) o como objeto { packageName } según
+      // la versión de la lib — cubrimos ambas formas.
+      const pkgOf = (r: any): string | null => {
+        const o = r?.metadata?.dataOrigin;
+        if (typeof o === 'string') return o;
+        return o?.packageName ?? null;
+      };
+      const dump = recs.slice(0, 25).map((r: any) => ({
+        pkg: pkgOf(r),
+        start: r?.startTime ?? null,
+        end: r?.endTime ?? null,
+        kcal: r?.energy?.inKilocalories ?? null,
+      }));
+      reportEvent({
+        flow: 'sync', level: 'warning',
+        title: '[HC DIAG] ghost total — readRecords vs aggregate',
+        provider: 'health_connect', outcome: 'no_data',
+        fingerprint: ['hc-ghost-total-diag'],
+        extra: {
+          aggregateTotalKcal: Math.round(totalAgg?.ENERGY_TOTAL?.inKilocalories || 0),
+          aggregateDataOrigins: totalAgg?.dataOrigins ?? [],
+          appliedFilter: dataOriginFilter?.[0] ?? null,
+          window: { start: start.toISOString(), end: end.toISOString() },
+          recordCount: recs.length,
+          records: dump,
+        },
+      });
+    } catch (diagErr) {
+      reportEvent({
+        flow: 'sync', level: 'warning',
+        title: '[HC DIAG] ghost total — readRecords failed',
+        provider: 'health_connect', outcome: 'failed',
+        fingerprint: ['hc-ghost-total-diag-fail'],
+        extra: { error: (diagErr as any)?.message, appliedFilter: dataOriginFilter?.[0] ?? null },
+      });
+    }
+    // ─── FIN DIAGNÓSTICO TEMPORAL ─────────────────────────────────────────────────
+
     // kcal from each aggregate (0 if the aggregate is missing).
     const totalKcal = Math.round(totalAgg?.ENERGY_TOTAL?.inKilocalories || 0);
     const activeKcal = Math.round(activeAgg?.ACTIVE_CALORIES_TOTAL?.inKilocalories || 0);

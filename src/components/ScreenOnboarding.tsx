@@ -82,13 +82,6 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   }, []);
 
   // Track reaching the concept carousel and reset it to the first slide on (re)entry.
-  React.useEffect(() => {
-    if (step === 'concept') {
-      setConceptSlide(0);
-      trackEvent('onboarding_step', 'onboarding', { step: 'concept', step_number: 2 });
-    }
-  }, [step]);
-
   const [userName, setUserName] = useState(initialName || '');
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
@@ -98,6 +91,15 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   const [specialties, setSpecialties] = useState<string[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [linkCode, setLinkCode] = useState('');
+
+  React.useEffect(() => {
+    if (step === 'concept') {
+      setConceptSlide(0);
+      // Sin huecos: deportista role(1)→concept(2) (welcome se fusionó); nutri role(1)→welcome(2)→
+      // concept(3). El step_number refleja la posición real según el rol.
+      trackEvent('onboarding_step', 'onboarding', { step: 'concept', step_number: isNutri ? 3 : 2 });
+    }
+  }, [step, isNutri]);
   const [linkLoading, setLinkLoading] = useState(false);
   const [linkError, setLinkError] = useState('');
   const [linkSuccess, setLinkSuccess] = useState(false);
@@ -158,7 +160,13 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
         </Pressable>
       </ScrollView>
       <View style={[s.ctaWrap, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
-        <Pressable style={s.cta} onPress={() => { trackEvent('onboarding_started', 'onboarding'); trackEvent('onboarding_step', 'onboarding', { step: 'role', step_number: 1 }); setStep('welcome'); }}>
+        <Pressable style={s.cta} onPress={() => {
+          trackEvent('onboarding_started', 'onboarding');
+          trackEvent('onboarding_step', 'onboarding', { step: 'role', step_number: 1 });
+          // Deportista: 'welcome' se fusionó como lámina 1 del carrusel → va directo a 'concept'.
+          // Nutri: conserva su paso 'welcome' propio (b2).
+          setStep(isNutri ? 'welcome' : 'concept');
+        }}>
           <Text style={s.ctaTxt}>Continuar</Text>
         </Pressable>
       </View>
@@ -217,7 +225,38 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
     // Each slide's CONTENT is what varies; the vertical ScrollView + maxWidth
     // wrapper is applied once below (SlideFrame) so content centers, caps its width on wide
     // screens (tablet), and scrolls instead of clipping if it's taller than the measured area.
+    // Lámina de bienvenida (SOLO deportista): las tres tarjetas que antes eran el paso 'welcome'
+    // propio. Se fusionó para no tener dos pantallas de explicación seguidas antes de que el
+    // usuario toque nada. El nutri NO la ve acá — conserva su paso 'welcome' con sus propias
+    // tarjetas (b2: no mezclar dos cambios; ver session_log sobre que el nutri igual ve el
+    // carrusel de balance, incoherencia a resolver aparte). Lectura de CONJUNTO: las tres juntas,
+    // no una por lámina. Logo arriba (portada). Sin rótulo de sección (no es parte del argumento).
+    const welcomeSlide = (
+      <View style={cs.welcomeInner}>
+        <View style={{ alignItems: 'center', marginBottom: 20 }}>
+          <CrescenLogo size={30} />
+        </View>
+        {[
+          { title: 'Tu gasto', sub: 'Calorías quemadas en tiempo real, desde tu wearable', color: '#5B92E8', bg: 'rgba(62,120,214,.12)', bd: 'rgba(62,120,214,.3)', icon: 'M4 14l4-6 4 4 6-8' },
+          { title: 'Tu nutrición', sub: 'Registra lo que comes, simple y sin ruido', color: '#3FCB7F', bg: 'rgba(47,191,113,.12)', bd: 'rgba(47,191,113,.3)', icon: 'M12 3v18M8 7l4-4 4 4M8 21h8' },
+          { title: 'Tu balance', sub: 'Cierra el círculo calórico y proteico cada día', color: '#F26057', bg: 'rgba(226,35,26,.1)', bd: 'rgba(226,35,26,.3)', icon: 'M3 12h18M12 3v18M7 7l5 5-5 5' },
+        ].map((f, i) => (
+          <View key={i} style={s.featureCard}>
+            <View style={[s.featureIcon, { backgroundColor: f.bg, borderColor: f.bd }]}>
+              <Svg width={22} height={22} viewBox="0 0 24 24"><Path d={f.icon} fill="none" stroke={f.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.featureTitle}>{f.title}</Text>
+              <Text style={s.featureSub}>{f.sub}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+
     const slides = [
+      // Lámina de bienvenida — solo deportista (ver welcomeSlide). Sin rótulo (portada).
+      ...(isNutri ? [] : [welcomeSlide]),
       // 1 · El dato — número y unidad separados (como la lámina 2), para que no roce el borde en SE.
       (
         <>
@@ -315,12 +354,17 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
                   >
                     <View style={cs.slideInner}>{node}</View>
                   </ScrollView>
-                  {/* Section label (top-right overlay). Groups 1-4 as "TU BALANCE" (why the goal
-                      changes) and 5-6 as "TU REGISTRO" (how to log food), smoothing the topic jump
-                      between slide 4 and 5. Absolute → does NOT push the vertically-centered
-                      content; floats over the empty top band (secondary tone, won't compete with
-                      the big number). */}
-                  <Text style={cs.sectionBadge}>{i < 4 ? 'TU BALANCE' : 'TU REGISTRO'}</Text>
+                  {/* Section label (top-right overlay). The welcome slide (índice 0 cuando no es
+                      nutri) es la PORTADA → sin rótulo. Las 4 de balance llevan "TU BALANCE", las 2
+                      de registro "TU REGISTRO". Con la bienvenida insertada los índices se corren,
+                      así que se calcula relativo a welcomeOffset (1 si hay bienvenida, 0 si no).
+                      Absolute → no empuja el contenido centrado; tono tenue, no compite. */}
+                  {(() => {
+                    const welcomeOffset = isNutri ? 0 : 1;
+                    if (!isNutri && i === 0) return null; // portada: sin rótulo
+                    const rel = i - welcomeOffset; // 0-3 = balance, 4-5 = registro
+                    return <Text style={cs.sectionBadge}>{rel < 4 ? 'TU BALANCE' : 'TU REGISTRO'}</Text>;
+                  })()}
                 </View>
               ))}
             </ScrollView>
@@ -365,7 +409,7 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
       <SourcePickerScreen
         activeSource={null}
         activeBrand={null}
-        onBack={reconectarMode ? onCancel : () => setStep('welcome')}
+        onBack={reconectarMode ? onCancel : () => setStep('concept')}
         extraFooter={extraFooter}
         onSelect={(source, label) => {
           trackEvent('wearable_connect_started', 'onboarding', { provider: source });
@@ -789,6 +833,11 @@ const cs = StyleSheet.create({
   // Content column: capped width so it doesn't stretch across wide screens (tablet native has no
   // maxWidth frame; web is already capped at 500 but this keeps the text column comfortable).
   slideInner: { width: '100%', maxWidth: 420, paddingHorizontal: 32, alignItems: 'center', gap: 16 },
+  // Lámina de bienvenida: las featureCard son filas (ícono + texto) y necesitan ancho para que
+  // el texto no quede apretado. El slideInner aplica paddingHorizontal:32 + alignItems:center,
+  // que angostaría las tarjetas; este contenedor recupera ancho (margen negativo que contrarresta
+  // parte de ese padding) y estira las tarjetas a lo ancho. Ajuste de CONTENEDOR, no de tipografía.
+  welcomeInner: { width: '100%', alignSelf: 'stretch', marginHorizontal: -16 },
   bigNum: { fontSize: 48, fontWeight: '800', color: '#E2231A', fontFamily: 'JetBrains Mono', textAlign: 'center' },
   bigUnit: { fontSize: 16, color: '#8A93A2', fontFamily: 'JetBrains Mono', textAlign: 'center', marginTop: -8 },
   slideTitle: { fontSize: 22, fontWeight: '800', color: '#EEF1F5', textAlign: 'center', lineHeight: 30, fontFamily: 'Inter' },

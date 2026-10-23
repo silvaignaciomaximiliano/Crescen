@@ -1,5 +1,26 @@
 # Session Log — Hitos recientes
 
+## Incoherencia a resolver (2026-10-22) — el nutricionista ve el carrusel de balance (contenido de deportista)
+
+Al fusionar la pantalla `welcome` (tres tarjetas) con el carrusel `concept` del onboarding, se hizo
+SOLO para el deportista (decisión b2: no mezclar dos cambios). El nutri conserva su paso `welcome`
+propio con sus tarjetas (Tus pacientes / Su nutrición / Adherencia).
+
+**Lo que queda mal (preexistente, ahora documentado):** el flujo del nutri es
+`role → welcome → concept → wearable`, o sea **el nutri TAMBIÉN pasa por el carrusel `concept`**, que
+es sobre el concepto de BALANCE CALÓRICO del deportista (1.200 kcal de diferencia carga/descanso, "tu
+gasto cambia cada día", "Crescen cruza el gasto de tu wearable con lo que comes", 3 toques/2 toques
+para registrar). **Nada de eso le aplica a un nutricionista** (no usa wearable necesariamente;
+gestiona pacientes). Es contenido ajeno a su rol.
+
+**Fix candidato (su propio ciclo, NO ahora):** que el nutri NO entre al carrusel de balance — que
+`role` (nutri) → `welcome` → directo a `wearable` (saltando `concept`), o que tenga un carrusel propio
+con contenido de su rol. Requiere decidir qué ve el nutri como explicación (si algo) y toca su flujo.
+No se hizo ahora para no mezclar con la fusión del deportante. La lámina de bienvenida fusionada ya
+está gateada por `!isNutri`, así que el nutri no ve las tarjetas de deportista DENTRO del carrusel —
+pero sí ve las otras 6 láminas de balance/registro, que es el problema de fondo.
+
+
 ## Deuda (2026-10-22) — el sueño de Apple/HC quedó casi sin consumidor; evaluar dejar de leerlo
 
 **Contexto:** se removió el aviso de "sin registro de sueño el balance queda subestimado" para

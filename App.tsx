@@ -1229,21 +1229,39 @@ function AppInner() {
             setHealthStep('none');
           }} brand={selectedBrand} perms={healthKit.perms}
           onRevalidate={async () => {
-            // On foreground: re-probe. If the user revoked access while in Settings and the
-            // connection no longer holds (0 active metrics → 'denied'), route to the denied
-            // screen instead of keeping a stale "conectado". Otherwise stay here; the chips
-            // refresh from the updated perms.
+            // On foreground: the ONLY thing that justifies expelling the user from "conectado" is
+            // that they REVOKED the calorie read permission. We do NOT use requestPerms here —
+            // its 'denied' fires both on revocation AND on a zero data probe (common after a
+            // suspend/resume, or early in the day: that's the normal "conectado sin datos aún"
+            // state, already handled in HOY). Using it sent the user to "Sin acceso" on a mere
+            // transient empty read (the bug reported twice).
             //
-            // 'unavailable' = HC client failed to initialize (transitorio tras suspend/resume).
-            // Do NOT route to 'denied' — the user has permissions, the client just didn't init
-            // in time. Staying on 'connected' is correct: the data and perms are still valid.
-            // The next sync will re-init and succeed.
+            // Decision is based on the PERMISSION, not the data. And because getGrantedPermissions
+            // can return empty TRANSITORILY right after a resume (indistinguishable from a real
+            // revocation on a single read), we RETRY ONCE before concluding revocation. Only if
+            // BOTH reads lack the calorie permission do we route to denied. On doubt → do NOT
+            // expel: a false "conectado" self-corrects (the sync detects sustained zero reads →
+            // needsReconnect), while a false "Sin acceso" alarms a user who is actually connected.
+            // Android (HC) only — on iOS this screen's revalidation keeps the old behavior path.
+            if (Platform.OS !== 'android') return;
+            const hasCaloriePerm = async (): Promise<boolean | 'uninit'> => {
+              const { initHealthConnect } = require('./src/services/healthConnectService');
+              const initialized = await initHealthConnect();
+              if (!initialized) return 'uninit'; // client not ready → not a revocation signal
+              const HC = require('react-native-health-connect');
+              const granted: { accessType: string; recordType: string }[] = await HC.getGrantedPermissions();
+              return granted.some(p => p.accessType === 'read' && (p.recordType === 'TotalCaloriesBurned' || p.recordType === 'ActiveCaloriesBurned'));
+            };
             try {
-              const result = await healthKit.requestPerms();
-              if (result === 'denied') setHealthStep('denied');
+              const first = await hasCaloriePerm();
+              if (first === true || first === 'uninit') return; // has permission, or client not ready → stay connected
+              // First read shows no calorie permission → could be a transient empty read. Retry once.
+              const second = await hasCaloriePerm();
+              if (second === true || second === 'uninit') return; // transient → stay connected
+              // Both reads confirm no calorie permission → real revocation.
+              setHealthStep('denied');
             } catch {
-              // A throw from requestPerms is also not necessarily a denial — don't route to
-              // 'denied' on a transient error. Stay on 'connected' and let the next sync retry.
+              // A throw is not a revocation signal → stay on 'connected', let the sync retry.
             }
           }} />;
         case 'partial':

@@ -287,11 +287,6 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
     // Es solo lectura, acotado al total (el tipo del caso), y no afecta el cálculo. BUSCAR
     // "[HC DIAG] ghost total" PARA REMOVER TODO ESTE BLOQUE.
     try {
-      const rr = await HC.readRecords('TotalCaloriesBurned', {
-        timeRangeFilter: timeFilter,
-        ...(dataOriginFilter && dataOriginFilter.length > 0 ? { dataOriginFilter } : {}),
-      });
-      const recs = (rr?.records ?? []) as any[];
       // dataOrigin puede venir como string (packageName) o como objeto { packageName } según
       // la versión de la lib — cubrimos ambas formas.
       const pkgOf = (r: any): string | null => {
@@ -299,30 +294,71 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
         if (typeof o === 'string') return o;
         return o?.packageName ?? null;
       };
-      const dump = recs.slice(0, 25).map((r: any) => ({
+      const dumpRecs = (rr: any) => ((rr?.records ?? []) as any[]).slice(0, 25).map((r: any) => ({
         pkg: pkgOf(r),
         start: r?.startTime ?? null,
         end: r?.endTime ?? null,
         kcal: r?.energy?.inKilocalories ?? null,
       }));
+      const hasFilter = !!(dataOriginFilter && dataOriginFilter.length > 0);
+
+      // ── MATRIZ con/sin filtro × read/aggregate, para separar las 4 hipótesis ──
+      // (1) read Total CON filtro   (2) read Total SIN filtro
+      // (3) aggregate Total SIN filtro (objeto completo)
+      // (4) read Active + read Basal (misma ventana, con filtro si lo hay) → ¿el vacío es solo Total?
+      const [rrTotalFiltered, rrTotalNoFilter, aggTotalNoFilter, rrActive, rrBasal] = await Promise.all([
+        (hasFilter
+          ? HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter, dataOriginFilter })
+          : HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter })
+        ).catch((e: any) => ({ __err: e?.message })),
+        HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter }).catch((e: any) => ({ __err: e?.message })),
+        HC.aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: timeFilter }).catch((e: any) => ({ __err: e?.message })),
+        HC.readRecords('ActiveCaloriesBurned', { timeRangeFilter: timeFilter, ...(hasFilter ? { dataOriginFilter } : {}) }).catch((e: any) => ({ __err: e?.message })),
+        HC.readRecords('BasalMetabolicRate', { timeRangeFilter: timeFilter, ...(hasFilter ? { dataOriginFilter } : {}) }).catch((e: any) => ({ __err: e?.message })),
+      ]);
+
       reportEvent({
         flow: 'sync', level: 'warning',
-        title: '[HC DIAG] ghost total — readRecords vs aggregate',
+        title: '[HC DIAG] ghost total — matriz read/aggregate con/sin filtro',
         provider: 'health_connect', outcome: 'no_data',
         fingerprint: ['hc-ghost-total-diag'],
         extra: {
-          aggregateTotalKcal: Math.round(totalAgg?.ENERGY_TOTAL?.inKilocalories || 0),
-          aggregateDataOrigins: totalAgg?.dataOrigins ?? [],
           appliedFilter: dataOriginFilter?.[0] ?? null,
+          hasFilter,
           window: { start: start.toISOString(), end: end.toISOString() },
-          recordCount: recs.length,
-          records: dump,
+
+          // Agregado del flujo real (CON filtro) — el que da 1565.
+          aggregateTotalKcal_withFilter: Math.round(totalAgg?.ENERGY_TOTAL?.inKilocalories || 0),
+          aggregateTotal_withFilter_full: totalAgg ?? null,
+
+          // (3) Agregado SIN filtro, objeto COMPLETO (no solo ENERGY_TOTAL): detecta si el
+          // filtro no se aplica en el aggregate (mismo valor con y sin filtro) y si trae
+          // dataOrigins / otros campos. Si viene __err, el aggregate sin filtro falló.
+          aggregateTotal_noFilter_full: aggTotalNoFilter ?? null,
+
+          // (1) read Total CON filtro — el del flujo real (dio 0 registros).
+          readTotal_withFilter_count: (rrTotalFiltered?.records ?? []).length,
+          readTotal_withFilter_records: dumpRecs(rrTotalFiltered),
+          readTotal_withFilter_err: rrTotalFiltered?.__err ?? null,
+
+          // (2) read Total SIN filtro — ¿aparecen registros de alguna fuente al soltar el filtro?
+          readTotal_noFilter_count: (rrTotalNoFilter?.records ?? []).length,
+          readTotal_noFilter_records: dumpRecs(rrTotalNoFilter),
+          readTotal_noFilter_err: rrTotalNoFilter?.__err ?? null,
+
+          // (4) read Active / Basal (misma ventana) — ¿el vacío es solo de Total o de todo?
+          readActive_count: (rrActive?.records ?? []).length,
+          readActive_records: dumpRecs(rrActive),
+          readActive_err: rrActive?.__err ?? null,
+          readBasal_count: (rrBasal?.records ?? []).length,
+          readBasal_records: dumpRecs(rrBasal),
+          readBasal_err: rrBasal?.__err ?? null,
         },
       });
     } catch (diagErr) {
       reportEvent({
         flow: 'sync', level: 'warning',
-        title: '[HC DIAG] ghost total — readRecords failed',
+        title: '[HC DIAG] ghost total — matriz failed',
         provider: 'health_connect', outcome: 'failed',
         fingerprint: ['hc-ghost-total-diag-fail'],
         extra: { error: (diagErr as any)?.message, appliedFilter: dataOriginFilter?.[0] ?? null },

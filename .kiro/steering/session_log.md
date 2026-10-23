@@ -1389,3 +1389,32 @@ cambio y el primer sync de la marca nueva. Se corrige solo cuando Samsung escrib
 ciclo): gracia tras un cambio de marca (no diagnosticar brandNotWriting hasta N minutos / primer sync
 exitoso de la marca nueva), registrando el timestamp del cambio. Cuidado de no reintroducir el caso
 legítimo que brandNotWriting cubre (marca elegida que de verdad nunca escribe).
+
+
+## DESCARTADO (2026-10-23) — pantalla de comprobación de datos en el onboarding (NO reabrir)
+
+**Qué se propuso:** tras conceder permisos de Health Connect, una pantalla que verifique si llegan
+datos de la marca elegida (criterio: el paquete de `PACKAGE_BY_BRAND[selectedBrand]` aparece en
+`dataOrigins` del read filtrado — ahora que `dataOrigins` es confiable) y se lo confirme al usuario,
+con tres estados (confirmado / sin datos todavía / la marca no escribe). Reemplazaría a
+`HealthConnectedScreen`.
+
+**Qué la hacía viable:** Garmin (y marcas que escriben el bloque de 24h: Oura/Xiaomi) vuelca el dato
+AL ACTIVAR la sincronización con HC, no al próximo sync del reloj — verificado en dispositivo
+(desconectar/reconectar → el dato aparece de inmediato).
+
+**POR QUÉ SE DESCARTÓ (no reabrir sin que cambie esta premisa):**
+1. **No cambia el resultado.** Si el usuario igual puede continuar sin datos (y debe poder: retenerlo
+   NO es opción porque con marcas que escriben por TRAMOS —Samsung/Fitbit/Polar— la ausencia de datos
+   en el momento es LEGÍTIMA, no un error), la pantalla agrega un paso sin alterar a dónde llega. El
+   permiso ya concedido es lo único que el sync necesita; el dato llega después.
+2. **Lo que ya existe cubre el caso.** El mensaje de HOY ante HC conectado sin datos ya le dice al
+   usuario que revise la sincronización de su marca con Health Connect. No hace falta adelantarlo a una
+   pantalla de onboarding.
+3. **Mismo criterio que ya aplicamos en Apple/iOS:** el permiso basta para entrar, el dato llega
+   después. Exigir/verificar dato en el onboarding reintroduciría el patrón del "usuario que conecta a
+   las 7am sin gasto aún", tratado como si algo fallara.
+
+**Condición para reconsiderar (poco probable):** solo tendría sentido si se decidiera RETENER al
+usuario hasta confirmar datos — y eso está descartado por el caso de las marcas por tramos. Mientras
+"continuar sin datos" sea válido, la pantalla es un paso de más. No reabrir.

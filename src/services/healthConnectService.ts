@@ -276,157 +276,30 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
       HC.aggregateRecord(req('BasalMetabolicRate')).catch(() => null),
     ]);
 
-    // ─── DIAGNÓSTICO TEMPORAL — gasto fantasma (REMOVER una vez confirmado) ───────
-    // Caso del build 83: agregado total=1565 con dataOrigins vacío tras borrar los datos de
-    // Health Connect y tener solo Garmin conectado. Este readRecords lee TotalCaloriesBurned en
-    // la MISMA ventana y el MISMO filtro que la agregación, y vuelca por cada registro su
-    // packageName / inicio / fin / kcal, más el conteo y el agregado al lado. Distingue:
-    //   - CERO registros + agregado 1565 → el bug está en la librería/bridge (agrega algo que no
-    //     existe como registro leíble).
-    //   - registros con packageName de Garmin → el borrado desde la UI de HC no eliminó nada.
-    // Es solo lectura, acotado al total (el tipo del caso), y no afecta el cálculo. BUSCAR
-    // "[HC DIAG] ghost total" PARA REMOVER TODO ESTE BLOQUE.
-    try {
-      // dataOrigin puede venir como string (packageName) o como objeto { packageName } según
-      // la versión de la lib — cubrimos ambas formas.
-      const pkgOf = (r: any): string | null => {
-        const o = r?.metadata?.dataOrigin;
-        if (typeof o === 'string') return o;
-        return o?.packageName ?? null;
-      };
-      const dumpRecs = (rr: any) => ((rr?.records ?? []) as any[]).slice(0, 25).map((r: any) => ({
-        pkg: pkgOf(r),
-        start: r?.startTime ?? null,
-        end: r?.endTime ?? null,
-        kcal: r?.energy?.inKilocalories ?? null,
-      }));
-      const hasFilter = !!(dataOriginFilter && dataOriginFilter.length > 0);
-
-      // Ventanas de CONTROL para la ESTIMACIÓN SINTÉTICA: un día en el pasado donde con certeza
-      // NUNCA hubo datos. Si el aggregate ahí devuelve un valor plausible con dataOrigins vacío
-      // y el read da 0 → HC fabrica el gasto (desde perfil u otro modelo) en vez de sumar
-      // registros. Si da 0 → la hipótesis se cae.
-      //
-      // OJO con el límite de HISTORIAL de Health Connect: sin el permiso especial
-      // READ_HEALTH_DATA_HISTORY (que NO pedimos), la lectura histórica se limita a ~30 días.
-      // Una ventana de 180 días devolvería vacío POR EL LÍMITE, no por ausencia de datos → falso
-      // negativo. Por eso usamos DOS controles y comparamos:
-      //   - DENTRO de 30 días (día 20 atrás): legible aunque no tengamos el permiso de historial.
-      //   - FUERA de 30 días (día 180 atrás): si da 0 pero el de adentro da un valor, el 0 de
-      //     afuera es por el límite (ruido), no evidencia. Si AMBOS dan valor plausible con
-      //     dataOrigins vacío → estimación sintética fuerte. Si el de adentro da 0 → se cae.
-      const mkDayWindow = (daysAgo: number) => {
-        const e = new Date(Date.now() - daysAgo * 86400000);
-        const s = new Date(e.getTime() - 86400000);
-        return { operator: 'between' as const, startTime: s.toISOString(), endTime: e.toISOString() };
-      };
-      const pastInFilter = mkDayWindow(20);   // dentro del límite de 30 días
-      const pastOutFilter = mkDayWindow(180); // fuera del límite de 30 días
-
-      // ── MATRIZ con/sin filtro × read/aggregate, para separar las 4 hipótesis ──
-      // (1) read Total CON filtro   (2) read Total SIN filtro
-      // (3) aggregate Total SIN filtro (objeto completo)
-      // (4) read Active + read Basal (misma ventana, con filtro si lo hay) → ¿el vacío es solo Total?
-      // (5) aggregate + read Total en DOS ventanas de control (dentro y fuera del límite de 30d).
-      const [rrTotalFiltered, rrTotalNoFilter, aggTotalNoFilter, rrActive, rrBasal, aggPastIn, rrPastIn, aggPastOut, rrPastOut] = await Promise.all([
-        (hasFilter
-          ? HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter, dataOriginFilter })
-          : HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter })
-        ).catch((e: any) => ({ __err: e?.message })),
-        HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter }).catch((e: any) => ({ __err: e?.message })),
-        HC.aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: timeFilter }).catch((e: any) => ({ __err: e?.message })),
-        HC.readRecords('ActiveCaloriesBurned', { timeRangeFilter: timeFilter, ...(hasFilter ? { dataOriginFilter } : {}) }).catch((e: any) => ({ __err: e?.message })),
-        HC.readRecords('BasalMetabolicRate', { timeRangeFilter: timeFilter, ...(hasFilter ? { dataOriginFilter } : {}) }).catch((e: any) => ({ __err: e?.message })),
-        HC.aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: pastInFilter }).catch((e: any) => ({ __err: e?.message })),
-        HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: pastInFilter }).catch((e: any) => ({ __err: e?.message })),
-        HC.aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: pastOutFilter }).catch((e: any) => ({ __err: e?.message })),
-        HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: pastOutFilter }).catch((e: any) => ({ __err: e?.message })),
-      ]);
-
-      reportEvent({
-        flow: 'sync', level: 'warning',
-        title: '[HC DIAG] ghost total — matriz read/aggregate con/sin filtro',
-        provider: 'health_connect', outcome: 'no_data',
-        fingerprint: ['hc-ghost-total-diag'],
-        extra: {
-          appliedFilter: dataOriginFilter?.[0] ?? null,
-          hasFilter,
-          window: { start: start.toISOString(), end: end.toISOString() },
-
-          // Agregado del flujo real (CON filtro) — el que da 1565.
-          aggregateTotalKcal_withFilter: Math.round(totalAgg?.ENERGY_TOTAL?.inKilocalories || 0),
-          aggregateTotal_withFilter_full: totalAgg ?? null,
-
-          // (3) Agregado SIN filtro, objeto COMPLETO (no solo ENERGY_TOTAL): detecta si el
-          // filtro no se aplica en el aggregate (mismo valor con y sin filtro) y si trae
-          // dataOrigins / otros campos. Si viene __err, el aggregate sin filtro falló.
-          aggregateTotal_noFilter_full: aggTotalNoFilter ?? null,
-
-          // (1) read Total CON filtro — el del flujo real (dio 0 registros).
-          readTotal_withFilter_count: (rrTotalFiltered?.records ?? []).length,
-          readTotal_withFilter_records: dumpRecs(rrTotalFiltered),
-          readTotal_withFilter_err: rrTotalFiltered?.__err ?? null,
-
-          // (2) read Total SIN filtro — ¿aparecen registros de alguna fuente al soltar el filtro?
-          readTotal_noFilter_count: (rrTotalNoFilter?.records ?? []).length,
-          readTotal_noFilter_records: dumpRecs(rrTotalNoFilter),
-          readTotal_noFilter_err: rrTotalNoFilter?.__err ?? null,
-
-          // (4) read Active / Basal (misma ventana) — ¿el vacío es solo de Total o de todo?
-          readActive_count: (rrActive?.records ?? []).length,
-          readActive_records: dumpRecs(rrActive),
-          readActive_err: rrActive?.__err ?? null,
-          readBasal_count: (rrBasal?.records ?? []).length,
-          readBasal_records: dumpRecs(rrBasal),
-          readBasal_err: rrBasal?.__err ?? null,
-
-          // (5) CONTROL DENTRO de 30 días (día 20 atrás) — legible sin permiso de historial.
-          // Si aggregate da valor plausible + dataOrigins vacío + read 0 → estimación sintética.
-          // Si aggregate da 0 → la hipótesis se cae (este es el control que decide).
-          pastIn_window: { start: pastInFilter.startTime, end: pastInFilter.endTime },
-          pastIn_aggregateKcal: Math.round(aggPastIn?.ENERGY_TOTAL?.inKilocalories || 0),
-          pastIn_aggregate_full: aggPastIn ?? null,
-          pastIn_readCount: (rrPastIn?.records ?? []).length,
-          pastIn_records: dumpRecs(rrPastIn),
-          pastIn_err: rrPastIn?.__err ?? null,
-
-          // (5b) CONTROL FUERA de 30 días (día 180 atrás) — puede dar 0 POR EL LÍMITE de
-          // historial, no por ausencia de datos. Solo interpretable comparándolo con el de
-          // adentro: si adentro da valor y afuera da 0, el 0 de afuera es ruido del límite.
-          pastOut_window: { start: pastOutFilter.startTime, end: pastOutFilter.endTime },
-          pastOut_aggregateKcal: Math.round(aggPastOut?.ENERGY_TOTAL?.inKilocalories || 0),
-          pastOut_aggregate_full: aggPastOut ?? null,
-          pastOut_readCount: (rrPastOut?.records ?? []).length,
-          pastOut_records: dumpRecs(rrPastOut),
-          pastOut_err: rrPastOut?.__err ?? null,
-        },
-      });
-    } catch (diagErr) {
-      reportEvent({
-        flow: 'sync', level: 'warning',
-        title: '[HC DIAG] ghost total — matriz failed',
-        provider: 'health_connect', outcome: 'failed',
-        fingerprint: ['hc-ghost-total-diag-fail'],
-        extra: { error: (diagErr as any)?.message, appliedFilter: dataOriginFilter?.[0] ?? null },
-      });
-    }
-    // ─── FIN DIAGNÓSTICO TEMPORAL ─────────────────────────────────────────────────
-
     // kcal from each aggregate (0 if the aggregate is missing).
     const totalKcal = Math.round(totalAgg?.ENERGY_TOTAL?.inKilocalories || 0);
     const activeKcal = Math.round(activeAgg?.ACTIVE_CALORIES_TOTAL?.inKilocalories || 0);
     const basalKcal = Math.round(basalAgg?.BASAL_CALORIES_TOTAL?.inKilocalories || 0);
 
-    // "Has data" per type. Primary signal: dataOrigins is non-empty (distinguishes a real 0
-    // from "nothing written"). Fallback: kcal > 0 — if the bridge doesn't populate dataOrigins
-    // in this library version, a positive total still can't come from nothing, so we treat it
-    // as data. This degrades gracefully toward showing the measured value, never toward an
-    // invented one (a real 0 with empty dataOrigins is the only case it can't distinguish, and
-    // an aggregate of exactly 0 contributes nothing to the balance anyway).
-    const hasData = (agg: any, kcal: number): boolean => ((agg?.dataOrigins?.length ?? 0) > 0) || kcal > 0;
-    const hasTotal = hasData(totalAgg, totalKcal);
-    const hasActive = hasData(activeAgg, activeKcal);
-    const hasBasal = hasData(basalAgg, basalKcal);
+    // "Has data" per type: ÚNICA señal válida = dataOrigins NO vacío. NO se usa kcal > 0.
+    //
+    // POR QUÉ SE QUITÓ EL FALLBACK `|| kcal > 0` (confirmado en dispositivo, build con Garmin
+    // sincronizando, 2026-10-23): `aggregateRecord(ENERGY_TOTAL)` sobre una ventana SIN registros
+    // NO devuelve 0 — devuelve un RELLENO sintético (~1565 kcal, derivado del perfil/modelo del
+    // provider) con dataOrigins VACÍO. El viejo fallback `kcal > 0` tomaba ese fantasma como "hay
+    // dato" y lo metía al balance. Prueba de dispositivo:
+    //   · ventana con datos:  1 registro Garmin 1605 → aggregate 1605, dataOrigins=[garmin pkg].
+    //   · ventana sin datos (mismo instante): 0 registros → aggregate 1565, dataOrigins=[].
+    // O sea el fantasma es RELLENO (se reemplaza cuando hay registros reales), NO sumando, y
+    // dataOrigins SÍ se puebla con datos reales en esta versión de la lib (3.5.3) → es el
+    // discriminador fiable. La premisa que justificaba el fallback ("la lib podría no poblar
+    // dataOrigins") quedó DESMENTIDA en dispositivo. NO reintroducir `kcal > 0`.
+    // Se aplica a los TRES tipos (Total/Active/Basal): el basal es derivado del perfil, así que
+    // es el más propenso a un relleno sintético — confiar solo en dataOrigins lo cubre igual.
+    const hasData = (agg: any): boolean => (agg?.dataOrigins?.length ?? 0) > 0;
+    const hasTotal = hasData(totalAgg);
+    const hasActive = hasData(activeAgg);
+    const hasBasal = hasData(basalAgg);
 
     // Merge dataOrigins from all 3 aggregates into a presence map (consumers check keys for
     // discovery / conflict detection — >1 key = potential duplication).

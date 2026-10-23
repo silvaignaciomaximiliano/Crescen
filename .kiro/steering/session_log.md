@@ -1,5 +1,32 @@
 # Session Log — Hitos recientes
 
+## Deuda (2026-10-22) — el sueño de Apple/HC quedó casi sin consumidor; evaluar dejar de leerlo
+
+**Contexto:** se removió el aviso de "sin registro de sueño el balance queda subestimado" para
+Apple/Health Connect (era FALSO: Garmin/Apple/Samsung/Fitbit/Polar calculan el basal de las 24h del
+perfil, esté el reloj puesto o no → el basal nocturno ya está en el total). El aviso quedó Whoop-only
+(Whoop SÍ depende de la medición continua: ciclo sleep-to-sleep + FC con el dispositivo puesto; su
+aviso es sobre que el ciclo no cierra, no sobre el basal). Fix en `HoyScreen.tsx` sleepAlert.
+
+**Lo que queda como deuda (NO tocado ahora, a pedido):**
+1. **Fila de "Sueño" en `HealthPartialScreen`**: sigue mostrándose como métrica no-core (ya NO
+   bloquea — `coreMetricsMissing` es solo active+basal). Para Apple/HC mostrarla como "faltante"
+   manda el mismo mensaje equívoco que el aviso que sacamos. Evaluar quitarla para Apple/HC. Toca
+   la lista `METRICS` y `activeCount` → más superficie, por eso aparte.
+2. **El sueño de Apple/HC quedó casi sin consumidor real:** tras sacar el aviso, `useAppleSleep`/
+   `useHealthConnectSleep` ya no deciden ni muestran nada en HOY. `TodayContextBlock` (que tiene el
+   SleepSparkline) es CÓDIGO MUERTO (no se renderiza en ninguna pantalla — verificado). Progreso usa
+   `daily_energy_summaries`, no estos hooks. Evaluar DESMONTAR los hooks + el `reload` del
+   pull-to-refresh.
+3. **Si se deja de leer sueño del todo → quitar el permiso:** `READ_SLEEP`/`SleepSession` del servicio
+   (`healthConnectService.ts` requestHealthConnectPermissions) y del manifiesto
+   (`withHealthConnect.js`). **CUIDADO:** declarar un permiso sin uso fue EXACTAMENTE el motivo del
+   rechazo de Google Play. Si desmontamos la lectura de sueño, hay que quitar el permiso — y eso
+   dispara NUEVA revisión de la política de HC en Play. Por eso es su propio ciclo, no se mezcla con
+   el fix del aviso. NO se tocó el permiso ahora.
+
+
+
 ## RESUELTO + CONFIRMADO (2026-10-22) — HC: leer el DÍA COMPLETO, nunca "hasta ahora" (bloque de 24h de Garmin)
 
 **No cambiar la ventana del read de Health Connect a "hasta ahora" (`todayStart→now`). Debe ser el

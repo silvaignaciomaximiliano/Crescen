@@ -630,6 +630,16 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
       const now = new Date();
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+      // Fin del día local (medianoche de mañana). SOLO para Health Connect (ver abajo): Garmin,
+      // Oura y Xiaomi escriben UN bloque de 24h con el valor acumulado del día; consultar
+      // todayStart→now hacía que aggregateRecord RECORTARA ese bloque a la ventana parcial y
+      // devolviera un valor mal prorrateado (acumulado no lineal en el tiempo → el desfase
+      // variaba con la hora). Consultar el día completo hace que la ventana COINCIDA con el
+      // bloque de 24h → se toma entero. Las marcas por intervalos (Samsung/Fitbit/Polar) no se
+      // ven afectadas: los tramos futuros no existen todavía, así que no se suma nada de más.
+      // iOS NO usa esto (sigue con todayStart→now): HealthKit entrega el basal acumulado, no un
+      // bloque de 24h — otro mecanismo, sin el problema del recorte.
+      const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
       let totalBurned = 0;
 
       let hcDiagnostics: CalorieReadDiagnostics | null = null;
@@ -693,7 +703,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
         const brandPkg = hcBrandModel ? PACKAGE_BY_BRAND[hcBrandModel] : undefined;
         const hcOriginFilter: string[] | undefined = brandPkg ? [brandPkg] : undefined;
 
-        const hcResult = await getHCTotalCalories(todayStart, now, hcOriginFilter);
+        // Día COMPLETO (todayStart→todayEnd), no hasta-ahora — ver el comentario de todayEnd.
+        const hcResult = await getHCTotalCalories(todayStart, todayEnd, hcOriginFilter);
         totalBurned = hcResult.total;
         setCalorieCompleteness(hcResult.completeness);
         hcDiagnostics = hcResult.diagnostics;

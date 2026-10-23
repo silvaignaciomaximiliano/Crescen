@@ -68,6 +68,9 @@ if (Test-Path $privNutriPath) { Copy-Item $privNutriPath (Join-Path $DEPLOY_DIR 
 # FAQ / Ayuda
 $ayudaPath = Join-Path $webDir "ayuda.html"
 if (Test-Path $ayudaPath) { Copy-Item $ayudaPath (Join-Path $DEPLOY_DIR "ayuda.html") }
+# Panel de administracion (/admin) - pagina privada, noindex, NO enlazada desde la landing
+$adminPath = Join-Path $webDir "admin.html"
+if (Test-Path $adminPath) { Copy-Item $adminPath (Join-Path $DEPLOY_DIR "admin.html") }
 
 # Cloudflare Pages _headers: no-cache on HTML, long cache on hashed assets.
 # Without this, the browser cached /suscripcion and showed stale text after a deploy.

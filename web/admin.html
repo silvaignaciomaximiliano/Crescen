@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- NO indexar: panel privado. No enlazado desde la landing. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="googlebot" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://esm.sh; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://fwjuueqfycfvitunesto.supabase.co https://esm.sh; img-src 'self' data:;">
+<meta http-equiv="Strict-Transport-Security" content="max-age=31536000; includeSubDomains">
+<title>Crescen — Panel</title>
+<meta name="theme-color" content="#0A0C10">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><path d='M36 12 A17 17 0 0 0 12 36' fill='none' stroke='%23E2231A' stroke-width='6' stroke-linecap='round'/><path d='M36 12 A17 17 0 0 1 12 36' fill='none' stroke='%230B5FBF' stroke-width='6' stroke-linecap='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0A0C10;
+  --card: #14181F;
+  --card-2: #1A1F29;
+  --input: #0A0C10;
+  --t1: #EEF1F5;
+  --t2: #A8B0BD;
+  --t3: #8A93A2;
+  --t4: #565E6E;
+  --red: #E2231A;
+  --blue: #2E7BE8;
+  --green: #2FBF71;
+  --amber: #F5A524;
+  --bd: rgba(255,255,255,.07);
+  --bd2: rgba(255,255,255,.10);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--t1);
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+
+/* Header */
+.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+.head-logo { display: flex; align-items: center; gap: 11px; }
+.ring { width: 24px; height: 24px; border-radius: 50%; border: 5px solid var(--red); border-right-color: #0B5FBF; border-bottom-color: #0B5FBF; transform: rotate(-45deg); flex: none; }
+.head-word { font-size: 18px; font-weight: 800; letter-spacing: 0.06em; }
+.head-sub { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--t4); letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Login card */
+.login { max-width: 360px; margin: 10vh auto 0; }
+.login h1 { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+.login p { color: var(--t3); font-size: 14px; margin-bottom: 22px; }
+label { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--t4); letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 7px 2px; }
+input {
+  width: 100%; background: var(--input); border: 1px solid var(--bd2);
+  border-radius: 13px; height: 50px; padding: 0 14px; color: var(--t1);
+  font-family: 'Inter', sans-serif; font-size: 15px; margin-bottom: 16px;
+}
+input:focus { outline: none; border-color: var(--blue); }
+button {
+  width: 100%; height: 52px; border: none; border-radius: 15px; background: var(--red);
+  color: #fff; font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 700;
+  cursor: pointer; transition: opacity .15s;
+}
+button:active { opacity: .85; }
+button:disabled { opacity: .5; cursor: default; }
+.err { color: var(--red); font-size: 13px; margin-top: 2px; margin-bottom: 14px; min-height: 16px; }
+
+/* Toolbar: period selector + refresh/timestamp */
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 24px; }
+.toolbar-right { display: flex; align-items: center; gap: 12px; }
+.period { display: flex; gap: 6px; background: var(--card); border: 1px solid var(--bd); border-radius: 13px; padding: 4px; width: fit-content; }
+.period button {
+  width: auto; height: auto; padding: 8px 16px; border-radius: 10px; background: transparent;
+  color: var(--t3); font-size: 13px; font-weight: 600;
+}
+.period button.active { background: var(--red); color: #fff; }
+.period button:disabled { opacity: .5; cursor: default; }
+.refresh {
+  width: auto; height: auto; padding: 9px 16px; border-radius: 11px; background: var(--card);
+  border: 1px solid var(--bd2); color: var(--t1); font-size: 13px; font-weight: 600;
+}
+.refresh:disabled { opacity: .5; cursor: default; }
+.updated { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--t4); letter-spacing: 0.02em; }
+
+/* Metric grid */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.card {
+  background: var(--card); border: 1px solid var(--bd); border-radius: 18px; padding: 18px 20px;
+}
+.card .lab { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--t4); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+.card .num { font-family: 'JetBrains Mono', monospace; font-size: 30px; font-weight: 800; line-height: 1; }
+.card .numsub { font-size: 12px; color: var(--t3); margin-top: 7px; }
+.card.wide { grid-column: 1 / -1; }
+
+/* Rows (breakdowns) */
+.row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--bd); }
+.row:last-child { border-bottom: none; }
+.row .k { color: var(--t2); font-size: 14px; }
+.row .v { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; }
+
+.section-title { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--t4); letter-spacing: 0.08em; text-transform: uppercase; margin: 26px 0 12px 2px; }
+.hidden { display: none !important; }
+.loading { text-align: center; color: var(--t3); padding: 40px 0; font-size: 14px; }
+.logout { background: none; border: 1px solid var(--bd2); color: var(--t2); width: auto; height: auto; padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- LOGIN -->
+  <div id="loginView" class="login">
+    <div class="head-logo" style="margin-bottom: 28px;">
+      <div class="ring"></div>
+      <div>
+        <div class="head-word">CRESCEN</div>
+        <div class="head-sub">Panel</div>
+      </div>
+    </div>
+    <h1>Iniciar sesión</h1>
+    <p>Acceso restringido. Usa tu cuenta de Crescen.</p>
+    <form id="loginForm">
+      <label for="email">Correo</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <div class="err" id="loginErr"></div>
+      <button type="submit" id="loginBtn">Entrar</button>
+    </form>
+  </div>
+
+  <!-- PANEL -->
+  <div id="panelView" class="hidden">
+    <div class="head">
+      <div class="head-logo">
+        <div class="ring"></div>
+        <div>
+          <div class="head-word">CRESCEN</div>
+          <div class="head-sub">Panel de administración</div>
+        </div>
+      </div>
+      <button class="logout" id="logoutBtn">Cerrar sesión</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="period" id="periodSel">
+        <button data-p="7">7 días</button>
+        <button data-p="30" class="active">30 días</button>
+        <button data-p="90">90 días</button>
+        <button data-p="all">Todo</button>
+      </div>
+      <div class="toolbar-right">
+        <span class="updated" id="updatedAt"></span>
+        <button class="refresh" id="refreshBtn">Actualizar</button>
+      </div>
+    </div>
+
+    <div id="loadingView" class="loading">Cargando métricas…</div>
+    <div id="errView" class="err hidden" style="font-size:14px;"></div>
+
+    <div id="metricsView" class="hidden">
+      <div class="section-title">Usuarios</div>
+      <div class="grid">
+        <div class="card">
+          <div class="lab">Totales</div>
+          <div class="num" id="mTotales">—</div>
+        </div>
+        <div class="card">
+          <div class="lab">Nuevos en el período</div>
+          <div class="num" id="mNuevos">—</div>
+          <div class="numsub" id="mNuevosSub"></div>
+        </div>
+        <div class="card">
+          <div class="lab">Activos (7 días)</div>
+          <div class="num" id="mActivos">—</div>
+          <div class="numsub">Registraron comida</div>
+        </div>
+      </div>
+
+      <div class="section-title">Suscripciones</div>
+      <div class="grid">
+        <div class="card">
+          <div class="lab">En prueba</div>
+          <div class="num" style="color:var(--amber)" id="mTrial">—</div>
+        </div>
+        <div class="card">
+          <div class="lab">Suscritos</div>
+          <div class="num" style="color:var(--green)" id="mActive">—</div>
+        </div>
+        <div class="card">
+          <div class="lab">Cancelados / vencidos</div>
+          <div class="num" style="color:var(--t3)" id="mCancel">—</div>
+        </div>
+      </div>
+
+      <div class="section-title">Onboarding</div>
+      <div class="grid">
+        <div class="card">
+          <div class="lab">Completaron</div>
+          <div class="num" style="color:var(--green)" id="mOnbOk">—</div>
+        </div>
+        <div class="card">
+          <div class="lab">Abandonaron</div>
+          <div class="num" style="color:var(--amber)" id="mOnbNo">—</div>
+        </div>
+      </div>
+
+      <div class="section-title">Distribución por wearable</div>
+      <div class="card wide" id="wearableCard">
+        <div class="row"><span class="k">—</span><span class="v">—</span></div>
+      </div>
+
+      <div class="section-title">Cuentas descartadas</div>
+      <div class="card wide" id="descartadasCard">
+        <div class="row"><span class="k">Total excluidas</span><span class="v" id="dTotal">—</span></div>
+        <div class="row"><span class="k">Prueba propia (@crescen.app / @test / @example)</span><span class="v" id="dPropia">—</span></div>
+        <div class="row"><span class="k">Firebase Test Lab (@cloudtestlabaccounts.com)</span><span class="v" id="dCloud">—</span></div>
+        <div class="row"><span class="k">Pre-Launch de Google Play (nombre.NNNNN@gmail.com)</span><span class="v" id="dPrelaunch">—</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const SUPABASE_URL  = 'https://fwjuueqfycfvitunesto.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3anV1ZXFmeWNmdml0dW5lc3RvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4ODAwOTksImV4cCI6MjA5NjQ1NjA5OX0.DWdgDV6HLVoTdLtc1G7Rl4ulQRsuMOhMW81R-bI5ZL0';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+const $ = (id) => document.getElementById(id);
+const loginView = $('loginView');
+const panelView = $('panelView');
+let currentPeriod = '30';
+
+// ── Auth ───────────────────────────────────────────────────────────────────
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  $('loginBtn').disabled = true;
+  $('loginBtn').textContent = 'Entrando…';
+  const { error } = await supabase.auth.signInWithPassword({
+    email: $('email').value.trim(),
+    password: $('password').value,
+  });
+  $('loginBtn').disabled = false;
+  $('loginBtn').textContent = 'Entrar';
+  if (error) {
+    $('loginErr').textContent = 'Correo o contraseña incorrectos.';
+    return;
+  }
+  showPanel();
+});
+
+$('logoutBtn').addEventListener('click', async () => {
+  await supabase.auth.signOut();
+  panelView.classList.add('hidden');
+  loginView.classList.remove('hidden');
+});
+
+// ── Period selector ──────────────────────────────────────────────────────────
+$('periodSel').querySelectorAll('button').forEach((b) => {
+  b.addEventListener('click', () => {
+    if (loading) return; // ignorar mientras hay una consulta en curso
+    $('periodSel').querySelectorAll('button').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    currentPeriod = b.dataset.p;
+    loadMetrics();
+  });
+});
+
+// ── Botón Actualizar ─────────────────────────────────────────────────────────
+$('refreshBtn').addEventListener('click', () => {
+  if (loading) return; // guard: no doble-tap mientras consulta
+  loadMetrics();
+});
+
+// ── Views ──────────────────────────────────────────────────────────────────
+let loading = false;
+
+// Habilita/deshabilita los controles (período + actualizar) durante la consulta.
+function setControlsDisabled(disabled) {
+  $('refreshBtn').disabled = disabled;
+  $('periodSel').querySelectorAll('button').forEach((b) => { b.disabled = disabled; });
+}
+
+function showPanel() {
+  loginView.classList.add('hidden');
+  panelView.classList.remove('hidden');
+  loadMetrics();
+}
+
+async function loadMetrics() {
+  if (loading) return; // reentrancy guard
+  loading = true;
+  setControlsDisabled(true);
+  $('refreshBtn').textContent = 'Actualizando…';
+  $('loadingView').classList.remove('hidden');
+  $('metricsView').classList.add('hidden');
+  $('errView').classList.add('hidden');
+
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { // sesión caída → volver a login
+      panelView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+      return;
+    }
+
+    let res, body;
+    try {
+      res = await fetch(`${SUPABASE_URL}/functions/v1/admin-metrics`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON,
+        },
+        body: JSON.stringify({ period: currentPeriod }),
+      });
+      body = await res.json();
+    } catch {
+      showErr('No se pudo conectar. Revisa tu conexión e intenta de nuevo.');
+      return;
+    }
+
+    if (res.status === 403) { showErr('No autorizado. Esta cuenta no tiene acceso al panel.'); return; }
+    if (res.status === 401) { // token vencido → login
+      panelView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+      $('loadingView').classList.add('hidden');
+      return;
+    }
+    if (!res.ok) { showErr('Error al cargar las métricas. Intenta de nuevo.'); return; }
+
+    render(body);
+    stampUpdated();
+  } finally {
+    loading = false;
+    setControlsDisabled(false);
+    $('refreshBtn').textContent = 'Actualizar';
+  }
+}
+
+// Sella la hora de la última actualización exitosa (hora local de Chile).
+function stampUpdated() {
+  const now = new Date();
+  const hora = now.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('updatedAt').textContent = `Actualizado ${hora}`;
+}
+
+function showErr(msg) {
+  $('loadingView').classList.add('hidden');
+  $('metricsView').classList.add('hidden');
+  $('errView').textContent = msg;
+  $('errView').classList.remove('hidden');
+}
+
+const fmt = (n) => (n == null ? '—' : new Intl.NumberFormat('es-CL').format(n));
+
+function render(d) {
+  $('loadingView').classList.add('hidden');
+  $('errView').classList.add('hidden');
+  $('metricsView').classList.remove('hidden');
+
+  $('mTotales').textContent = fmt(d.usuarios?.totales);
+  $('mNuevos').textContent = fmt(d.usuarios?.nuevos_periodo);
+  const days = d.usuarios?.nuevos_periodo_dias;
+  $('mNuevosSub').textContent = days == null ? 'Todo el historial' : `Últimos ${days} días`;
+  $('mActivos').textContent = fmt(d.activos_7d);
+
+  $('mTrial').textContent = fmt(d.suscripciones?.trial);
+  $('mActive').textContent = fmt(d.suscripciones?.activos);
+  $('mCancel').textContent = fmt(d.suscripciones?.cancelados);
+
+  $('mOnbOk').textContent = fmt(d.onboarding?.completaron);
+  $('mOnbNo').textContent = fmt(d.onboarding?.abandonaron);
+
+  const w = d.wearables || {};
+  const entries = Object.entries(w).sort((a, b) => b[1] - a[1]);
+  const card = $('wearableCard');
+  if (entries.length === 0) {
+    card.innerHTML = '<div class="row"><span class="k">Sin datos</span><span class="v">0</span></div>';
+  } else {
+    card.innerHTML = entries.map(([k, v]) =>
+      `<div class="row"><span class="k">${escapeHtml(k)}</span><span class="v">${fmt(v)}</span></div>`
+    ).join('');
+  }
+
+  const dc = d.descartadas || {};
+  $('dTotal').textContent = fmt(dc.total);
+  $('dPropia').textContent = fmt(dc.prueba_propia);
+  $('dCloud').textContent = fmt(dc.cloudtestlab);
+  $('dPrelaunch').textContent = fmt(dc.google_prelaunch);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+// ── Sesión persistida: si ya está logueado, mostrar panel directo ─────────────
+(async () => {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) showPanel();
+})();
+</script>
+</body>
+</html>

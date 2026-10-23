@@ -22,6 +22,26 @@
  *   - google_prelaunch: formato nombre.NNNNN@gmail.com con EXACTAMENTE 5 dígitos
  *                       (robots del Pre-Launch Report de Google Play Console).
  * El conteo de descartadas por motivo se devuelve en `descartadas` (solo números).
+ *
+ * ─── QUÉ DEVUELVE ─────────────────────────────────────────────────────────────
+ *  - usuarios: totales + nuevos en el período.
+ *  - embudo: registrados → onboarding → wearable → 1ª comida → volvió alguna vez,
+ *    con conteo por paso (la caída entre pasos la calcula el cliente).
+ *  - activos_7d: métrica SUELTA de salud (ventana móvil, NO escalón del embudo).
+ *  - comercial: trial_vigente / trial_vencido / suscrito_activo. El trial NO vive en la
+ *    tabla subscriptions (un usuario sin fila active está en trial o vencido según los 7
+ *    días desde la confirmación de email). Ver TRIAL abajo.
+ *  - suscripciones: desglose de los activos por plan + canal (datos reales; NO período,
+ *    que no se almacena — MP es mensual por construcción, Apple no guarda el product_id).
+ *  - wearables: distribución por profiles.wearable_model.
+ *  - descartadas: cuentas basura por motivo.
+ *
+ * ─── TRIAL (7 días) — DEBE COINCIDIR CON LA APP ───────────────────────────────
+ * El criterio es el MISMO que usa el cliente (src/domain/subscription/trialAnchor.ts) y el
+ * que replica ai-coach/index.ts: TRIAL_DAYS=7, ancla = email_confirmed_at (fallback created_at),
+ * díasDesdeAncla = floor((now - ancla)/86400000), trial vigente si díasDesdeAncla < 7.
+ * Deno no puede importar de src/, así que se REPLICA inline (misma situación que ai-coach).
+ * Si cambia TRIAL_DAYS o el ancla, actualizar trialAnchor.ts + ai-coach + ESTO + sus tests.
  * ─────────────────────────────────────────────────────────────────────────────
  *
  * Deploy: supabase functions deploy admin-metrics --no-verify-jwt
@@ -76,6 +96,17 @@ function junkReason(emailRaw: string | null | undefined): JunkReason {
   return null;
 }
 
+// ─── TRIAL — réplica EXACTA de src/domain/subscription/trialAnchor.ts ─────────
+// (Deno no importa de src/; misma réplica que ai-coach/index.ts). NO reimplementar distinto.
+const TRIAL_DAYS = 7;
+// True si el trial sigue vigente para una cuenta SIN suscripción active.
+function trialVigente(emailConfirmedAt: string | null | undefined, createdAt: string, nowMs: number): boolean {
+  const confirmed = emailConfirmedAt ? Date.parse(emailConfirmedAt) : NaN;
+  const anchor = Number.isNaN(confirmed) ? Date.parse(createdAt) : confirmed;
+  const diasDesdeAncla = Number.isNaN(anchor) ? Infinity : Math.floor((nowMs - anchor) / 86400000);
+  return diasDesdeAncla < TRIAL_DAYS;
+}
+
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -107,37 +138,50 @@ serve(async (req) => {
   } catch { /* body opcional → default 30 */ }
   const newUsersDays = PERIOD_DAYS[period]; // ventana para "usuarios nuevos"
 
-  // Para NO crear objetos nuevos (menos superficie), se consultan las vistas de monitoreo
-  // YA EXISTENTES (funnel_activacion / funnel_activacion_totales, scripts/migration_vistas_monitoreo.sql)
-  // + tablas con COUNT sin columnas personales. Todas las queries son FIJAS acá; el único input
-  // del cliente es `period` (enum validado arriba). Nada de SQL del cliente.
-  //
-  // Cada métrica se calcula de forma AISLADA: si una vista no existe o una query falla, esa
-  // métrica queda en null y el resto del panel igual carga (no se tira todo el request por una).
+  const nowMs = Date.now();
   const sinceIso = newUsersDays != null
-    ? new Date(Date.now() - newUsersDays * 86400000).toISOString()
+    ? new Date(nowMs - newUsersDays * 86400000).toISOString()
     : null;
-  const activeSinceIso = new Date(Date.now() - 7 * 86400000).toISOString(); // activos: ventana fija 7d
+  const activeSinceIso = new Date(nowMs - 7 * 86400000).toISOString(); // activos: ventana fija 7d
 
   // Corre una promesa y devuelve null si falla (en vez de tumbar todo el request).
   async function safe<T>(fn: () => Promise<T>): Promise<T | null> {
     try { return await fn(); } catch (e) { console.error('[admin-metrics] subquery fail', (e as Error)?.message); return null; }
   }
 
-  // FUENTE ÚNICA de usuarios: funnel_activacion (1 fila por usuario de auth.users, con email +
-  // fecha_registro + completo_onboarding). El email se usa SOLO acá para clasificar basura y
-  // construir el set de user_ids a excluir; NUNCA se devuelve. De acá salen totales, nuevos,
-  // onboarding y el desglose de descartadas — sin depender de es_cuenta_prueba (que solo veía
-  // @test/@example). usuario_id permite excluir las mismas cuentas en subs/wearables/activos.
-  const [usersRows, subsByStatus, wearableRows, activeUsers] = await Promise.all([
+  // FUENTE DE USUARIOS: auth.admin.listUsers (id + email + created_at + email_confirmed_at).
+  // El email se usa SOLO para clasificar basura; email_confirmed_at + created_at para el trial
+  // (mismo criterio que la app). NADA de eso se devuelve: solo conteos. listUsers pagina de a
+  // 1000; iteramos hasta vaciar. Si la plataforma tiene <~pocos miles, son 1-2 páginas.
+  async function listAllUsers(): Promise<{ id: string; email: string | null; created_at: string; email_confirmed_at: string | null }[] | null> {
+    const out: { id: string; email: string | null; created_at: string; email_confirmed_at: string | null }[] = [];
+    for (let page = 1; page <= 50; page++) { // tope duro de 50k por seguridad
+      const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) { console.error('[admin-metrics] listUsers', error.message); return out.length ? out : null; }
+      const users = data?.users ?? [];
+      for (const u of users) out.push({
+        id: u.id,
+        email: u.email ?? null,
+        created_at: u.created_at,
+        email_confirmed_at: (u as any).email_confirmed_at ?? null,
+      });
+      if (users.length < 1000) break; // última página
+    }
+    return out;
+  }
+
+  const [allUsers, funnelRows, subsRows, wearableRows, activeUsers] = await Promise.all([
+    safe(listAllUsers),
+
+    // Flags del embudo por usuario (vista existente; email solo para doble-chequeo de basura).
     safe(async () => (await supabase.from('funnel_activacion')
-      .select('usuario_id, email, fecha_registro, completo_onboarding'))
-      .data as { usuario_id: string; email: string | null; fecha_registro: string; completo_onboarding: boolean }[] | null),
+      .select('usuario_id, email, completo_onboarding, conecto_wearable, registro_comida, volvio_alguna_vez'))
+      .data as { usuario_id: string; email: string | null; completo_onboarding: boolean; conecto_wearable: boolean; registro_comida: boolean; volvio_alguna_vez: boolean }[] | null),
 
-    // Suscripciones: status + user_id (para excluir basura).
-    safe(async () => (await supabase.from('subscriptions').select('status, user_id')).data as { status: string; user_id: string }[] | null),
+    // Suscripciones: status + user_id + plan + canal (para comercial y desglose de activos).
+    safe(async () => (await supabase.from('subscriptions').select('status, user_id, plan, payment_channel')).data as { status: string; user_id: string; plan: string | null; payment_channel: string | null }[] | null),
 
-    // Wearable: wearable_model + id (profiles.id = user_id; para excluir basura).
+    // Wearable: wearable_model + id (profiles.id = user_id).
     safe(async () => (await supabase.from('profiles').select('id, wearable_model')).data as { id: string; wearable_model: string | null }[] | null),
 
     // Activos (comida en 7d): user_id. Set client-side, excluyendo basura.
@@ -146,45 +190,82 @@ serve(async (req) => {
   ]);
 
   // ── Clasificar usuarios: set de ids basura + conteo por motivo + lista de legítimos ──
+  // Un usuario legítimo = NO basura. junkIds excluye las mismas cuentas en TODAS las métricas.
   const junkIds = new Set<string>();
   const descartadas = { prueba_propia: 0, cloudtestlab: 0, google_prelaunch: 0, total: 0 };
-  let usuarios: { totales: number | null; nuevos_periodo: number | null; nuevos_periodo_dias: number | null };
-  let onboarding: { completaron: number | null; abandonaron: number | null };
+  const legitUsers: { id: string; created_at: string; email_confirmed_at: string | null }[] = [];
 
-  if (usersRows) {
-    const legit: { fecha_registro: string; completo_onboarding: boolean }[] = [];
-    for (const u of usersRows) {
+  if (allUsers) {
+    for (const u of allUsers) {
       const reason = junkReason(u.email);
       if (reason) {
-        junkIds.add(u.usuario_id);
+        junkIds.add(u.id);
         descartadas[reason]++;
         descartadas.total++;
       } else {
-        legit.push({ fecha_registro: u.fecha_registro, completo_onboarding: u.completo_onboarding });
+        legitUsers.push({ id: u.id, created_at: u.created_at, email_confirmed_at: u.email_confirmed_at });
       }
     }
-    const nuevos = sinceIso
-      ? legit.filter(r => r.fecha_registro >= sinceIso).length
-      : legit.length;
-    const completed = legit.filter(r => r.completo_onboarding).length;
-    usuarios = { totales: legit.length, nuevos_periodo: nuevos, nuevos_periodo_dias: newUsersDays };
-    onboarding = { completaron: completed, abandonaron: legit.length - completed };
-  } else {
-    // Sin la vista de usuarios no podemos clasificar ni excluir basura en las demás métricas.
-    usuarios = { totales: null, nuevos_periodo: null, nuevos_periodo_dias: newUsersDays };
-    onboarding = { completaron: null, abandonaron: null };
   }
 
-  // ── Suscripciones (excluyendo basura por user_id) ──
-  let suscripciones: Record<string, number | null> = { trial: null, activos: null, cancelados: null };
-  if (subsByStatus) {
-    const real = subsByStatus.filter(s => !junkIds.has(s.user_id));
-    const subsCount = (st: string) => real.filter(s => s.status === st).length;
-    suscripciones = {
-      trial: subsCount('trial'),
-      activos: subsCount('active'),
-      cancelados: subsCount('cancelled') + subsCount('expired'),
-    };
+  // ── Suscripciones active por user_id (excluyendo basura) → quién es "suscrito_activo" ──
+  const activeSubIds = new Set<string>();
+  if (subsRows) {
+    for (const s of subsRows) {
+      if (s.status === 'active' && !junkIds.has(s.user_id)) activeSubIds.add(s.user_id);
+    }
+  }
+
+  // ── Usuarios: totales + nuevos en el período ──
+  let usuarios: { totales: number | null; nuevos_periodo: number | null; nuevos_periodo_dias: number | null };
+  // ── Bloque COMERCIAL: trial vigente / trial vencido / suscrito activo ──
+  // Un legítimo con fila active = suscrito. Si no, trial vigente u vencido según los 7 días
+  // desde la confirmación de email (MISMO criterio que la app, trialVigente()).
+  let comercial: { trial_vigente: number | null; trial_vencido: number | null; suscrito_activo: number | null };
+
+  if (allUsers) {
+    const nuevos = sinceIso ? legitUsers.filter(u => u.created_at >= sinceIso).length : legitUsers.length;
+    usuarios = { totales: legitUsers.length, nuevos_periodo: nuevos, nuevos_periodo_dias: newUsersDays };
+
+    let vigente = 0, vencido = 0, suscrito = 0;
+    for (const u of legitUsers) {
+      if (activeSubIds.has(u.id)) { suscrito++; continue; }
+      if (trialVigente(u.email_confirmed_at, u.created_at, nowMs)) vigente++;
+      else vencido++;
+    }
+    comercial = { trial_vigente: vigente, trial_vencido: vencido, suscrito_activo: suscrito };
+  } else {
+    usuarios = { totales: null, nuevos_periodo: null, nuevos_periodo_dias: newUsersDays };
+    comercial = { trial_vigente: null, trial_vencido: null, suscrito_activo: null };
+  }
+
+  // ── Suscripciones: desglose de los ACTIVE por plan + canal (datos reales; sin período) ──
+  // plan: pro | coach | byo. canal: mercadopago | apple. Clave combinada "plan · canal".
+  let suscripcionesDetalle: Record<string, number> | null = null;
+  if (subsRows) {
+    suscripcionesDetalle = {};
+    for (const s of subsRows) {
+      if (s.status !== 'active' || junkIds.has(s.user_id)) continue;
+      const plan = s.plan || 'desconocido';
+      const canal = s.payment_channel || 'mercadopago';
+      const key = `${plan} · ${canal}`;
+      suscripcionesDetalle[key] = (suscripcionesDetalle[key] ?? 0) + 1;
+    }
+  }
+
+  // ── Embudo de activación (todos los pasos de funnel_activacion, basura excluida) ──
+  // Pasos acumulativos: registrados ⊇ onboarding ⊇ wearable ⊇ 1ª comida ⊇ volvió. La caída
+  // entre pasos la calcula el cliente. "Activos 7d" NO va acá (es ventana móvil, va suelto).
+  let embudo: { paso: string; label: string; n: number }[] | null = null;
+  if (funnelRows) {
+    const real = funnelRows.filter(r => !junkIds.has(r.usuario_id) && junkReason(r.email) === null);
+    embudo = [
+      { paso: 'registrados', label: 'Registrados', n: real.length },
+      { paso: 'onboarding', label: 'Completaron onboarding', n: real.filter(r => r.completo_onboarding).length },
+      { paso: 'wearable', label: 'Conectaron wearable', n: real.filter(r => r.conecto_wearable).length },
+      { paso: 'primera_comida', label: 'Registraron 1ª comida', n: real.filter(r => r.registro_comida).length },
+      { paso: 'volvio', label: 'Volvieron alguna vez', n: real.filter(r => r.volvio_alguna_vez).length },
+    ];
   }
 
   // ── Wearables (excluyendo basura por id) ──
@@ -198,7 +279,7 @@ serve(async (req) => {
     }
   }
 
-  // ── Activos (excluyendo basura por user_id) ──
+  // ── Activos 7d (métrica SUELTA de salud; excluye basura; Set evita doble-conteo) ──
   const activeUsersCount = activeUsers
     ? new Set(activeUsers.filter(r => !junkIds.has(r.user_id)).map(r => r.user_id)).size
     : null;
@@ -206,10 +287,11 @@ serve(async (req) => {
   return json(200, {
     period,
     usuarios,
-    suscripciones,
+    comercial,
+    suscripciones_detalle: suscripcionesDetalle ?? {},
+    embudo: embudo ?? [],
     activos_7d: activeUsersCount,
     wearables: wearableCounts ?? {},
-    onboarding,
     descartadas,
   });
 });

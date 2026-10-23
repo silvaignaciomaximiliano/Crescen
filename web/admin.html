@@ -102,6 +102,15 @@ button:disabled { opacity: .5; cursor: default; }
 .row .k { color: var(--t2); font-size: 14px; }
 .row .v { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; }
 
+/* Funnel: paso + conteo + caída respecto al paso anterior */
+.funnel .frow { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--bd); }
+.funnel .frow:last-child { border-bottom: none; }
+.funnel .fstep { color: var(--t1); font-size: 14px; }
+.funnel .fright { display: flex; align-items: baseline; gap: 12px; }
+.funnel .fnum { font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; }
+.funnel .fdrop { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--amber); min-width: 76px; text-align: right; }
+.funnel .fdrop.first { color: var(--t4); }
+
 .section-title { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--t4); letter-spacing: 0.08em; text-transform: uppercase; margin: 26px 0 12px 2px; }
 .hidden { display: none !important; }
 .loading { text-align: center; color: var(--t3); padding: 40px 0; font-size: 14px; }
@@ -176,36 +185,34 @@ button:disabled { opacity: .5; cursor: default; }
         <div class="card">
           <div class="lab">Activos (7 días)</div>
           <div class="num" id="mActivos">—</div>
-          <div class="numsub">Registraron comida</div>
+          <div class="numsub">Registraron comida · ventana móvil</div>
         </div>
       </div>
 
-      <div class="section-title">Suscripciones</div>
+      <div class="section-title">Embudo de activación</div>
+      <div class="card wide funnel" id="funnelCard">
+        <div class="row"><span class="k">—</span><span class="v">—</span></div>
+      </div>
+
+      <div class="section-title">Estado comercial</div>
       <div class="grid">
         <div class="card">
-          <div class="lab">En prueba</div>
-          <div class="num" style="color:var(--amber)" id="mTrial">—</div>
+          <div class="lab">Trial vigente</div>
+          <div class="num" style="color:var(--amber)" id="mTrialOk">—</div>
         </div>
         <div class="card">
-          <div class="lab">Suscritos</div>
-          <div class="num" style="color:var(--green)" id="mActive">—</div>
+          <div class="lab">Trial vencido</div>
+          <div class="num" style="color:var(--t3)" id="mTrialNo">—</div>
         </div>
         <div class="card">
-          <div class="lab">Cancelados / vencidos</div>
-          <div class="num" style="color:var(--t3)" id="mCancel">—</div>
+          <div class="lab">Suscrito activo</div>
+          <div class="num" style="color:var(--green)" id="mSuscrito">—</div>
         </div>
       </div>
 
-      <div class="section-title">Onboarding</div>
-      <div class="grid">
-        <div class="card">
-          <div class="lab">Completaron</div>
-          <div class="num" style="color:var(--green)" id="mOnbOk">—</div>
-        </div>
-        <div class="card">
-          <div class="lab">Abandonaron</div>
-          <div class="num" style="color:var(--amber)" id="mOnbNo">—</div>
-        </div>
+      <div class="section-title">Suscritos por plan y canal</div>
+      <div class="card wide" id="subsDetailCard">
+        <div class="row"><span class="k">—</span><span class="v">—</span></div>
       </div>
 
       <div class="section-title">Distribución por wearable</div>
@@ -363,24 +370,58 @@ function showErr(msg) {
 
 const fmt = (n) => (n == null ? '—' : new Intl.NumberFormat('es-CL').format(n));
 
+const fmtPct = (n) => `${n.toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`;
+
 function render(d) {
   $('loadingView').classList.add('hidden');
   $('errView').classList.add('hidden');
   $('metricsView').classList.remove('hidden');
 
+  // ── Usuarios ──
   $('mTotales').textContent = fmt(d.usuarios?.totales);
   $('mNuevos').textContent = fmt(d.usuarios?.nuevos_periodo);
   const days = d.usuarios?.nuevos_periodo_dias;
   $('mNuevosSub').textContent = days == null ? 'Todo el historial' : `Últimos ${days} días`;
   $('mActivos').textContent = fmt(d.activos_7d);
 
-  $('mTrial').textContent = fmt(d.suscripciones?.trial);
-  $('mActive').textContent = fmt(d.suscripciones?.activos);
-  $('mCancel').textContent = fmt(d.suscripciones?.cancelados);
+  // ── Embudo de activación (conteo + caída respecto al paso anterior) ──
+  const steps = Array.isArray(d.embudo) ? d.embudo : [];
+  const fcard = $('funnelCard');
+  if (steps.length === 0) {
+    fcard.innerHTML = '<div class="frow"><span class="fstep">Sin datos</span><span class="fright"><span class="fnum">—</span></span></div>';
+  } else {
+    fcard.innerHTML = steps.map((st, i) => {
+      let drop = '';
+      if (i === 0) {
+        drop = '<span class="fdrop first">base</span>';
+      } else {
+        const prev = steps[i - 1].n;
+        const pct = prev > 0 ? (1 - st.n / prev) * 100 : 0;
+        drop = `<span class="fdrop">−${fmtPct(pct)}</span>`;
+      }
+      return `<div class="frow"><span class="fstep">${escapeHtml(st.label)}</span>` +
+             `<span class="fright"><span class="fnum">${fmt(st.n)}</span>${drop}</span></div>`;
+    }).join('');
+  }
 
-  $('mOnbOk').textContent = fmt(d.onboarding?.completaron);
-  $('mOnbNo').textContent = fmt(d.onboarding?.abandonaron);
+  // ── Estado comercial ──
+  $('mTrialOk').textContent = fmt(d.comercial?.trial_vigente);
+  $('mTrialNo').textContent = fmt(d.comercial?.trial_vencido);
+  $('mSuscrito').textContent = fmt(d.comercial?.suscrito_activo);
 
+  // ── Suscritos por plan y canal ──
+  const sd = d.suscripciones_detalle || {};
+  const sdEntries = Object.entries(sd).sort((a, b) => b[1] - a[1]);
+  const sdCard = $('subsDetailCard');
+  if (sdEntries.length === 0) {
+    sdCard.innerHTML = '<div class="row"><span class="k">Sin suscritos activos</span><span class="v">0</span></div>';
+  } else {
+    sdCard.innerHTML = sdEntries.map(([k, v]) =>
+      `<div class="row"><span class="k">${escapeHtml(k)}</span><span class="v">${fmt(v)}</span></div>`
+    ).join('');
+  }
+
+  // ── Wearable ──
   const w = d.wearables || {};
   const entries = Object.entries(w).sort((a, b) => b[1] - a[1]);
   const card = $('wearableCard');
@@ -392,6 +433,7 @@ function render(d) {
     ).join('');
   }
 
+  // ── Cuentas descartadas ──
   const dc = d.descartadas || {};
   $('dTotal').textContent = fmt(dc.total);
   $('dPropia').textContent = fmt(dc.prueba_propia);

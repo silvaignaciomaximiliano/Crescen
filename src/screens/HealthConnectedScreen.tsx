@@ -35,6 +35,18 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
   const sourceName = Platform.OS === 'android' ? 'Health Connect' : 'Apple Watch';
   const displayBrand = brand || sourceName;
 
+  // Companion app the user actually opens + the sync destination per platform. Used by the
+  // "keep it syncing" note below. Maps the selector brand to its app (same as the pre-permission
+  // screen). Unknown / "Otro wearable" → generic "la app de tu wearable".
+  const wearableApp = brand === 'Samsung' ? 'Samsung Health'
+    : brand === 'Garmin' ? 'Garmin Connect'
+    : brand === 'Fitbit' ? 'Fitbit'
+    : brand === 'Polar' ? 'Polar Flow'
+    : brand === 'Oura' ? 'Oura'
+    : brand === 'Apple Watch' || brand === 'Apple Salud' ? 'Apple Salud'
+    : 'la app de tu wearable';
+  const syncDest = Platform.OS === 'ios' ? 'Apple Salud' : 'Health Connect';
+
   // Revalidate on foreground: if the user left to Settings and revoked access, re-probe so we
   // don't keep showing "conectado". Guarded by a ref to avoid overlapping probes. Listener is
   // cleaned up on unmount (same pattern as HealthPartialScreen).
@@ -81,6 +93,20 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
         </View>
       </View>
 
+      {/* Requisito para que siga funcionando: Crescen depende de que los datos del wearable
+          lleguen. La sincronización con la plataforma de salud viene activada por defecto, así
+          que el fraseo es "revisá que esté activada", NO "activala" (sería mandar a prender algo
+          que ya está). Nombre de la app (lo que el usuario abre), no la marca a secas. La batería
+          de Android NO se menciona acá (va en el diagnóstico brandNotWriting, cuando hay síntoma).
+          Whoop no ve esta pantalla (sync continua). */}
+      <Text style={st.syncNote}>
+        {Platform.OS === 'ios'
+          // iOS: el reloj sincroniza directo con Apple Salud (no hay app de marca intermedia como
+          // en Android), así que no se nombra "{app} sincronizando con {destino}" — sería redundante.
+          ? `Usa tu ${displayBrand} como siempre y deja que sincronice con Apple Salud —normalmente ya viene activada—. Crescen lee tus datos desde ahí para mantener tu balance al día.`
+          : `Usa tu ${displayBrand} como siempre y deja ${wearableApp} sincronizando con ${syncDest} —normalmente ya viene activada—. Crescen lee tus datos desde ahí para mantener tu balance al día.`}
+      </Text>
+
       <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>
         <PrimaryButton label="Ir al dashboard →" onPress={onContinue} />
       </View>
@@ -90,6 +116,8 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
 
 const st = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bgScreen, padding: space.xl, justifyContent: 'center', alignItems: 'center' },
+  // Nota de requisito bajo la card de conexión: tono secundario, no compite con el "conectado".
+  syncNote: { fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 19, fontFamily: 'Inter', maxWidth: 320, marginTop: 4 },
   checkWrap: { width: 96, height: 96, borderRadius: 48, backgroundColor: 'rgba(47,191,113,0.12)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
   checkGlyph: { fontSize: 40, color: colors.ok, fontWeight: '700' },
   title: { fontSize: 22, fontWeight: '800', color: colors.textPrimary, marginBottom: 10, textAlign: 'center', fontFamily: 'Inter' },

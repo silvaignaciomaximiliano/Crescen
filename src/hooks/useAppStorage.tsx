@@ -415,6 +415,20 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         extra: { code: upsertError.code, details: upsertError.details, hint: upsertError.hint, payload_keys: Object.keys(payload), active_provider_value: payload.active_provider },
       });
     }
+    // Mantener el CACHE de marca de Health Connect (crescen_wearable_model_<user>) en sincronía
+    // con wearable_model, en el MISMO lugar que escribe la DB. El sync de Android lee ese cache
+    // antes que la DB para no caer a sin-filtro cuando la query a profiles falla (ver
+    // useWearableMetrics). Si el cambio de marca NO actualizara el cache acá, una query fallida
+    // tras cambiar (p.ej. Garmin→Samsung) haría que el sync filtre por la marca VIEJA desde el
+    // cache. Por eso se escribe/invalida en cada cambio de wearableModel, no solo cuando el sync
+    // resuelve de la DB. Clave presente aunque valga null/'' = borrar (marca removida).
+    if (user && prof.wearableModel !== undefined) {
+      const brandCacheKey = `crescen_wearable_model_${user.id}`;
+      try {
+        if (prof.wearableModel) await secureSet(brandCacheKey, prof.wearableModel);
+        else await secureDel(brandCacheKey);
+      } catch {}
+    }
     // Merge, NO reemplazar: los editores de Configuración arman un objeto PARCIAL (solo los
     // campos que editan) y omiten activeProvider/wearableModel. Un setProfile(prof) directo
     // tumbaba esos campos en memoria → el effect que deriva source los leía como "sin wearable"

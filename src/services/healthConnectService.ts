@@ -302,11 +302,33 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
       }));
       const hasFilter = !!(dataOriginFilter && dataOriginFilter.length > 0);
 
+      // Ventanas de CONTROL para la ESTIMACIÓN SINTÉTICA: un día en el pasado donde con certeza
+      // NUNCA hubo datos. Si el aggregate ahí devuelve un valor plausible con dataOrigins vacío
+      // y el read da 0 → HC fabrica el gasto (desde perfil u otro modelo) en vez de sumar
+      // registros. Si da 0 → la hipótesis se cae.
+      //
+      // OJO con el límite de HISTORIAL de Health Connect: sin el permiso especial
+      // READ_HEALTH_DATA_HISTORY (que NO pedimos), la lectura histórica se limita a ~30 días.
+      // Una ventana de 180 días devolvería vacío POR EL LÍMITE, no por ausencia de datos → falso
+      // negativo. Por eso usamos DOS controles y comparamos:
+      //   - DENTRO de 30 días (día 20 atrás): legible aunque no tengamos el permiso de historial.
+      //   - FUERA de 30 días (día 180 atrás): si da 0 pero el de adentro da un valor, el 0 de
+      //     afuera es por el límite (ruido), no evidencia. Si AMBOS dan valor plausible con
+      //     dataOrigins vacío → estimación sintética fuerte. Si el de adentro da 0 → se cae.
+      const mkDayWindow = (daysAgo: number) => {
+        const e = new Date(Date.now() - daysAgo * 86400000);
+        const s = new Date(e.getTime() - 86400000);
+        return { operator: 'between' as const, startTime: s.toISOString(), endTime: e.toISOString() };
+      };
+      const pastInFilter = mkDayWindow(20);   // dentro del límite de 30 días
+      const pastOutFilter = mkDayWindow(180); // fuera del límite de 30 días
+
       // ── MATRIZ con/sin filtro × read/aggregate, para separar las 4 hipótesis ──
       // (1) read Total CON filtro   (2) read Total SIN filtro
       // (3) aggregate Total SIN filtro (objeto completo)
       // (4) read Active + read Basal (misma ventana, con filtro si lo hay) → ¿el vacío es solo Total?
-      const [rrTotalFiltered, rrTotalNoFilter, aggTotalNoFilter, rrActive, rrBasal] = await Promise.all([
+      // (5) aggregate + read Total en DOS ventanas de control (dentro y fuera del límite de 30d).
+      const [rrTotalFiltered, rrTotalNoFilter, aggTotalNoFilter, rrActive, rrBasal, aggPastIn, rrPastIn, aggPastOut, rrPastOut] = await Promise.all([
         (hasFilter
           ? HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter, dataOriginFilter })
           : HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: timeFilter })
@@ -315,6 +337,10 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
         HC.aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: timeFilter }).catch((e: any) => ({ __err: e?.message })),
         HC.readRecords('ActiveCaloriesBurned', { timeRangeFilter: timeFilter, ...(hasFilter ? { dataOriginFilter } : {}) }).catch((e: any) => ({ __err: e?.message })),
         HC.readRecords('BasalMetabolicRate', { timeRangeFilter: timeFilter, ...(hasFilter ? { dataOriginFilter } : {}) }).catch((e: any) => ({ __err: e?.message })),
+        HC.aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: pastInFilter }).catch((e: any) => ({ __err: e?.message })),
+        HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: pastInFilter }).catch((e: any) => ({ __err: e?.message })),
+        HC.aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter: pastOutFilter }).catch((e: any) => ({ __err: e?.message })),
+        HC.readRecords('TotalCaloriesBurned', { timeRangeFilter: pastOutFilter }).catch((e: any) => ({ __err: e?.message })),
       ]);
 
       reportEvent({
@@ -353,6 +379,26 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
           readBasal_count: (rrBasal?.records ?? []).length,
           readBasal_records: dumpRecs(rrBasal),
           readBasal_err: rrBasal?.__err ?? null,
+
+          // (5) CONTROL DENTRO de 30 días (día 20 atrás) — legible sin permiso de historial.
+          // Si aggregate da valor plausible + dataOrigins vacío + read 0 → estimación sintética.
+          // Si aggregate da 0 → la hipótesis se cae (este es el control que decide).
+          pastIn_window: { start: pastInFilter.startTime, end: pastInFilter.endTime },
+          pastIn_aggregateKcal: Math.round(aggPastIn?.ENERGY_TOTAL?.inKilocalories || 0),
+          pastIn_aggregate_full: aggPastIn ?? null,
+          pastIn_readCount: (rrPastIn?.records ?? []).length,
+          pastIn_records: dumpRecs(rrPastIn),
+          pastIn_err: rrPastIn?.__err ?? null,
+
+          // (5b) CONTROL FUERA de 30 días (día 180 atrás) — puede dar 0 POR EL LÍMITE de
+          // historial, no por ausencia de datos. Solo interpretable comparándolo con el de
+          // adentro: si adentro da valor y afuera da 0, el 0 de afuera es ruido del límite.
+          pastOut_window: { start: pastOutFilter.startTime, end: pastOutFilter.endTime },
+          pastOut_aggregateKcal: Math.round(aggPastOut?.ENERGY_TOTAL?.inKilocalories || 0),
+          pastOut_aggregate_full: aggPastOut ?? null,
+          pastOut_readCount: (rrPastOut?.records ?? []).length,
+          pastOut_records: dumpRecs(rrPastOut),
+          pastOut_err: rrPastOut?.__err ?? null,
         },
       });
     } catch (diagErr) {

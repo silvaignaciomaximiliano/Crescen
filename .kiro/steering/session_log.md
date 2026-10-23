@@ -1359,3 +1359,33 @@ encima de `brandNotWriting` antes de cerrar el fantasma sería construir sobre u
 **Retomar cuando:** el diagnóstico del gasto fantasma esté resuelto (confirmar si es estimación
 sintética del provider, caché, filtro asimétrico o lectura rota, con la matriz del build 86). Recién
 ahí `brandNotWriting` es confiable y el fix del banner se puede construir encima.
+
+
+## Deuda (2026-10-23) — dos efectos al cambiar de marca de wearable (HC), NO implementados
+
+Contexto: tras cerrar el gasto fantasma de Health Connect (hasData confía solo en dataOrigins, no
+en kcal>0) y el filtro silencioso (resolver marca cache→DB, omitir sync si no resuelve + reportar
+`hc-brand-unresolved`), quedaron dos efectos al CAMBIAR de marca desde Configuración (Garmin→Samsung,
+o de proveedor entero). El hueco del cache de marca YA se cerró (saveProfile escribe/invalida
+`crescen_wearable_model_<user>` en el mismo lugar que la DB). Estos dos NO:
+
+### 1. Flash de la fuente vieja al cambiar de marca
+El cache de métricas (`src/lib/offlineCache.ts`) se keyea SOLO por usuario (`crescen_cache_<user>_metrics`),
+sin provider ni marca, y solo se limpia en logout (`clearUserCache`). Al cambiar de marca, el primer
+render lee ese cache y muestra el número de la marca ANTERIOR (ej. el gasto de Garmin) hasta que el
+primer sync de la marca nueva lo sobrescriba. NO es error de datos (se corrige al primer sync), pero
+es confuso: el usuario cambió a Samsung y ve un instante el número de Garmin. Fix candidato (su ciclo):
+invalidar/segmentar el cache de métricas al cambiar de marca/provider, o mostrar estado de carga en vez
+del valor cacheado cuando la marca del cache no coincide con la marca activa. Requiere decidir si el
+cache pasa a keyearse por provider+marca (más entradas que limpiar) o si se invalida en el cambio.
+
+### 2. Falso positivo temporal de brandNotWriting al cambiar de marca
+`brandNotWriting` (`src/hooks/useWearableMetrics.ts:~741-748`) amplía la ventana a
+HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS y chequea si el paquete de la marca ELEGIDA escribió algo. Recién
+cambiada la marca (Garmin→Samsung), Samsung legítimamente todavía no sincronizó → el diagnóstico
+acusa "tu marca no está escribiendo" ANTES de darle tiempo. NO es un falso positivo de datos (busca
+el paquete correcto, Samsung; no confunde con Garmin), es de TIMING: dispara en la ventana entre el
+cambio y el primer sync de la marca nueva. Se corrige solo cuando Samsung escribe. Fix candidato (su
+ciclo): gracia tras un cambio de marca (no diagnosticar brandNotWriting hasta N minutos / primer sync
+exitoso de la marca nueva), registrando el timestamp del cambio. Cuidado de no reintroducir el caso
+legítimo que brandNotWriting cubre (marca elegida que de verdad nunca escribe).

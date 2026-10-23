@@ -1313,3 +1313,49 @@ La app es chilena; el registro correcto es **español neutro/chileno con tuteo**
 - `src/screens/ConfigScreen.tsx` (~796, 1164, 1196, 1200) — "**Intentá** de nuevo", "**Volvé** a iniciar sesión" (export de datos, borrar cuenta).
 
 No tocado para no mezclar con el fix de esta sesión. Fix futuro: pasada de consistencia de tono (tuteo neutro) en todos los copys, incluyendo estos. Buscar imperativos vos: Revisá/Intentá/Probá/Ingresá/Entrá/Volvé/Elegí/Tocá/Andá/Activá/Conectá/Guardá.
+
+
+## Deuda (2026-10-23) — banner "Conectando con tu wearable" en HOY anuncia una conexión que no existe (Health Connect sin fuente escribiendo)
+
+**Síntoma (build 84/86, Android):** al llegar a HOY aparece el banner azul "Conectando con tu
+wearable — Preparando tus datos. Puede tardar unos minutos la primera vez", PERO en ese momento
+Garmin no estaba sincronizando con Health Connect. El banner anuncia una conexión/espera de datos
+que no está ocurriendo.
+
+**Qué lo dispara:** `HoyScreen.tsx:334` renderiza el banner cuando `connectionState === 'connecting'`.
+Ese estado se deriva en `useWearableMetrics.ts:1020`, condición clave (`:1059-1060`):
+```
+const sourceChosen = source !== null || whoopStatus === 'connected';
+if (sourceChosen && !lastUpdated) return 'connecting';
+```
+O sea: `connecting` = eligió una fuente Y nunca llegó dato (`lastUpdated === null`). **No mira si la
+marca está realmente escribiendo en Health Connect.** El orden de la derivación manda a `connecting`
+ANTES de poder llegar a `no_data` (`:1065`), que es la rama con copy de "conectado sin datos" — para
+una cuenta nueva con Garmin que nunca escribió, `lastUpdated` es null → gana `connecting` y `no_data`
+queda inalcanzable.
+
+**El problema de fondo:** `connecting` NO distingue dos casos que colapsan ambos en `lastUpdated===null`:
+(a) legítimo: elegiste la fuente hace un rato, el reloj todavía no mandó el primer gasto → "preparando"
+es correcto; (b) falso: elegiste Health Connect pero la marca ni sincroniza con HC → no hay nada que
+preparar, el banner miente.
+
+**Fix candidato (NO implementar aún — ver dependencia):** el discriminador que falta ya existe:
+`brandNotWriting` (lo consume `HoyScreen` en otra rama, ~`:432`), que detecta "la marca elegida no
+está escribiendo en HC en la ventana de los últimos N días". Enganchar eso al banner `connecting`:
+  - `connecting` + `brandNotWriting` falso/sin evaluar → "preparando tus datos" (correcto).
+  - `connecting` + `brandNotWriting` true → copy de "no recibimos datos de {marca} en Health Connect,
+    abre {companion} y revisá la sincronización" (el que ya existe en `:432`).
+Cuidado al implementar: `brandNotWriting` necesita que el primer sync haya corrido para ser confiable
+(gatearlo con `firstSyncDoneRef`, como hace `no_data`), si no da falso positivo en los primeros segundos.
+
+**DEPENDENCIA QUE BLOQUEA EL FIX (motivo de no hacerlo ahora):** `brandNotWriting` se apoya en la MISMA
+agregación de Health Connect (`getTotalCaloriesBurned` / `aggregateRecord`) que está devolviendo el
+GASTO FANTASMA (1.565 kcal con `dataOrigins` vacío y CERO registros leíbles — ver el diagnóstico
+`[HC DIAG] ghost total` en curso). Si `brandNotWriting` consulta esa agregación para decidir "la marca
+escribió algo", un agregado fantasma le haría creer que la marca SÍ escribió cuando no → el
+discriminador sería tan poco confiable como el síntoma que intenta corregir. Construir el fix del banner
+encima de `brandNotWriting` antes de cerrar el fantasma sería construir sobre un cimiento roto.
+
+**Retomar cuando:** el diagnóstico del gasto fantasma esté resuelto (confirmar si es estimación
+sintética del provider, caché, filtro asimétrico o lectura rota, con la matriz del build 86). Recién
+ahí `brandNotWriting` es confiable y el fix del banner se puede construir encima.

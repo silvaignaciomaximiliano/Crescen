@@ -75,7 +75,7 @@ export interface WearableMetricsState {
 // confident about (see session_log: Samsung corrected to com.samsung.android.shealth; Xiaomi is
 // fragmented across Mi Fitness/Zepp so NOT mapped — can't reliably know the expected package).
 // A brand not in this map → we can't diagnose "brand not writing" and never flag it.
-const PACKAGE_BY_BRAND: Record<string, string> = {
+export const PACKAGE_BY_BRAND: Record<string, string> = {
   'Samsung': 'com.samsung.android.shealth',
   'Garmin': 'com.garmin.android.apps.connectmobile',
   'Fitbit': 'com.fitbit.FitbitMobile',

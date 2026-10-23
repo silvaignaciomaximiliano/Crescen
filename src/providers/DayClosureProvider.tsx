@@ -27,7 +27,7 @@ import React, { createContext, useContext, useEffect, useRef, useState, useCallb
 import { AppState } from 'react-native';
 import { useAuth } from '../hooks/useAuth';
 import { useAppStorage } from '../hooks/useAppStorage';
-import { useWearableMetrics } from '../hooks/useWearableMetrics';
+import { useWearableMetrics, PACKAGE_BY_BRAND } from '../hooks/useWearableMetrics';
 import { useFoodLogProvider } from './FoodLogProvider';
 import { todayKey, utcToLocalDateKey } from '../utils/dateKeys';
 import { useSummaryService } from '../hooks/useSummaryService';
@@ -398,10 +398,18 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
           if (row.provider === 'apple' || row.provider === 'health_connect') {
             let hcOriginFilter: string[] | undefined;
             if (row.provider === 'health_connect') {
+              // SAME filter criterion as the live sync: the CHOSEN BRAND's package
+              // (PACKAGE_BY_BRAND[wearable_model]), NOT wearable_data_origin (auto-discovery).
+              // Keeping them aligned means the value frozen at close comes from the SAME source
+              // the user saw all day. Two paths, like the sync:
+              //   · Mapped brand (Samsung/Garmin/Fitbit/Oura) → filter by its package.
+              //   · "Otro wearable" / Polar (no known package) → no filter (discovery), the only
+              //     option when we don't know the package.
               try {
                 const { data: profRow } = await supabase
-                  .from('profiles').select('wearable_data_origin').eq('id', user.id).maybeSingle();
-                if (profRow?.wearable_data_origin) hcOriginFilter = [profRow.wearable_data_origin];
+                  .from('profiles').select('wearable_model').eq('id', user.id).maybeSingle();
+                const brandPkg = profRow?.wearable_model ? PACKAGE_BY_BRAND[profRow.wearable_model] : undefined;
+                if (brandPkg) hcOriginFilter = [brandPkg];
               } catch {}
             }
             const stored = finalBurned != null ? Number(finalBurned) : null;

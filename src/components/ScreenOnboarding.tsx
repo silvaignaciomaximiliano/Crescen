@@ -33,11 +33,17 @@ interface Props {
 
 export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel, onSelectApple, onSignOut, onLinked, initialStep, initialIsNutri, initialWearableModel, initialName }: Props) {
   const insets = useSafeAreaInsets();
+  // Entry step. Con NUTRI_ROLE_ENABLED apagado no hay paso 'role' → el deportista es el único
+  // flujo. Su bienvenida (3 tarjetas) ahora es la LÁMINA 1 del carrusel 'concept' (fusión,
+  // commit 15fc870), así que la entrada debe ser 'concept', NO 'welcome': arrancar en 'welcome'
+  // mostraba las tarjetas en su pantalla propia y OTRA VEZ como lámina 1 del carrusel (se veían
+  // dos veces). El paso 'welcome' suelto queda solo para el nutri (vía 'role', con el flag
+  // encendido), que conserva sus tarjetas propias (b2).
   const initialStepResolved: Step = reconectarMode
     ? 'wearable'
     : initialStep
       ? initialStep
-      : NUTRI_ROLE_ENABLED ? 'role' : 'welcome';
+      : NUTRI_ROLE_ENABLED ? 'role' : 'concept';
   const [step, setStep] = useState<Step>(initialStepResolved);
   const { status: whoopStatus, connect: whoopConnect, disconnect: whoopDisconnect } = useWhoopAuth();
   const connected = whoopStatus === 'connected';

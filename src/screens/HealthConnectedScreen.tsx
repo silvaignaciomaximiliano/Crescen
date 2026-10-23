@@ -94,20 +94,22 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
       </View>
 
       {/* Requisito para que siga funcionando: Crescen depende de que los datos del wearable
-          lleguen. La sincronización con la plataforma de salud viene activada por defecto, así
-          que el fraseo es "revisá que esté activada", NO "activala" (sería mandar a prender algo
-          que ya está). Nombre de la app (lo que el usuario abre), no la marca a secas. La batería
-          de Android NO se menciona acá (va en el diagnóstico brandNotWriting, cuando hay síntoma).
-          Whoop no ve esta pantalla (sync continua). */}
+          lleguen. DOS correcciones sobre la versión anterior (build 83):
+          (1) SUJETO explícito — "Lleva puesto el reloj / el reloj o la banda", antes era "Úsalo"
+              sin referente (el texto quedaba colgado).
+          (2) La sincronización se pide CONFIRMAR, no se da por tranquilizadora — el inciso
+              "(normalmente ya viene activada)" hacía que el usuario no revisara nada. Ahora
+              "Confirma que la sincronización … esté activada": es un paso a verificar.
+          "cuando te muevas: ahí registra tu actividad" se mantiene: el gasto en reposo se calcula
+          igual sin el reloj (perfil 24h), pero el gasto por MOVIMIENTO solo con el reloj puesto.
+          Nombre de la app (lo que el usuario abre), no la marca a secas. La batería de Android NO
+          va acá (va en brandNotWriting, cuando hay síntoma). Whoop no ve esta pantalla. */}
       <Text style={st.syncNote}>
         {Platform.OS === 'ios'
-          // iOS: el reloj sincroniza directo con Apple Salud (no hay app de marca intermedia como
-          // en Android), así que no se nombra "{app} sincronizando con {destino}" — sería redundante.
-          // "cuando te muevas —ahí registra tu actividad—": el gasto en reposo se calcula igual sin
-          // el reloj (perfil 24h), pero el gasto por MOVIMIENTO solo se registra con el reloj puesto.
-          // Ni "todo el día" (innecesario) ni "cuando quieras" (sugeriría que el número sale igual).
-          ? `Úsalo cuando te muevas —ahí registra tu actividad— y deja que sincronice con Apple Salud (normalmente ya viene activada). Crescen lee tus datos desde ahí para mantener tu balance al día.`
-          : `Úsalo cuando te muevas —ahí registra tu actividad— y deja ${wearableApp} sincronizando con ${syncDest} (normalmente ya viene activada). Crescen lee tus datos desde ahí para mantener tu balance al día.`}
+          // iOS: el reloj sincroniza directo con Apple Salud (no hay app de marca intermedia),
+          // así que no se nombra "{app} sincronizando con {destino}" — sería redundante.
+          ? `Lleva puesto el reloj cuando te muevas: ahí registra tu actividad. Confirma que la sincronización con Apple Salud esté activada; Crescen lee tus datos desde ahí para mantener tu balance al día.`
+          : `Lleva puesto el reloj o la banda cuando te muevas: ahí registra tu actividad. Abre ${wearableApp} y confirma que la sincronización con ${syncDest} esté activada; Crescen lee tus datos desde ahí para mantener tu balance al día.`}
       </Text>
 
       <View style={[st.footer, { paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 16 }]}>

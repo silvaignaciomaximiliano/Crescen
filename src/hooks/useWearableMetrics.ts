@@ -690,17 +690,60 @@ function useWearableMetricsInternal(): WearableMetricsState {
         //     is NOT consulted and NOT written here — it no longer governs the read for these.
         //   · "Otro wearable" / Polar (no known package) → fall back to DISCOVERY, the only option
         //     when we don't know the package. Single origin → use + persist; multiple → conflict.
+        // ─── Resolver la marca: CACHE (SecureStore) → DB, nunca caer a sin-filtro en silencio ──
+        // El filtro por marca dependía de un read a `profiles` en CADA sync, envuelto en un
+        // try/catch que ante CUALQUIER fallo dejaba la marca undefined → se leía SIN filtro de
+        // TODAS las fuentes sin avisar (exactamente lo que el filtro evita). Fix de 3 piezas:
+        //   1. Resolver desde cache local primero (sobrevive cortes de red / cold start), con la
+        //      DB como refresco/fallback. La DB, al resolver, reescribe el cache.
+        //   2. Separar "sin paquete conocido" (marca resuelta pero sin package: Otro wearable /
+        //      Polar → discovery INTENCIONAL) de "no pude resolver" (no hay NINGUNA marca: cache
+        //      vacío + DB falló/null). El segundo NO lee sin filtro.
+        //   3. En "no pude resolver" → OMITIR este sync (return) para conservar el número anterior
+        //      en vez de mostrar uno de otra fuente, + reportar a Sentry (hoy es mudo). El próximo
+        //      ciclo de sync (5 min / foreground) reintenta; un sync omitido es invisible y se
+        //      recupera solo.
+        const brandCacheKey = `crescen_wearable_model_${user.id}`;
         let hcBrandModel: string | undefined;
+        let resolvedFrom: 'cache' | 'db' | 'none' = 'none';
+        // 1a. Cache primero.
+        try {
+          const cached = await SecureStore.getItemAsync(brandCacheKey);
+          if (cached) { hcBrandModel = cached; resolvedFrom = 'cache'; }
+        } catch {}
+        // 1b. DB — refresca el cache si resuelve; si falla, conservamos lo del cache.
+        let dbQueryFailed = false;
         try {
           const { data: profRow } = await supabase
             .from('profiles')
             .select('wearable_model')
             .eq('id', user.id)
             .maybeSingle();
-          hcBrandModel = profRow?.wearable_model ?? undefined;
-        } catch {}
+          const dbModel = profRow?.wearable_model ?? undefined;
+          if (dbModel) {
+            hcBrandModel = dbModel;
+            resolvedFrom = 'db';
+            try { await SecureStore.setItemAsync(brandCacheKey, dbModel); } catch {}
+          }
+        } catch { dbQueryFailed = true; }
 
         const brandPkg = hcBrandModel ? PACKAGE_BY_BRAND[hcBrandModel] : undefined;
+
+        // 2+3. "No pude resolver": no hay NINGUNA marca (ni cache ni DB). Distinto de "sin paquete
+        // conocido" (hcBrandModel tiene un valor como 'Otro wearable'/'Polar' → discovery abajo).
+        // Omitir el sync + reportar. NO leer sin filtro.
+        if (!hcBrandModel) {
+          reportEvent({
+            flow: 'sync', level: 'warning',
+            title: '[HC] marca no resuelta — sync omitido (no leer sin filtro)',
+            provider: 'health_connect', outcome: 'skipped',
+            fingerprint: ['hc-brand-unresolved'],
+            extra: { resolvedFrom, dbQueryFailed, source },
+          });
+          crumb('sync', `[HC] brand unresolved (cache empty, db ${dbQueryFailed ? 'failed' : 'null'}) → skip sync, keep previous value`);
+          return 'unchanged'; // omitimos: no tocamos metrics → se conserva el valor anterior
+        }
+
         const hcOriginFilter: string[] | undefined = brandPkg ? [brandPkg] : undefined;
 
         // Día COMPLETO (todayStart→todayEnd), no hasta-ahora — ver el comentario de todayEnd.

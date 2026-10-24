@@ -735,6 +735,13 @@ function AppInner() {
   const [redeemLoading, setRedeemLoading] = useState(false);
   const [redeemError, setRedeemError] = useState('');
   const [redeemSuccess, setRedeemSuccess] = useState(false);
+  // ── Feedback "¿Qué te frenó?" en el paywall de trial terminado (sin pago previo) ──
+  // Secundario: aparece tras un delay (no compite con el CTA de suscripción; quien toca
+  // suscribirse antes nunca lo ve). reason: enum estable en inglés; comment libre cap 280.
+  const [lapsedReason, setLapsedReason] = useState<string | null>(null);
+  const [lapsedComment, setLapsedComment] = useState('');
+  const [lapsedSent, setLapsedSent] = useState(false);
+  const [lapsedVisible, setLapsedVisible] = useState(false);
   const registrarRef = React.useRef<{ addFn: any; histFn: any; foods: any[] } | null>(null);
   const [progresoSection, setProgresoSection] = useState<'calorias' | 'proteina' | null>(null);
 
@@ -915,6 +922,17 @@ function AppInner() {
   React.useEffect(() => { if (configOpen) trackScreen('config'); }, [configOpen]);
   React.useEffect(() => { if (!onboarded && user) trackScreen('onboarding'); }, [onboarded, user]);
   React.useEffect(() => { if (showPaywall) trackScreen('paywall'); }, [showPaywall]);
+  // Revelar "¿Qué te frenó?" tras un delay SOLO en trial terminado sin pago previo (expired +
+  // expiresAt null + no nutri). No en preview manual, ni sub vencida de un pago, ni nutri. El
+  // delay deja el CTA de suscripción para quien va directo a pagar; si se suscribe antes, no lo ve.
+  const trialLapsedNeverPaid = onboarded && !subIsActive && !showPaywall
+    && sub.status === 'expired' && sub.expiresAt === null
+    && sub.source !== 'nutri' && sub.source !== 'nutri_unlinked';
+  React.useEffect(() => {
+    if (!trialLapsedNeverPaid) { setLapsedVisible(false); return; }
+    const t = setTimeout(() => setLapsedVisible(true), 3500);
+    return () => clearTimeout(t);
+  }, [trialLapsedNeverPaid]);
 
   // Android back button handler
   React.useEffect(() => {
@@ -1818,6 +1836,63 @@ function AppInner() {
                 </View>
                 {redeemError ? <Text style={{ fontSize: 11, color: colors.brand, marginTop: 4, textAlign: 'center', fontFamily: 'Inter' }}>{redeemError}</Text> : null}
                 {redeemSuccess ? <Text style={{ fontSize: 11, color: colors.ok, marginTop: 4, textAlign: 'center', fontFamily: 'Inter' }}>✓ Vinculado</Text> : null}
+              </View>
+            )}
+
+            {/* "¿Qué te frenó?" — feedback OPCIONAL, secundario, tenue. Solo en trial terminado sin
+                pago previo (lapsedVisible ya codifica el gate + el delay). Nunca compite con el CTA:
+                va al pie, tipografía chica, sin color de marca. reason = enum estable en inglés; la
+                UI muestra español. comment cap 280. Envía un evento a app_events (con user_id, el
+                usuario no se borra). Tras enviar, confirma y recuerda que puede suscribirse. */}
+            {lapsedVisible && (
+              <View style={{ marginTop: 28, paddingTop: 20, borderTopWidth: 1, borderTopColor: colors.border, width: '100%' }}>
+                {lapsedSent ? (
+                  <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 20, fontFamily: 'Inter' }}>
+                    Gracias. Lo tendremos en cuenta. Puedes suscribirte cuando quieras.
+                  </Text>
+                ) : (
+                  <>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textSecondary, textAlign: 'center', fontFamily: 'Inter' }}>¿Qué te frenó?</Text>
+                    <Text style={{ fontSize: 12, color: colors.textFaint, textAlign: 'center', marginTop: 4, marginBottom: 14, fontFamily: 'Inter' }}>Opcional. Nos ayuda a mejorar Crescen.</Text>
+                    {([
+                      { k: 'expensive', label: 'Es muy caro' },
+                      { k: 'not_useful', label: 'No me resultó útil' },
+                      { k: 'wearable_issues', label: 'Mi wearable no funcionaba bien' },
+                      { k: 'confusing', label: 'No entendí cómo usarla' },
+                      { k: 'stopped_tracking', label: 'Dejé de hacer seguimiento' },
+                    ] as const).map(opt => {
+                      const selected = lapsedReason === opt.k;
+                      return (
+                        <Pressable key={opt.k} onPress={() => setLapsedReason(selected ? null : opt.k)}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: selected ? colors.brand : colors.border, backgroundColor: selected ? 'rgba(226,35,26,0.06)' : 'transparent', marginBottom: 8 }}>
+                          <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: selected ? colors.brand : colors.textFaint, alignItems: 'center', justifyContent: 'center' }}>
+                            {selected && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand }} />}
+                          </View>
+                          <Text style={{ fontSize: 14, color: colors.textPrimary, fontFamily: 'Inter' }}>{opt.label}</Text>
+                        </Pressable>
+                      );
+                    })}
+                    <TextInput
+                      value={lapsedComment}
+                      onChangeText={(t) => setLapsedComment(t.slice(0, 280))}
+                      placeholder="¿Algo más? (opcional)"
+                      placeholderTextColor={colors.textFaint}
+                      multiline
+                      maxLength={280}
+                      style={{ marginTop: 4, minHeight: 64, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 10, padding: 12, color: colors.textPrimary, fontSize: 14, fontFamily: 'Inter', textAlignVertical: 'top' }}
+                    />
+                    <Pressable
+                      disabled={!lapsedReason && lapsedComment.trim().length === 0}
+                      onPress={() => {
+                        const comment = lapsedComment.trim().replace(/\s+/g, ' ').slice(0, 280);
+                        trackEvent('trial_lapsed_reason', 'paywall', { reason: lapsedReason ?? null, ...(comment ? { comment } : {}) });
+                        setLapsedSent(true);
+                      }}
+                      style={{ marginTop: 12, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: (!lapsedReason && lapsedComment.trim().length === 0) ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: colors.border }}>
+                      <Text style={{ fontSize: 14, fontWeight: '600', color: (!lapsedReason && lapsedComment.trim().length === 0) ? colors.textFaint : colors.textSecondary, fontFamily: 'Inter' }}>Enviar</Text>
+                    </Pressable>
+                  </>
+                )}
               </View>
             )}
 

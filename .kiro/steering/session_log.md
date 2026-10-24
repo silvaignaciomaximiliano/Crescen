@@ -1444,3 +1444,37 @@ hoy Health Connect no expone).
      que NO diga "preparando tus datos" y sí indique abrir la app de la marca y activar la sync. Con la
      guarda de no acusar antes de que el primer sync haya corrido (ahora el fix del fantasma hace que
      "sin registros" sea una señal CONFIABLE: dataOrigins vacío = de verdad no hay datos de la marca).
+
+
+## DESCARTADO (2026-10-23) — pregunta de motivo en ELIMINAR CUENTA; movida a la pantalla de prueba vencida
+
+**Qué se propuso y por qué se descartó la ubicación:** una pregunta opcional "¿por qué te vas?" en el
+flujo de eliminar cuenta. Descartado porque **lo normal es DESINSTALAR sin eliminar la cuenta**, y el
+caso valioso para entender la pérdida —el usuario que NO se suscribe al vencer la prueba— NO pasa por
+eliminar cuenta (simplemente deja de abrir la app / no paga). Preguntar en eliminar cuenta captura un
+caso raro y pierde el frecuente. Se mueve a la **pantalla de prueba vencida (paywall)**, que es el
+momento de decisión real. (La pregunta en sí NO se descartó, solo su ubicación.)
+
+**Diseño que YA estaba resuelto para el caso eliminar-cuenta (guardado por si se retoma):**
+- **Dónde:** dentro del `BottomSheetModal` de confirmación que ya existe (`ConfigScreen.tsx:1287`),
+  entre la lista de "se eliminará…" y el botón, NO una pantalla nueva. Solo en eliminar cuenta, nunca
+  en cerrar sesión (ahí los motivos son triviales).
+- **Opciones (5 + campo libre, selección única des-seleccionable):** no entendí cómo funciona / mi
+  wearable no es compatible / los números no me cuadraban / es muy caro / ya no lo uso o encontré otra
+  app (fusión de "dejó de seguir" + "otra app") + comentario libre (~500 chars).
+- **Opcional de verdad:** el botón "Eliminar cuenta" NO cambia su `disabled` (solo deshabilitado por
+  `deleteLoading`). Se puede eliminar sin responder.
+- **Dónde se guarda (la parte crítica, cuenta en borrado):** tabla NUEVA `account_deletion_feedback`
+  SIN `user_id` (sin FK → imposible que cascadee con `admin.deleteUser`; además coherente con "no
+  queremos saber quién se fue sino por qué"). Columnas: reason (enum 5 + 'other' + null), comment,
+  plan/source/platform opcionales (contexto anónimo), created_at. Grants: solo service_role escribe;
+  REVOKE anon/authenticated. La escribe `delete-account` en PHASE 1 (ANTES de `admin.deleteUser`, PHASE
+  2), en try/catch que NO aborta el borrado si falla (el borrado es el derecho del usuario; el feedback
+  es secundario). Alternativa evaluada y descartada: reusar `feedback` con category='account_deletion'
+  (menos tabla nueva, pero arrastra user_email que hay que anonimizar y mezcla con el feedback general).
+- **Antes o después de confirmar:** ANTES, en el mismo modal. DESPUÉS es inviable: tras
+  `admin.deleteUser` la sesión muere (signOut) → no hay a quién mostrarle nada ni con qué sesión
+  escribir. El motivo viaja con la llamada de borrado.
+
+NO implementar esto salvo que se decida tener AMBAS preguntas (paywall + eliminar cuenta). Hoy solo va
+la del paywall.

@@ -1418,3 +1418,29 @@ AL ACTIVAR la sincronización con HC, no al próximo sync del reloj — verifica
 **Condición para reconsiderar (poco probable):** solo tendría sentido si se decidiera RETENER al
 usuario hasta confirmar datos — y eso está descartado por el caso de las marcas por tramos. Mientras
 "continuar sin datos" sea válido, la pantalla es un paso de más. No reabrir.
+
+
+## DESCARTADO (2026-10-23) — botón de verificación de sincronización en el onboarding (NO reabrir)
+
+**Qué se propuso:** un botón/acción que, tras conceder permisos, verifique si la marca elegida está
+escribiendo en Health Connect y le confirme al usuario "sí/no" en el momento.
+
+**POR QUÉ SE DESCARTÓ (motivo distinto al de la pantalla de comprobación, no confundir):** no hay
+forma CONFIABLE de distinguir, en el instante del onboarding, dos situaciones:
+  - "el usuario NO activó la sincronización marca↔Health Connect" (hay que avisarle que falta un paso), vs
+  - "la activó pero su marca todavía no volcó datos" (está todo bien, hay que esperar).
+Garmin/Oura/Xiaomi vuelcan el bloque al instante al activar, PERO Samsung, Zepp y Xiaomi (y marcas por
+tramos) solo escriben DESDE que se da permiso hacia adelante — al principio no hay nada aunque la
+sincronización esté perfecta. Un botón que diga "no llegan datos" cuando en realidad todo está bien (o
+al revés) **miente parte del tiempo**, y un verificador que a veces miente es peor que no tenerlo:
+erosiona la confianza justo en el momento de la conexión. No hay señal que separe los dos casos con
+certeza en ese instante. NO reabrir salvo que aparezca una señal confiable de "sync configurada" (que
+hoy Health Connect no expone).
+
+**Lo que SÍ se hace en su lugar (ver los dos cambios de esta tanda):**
+  1. Pre-permiso: explicitar la CONSECUENCIA de no activar la sync (sin ella Crescen no puede calcular
+     el balance — el requisito, no una advertencia legal).
+  2. Banner de HOY: corregir el caso "conectado a HC, permisos OK, pero sin ningún dato de la marca" —
+     que NO diga "preparando tus datos" y sí indique abrir la app de la marca y activar la sync. Con la
+     guarda de no acusar antes de que el primer sync haya corrido (ahora el fix del fantasma hace que
+     "sin registros" sea una señal CONFIABLE: dataOrigins vacío = de verdad no hay datos de la marca).

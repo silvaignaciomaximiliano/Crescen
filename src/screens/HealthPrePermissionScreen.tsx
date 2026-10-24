@@ -195,6 +195,12 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack, context, onO
               <Text style={st.reqSecondary}>
                 Tu reloj o banda debe estar sincronizado con {wearableApp === 'la app de tu wearable' ? 'esa app' : wearableApp}.
               </Text>
+              {/* CONSECUENCIA de no activar la sync: enmarcada como requisito (no advertencia
+                  legal). Sin la sincronización {app} no comparte el gasto con Crescen y el balance
+                  —la función central— no se puede calcular. */}
+              <Text style={[st.reqSecondary, { marginTop: 8 }]}>
+                Sin esa sincronización, {wearableApp === 'la app de tu wearable' ? 'esa app' : wearableApp} no comparte tu gasto con Crescen y no podemos calcular tu balance —que es para lo que sirve la app.
+              </Text>
             </View>
           )
         )}

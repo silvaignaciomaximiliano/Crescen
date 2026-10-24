@@ -328,14 +328,37 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </View>
         </View>
 
-        {/* Banner conectando — primer sync en curso (neutro, no error). No nombra la
-            marca: puede ser Whoop, Apple o Health Connect. Usa el término genérico
-            "tu wearable" que aplica a las tres fuentes. */}
+        {/* Banner conectando. DOS variantes:
+            · brandNotWriting (HC): conectado + permisos OK, pero el primer sync ya corrió y la marca
+              elegida NO escribió nada en Health Connect → NO "preparando datos"; avisar que abra la
+              app de su marca y active la sync. Ámbar (a revisar, no error ni info tranquilizadora).
+              Antes la cuenta nueva quedaba atascada en 'connecting' sin llegar nunca al mensaje
+              correcto (ese vivía en 'no_data', inalcanzable sin lastUpdated). brandNotWriting solo es
+              true DESPUÉS del diagnóstico del sync → respeta "no acusar antes del primer sync".
+            · resto: primer sync en curso, dato puede llegar (neutro, azul). No nombra la marca
+              (aplica a Whoop/Apple/HC). */}
         {connectionState === 'connecting' && (
-          <View style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-            <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>Conectando con tu wearable</Text>
-            <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Preparando tus datos. Puede tardar unos minutos la primera vez.</Text>
-          </View>
+          brandNotWriting ? (() => {
+            const brand = profile?.wearableModel;
+            const companion = brand === 'Samsung' ? 'Samsung Health'
+              : brand === 'Garmin' ? 'Garmin Connect'
+              : brand === 'Fitbit' ? 'Fitbit'
+              : brand === 'Polar' ? 'Polar Flow'
+              : brand === 'Oura' ? 'Oura'
+              : 'la app de tu wearable';
+            const dev = brand && brand !== 'Otro wearable' ? brand : 'tu wearable';
+            return (
+              <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.warn }}>Conectado, pero no llegan datos de {dev}</Text>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Abre {companion} y activa la sincronización con Health Connect. Sin esos datos no podemos calcular tu balance.</Text>
+              </View>
+            );
+          })() : (
+            <View style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+              <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>Conectando con tu wearable</Text>
+              <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Preparando tus datos. Puede tardar unos minutos la primera vez.</Text>
+            </View>
+          )
         )}
 
         {/* Banner reconexión — gated by source */}

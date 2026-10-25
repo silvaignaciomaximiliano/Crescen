@@ -156,6 +156,7 @@ button:disabled { opacity: .5; cursor: default; }
 
     <div class="toolbar">
       <div class="period" id="periodSel">
+        <button data-p="hoy">Hoy</button>
         <button data-p="7">7 días</button>
         <button data-p="30" class="active">30 días</button>
         <button data-p="90">90 días</button>
@@ -171,41 +172,36 @@ button:disabled { opacity: .5; cursor: default; }
     <div id="errView" class="err hidden" style="font-size:14px;"></div>
 
     <div id="metricsView" class="hidden">
-      <div class="section-title">Hoy <span id="hoyFecha" style="color:var(--t3);font-weight:400;"></span></div>
-      <div class="grid">
-        <div class="card"><div class="lab">Nuevos registrados</div><div class="num" id="hNuevos">—</div></div>
-        <div class="card"><div class="lab">Abrieron la app</div><div class="num" id="hAbrieron">—</div></div>
-        <div class="card"><div class="lab">Registraron comida</div><div class="num" id="hRegistraron">—</div><div class="numsub" id="hComidasTotal"></div></div>
-        <div class="card"><div class="lab">Wearable con datos</div><div class="num" id="hWearable">—</div></div>
-        <div class="card"><div class="lab">Completaron onboarding</div><div class="num" id="hOnb">—</div></div>
-        <div class="card"><div class="lab">Se suscribieron</div><div class="num" style="color:var(--green)" id="hSuscritos">—</div></div>
-        <div class="card"><div class="lab">Errores</div><div class="num" id="hErrores">—</div><div class="numsub" id="hErroresSub"></div></div>
-      </div>
-
-      <div class="section-title">Usuarios</div>
+      <div class="section-title">Usuarios <span id="periodoLabel" style="color:var(--t3);font-weight:400;"></span></div>
       <div class="grid">
         <div class="card">
           <div class="lab">Totales</div>
           <div class="num" id="mTotales">—</div>
+          <div class="numsub">Actual · no sigue el filtro</div>
         </div>
         <div class="card">
-          <div class="lab">Nuevos en el período</div>
+          <div class="lab" id="mNuevosLab">Nuevos</div>
           <div class="num" id="mNuevos">—</div>
           <div class="numsub" id="mNuevosSub"></div>
         </div>
         <div class="card">
-          <div class="lab">Activos (7 días)</div>
+          <div class="lab" id="mActivosLab">Activos</div>
           <div class="num" id="mActivos">—</div>
-          <div class="numsub">Registraron comida · ventana móvil</div>
+          <div class="numsub" id="mActivosSub">Registraron comida</div>
+        </div>
+        <div class="card">
+          <div class="lab" id="mComidasLab">Comidas</div>
+          <div class="num" id="mComidas">—</div>
+          <div class="numsub" id="mComidasSub">Registros en total</div>
         </div>
       </div>
 
-      <div class="section-title">Embudo de activación</div>
+      <div class="section-title">Embudo de activación <span style="color:var(--t3);font-weight:400;">· acumulado</span></div>
       <div class="card wide funnel" id="funnelCard">
         <div class="row"><span class="k">—</span><span class="v">—</span></div>
       </div>
 
-      <div class="section-title">Estado comercial</div>
+      <div class="section-title">Estado comercial <span style="color:var(--t3);font-weight:400;">· actual</span></div>
       <div class="grid">
         <div class="card">
           <div class="lab">Trial vigente</div>
@@ -221,17 +217,17 @@ button:disabled { opacity: .5; cursor: default; }
         </div>
       </div>
 
-      <div class="section-title">Suscritos por plan y canal</div>
+      <div class="section-title">Suscritos por plan y canal <span style="color:var(--t3);font-weight:400;">· actual</span></div>
       <div class="card wide" id="subsDetailCard">
         <div class="row"><span class="k">—</span><span class="v">—</span></div>
       </div>
 
-      <div class="section-title">Distribución por wearable</div>
+      <div class="section-title">Distribución por wearable <span style="color:var(--t3);font-weight:400;">· actual</span></div>
       <div class="card wide" id="wearableCard">
         <div class="row"><span class="k">—</span><span class="v">—</span></div>
       </div>
 
-      <div class="section-title">Cuentas descartadas</div>
+      <div class="section-title">Cuentas descartadas <span style="color:var(--t3);font-weight:400;">· actual</span></div>
       <div class="card wide" id="descartadasCard">
         <div class="row"><span class="k">Total excluidas</span><span class="v" id="dTotal">—</span></div>
         <div class="row"><span class="k">Prueba propia (@crescen.app / @test / @example)</span><span class="v" id="dPropia">—</span></div>
@@ -383,32 +379,29 @@ const fmt = (n) => (n == null ? '—' : new Intl.NumberFormat('es-CL').format(n)
 
 const fmtPct = (n) => `${n.toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`;
 
+// Texto de la ventana del período, para títulos/sublabels (nunca número de días hardcodeado).
+function windowLabel(period) {
+  if (period === 'hoy') return 'Hoy';
+  if (period === 'all') return 'Todo el historial';
+  return `Últimos ${period} días`;
+}
+
 function render(d) {
   $('loadingView').classList.add('hidden');
   $('errView').classList.add('hidden');
   $('metricsView').classList.remove('hidden');
 
-  // ── Hoy (día en curso, hora local de Chile) ──
-  const h = d.hoy || {};
-  $('hoyFecha').textContent = h.fecha ? `· ${h.fecha}` : '';
-  $('hNuevos').textContent = fmt(h.nuevos);
-  $('hAbrieron').textContent = fmt(h.abrieron);
-  $('hRegistraron').textContent = fmt(h.registraron_comida);
-  $('hComidasTotal').textContent = h.comidas_total != null ? `${fmt(h.comidas_total)} comidas en total` : '';
-  $('hWearable').textContent = fmt(h.wearable_con_datos);
-  $('hOnb').textContent = fmt(h.completaron_onboarding);
-  $('hSuscritos').textContent = fmt(h.suscritos);
-  $('hErrores').textContent = fmt(h.errores_total);
-  const errDet = h.errores_detalle || {};
-  const errKeys = Object.keys(errDet);
-  $('hErroresSub').textContent = errKeys.length ? errKeys.map(k => `${k}: ${errDet[k]}`).join(' · ') : '';
+  const wl = windowLabel(d.period);
 
-  // ── Usuarios ──
+  // ── Usuarios (totales = snapshot; nuevos/activos/comidas = ventana del período) ──
+  $('periodoLabel').textContent = `· ${wl}`;
   $('mTotales').textContent = fmt(d.usuarios?.totales);
   $('mNuevos').textContent = fmt(d.usuarios?.nuevos_periodo);
-  const days = d.usuarios?.nuevos_periodo_dias;
-  $('mNuevosSub').textContent = days == null ? 'Todo el historial' : `Últimos ${days} días`;
-  $('mActivos').textContent = fmt(d.activos_7d);
+  $('mNuevosSub').textContent = wl;
+  $('mActivos').textContent = fmt(d.activos);
+  $('mActivosSub').textContent = `Registraron comida · ${wl.toLowerCase()}`;
+  $('mComidas').textContent = fmt(d.comidas);
+  $('mComidasSub').textContent = `Registros · ${wl.toLowerCase()}`;
 
   // ── Embudo de activación (conteo + caída respecto al paso anterior) ──
   const steps = Array.isArray(d.embudo) ? d.embudo : [];

@@ -24,17 +24,26 @@
  * El conteo de descartadas por motivo se devuelve en `descartadas` (solo números).
  *
  * ─── QUÉ DEVUELVE ─────────────────────────────────────────────────────────────
- *  - usuarios: totales + nuevos en el período.
- *  - embudo: registrados → onboarding → wearable → 1ª comida → volvió alguna vez,
- *    con conteo por paso (la caída entre pasos la calcula el cliente).
- *  - activos_7d: métrica SUELTA de salud (ventana móvil, NO escalón del embudo).
- *  - comercial: trial_vigente / trial_vencido / suscrito_activo. El trial NO vive en la
- *    tabla subscriptions (un usuario sin fila active está en trial o vencido según los 7
- *    días desde la confirmación de email). Ver TRIAL abajo.
- *  - suscripciones: desglose de los activos por plan + canal (datos reales; NO período,
- *    que no se almacena — MP es mensual por construcción, Apple no guarda el product_id).
+ * El input `period` ∈ {hoy, 7, 30, 90, all}. Hay DOS clases de métrica:
+ *
+ * VENTANA (siguen el período, incluido 'hoy' = día en curso hora Chile):
+ *  - usuarios.nuevos_periodo: altas en la ventana.
+ *  - activos: distinct users que registraron comida en la ventana (ANTES era fijo 7d).
+ *  - comidas: conteo de registros de comida en la ventana.
+ *
+ * SNAPSHOT (estado ACTUAL; NO dependen del período — el cliente lo rotula "actual" para que
+ * no parezca que ignoran el filtro):
+ *  - usuarios.totales: total de cuentas legítimas hoy.
+ *  - comercial: trial_vigente / trial_vencido / suscrito_activo (estado actual de cada cuenta).
+ *    El trial NO vive en subscriptions (sin fila active → trial o vencido según los 7 días desde
+ *    la confirmación de email). Ver TRIAL abajo.
+ *  - suscripciones_detalle: activos por plan + canal.
+ *  - embudo: registrados → onboarding → wearable → 1ª comida → volvió (acumulado histórico).
  *  - wearables: distribución por profiles.wearable_model.
  *  - descartadas: cuentas basura por motivo.
+ *
+ * NOTA: la vista rica "HOY" separada (abrieron/errores/etc.) se removió — 'hoy' pasó a ser un
+ * filtro más del selector de período, no una sección aparte.
  *
  * ─── TRIAL (7 días) — DEBE COINCIDIR CON LA APP ───────────────────────────────
  * El criterio es el MISMO que usa el cliente (src/domain/subscription/trialAnchor.ts) y el
@@ -62,8 +71,14 @@ function getCorsHeaders(req: Request) {
   };
 }
 
-// Días de ventana por período. 'all' = sin límite (null).
-const PERIOD_DAYS: Record<string, number | null> = { '7': 7, '30': 30, '90': 90, 'all': null };
+// Períodos del selector. El valor es la cantidad de días de la ventana:
+//   'hoy'  → ventana = el día en curso (hora Chile; se resuelve abajo, NO por días).
+//   '7/30/90' → últimos N días.
+//   'all'  → sin límite.
+// Las métricas de VENTANA (nuevos, activos, comidas) usan esto. Las de SNAPSHOT (totales,
+// comercial, suscripciones, wearables, embudo, descartadas) son estado ACTUAL y NO dependen del
+// período — sus títulos lo dicen ("actual") para que no parezca que ignoran el filtro.
+const PERIOD_DAYS: Record<string, number | null> = { 'hoy': 0, '7': 7, '30': 30, '90': 90, 'all': null };
 
 // ─── Clasificación de cuentas basura ──────────────────────────────────────────
 // Pre-Launch de Google Play: nombre.NNNNN@gmail.com con EXACTAMENTE 5 dígitos como
@@ -151,13 +166,33 @@ serve(async (req) => {
     const body = await req.json();
     if (body && typeof body.period === 'string' && body.period in PERIOD_DAYS) period = body.period;
   } catch { /* body opcional → default 30 */ }
-  const newUsersDays = PERIOD_DAYS[period]; // ventana para "usuarios nuevos"
+  const periodDays = PERIOD_DAYS[period]; // 0 = hoy · N = últimos N días · null = todo
 
   const nowMs = Date.now();
-  const sinceIso = newUsersDays != null
-    ? new Date(nowMs - newUsersDays * 86400000).toISOString()
-    : null;
-  const activeSinceIso = new Date(nowMs - 7 * 86400000).toISOString(); // activos: ventana fija 7d
+
+  // ─── Inicio del DÍA EN CURSO en hora local de Chile (America/Santiago) ──────
+  // Chile tiene DST; no hardcodeamos el offset. Derivamos la fecha calendario de Santiago con
+  // Intl y armamos el instante UTC de su medianoche usando el offset real de esa zona HOY.
+  const chileDateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date()); // 'YYYY-MM-DD' en hora Chile
+  const chileOffsetMin = (() => {
+    const now = new Date();
+    const utc = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }));
+    const scl = new Date(now.toLocaleString('en-US', { timeZone: 'America/Santiago' }));
+    return Math.round((utc.getTime() - scl.getTime()) / 60000); // + si Santiago va detrás de UTC
+  })();
+  const todayStartUtcMs = Date.parse(`${chileDateParts}T00:00:00Z`) + chileOffsetMin * 60000;
+  const todayStartIso = new Date(todayStartUtcMs).toISOString();
+
+  // Inicio de la VENTANA del período seleccionado (null = sin límite / 'all').
+  //   'hoy' (periodDays 0) → medianoche de Chile de hoy.
+  //   N días → now − N días.
+  const windowSinceIso = period === 'hoy'
+    ? todayStartIso
+    : periodDays != null
+      ? new Date(nowMs - periodDays * 86400000).toISOString()
+      : null;
 
   // Corre una promesa y devuelve null si falla (en vez de tumbar todo el request).
   async function safe<T>(fn: () => Promise<T>): Promise<T | null> {
@@ -185,25 +220,15 @@ serve(async (req) => {
     return out;
   }
 
-  // ─── Inicio del DÍA EN CURSO en hora local de Chile (America/Santiago) ──────
-  // Chile tiene DST; no hardcodeamos el offset. Derivamos la fecha calendario de Santiago con
-  // Intl y armamos el instante UTC de su medianoche usando el offset real de esa zona HOY.
-  const chileDateParts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date()); // 'YYYY-MM-DD' en hora Chile
-  // Offset de Santiago ahora (minutos respecto de UTC). Se calcula comparando el mismo instante
-  // formateado en UTC vs en Santiago.
-  const chileOffsetMin = (() => {
-    const now = new Date();
-    const utc = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }));
-    const scl = new Date(now.toLocaleString('en-US', { timeZone: 'America/Santiago' }));
-    return Math.round((utc.getTime() - scl.getTime()) / 60000); // + si Santiago va detrás de UTC
-  })();
-  // Medianoche local de Chile expresada en UTC = fecha local 00:00 + el offset.
-  const todayStartUtcMs = Date.parse(`${chileDateParts}T00:00:00Z`) + chileOffsetMin * 60000;
-  const todayStartIso = new Date(todayStartUtcMs).toISOString();
+  // Comidas en la VENTANA del período: event + user_id. Null (= 'all') → sin filtro de fecha.
+  // Alimenta "activos" (distinct users que registraron) y "comidas registradas" (conteo de eventos).
+  const foodWindowQuery = () => {
+    let q = supabase.from('app_events').select('event, user_id').in('event', ['food_registered', 'tray_registered']);
+    if (windowSinceIso) q = q.gte('created_at', windowSinceIso);
+    return q;
+  };
 
-  const [allUsers, funnelRows, subsRows, wearableRows, activeUsers, hoyEvents, hoyWearableMetrics, subsStartedToday] = await Promise.all([
+  const [allUsers, funnelRows, subsRows, wearableRows, foodWindowRows] = await Promise.all([
     safe(listAllUsers),
 
     // Flags del embudo por usuario (vista existente; email solo para doble-chequeo de basura).
@@ -211,29 +236,15 @@ serve(async (req) => {
       .select('usuario_id, email, completo_onboarding, conecto_wearable, registro_comida, volvio_alguna_vez'))
       .data as { usuario_id: string; email: string | null; completo_onboarding: boolean; conecto_wearable: boolean; registro_comida: boolean; volvio_alguna_vez: boolean }[] | null),
 
-    // Suscripciones: status + user_id + plan + canal (para comercial y desglose de activos).
+    // Suscripciones: status + user_id + plan + canal (SNAPSHOT: estado actual, no por período).
     safe(async () => (await supabase.from('subscriptions').select('status, user_id, plan, payment_channel')).data as { status: string; user_id: string; plan: string | null; payment_channel: string | null }[] | null),
 
-    // Wearable: wearable_model + id (profiles.id = user_id).
+    // Wearable: wearable_model + id (SNAPSHOT: distribución actual, no por período).
     safe(async () => (await supabase.from('profiles').select('id, wearable_model')).data as { id: string; wearable_model: string | null }[] | null),
 
-    // Activos (comida en 7d): user_id. Set client-side, excluyendo basura.
-    safe(async () => (await supabase.from('app_events').select('user_id')
-      .in('event', ['food_registered', 'tray_registered']).gte('created_at', activeSinceIso)).data as { user_id: string }[] | null),
-
-    // HOY — eventos del día en curso (app_events): tipo + user_id. Se filtra basura client-side.
-    // Cubre: app_opened, food_registered/tray_registered, onboarding_completed, *_failed (errores).
-    safe(async () => (await supabase.from('app_events').select('event, user_id').gte('created_at', todayStartIso))
-      .data as { event: string; user_id: string }[] | null),
-
-    // HOY — usuarios con dato de wearable llegando hoy: filas de wearable_daily_metrics con
-    // metric_date = hoy (una por user+provider+día). user_id para excluir basura + distinct.
-    safe(async () => (await supabase.from('wearable_daily_metrics').select('user_id').eq('metric_date', chileDateParts))
-      .data as { user_id: string }[] | null),
-
-    // HOY — suscripciones que arrancaron hoy (started_at >= inicio del día Chile). user_id para basura.
-    safe(async () => (await supabase.from('subscriptions').select('user_id, started_at').gte('started_at', todayStartIso))
-      .data as { user_id: string; started_at: string }[] | null),
+    // VENTANA del período: comidas registradas (food_registered/tray_registered). De acá salen
+    // "activos" (distinct users) y "comidas" (conteo). Sigue el filtro; con 'hoy' = solo hoy.
+    safe(async () => (await foodWindowQuery()).data as { event: string; user_id: string }[] | null),
   ]);
 
   // ── Clasificar usuarios: set de ids basura + conteo por motivo + lista de legítimos ──
@@ -255,41 +266,12 @@ serve(async (req) => {
     }
   }
 
-  // ── HOY (día en curso, hora local de Chile) — basura excluida por junkIds ──
-  // Usuarios nuevos hoy salen de legitUsers (created_at >= inicio del día). El resto, de los
-  // eventos/filas de hoy ya traídos. "distinct users" con Set; "total comidas" es conteo de eventos.
-  const notJunk = (uid: string) => !junkIds.has(uid);
-  const ev = (hoyEvents ?? []).filter(e => notJunk(e.user_id));
-  const distinctBy = (event: string) => new Set(ev.filter(e => e.event === event).map(e => e.user_id)).size;
-  const foodEventsHoy = ev.filter(e => e.event === 'food_registered' || e.event === 'tray_registered');
-  const nuevosHoy = allUsers ? legitUsers.filter(u => u.created_at >= todayStartIso).length : null;
-  const wearableHoy = hoyWearableMetrics
-    ? new Set(hoyWearableMetrics.filter(r => notJunk(r.user_id)).map(r => r.user_id)).size
-    : null;
-  const suscritosHoy = subsStartedToday
-    ? new Set(subsStartedToday.filter(r => notJunk(r.user_id)).map(r => r.user_id)).size
-    : null;
-  // Errores relevantes: eventos *_failed de app_events hoy (fallos de usuario, NO crashes —
-  // los crashes van a Sentry, no a app_events). Conteo total + por tipo.
-  const erroresHoy: Record<string, number> = {};
-  if (hoyEvents) {
-    for (const e of ev) {
-      if (e.event.endsWith('_failed')) erroresHoy[e.event] = (erroresHoy[e.event] ?? 0) + 1;
-    }
-  }
-  const erroresTotalHoy = Object.values(erroresHoy).reduce((a, b) => a + b, 0);
-  const hoy = {
-    fecha: chileDateParts, // YYYY-MM-DD en hora Chile, para mostrar a qué día corresponde
-    nuevos: nuevosHoy,
-    abrieron: hoyEvents ? distinctBy('app_opened') : null,
-    registraron_comida: hoyEvents ? new Set(foodEventsHoy.map(e => e.user_id)).size : null,
-    comidas_total: hoyEvents ? foodEventsHoy.length : null,
-    wearable_con_datos: wearableHoy,
-    completaron_onboarding: hoyEvents ? distinctBy('onboarding_completed') : null,
-    suscritos: suscritosHoy,
-    errores_total: hoyEvents ? erroresTotalHoy : null,
-    errores_detalle: erroresHoy,
-  };
+  // ── Métricas de VENTANA del período (basura excluida) ──
+  // activos = distinct users que registraron comida en la ventana; comidas = conteo de eventos.
+  // Con 'hoy' la ventana es el día en curso; con 7/30/90 los últimos N días; con 'all' todo.
+  const foodEv = (foodWindowRows ?? []).filter(e => !junkIds.has(e.user_id));
+  const activosWindow = foodWindowRows ? new Set(foodEv.map(e => e.user_id)).size : null;
+  const comidasWindow = foodWindowRows ? foodEv.length : null;
 
   // ── Suscripciones active por user_id (excluyendo basura) → quién es "suscrito_activo" ──
   const activeSubIds = new Set<string>();
@@ -307,8 +289,8 @@ serve(async (req) => {
   let comercial: { trial_vigente: number | null; trial_vencido: number | null; suscrito_activo: number | null };
 
   if (allUsers) {
-    const nuevos = sinceIso ? legitUsers.filter(u => u.created_at >= sinceIso).length : legitUsers.length;
-    usuarios = { totales: legitUsers.length, nuevos_periodo: nuevos, nuevos_periodo_dias: newUsersDays };
+    const nuevos = windowSinceIso ? legitUsers.filter(u => u.created_at >= windowSinceIso).length : legitUsers.length;
+    usuarios = { totales: legitUsers.length, nuevos_periodo: nuevos, nuevos_periodo_dias: periodDays };
 
     let vigente = 0, vencido = 0, suscrito = 0;
     for (const u of legitUsers) {
@@ -318,7 +300,7 @@ serve(async (req) => {
     }
     comercial = { trial_vigente: vigente, trial_vencido: vencido, suscrito_activo: suscrito };
   } else {
-    usuarios = { totales: null, nuevos_periodo: null, nuevos_periodo_dias: newUsersDays };
+    usuarios = { totales: null, nuevos_periodo: null, nuevos_periodo_dias: periodDays };
     comercial = { trial_vigente: null, trial_vencido: null, suscrito_activo: null };
   }
 
@@ -362,19 +344,17 @@ serve(async (req) => {
     }
   }
 
-  // ── Activos 7d (métrica SUELTA de salud; excluye basura; Set evita doble-conteo) ──
-  const activeUsersCount = activeUsers
-    ? new Set(activeUsers.filter(r => !junkIds.has(r.user_id)).map(r => r.user_id)).size
-    : null;
-
   return json(200, {
     period,
-    hoy,
-    usuarios,
+    period_dias: periodDays, // 0=hoy · N · null=all → el cliente arma el label de ventana
+    // Métricas de VENTANA (siguen el período, incluido 'hoy').
+    usuarios,               // totales (snapshot) + nuevos_periodo (ventana)
+    activos: activosWindow, // distinct users con comida en la ventana (antes fijo 7d)
+    comidas: comidasWindow, // conteo de registros de comida en la ventana
+    // Métricas SNAPSHOT (estado actual, NO siguen el período; el título lo aclara en el cliente).
     comercial,
     suscripciones_detalle: suscripcionesDetalle ?? {},
     embudo: embudo ?? [],
-    activos_7d: activeUsersCount,
     wearables: wearableCounts ?? {},
     descartadas,
   });

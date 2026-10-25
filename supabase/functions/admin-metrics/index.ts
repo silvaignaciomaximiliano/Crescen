@@ -220,15 +220,25 @@ serve(async (req) => {
     return out;
   }
 
-  // Comidas en la VENTANA del período: event + user_id. Null (= 'all') → sin filtro de fecha.
-  // Alimenta "activos" (distinct users que registraron) y "comidas registradas" (conteo de eventos).
-  const foodWindowQuery = () => {
-    let q = supabase.from('app_events').select('event, user_id').in('event', ['food_registered', 'tray_registered']);
+  // Eventos de la VENTANA del período (app_events): event + user_id. Null (= 'all') → sin filtro
+  // de fecha. Un solo read alimenta TODAS las métricas de actividad por ventana:
+  //   food_registered/tray_registered → activos + comidas
+  //   app_opened                      → abrieron
+  //   onboarding_completed            → completaron onboarding
+  //   *_failed                        → errores (fallos de usuario; crashes NO están acá, van a Sentry)
+  const windowEventsQuery = () => {
+    let q = supabase.from('app_events').select('event, user_id');
     if (windowSinceIso) q = q.gte('created_at', windowSinceIso);
     return q;
   };
 
-  const [allUsers, funnelRows, subsRows, wearableRows, foodWindowRows] = await Promise.all([
+  // Fecha 'YYYY-MM-DD' (hora Chile) del inicio de la ventana, para filtrar wearable_daily_metrics
+  // por metric_date (columna DATE). 'all' → null (sin límite).
+  const windowSinceDate = windowSinceIso
+    ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(windowSinceIso))
+    : null;
+
+  const [allUsers, funnelRows, subsRows, wearableRows, windowEvents, wearableWindowRows, subsWindowRows] = await Promise.all([
     safe(listAllUsers),
 
     // Flags del embudo por usuario (vista existente; email solo para doble-chequeo de basura).
@@ -242,9 +252,23 @@ serve(async (req) => {
     // Wearable: wearable_model + id (SNAPSHOT: distribución actual, no por período).
     safe(async () => (await supabase.from('profiles').select('id, wearable_model')).data as { id: string; wearable_model: string | null }[] | null),
 
-    // VENTANA del período: comidas registradas (food_registered/tray_registered). De acá salen
-    // "activos" (distinct users) y "comidas" (conteo). Sigue el filtro; con 'hoy' = solo hoy.
-    safe(async () => (await foodWindowQuery()).data as { event: string; user_id: string }[] | null),
+    // VENTANA — eventos de app_events (todos los tipos; se clasifican client-side). Sigue el filtro.
+    safe(async () => (await windowEventsQuery()).data as { event: string; user_id: string }[] | null),
+
+    // VENTANA — usuarios con dato de wearable llegando: filas de wearable_daily_metrics con
+    // metric_date >= inicio de la ventana (distinct user client-side). 'all' → sin filtro de fecha.
+    safe(async () => {
+      let q = supabase.from('wearable_daily_metrics').select('user_id');
+      if (windowSinceDate) q = q.gte('metric_date', windowSinceDate);
+      return (await q).data as { user_id: string }[] | null;
+    }),
+
+    // VENTANA — suscripciones que arrancaron en la ventana (started_at >= inicio). 'all' → sin filtro.
+    safe(async () => {
+      let q = supabase.from('subscriptions').select('user_id, started_at');
+      if (windowSinceIso) q = q.gte('started_at', windowSinceIso);
+      return (await q).data as { user_id: string; started_at: string }[] | null;
+    }),
   ]);
 
   // ── Clasificar usuarios: set de ids basura + conteo por motivo + lista de legítimos ──
@@ -266,12 +290,34 @@ serve(async (req) => {
     }
   }
 
-  // ── Métricas de VENTANA del período (basura excluida) ──
-  // activos = distinct users que registraron comida en la ventana; comidas = conteo de eventos.
-  // Con 'hoy' la ventana es el día en curso; con 7/30/90 los últimos N días; con 'all' todo.
-  const foodEv = (foodWindowRows ?? []).filter(e => !junkIds.has(e.user_id));
-  const activosWindow = foodWindowRows ? new Set(foodEv.map(e => e.user_id)).size : null;
-  const comidasWindow = foodWindowRows ? foodEv.length : null;
+  // ── Métricas de VENTANA del período (basura excluida; siguen el filtro, incluido 'hoy') ──
+  const notJunk = (uid: string) => !junkIds.has(uid);
+  const ev = (windowEvents ?? []).filter(e => notJunk(e.user_id));
+  const distinctBy = (event: string) => new Set(ev.filter(e => e.event === event).map(e => e.user_id)).size;
+  const foodEv = ev.filter(e => e.event === 'food_registered' || e.event === 'tray_registered');
+
+  const activosWindow = windowEvents ? new Set(foodEv.map(e => e.user_id)).size : null; // distinct users con comida
+  const comidasWindow = windowEvents ? foodEv.length : null;                             // conteo de registros
+  const abrieronWindow = windowEvents ? distinctBy('app_opened') : null;
+  const onboardingWindow = windowEvents ? distinctBy('onboarding_completed') : null;
+
+  // Errores: eventos *_failed de app_events en la ventana (fallos de usuario, NO crashes — esos
+  // van a Sentry, no a app_events). Total + desglose por tipo.
+  const erroresDetalle: Record<string, number> = {};
+  if (windowEvents) {
+    for (const e of ev) if (e.event.endsWith('_failed')) erroresDetalle[e.event] = (erroresDetalle[e.event] ?? 0) + 1;
+  }
+  const erroresTotalWindow = windowEvents ? Object.values(erroresDetalle).reduce((a, b) => a + b, 0) : null;
+
+  // Wearable con datos llegando en la ventana (distinct users; filas de wearable_daily_metrics).
+  const wearableDatosWindow = wearableWindowRows
+    ? new Set(wearableWindowRows.filter(r => notJunk(r.user_id)).map(r => r.user_id)).size
+    : null;
+
+  // Suscritos en la ventana (distinct users con started_at en el rango).
+  const suscritosWindow = subsWindowRows
+    ? new Set(subsWindowRows.filter(r => notJunk(r.user_id)).map(r => r.user_id)).size
+    : null;
 
   // ── Suscripciones active por user_id (excluyendo basura) → quién es "suscrito_activo" ──
   const activeSubIds = new Set<string>();
@@ -348,9 +394,15 @@ serve(async (req) => {
     period,
     period_dias: periodDays, // 0=hoy · N · null=all → el cliente arma el label de ventana
     // Métricas de VENTANA (siguen el período, incluido 'hoy').
-    usuarios,               // totales (snapshot) + nuevos_periodo (ventana)
-    activos: activosWindow, // distinct users con comida en la ventana (antes fijo 7d)
-    comidas: comidasWindow, // conteo de registros de comida en la ventana
+    usuarios,                        // totales (snapshot) + nuevos_periodo (ventana)
+    activos: activosWindow,          // distinct users con comida en la ventana (antes fijo 7d)
+    comidas: comidasWindow,          // conteo de registros de comida en la ventana
+    abrieron: abrieronWindow,        // distinct users con app_opened en la ventana
+    wearable_con_datos: wearableDatosWindow, // distinct users con dato de wearable en la ventana
+    completaron_onboarding: onboardingWindow, // distinct users con onboarding_completed en la ventana
+    suscritos: suscritosWindow,      // distinct users con started_at en la ventana
+    errores_total: erroresTotalWindow,
+    errores_detalle: erroresDetalle,
     // Métricas SNAPSHOT (estado actual, NO siguen el período; el título lo aclara en el cliente).
     comercial,
     suscripciones_detalle: suscripcionesDetalle ?? {},

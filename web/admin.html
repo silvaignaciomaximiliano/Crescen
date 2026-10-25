@@ -196,6 +196,35 @@ button:disabled { opacity: .5; cursor: default; }
         </div>
       </div>
 
+      <div class="section-title">Actividad <span id="actividadLabel" style="color:var(--t3);font-weight:400;"></span></div>
+      <div class="grid">
+        <div class="card">
+          <div class="lab">Abrieron la app</div>
+          <div class="num" id="mAbrieron">—</div>
+          <div class="numsub" id="mAbrieronSub"></div>
+        </div>
+        <div class="card">
+          <div class="lab">Wearable con datos</div>
+          <div class="num" id="mWearableDatos">—</div>
+          <div class="numsub" id="mWearableDatosSub"></div>
+        </div>
+        <div class="card">
+          <div class="lab">Completaron onboarding</div>
+          <div class="num" style="color:var(--green)" id="mOnbWin">—</div>
+          <div class="numsub" id="mOnbWinSub"></div>
+        </div>
+        <div class="card">
+          <div class="lab">Se suscribieron</div>
+          <div class="num" style="color:var(--green)" id="mSuscritosWin">—</div>
+          <div class="numsub" id="mSuscritosWinSub"></div>
+        </div>
+        <div class="card">
+          <div class="lab">Errores</div>
+          <div class="num" style="color:var(--amber)" id="mErrores">—</div>
+          <div class="numsub" id="mErroresSub"></div>
+        </div>
+      </div>
+
       <div class="section-title">Embudo de activación <span style="color:var(--t3);font-weight:400;">· acumulado</span></div>
       <div class="card wide funnel" id="funnelCard">
         <div class="row"><span class="k">—</span><span class="v">—</span></div>
@@ -402,6 +431,22 @@ function render(d) {
   $('mActivosSub').textContent = `Registraron comida · ${wl.toLowerCase()}`;
   $('mComidas').textContent = fmt(d.comidas);
   $('mComidasSub').textContent = `Registros · ${wl.toLowerCase()}`;
+
+  // ── Actividad (ventana del período) ──
+  $('actividadLabel').textContent = `· ${wl}`;
+  const wlLow = wl.toLowerCase();
+  $('mAbrieron').textContent = fmt(d.abrieron);
+  $('mAbrieronSub').textContent = wlLow;
+  $('mWearableDatos').textContent = fmt(d.wearable_con_datos);
+  $('mWearableDatosSub').textContent = wlLow;
+  $('mOnbWin').textContent = fmt(d.completaron_onboarding);
+  $('mOnbWinSub').textContent = wlLow;
+  $('mSuscritosWin').textContent = fmt(d.suscritos);
+  $('mSuscritosWinSub').textContent = wlLow;
+  $('mErrores').textContent = fmt(d.errores_total);
+  const errDet = d.errores_detalle || {};
+  const errKeys = Object.keys(errDet);
+  $('mErroresSub').textContent = errKeys.length ? errKeys.map(k => `${k}: ${errDet[k]}`).join(' · ') : wlLow;
 
   // ── Embudo de activación (conteo + caída respecto al paso anterior) ──
   const steps = Array.isArray(d.embudo) ? d.embudo : [];

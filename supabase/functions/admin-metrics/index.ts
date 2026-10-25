@@ -227,10 +227,18 @@ serve(async (req) => {
   //   onboarding_completed            → completaron onboarding
   //   *_failed                        → errores (fallos de usuario; crashes NO están acá, van a Sentry)
   const windowEventsQuery = () => {
-    let q = supabase.from('app_events').select('event, user_id');
+    // created_at se incluye para la FRECUENCIA de registro (agrupar comidas por día-usuario).
+    let q = supabase.from('app_events').select('event, user_id, created_at');
     if (windowSinceIso) q = q.gte('created_at', windowSinceIso);
     return q;
   };
+
+  // Retención D7 (snapshot de COHORTE, NO sigue el período): usuarios registrados hace una semana
+  // completa (created_at entre 14 y 7 días atrás) que SIGUEN usando (algún evento en los últimos
+  // 7 días). Ventanas fijas por definición de la métrica.
+  const cohortStartIso = new Date(nowMs - 14 * 86400000).toISOString(); // hace 14 días
+  const cohortEndIso = new Date(nowMs - 7 * 86400000).toISOString();    // hace 7 días
+  const last7Iso = cohortEndIso; // "sigue usando" = evento en los últimos 7 días (= desde hace 7d)
 
   // Fecha 'YYYY-MM-DD' (hora Chile) del inicio de la ventana, para filtrar wearable_daily_metrics
   // por metric_date (columna DATE). 'all' → null (sin límite).
@@ -238,7 +246,7 @@ serve(async (req) => {
     ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(windowSinceIso))
     : null;
 
-  const [allUsers, funnelRows, subsRows, wearableRows, windowEvents, wearableWindowRows, subsWindowRows] = await Promise.all([
+  const [allUsers, funnelRows, subsRows, wearableRows, windowEvents, wearableWindowRows, subsWindowRows, activeLast7Rows] = await Promise.all([
     safe(listAllUsers),
 
     // Flags del embudo por usuario (vista existente; email solo para doble-chequeo de basura).
@@ -253,7 +261,7 @@ serve(async (req) => {
     safe(async () => (await supabase.from('profiles').select('id, wearable_model')).data as { id: string; wearable_model: string | null }[] | null),
 
     // VENTANA — eventos de app_events (todos los tipos; se clasifican client-side). Sigue el filtro.
-    safe(async () => (await windowEventsQuery()).data as { event: string; user_id: string }[] | null),
+    safe(async () => (await windowEventsQuery()).data as { event: string; user_id: string; created_at: string }[] | null),
 
     // VENTANA — usuarios con dato de wearable llegando: filas de wearable_daily_metrics con
     // metric_date >= inicio de la ventana (distinct user client-side). 'all' → sin filtro de fecha.
@@ -269,6 +277,11 @@ serve(async (req) => {
       if (windowSinceIso) q = q.gte('started_at', windowSinceIso);
       return (await q).data as { user_id: string; started_at: string }[] | null;
     }),
+
+    // RETENCIÓN D7 — usuarios DISTINCT con algún evento en los últimos 7 días (ventana FIJA, no
+    // sigue el filtro). Se cruza con la cohorte (registrados hace 7–14 días) client-side.
+    safe(async () => (await supabase.from('app_events').select('user_id').gte('created_at', last7Iso))
+      .data as { user_id: string }[] | null),
   ]);
 
   // ── Clasificar usuarios: set de ids basura + conteo por motivo + lista de legítimos ──
@@ -298,6 +311,20 @@ serve(async (req) => {
 
   const activosWindow = windowEvents ? new Set(foodEv.map(e => e.user_id)).size : null; // distinct users con comida
   const comidasWindow = windowEvents ? foodEv.length : null;                             // conteo de registros
+
+  // FRECUENCIA de registro (ventana): comidas/día de un usuario activo CUANDO registra. El
+  // denominador son los "días-usuario con registro" (pares user+fecha-Chile con ≥1 comida), NO
+  // días calendario — promediar sobre días que el usuario no abrió subestimaría. Da "cuando
+  // registra, cuántas ese día". fecha-Chile por evento se deriva de created_at.
+  let frecuenciaRegistro: number | null = null;
+  if (windowEvents) {
+    const userDays = new Set<string>();
+    for (const e of foodEv) {
+      const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(e.created_at));
+      userDays.add(`${e.user_id}|${d}`);
+    }
+    frecuenciaRegistro = userDays.size > 0 ? Math.round((foodEv.length / userDays.size) * 10) / 10 : 0;
+  }
   const abrieronWindow = windowEvents ? distinctBy('app_opened') : null;
   const onboardingWindow = windowEvents ? distinctBy('onboarding_completed') : null;
 
@@ -329,25 +356,70 @@ serve(async (req) => {
 
   // ── Usuarios: totales + nuevos en el período ──
   let usuarios: { totales: number | null; nuevos_periodo: number | null; nuevos_periodo_dias: number | null };
-  // ── Bloque COMERCIAL: trial vigente / trial vencido / suscrito activo ──
-  // Un legítimo con fila active = suscrito. Si no, trial vigente u vencido según los 7 días
-  // desde la confirmación de email (MISMO criterio que la app, trialVigente()).
-  let comercial: { trial_vigente: number | null; trial_vencido: number | null; suscrito_activo: number | null };
+  // ── Bloque COMERCIAL (SNAPSHOT: estado actual, no sigue el período) ──
+  // trial vigente/vencido/suscrito por el criterio de 7 días desde la confirmación (trialVigente,
+  // réplica de la app). + último día de prueba, próximos a vencer, y conversión de prueba.
+  let comercial: {
+    trial_vigente: number | null; trial_vencido: number | null; suscrito_activo: number | null;
+    ultimo_dia: number | null; vencen_1_3_dias: number | null;
+    conversion_pct: number | null; conversion_num: number | null; conversion_den: number | null;
+  };
+  // ── Retención D7 (SNAPSHOT de cohorte) ──
+  let retencion: { cohorte: number | null; retenidos: number | null; pct: number | null };
+
+  // Días completos desde el ancla del trial (email_confirmed_at, fallback created_at). Mismo
+  // ancla que trialVigente, para que "último día"/"vence en N" sean coherentes con vigente/vencido.
+  const diasDesdeAncla = (emailConfirmedAt: string | null, createdAt: string): number => {
+    const confirmed = emailConfirmedAt ? Date.parse(emailConfirmedAt) : NaN;
+    const anchor = Number.isNaN(confirmed) ? Date.parse(createdAt) : confirmed;
+    if (Number.isNaN(anchor)) return Infinity; // sin ancla usable → tratar como vencido
+    return Math.floor((nowMs - anchor) / 86400000);
+  };
 
   if (allUsers) {
     const nuevos = windowSinceIso ? legitUsers.filter(u => u.created_at >= windowSinceIso).length : legitUsers.length;
     usuarios = { totales: legitUsers.length, nuevos_periodo: nuevos, nuevos_periodo_dias: periodDays };
 
-    let vigente = 0, vencido = 0, suscrito = 0;
+    let vigente = 0, vencido = 0, suscrito = 0, ultimoDia = 0, vencen13 = 0, convNum = 0, convDen = 0;
     for (const u of legitUsers) {
-      if (activeSubIds.has(u.id)) { suscrito++; continue; }
-      if (trialVigente(u.email_confirmed_at, u.created_at, nowMs)) vigente++;
-      else vencido++;
+      const esSuscrito = activeSubIds.has(u.id);
+      if (esSuscrito) suscrito++;
+      // Conversión de prueba: denominador = trials YA vencidos (día >= 7); numerador = de esos,
+      // cuántos están suscritos. "De los que terminaron los 7 días, qué % se suscribió."
+      const d = diasDesdeAncla(u.email_confirmed_at, u.created_at);
+      if (d >= 7) { convDen++; if (esSuscrito) convNum++; }
+      if (esSuscrito) continue; // los suscritos no cuentan como trial vigente/vencido
+      if (trialVigente(u.email_confirmed_at, u.created_at, nowMs)) {
+        vigente++;
+        // Último día = está en el día 7 (día 6 completo cumplido, le queda <1 día).
+        if (d === 6) ultimoDia++;
+        // Próximos a vencer en 1–3 días = día 4, 5 (vencen en 3, 2 días respectivamente).
+        else if (d === 4 || d === 5) vencen13++;
+      } else {
+        vencido++;
+      }
     }
-    comercial = { trial_vigente: vigente, trial_vencido: vencido, suscrito_activo: suscrito };
+    comercial = {
+      trial_vigente: vigente, trial_vencido: vencido, suscrito_activo: suscrito,
+      ultimo_dia: ultimoDia, vencen_1_3_dias: vencen13,
+      conversion_num: convNum, conversion_den: convDen,
+      conversion_pct: convDen > 0 ? Math.round((convNum / convDen) * 1000) / 10 : null,
+    };
+
+    // Retención D7: cohorte = legítimos registrados hace 7–14 días; retenidos = de esos, cuántos
+    // tienen algún evento en los últimos 7 días (activeLast7Rows). % sobre la cohorte.
+    const cohorte = legitUsers.filter(u => u.created_at >= cohortStartIso && u.created_at < cohortEndIso);
+    const activos7 = new Set((activeLast7Rows ?? []).filter(r => notJunk(r.user_id)).map(r => r.user_id));
+    const retenidos = cohorte.filter(u => activos7.has(u.id)).length;
+    retencion = {
+      cohorte: cohorte.length,
+      retenidos,
+      pct: cohorte.length > 0 ? Math.round((retenidos / cohorte.length) * 1000) / 10 : null,
+    };
   } else {
     usuarios = { totales: null, nuevos_periodo: null, nuevos_periodo_dias: periodDays };
-    comercial = { trial_vigente: null, trial_vencido: null, suscrito_activo: null };
+    comercial = { trial_vigente: null, trial_vencido: null, suscrito_activo: null, ultimo_dia: null, vencen_1_3_dias: null, conversion_pct: null, conversion_num: null, conversion_den: null };
+    retencion = { cohorte: null, retenidos: null, pct: null };
   }
 
   // ── Suscripciones: desglose de los ACTIVE por plan + canal (datos reales; sin período) ──
@@ -397,6 +469,7 @@ serve(async (req) => {
     usuarios,                        // totales (snapshot) + nuevos_periodo (ventana)
     activos: activosWindow,          // distinct users con comida en la ventana (antes fijo 7d)
     comidas: comidasWindow,          // conteo de registros de comida en la ventana
+    frecuencia_registro: frecuenciaRegistro, // comidas/día-usuario-con-registro (ventana)
     abrieron: abrieronWindow,        // distinct users con app_opened en la ventana
     wearable_con_datos: wearableDatosWindow, // distinct users con dato de wearable en la ventana
     completaron_onboarding: onboardingWindow, // distinct users con onboarding_completed en la ventana
@@ -404,7 +477,8 @@ serve(async (req) => {
     errores_total: erroresTotalWindow,
     errores_detalle: erroresDetalle,
     // Métricas SNAPSHOT (estado actual, NO siguen el período; el título lo aclara en el cliente).
-    comercial,
+    comercial,              // + ultimo_dia / vencen_1_3_dias / conversion_*
+    retencion,              // D7 de cohorte (registrados hace 7–14d que siguen usando)
     suscripciones_detalle: suscripcionesDetalle ?? {},
     embudo: embudo ?? [],
     wearables: wearableCounts ?? {},

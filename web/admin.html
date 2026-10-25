@@ -194,6 +194,11 @@ button:disabled { opacity: .5; cursor: default; }
           <div class="num" id="mComidas">—</div>
           <div class="numsub" id="mComidasSub">Registros en total</div>
         </div>
+        <div class="card">
+          <div class="lab">Frecuencia de registro</div>
+          <div class="num" id="mFrecuencia">—</div>
+          <div class="numsub" id="mFrecuenciaSub">Comidas/día cuando registra</div>
+        </div>
       </div>
 
       <div class="section-title">Actividad <span id="actividadLabel" style="color:var(--t3);font-weight:400;"></span></div>
@@ -243,6 +248,30 @@ button:disabled { opacity: .5; cursor: default; }
         <div class="card">
           <div class="lab">Suscrito activo</div>
           <div class="num" style="color:var(--green)" id="mSuscrito">—</div>
+        </div>
+        <div class="card">
+          <div class="lab">En su último día de prueba</div>
+          <div class="num" style="color:var(--amber)" id="mUltimoDia">—</div>
+          <div class="numsub">Vence hoy</div>
+        </div>
+        <div class="card">
+          <div class="lab">Vencen en 1–3 días</div>
+          <div class="num" style="color:var(--amber)" id="mVencen13">—</div>
+          <div class="numsub">A contactar antes</div>
+        </div>
+        <div class="card">
+          <div class="lab">Conversión de prueba</div>
+          <div class="num" style="color:var(--green)" id="mConversion">—</div>
+          <div class="numsub" id="mConversionSub">De los que terminaron los 7 días</div>
+        </div>
+      </div>
+
+      <div class="section-title">Retención <span style="color:var(--t3);font-weight:400;">· cohorte 7 días</span></div>
+      <div class="grid">
+        <div class="card">
+          <div class="lab">Retención D7</div>
+          <div class="num" id="mRetencionPct">—</div>
+          <div class="numsub" id="mRetencionSub">Registrados hace 7–14 días que siguen usando</div>
         </div>
       </div>
 
@@ -431,6 +460,8 @@ function render(d) {
   $('mActivosSub').textContent = `Registraron comida · ${wl.toLowerCase()}`;
   $('mComidas').textContent = fmt(d.comidas);
   $('mComidasSub').textContent = `Registros · ${wl.toLowerCase()}`;
+  $('mFrecuencia').textContent = d.frecuencia_registro == null ? '—' : d.frecuencia_registro.toLocaleString('es-CL', { maximumFractionDigits: 1 });
+  $('mFrecuenciaSub').textContent = `Comidas/día cuando registra · ${wl.toLowerCase()}`;
 
   // ── Actividad (ventana del período) ──
   $('actividadLabel').textContent = `· ${wl}`;
@@ -469,9 +500,23 @@ function render(d) {
   }
 
   // ── Estado comercial ──
-  $('mTrialOk').textContent = fmt(d.comercial?.trial_vigente);
-  $('mTrialNo').textContent = fmt(d.comercial?.trial_vencido);
-  $('mSuscrito').textContent = fmt(d.comercial?.suscrito_activo);
+  const c = d.comercial || {};
+  $('mTrialOk').textContent = fmt(c.trial_vigente);
+  $('mTrialNo').textContent = fmt(c.trial_vencido);
+  $('mSuscrito').textContent = fmt(c.suscrito_activo);
+  $('mUltimoDia').textContent = fmt(c.ultimo_dia);
+  $('mVencen13').textContent = fmt(c.vencen_1_3_dias);
+  $('mConversion').textContent = c.conversion_pct == null ? '—' : `${c.conversion_pct.toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`;
+  $('mConversionSub').textContent = (c.conversion_num != null && c.conversion_den != null)
+    ? `${fmt(c.conversion_num)} de ${fmt(c.conversion_den)} que terminaron los 7 días`
+    : 'De los que terminaron los 7 días';
+
+  // ── Retención D7 ──
+  const r = d.retencion || {};
+  $('mRetencionPct').textContent = r.pct == null ? '—' : `${r.pct.toLocaleString('es-CL', { maximumFractionDigits: 1 })}%`;
+  $('mRetencionSub').textContent = (r.retenidos != null && r.cohorte != null)
+    ? `${fmt(r.retenidos)} de ${fmt(r.cohorte)} · registrados hace 7–14 días`
+    : 'Registrados hace 7–14 días que siguen usando';
 
   // ── Suscritos por plan y canal ──
   const sd = d.suscripciones_detalle || {};

@@ -171,6 +171,17 @@ button:disabled { opacity: .5; cursor: default; }
     <div id="errView" class="err hidden" style="font-size:14px;"></div>
 
     <div id="metricsView" class="hidden">
+      <div class="section-title">Hoy <span id="hoyFecha" style="color:var(--t3);font-weight:400;"></span></div>
+      <div class="grid">
+        <div class="card"><div class="lab">Nuevos registrados</div><div class="num" id="hNuevos">—</div></div>
+        <div class="card"><div class="lab">Abrieron la app</div><div class="num" id="hAbrieron">—</div></div>
+        <div class="card"><div class="lab">Registraron comida</div><div class="num" id="hRegistraron">—</div><div class="numsub" id="hComidasTotal"></div></div>
+        <div class="card"><div class="lab">Wearable con datos</div><div class="num" id="hWearable">—</div></div>
+        <div class="card"><div class="lab">Completaron onboarding</div><div class="num" id="hOnb">—</div></div>
+        <div class="card"><div class="lab">Se suscribieron</div><div class="num" style="color:var(--green)" id="hSuscritos">—</div></div>
+        <div class="card"><div class="lab">Errores</div><div class="num" id="hErrores">—</div><div class="numsub" id="hErroresSub"></div></div>
+      </div>
+
       <div class="section-title">Usuarios</div>
       <div class="grid">
         <div class="card">
@@ -376,6 +387,21 @@ function render(d) {
   $('loadingView').classList.add('hidden');
   $('errView').classList.add('hidden');
   $('metricsView').classList.remove('hidden');
+
+  // ── Hoy (día en curso, hora local de Chile) ──
+  const h = d.hoy || {};
+  $('hoyFecha').textContent = h.fecha ? `· ${h.fecha}` : '';
+  $('hNuevos').textContent = fmt(h.nuevos);
+  $('hAbrieron').textContent = fmt(h.abrieron);
+  $('hRegistraron').textContent = fmt(h.registraron_comida);
+  $('hComidasTotal').textContent = h.comidas_total != null ? `${fmt(h.comidas_total)} comidas en total` : '';
+  $('hWearable').textContent = fmt(h.wearable_con_datos);
+  $('hOnb').textContent = fmt(h.completaron_onboarding);
+  $('hSuscritos').textContent = fmt(h.suscritos);
+  $('hErrores').textContent = fmt(h.errores_total);
+  const errDet = h.errores_detalle || {};
+  const errKeys = Object.keys(errDet);
+  $('hErroresSub').textContent = errKeys.length ? errKeys.map(k => `${k}: ${errDet[k]}`).join(' · ') : '';
 
   // ── Usuarios ──
   $('mTotales').textContent = fmt(d.usuarios?.totales);

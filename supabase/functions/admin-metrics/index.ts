@@ -85,10 +85,25 @@ type JunkReason = 'prueba_propia' | 'cloudtestlab' | 'google_prelaunch' | null;
 const OWN_TEST_SUBSTR = ['@test', '@example'];
 const OWN_TEST_DOMAINS = ['@crescen.app', '@crescen.apo'];
 
+// ─── LISTAS EXPLÍCITAS de correos sueltos a excluir (además de los patrones de arriba) ──
+// Para casos que NO caen en ningún patrón: cuentas de prueba propias en dominios ajenos
+// (gmail, etc.) y cuentas de Google/lab que no siguen el formato nombre.NNNNN@gmail.com.
+// AMPLIAR ACÁ cuando aparezca otro caso suelto (todo en minúsculas; se compara lowercased).
+const OWN_TEST_EMAILS = new Set<string>([
+  'crescenapp@gmail.com',          // cuenta de prueba propia (gmail, no cae en @crescen.app)
+]);
+const GOOGLE_LAB_EMAILS = new Set<string>([
+  'teamguardiandummy03@gmail.com', // cuenta de Google que no sigue el patrón prelaunch
+]);
+
 // Devuelve el motivo de descarte, o null si es una cuenta legítima.
 function junkReason(emailRaw: string | null | undefined): JunkReason {
   const email = (emailRaw ?? '').trim().toLowerCase();
   if (!email) return null;
+  // Listas explícitas primero (casos sueltos que no caen en patrones).
+  if (OWN_TEST_EMAILS.has(email)) return 'prueba_propia';
+  if (GOOGLE_LAB_EMAILS.has(email)) return 'cloudtestlab';
+  // Patrones.
   if (OWN_TEST_SUBSTR.some(s => email.includes(s))) return 'prueba_propia';
   if (OWN_TEST_DOMAINS.some(d => email.endsWith(d))) return 'prueba_propia';
   if (email.endsWith(CLOUDTESTLAB)) return 'cloudtestlab';
@@ -170,7 +185,25 @@ serve(async (req) => {
     return out;
   }
 
-  const [allUsers, funnelRows, subsRows, wearableRows, activeUsers] = await Promise.all([
+  // ─── Inicio del DÍA EN CURSO en hora local de Chile (America/Santiago) ──────
+  // Chile tiene DST; no hardcodeamos el offset. Derivamos la fecha calendario de Santiago con
+  // Intl y armamos el instante UTC de su medianoche usando el offset real de esa zona HOY.
+  const chileDateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date()); // 'YYYY-MM-DD' en hora Chile
+  // Offset de Santiago ahora (minutos respecto de UTC). Se calcula comparando el mismo instante
+  // formateado en UTC vs en Santiago.
+  const chileOffsetMin = (() => {
+    const now = new Date();
+    const utc = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }));
+    const scl = new Date(now.toLocaleString('en-US', { timeZone: 'America/Santiago' }));
+    return Math.round((utc.getTime() - scl.getTime()) / 60000); // + si Santiago va detrás de UTC
+  })();
+  // Medianoche local de Chile expresada en UTC = fecha local 00:00 + el offset.
+  const todayStartUtcMs = Date.parse(`${chileDateParts}T00:00:00Z`) + chileOffsetMin * 60000;
+  const todayStartIso = new Date(todayStartUtcMs).toISOString();
+
+  const [allUsers, funnelRows, subsRows, wearableRows, activeUsers, hoyEvents, hoyWearableMetrics, subsStartedToday] = await Promise.all([
     safe(listAllUsers),
 
     // Flags del embudo por usuario (vista existente; email solo para doble-chequeo de basura).
@@ -187,6 +220,20 @@ serve(async (req) => {
     // Activos (comida en 7d): user_id. Set client-side, excluyendo basura.
     safe(async () => (await supabase.from('app_events').select('user_id')
       .in('event', ['food_registered', 'tray_registered']).gte('created_at', activeSinceIso)).data as { user_id: string }[] | null),
+
+    // HOY — eventos del día en curso (app_events): tipo + user_id. Se filtra basura client-side.
+    // Cubre: app_opened, food_registered/tray_registered, onboarding_completed, *_failed (errores).
+    safe(async () => (await supabase.from('app_events').select('event, user_id').gte('created_at', todayStartIso))
+      .data as { event: string; user_id: string }[] | null),
+
+    // HOY — usuarios con dato de wearable llegando hoy: filas de wearable_daily_metrics con
+    // metric_date = hoy (una por user+provider+día). user_id para excluir basura + distinct.
+    safe(async () => (await supabase.from('wearable_daily_metrics').select('user_id').eq('metric_date', chileDateParts))
+      .data as { user_id: string }[] | null),
+
+    // HOY — suscripciones que arrancaron hoy (started_at >= inicio del día Chile). user_id para basura.
+    safe(async () => (await supabase.from('subscriptions').select('user_id, started_at').gte('started_at', todayStartIso))
+      .data as { user_id: string; started_at: string }[] | null),
   ]);
 
   // ── Clasificar usuarios: set de ids basura + conteo por motivo + lista de legítimos ──
@@ -207,6 +254,42 @@ serve(async (req) => {
       }
     }
   }
+
+  // ── HOY (día en curso, hora local de Chile) — basura excluida por junkIds ──
+  // Usuarios nuevos hoy salen de legitUsers (created_at >= inicio del día). El resto, de los
+  // eventos/filas de hoy ya traídos. "distinct users" con Set; "total comidas" es conteo de eventos.
+  const notJunk = (uid: string) => !junkIds.has(uid);
+  const ev = (hoyEvents ?? []).filter(e => notJunk(e.user_id));
+  const distinctBy = (event: string) => new Set(ev.filter(e => e.event === event).map(e => e.user_id)).size;
+  const foodEventsHoy = ev.filter(e => e.event === 'food_registered' || e.event === 'tray_registered');
+  const nuevosHoy = allUsers ? legitUsers.filter(u => u.created_at >= todayStartIso).length : null;
+  const wearableHoy = hoyWearableMetrics
+    ? new Set(hoyWearableMetrics.filter(r => notJunk(r.user_id)).map(r => r.user_id)).size
+    : null;
+  const suscritosHoy = subsStartedToday
+    ? new Set(subsStartedToday.filter(r => notJunk(r.user_id)).map(r => r.user_id)).size
+    : null;
+  // Errores relevantes: eventos *_failed de app_events hoy (fallos de usuario, NO crashes —
+  // los crashes van a Sentry, no a app_events). Conteo total + por tipo.
+  const erroresHoy: Record<string, number> = {};
+  if (hoyEvents) {
+    for (const e of ev) {
+      if (e.event.endsWith('_failed')) erroresHoy[e.event] = (erroresHoy[e.event] ?? 0) + 1;
+    }
+  }
+  const erroresTotalHoy = Object.values(erroresHoy).reduce((a, b) => a + b, 0);
+  const hoy = {
+    fecha: chileDateParts, // YYYY-MM-DD en hora Chile, para mostrar a qué día corresponde
+    nuevos: nuevosHoy,
+    abrieron: hoyEvents ? distinctBy('app_opened') : null,
+    registraron_comida: hoyEvents ? new Set(foodEventsHoy.map(e => e.user_id)).size : null,
+    comidas_total: hoyEvents ? foodEventsHoy.length : null,
+    wearable_con_datos: wearableHoy,
+    completaron_onboarding: hoyEvents ? distinctBy('onboarding_completed') : null,
+    suscritos: suscritosHoy,
+    errores_total: hoyEvents ? erroresTotalHoy : null,
+    errores_detalle: erroresHoy,
+  };
 
   // ── Suscripciones active por user_id (excluyendo basura) → quién es "suscrito_activo" ──
   const activeSubIds = new Set<string>();
@@ -286,6 +369,7 @@ serve(async (req) => {
 
   return json(200, {
     period,
+    hoy,
     usuarios,
     comercial,
     suscripciones_detalle: suscripcionesDetalle ?? {},

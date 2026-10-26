@@ -28,6 +28,8 @@ import { AppState } from 'react-native';
 import { useAuth } from '../hooks/useAuth';
 import { useAppStorage } from '../hooks/useAppStorage';
 import { useWearableMetrics, PACKAGE_BY_BRAND } from '../hooks/useWearableMetrics';
+import { mergeRereadBurned, isWithinCorrectionWindow } from '../domain/energySummary/rereadMerge';
+import { authFetch } from '../lib/authFetch';
 import { useFoodLogProvider } from './FoodLogProvider';
 import { todayKey, utcToLocalDateKey } from '../utils/dateKeys';
 import { useSummaryService } from '../hooks/useSummaryService';
@@ -93,10 +95,15 @@ export function useDayClosure(): DayClosureContextValue {
  * local-midnight — so a timezone change between row creation and close still asks for the correct
  * calendar day the user actually lived (the absolute range already represents it).
  *
- * Safety: returns the GREATER of (re-read, stored) — day gasto is monotonic, so a smaller re-read
- * is an incomplete/transient read, never a real downward correction. On any failure returns the
- * stored value unchanged. A re-read can only raise or keep the value, never lower it, and an error
- * never worsens what we already had.
+ * Merge criterion DIFFERS BY PROVIDER (item 8), because "a smaller re-read" means opposite things:
+ *   · APPLE → max(reread, stored). HealthKit delivers active+basal that only accrues; a smaller
+ *     re-read is an incomplete/transient read, never a real downward correction. Keep the greater.
+ *   · HEALTH_CONNECT → the RE-READ WINS, even if smaller. HC's live value can be INFLATED by
+ *     duplicate origins / partial-window aggregation of a 24h block; the full-window re-read
+ *     filtered by the brand's package is the deduplicated truth, so a smaller re-read is a
+ *     CORRECTION (fewer duplicates), not an incomplete read. Trust it.
+ * Fallback for BOTH: if the re-read fails (throws) or is <= 0 (empty), return the stored value
+ * unchanged — a failed read never worsens what we already had. Whoop is not handled here.
  */
 async function rereadFullDayBurned(
   provider: string,
@@ -122,8 +129,9 @@ async function rereadFullDayBurned(
     } else {
       return storedBurned; // not an Apple/HC provider — leave as is
     }
-    if (reread <= 0) return storedBurned; // empty/failed read → keep stored
-    return storedBurned != null ? Math.max(reread, storedBurned) : reread;
+    // Merge rule is pure + unit-tested (mergeRereadBurned): Apple max, HC re-read wins, <=0/null
+    // falls back to stored.
+    return mergeRereadBurned(provider, reread, storedBurned);
   } catch {
     return storedBurned; // read threw → keep stored, never worsen
   }
@@ -134,10 +142,17 @@ async function rereadFullDayBurned(
  * Used by closure paths to get the definitive values at close time.
  *
  * Returns:
- * - { kcal: number, prot: number, carb: number } on success (may be 0 if no logs)
- * - { kcal: null, prot: null, carb: null } if the day has zero food_logs (legitimate empty)
+ * - { kcal: number, prot: number, carb: number } on success (0 when there are no logs)
  * - { kcal: undefined, prot: undefined, carb: undefined } on network/query failure
  *   → callers pass undefined to closeDay → closeDay omits those fields → DB retains previous value
+ *
+ * ITEM 5 — SINGLE REPRESENTATION FOR "day without food": a day with zero food_logs returns 0,
+ * NOT null. A materialized/closed day whose foods are known to be empty genuinely INGESTED 0 —
+ * null would mean "unknown". This matches ensureCurrentDayRow's upsertCurrentDay, which computes
+ * `foods.reduce(...)` = 0 for an empty day. Progreso's classifiers count a 0 day (it's a real
+ * day, just without intake) and EXCLUDE null (unknown) — so unifying empty → 0 makes the day
+ * COUNT regardless of which route created/closed the row (decision: the day counts). `undefined`
+ * is reserved strictly for query failure (field omitted → prior DB value preserved).
  */
 async function fetchFinalFoodTotals(userId: string, date: string): Promise<{
   kcal: number | null | undefined;
@@ -152,7 +167,7 @@ async function fetchFinalFoodTotals(userId: string, date: string): Promise<{
       .eq('date', date);
 
     if (error) return { kcal: undefined, prot: undefined, carb: undefined };
-    if (!data || data.length === 0) return { kcal: null, prot: null, carb: null };
+    if (!data || data.length === 0) return { kcal: 0, prot: 0, carb: 0 };
 
     return {
       kcal: data.reduce((s: number, f: any) => s + (f.kcal || 0), 0),
@@ -455,6 +470,17 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       // cerrado quedó con el viejo. Acá se reconcilia. ACOTADO: solo días Whoop cerrados cuyo ciclo
       // terminó hace MENOS de la ventana de corrección (cycle_ended_at > now - GRACE) — NO todo el
       // histórico. Pasada la ventana, frozen_at y no se corrige más.
+      // Las correcciones de días CERRADOS ya NO se escriben desde el cliente (el trigger
+      // trg_prevent_closed_update las rechaza — solo service_role bypassa). Se juntan acá y se
+      // mandan en UNA llamada a la edge function `correct-closed-day`, que valida pertenencia/
+      // cierre/ventana server-side, hace el merge (Apple max / HC relectura manda / Whoop usa el
+      // valor de la base) y escribe las dos tablas en una transacción. `corrections` acumula 2b
+      // (Whoop) + 2c (Apple/HC); el envío es al final.
+      const corrections: { derivedDate: string; reread?: number | null }[] = [];
+
+      // 2b. Whoop — candidatos: días cerrados dentro de la ventana (frozen_at null + cycle_ended_at
+      // > now - 8h) cuyo wearable_daily_metrics difiere del summary. El cliente NO manda valor: el
+      // servidor lee calories_burned de la base y lo aplica (regla de ventana Whoop = la de 2b).
       const correctionWindowStart = new Date(Date.now() - WHOOP_CONSOLIDATION_GRACE_MS).toISOString();
       const { data: recentClosed } = await supabase
         .from('wearable_daily_metrics')
@@ -476,11 +502,76 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
           if (summaryRow) {
             const newBurned = wm.calories_burned != null ? Math.round(Number(wm.calories_burned)) : null;
             const oldBurned = summaryRow.kcal_burned != null ? Math.round(Number(summaryRow.kcal_burned)) : null;
-            if (newBurned !== oldBurned) {
-              await summaryService.updateClosedDayBurned(wm.metric_date, newBurned);
-              addBreadcrumb({ category: 'day-closure', message: `post-close correction ${wm.metric_date}: ${oldBurned} → ${newBurned} kcal`, level: 'info' });
+            if (newBurned !== oldBurned) corrections.push({ derivedDate: wm.metric_date }); // Whoop: sin reread
+          }
+        }
+      }
+
+      // 2c. Apple / Health Connect — item 8. Caso: el usuario abre la app ANTES de sincronizar el
+      // reloj; el día se cierra con un gasto parcial, y el reloj sincroniza DESPUÉS. Dentro de la
+      // ventana de 48h (now < window_end + CLOSURE_GRACE_MS), releemos el día completo ON-DEVICE
+      // (HealthKit/HC no se pueden leer en el servidor) y mandamos el `reread` crudo; el SERVIDOR
+      // hace el merge (Apple max / HC relectura manda) contra el valor guardado autoritativo.
+      const activeProv = resolveProvider(source);
+      if (activeProv === 'apple' || activeProv === 'health_connect') {
+        const nowMs = Date.now();
+        const { data: recentClosedHealth } = await supabase
+          .from('daily_energy_summaries')
+          .select('derived_date, kcal_burned, window_start, window_end')
+          .eq('user_id', user.id)
+          .eq('provider', activeProv)
+          .eq('is_closed', true)
+          .lt('derived_date', today)        // nunca el día en curso
+          .order('derived_date', { ascending: false })
+          .limit(5);                        // acota: solo los días recientes, no todo el histórico
+        if (recentClosedHealth && recentClosedHealth.length > 0) {
+          // HC: filtro por la marca elegida (mismo criterio que el sync/cierre). Apple: sin filtro.
+          let hcOriginFilter: string[] | undefined;
+          if (activeProv === 'health_connect') {
+            const brandPkg = profile?.wearableModel ? PACKAGE_BY_BRAND[profile.wearableModel] : undefined;
+            if (brandPkg) hcOriginFilter = [brandPkg];
+          }
+          for (const r of recentClosedHealth as { derived_date: string; kcal_burned: number | null; window_start: string | null; window_end: string | null }[]) {
+            // Solo dentro de la ventana de corrección: now < window_end + 48h (pure + testeado).
+            if (!isWithinCorrectionWindow(r.window_end, nowMs, CLOSURE_GRACE_MS)) continue;
+            const stored = r.kcal_burned != null ? Math.round(Number(r.kcal_burned)) : null;
+            // Relectura on-device del día completo (cruda; el merge lo decide el servidor).
+            const reread = await rereadFullDayBurned(activeProv, r.window_start, r.window_end, stored, hcOriginFilter);
+            const rereadRounded = reread != null ? Math.round(reread) : null;
+            if (rereadRounded !== stored) corrections.push({ derivedDate: r.derived_date, reread: rereadRounded });
+          }
+        }
+      }
+
+      // Envío único: corregir los días cerrados vía edge function service_role (bypassa el trigger).
+      if (corrections.length > 0) {
+        try {
+          const res = await authFetch('/functions/v1/correct-closed-day', { body: { corrections } });
+          if (!res) {
+            addBreadcrumb({ category: 'day-closure', message: `post-close correction: sesión expirada (no se corrigieron ${corrections.length} días)`, level: 'warning' });
+          } else if (!res.ok) {
+            captureError(`correct-closed-day HTTP ${res.status}`, {
+              level: 'warning', tags: { source: 'day_closure', action: 'post_close_correction' },
+              extra: { count: corrections.length, status: res.status },
+            });
+          } else {
+            const data = await res.json().catch(() => null);
+            const results: { derivedDate: string; applied: boolean; reason?: string; final?: number | null }[] = data?.results ?? [];
+            // Item 5 breadcrumb: resultado REAL por día (applied/reason/final), no "corregido" a ciegas.
+            for (const out of results) {
+              addBreadcrumb({
+                category: 'day-closure',
+                message: `post-close correction ${out.derivedDate}: applied=${out.applied}${out.reason ? ` reason=${out.reason}` : ''} final=${out.final ?? '—'}`,
+                level: out.applied ? 'info' : 'warning',
+                data: { date: out.derivedDate, applied: out.applied, reason: out.reason ?? null, final: out.final ?? null },
+              });
             }
           }
+        } catch (e) {
+          captureError(e instanceof Error ? e : new Error(`correct-closed-day call failed: ${String(e)}`), {
+            level: 'warning', tags: { source: 'day_closure', action: 'post_close_correction' },
+            extra: { count: corrections.length },
+          });
         }
       }
 
@@ -627,7 +718,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     // Validate: check for conflicting open row with different derived_date
     const { data: existingOpen } = await supabase
       .from('daily_energy_summaries')
-      .select('id, derived_date, kcal_burned, kcal_ingested, window_end, calories_completeness')
+      .select('id, derived_date, kcal_burned, kcal_ingested, window_start, window_end, calories_completeness')
       .eq('user_id', user.id)
       .eq('is_closed', false)
       .neq('derived_date', cycleDateKey)
@@ -686,7 +777,17 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
           canForceClose = true; // Apple/HC/manual don't have the same consolidation issue
         }
 
-        if (canForceClose) {
+        // Item 4: never force-close with an unresolved source. The fresh-metric read below must
+        // filter by the REAL provider; the old `|| 'whoop'` fallback would read the wrong
+        // provider's row (e.g. an HC user reading a 'whoop' row) when source was still null.
+        // If source hasn't resolved, abort the force-close and wait for the next trigger (mount/
+        // foreground/confirmed-flank) once source is known — the day stays open, nothing is frozen
+        // against the wrong provider. Guard2 above already returns earlier when provider is null,
+        // so this is defense-in-depth for any path that reaches here with source null.
+        const forceCloseProvider = resolveProvider(source);
+        if (canForceClose && !forceCloseProvider) {
+          addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: SKIP force-close of ${stale.derived_date} — source unresolved (source=${source}); will retry when resolved`, level: 'warning' });
+        } else if (canForceClose) {
           if (__DEV__) console.warn(`[day-closure] Force-closing stale open row: ${stale.derived_date} (today=${today}, cycleDateKey=${cycleDateKey})`);
           captureError(`ensureCurrentDayRow: force-closing stale open day ${stale.derived_date} to unblock ${cycleDateKey}`, {
             level: 'warning',
@@ -694,15 +795,46 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             extra: { stale_date: stale.derived_date, today, cycleDateKey, kcal_burned: stale.kcal_burned },
           });
 
-          // Read the latest value from wearable_daily_metrics (may have been updated during consolidation)
+          // Read the latest STORED value from wearable_daily_metrics (may have changed during
+          // consolidation), then RE-READ the full day (item 8) so the force-close freezes the
+          // complete/deduplicated total, not whatever the last live sync happened to see.
           const { data: freshMetric } = await supabase
             .from('wearable_daily_metrics')
             .select('calories_burned')
             .eq('user_id', user.id)
             .eq('metric_date', stale.derived_date)
-            .eq('provider', resolveProvider(source) || 'whoop')
+            .eq('provider', forceCloseProvider)
             .maybeSingle();
-          const finalBurned = freshMetric?.calories_burned != null ? Math.round(Number(freshMetric.calories_burned)) : (stale.kcal_burned != null ? Math.round(stale.kcal_burned) : null);
+          const storedBurned = freshMetric?.calories_burned != null ? Math.round(Number(freshMetric.calories_burned)) : (stale.kcal_burned != null ? Math.round(stale.kcal_burned) : null);
+
+          // Re-read the full day. HC: filter by the chosen brand's package (same criterion as the
+          // sweep/live sync); Apple: no filter. Merge rule lives in rereadFullDayBurned (Apple max,
+          // HC re-read wins). Fallback to stored on failure/empty.
+          let hcOriginFilter: string[] | undefined;
+          if (forceCloseProvider === 'health_connect') {
+            const brandPkg = profile?.wearableModel ? PACKAGE_BY_BRAND[profile.wearableModel] : undefined;
+            if (brandPkg) hcOriginFilter = [brandPkg];
+          }
+          const rereadBurned = (forceCloseProvider === 'apple' || forceCloseProvider === 'health_connect')
+            ? await rereadFullDayBurned(forceCloseProvider, stale.window_start, stale.window_end, storedBurned, hcOriginFilter)
+            : storedBurned;
+          const finalBurned = rereadBurned;
+
+          // If the re-read changed the stored value, keep wearable_daily_metrics consistent too.
+          if (rereadBurned != null && rereadBurned !== storedBurned) {
+            await supabase
+              .from('wearable_daily_metrics')
+              .update({ calories_burned: rereadBurned, updated_at: new Date().toISOString() })
+              .eq('user_id', user.id).eq('metric_date', stale.derived_date).eq('provider', forceCloseProvider);
+          }
+
+          // Item 5 breadcrumb: provider, stored, re-read and final value of the force-close.
+          addBreadcrumb({
+            category: 'day-closure',
+            message: `force-close re-read ${forceCloseProvider} ${stale.derived_date}: stored=${storedBurned} reread=${rereadBurned} final=${finalBurned}`,
+            level: 'info',
+            data: { provider: forceCloseProvider, date: stale.derived_date, stored: storedBurned, reread: rereadBurned, final: finalBurned },
+          });
 
           // Re-aggregate food totals from food_logs (same as sweep normal)
           const foodTotals = await fetchFinalFoodTotals(user.id, stale.derived_date);

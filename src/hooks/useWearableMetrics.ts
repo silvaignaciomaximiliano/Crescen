@@ -118,6 +118,11 @@ function useWearableMetricsInternal(): WearableMetricsState {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  // Day (local date key) that `lastUpdated` belongs to. `lastUpdated` is a free-floating
+  // timestamp; without this, a successful read from YESTERDAY would keep enabling today's
+  // states after midnight (e.g. 'no_data'/'connected' using stale freshness). We only honor
+  // lastUpdated for the CURRENT day; a lastUpdated from another day is treated as "no data today".
+  const [lastUpdatedDateKey, setLastUpdatedDateKey] = useState<string | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [cycleDateKey, setCycleDateKey] = useState<string | undefined>(undefined);
@@ -142,6 +147,97 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Track consecutive zero-calorie reads for health platform permission detection
   const healthZeroReadsRef = useRef(0);
   const hadDataBeforeRef = useRef(false);
+
+  // ─── DB revalidate (extracted so it can re-run when `source` resolves) — item 1 ──────────
+  // The cold-start revalidate reads `source` to filter by the active provider. On a fresh
+  // process `source` loads async and is `null` at mount, so the revalidate found nothing and
+  // NEVER re-ran once `source` resolved (its effect depended only on [user?.id]). That left a
+  // real DB row (e.g. HC, calories_burned=null) unread → lastUpdated never set → HOY stuck on
+  // 'connecting'. Fix: extract the revalidate and re-run it when `source` transitions to a
+  // resolved value. NO fallback to another provider — if source is still null we skip (the
+  // source-resolved effect will run it later).
+  const revalidateFromDB = useCallback(async () => {
+    if (!user) return;
+    const activeProvider = source;
+    if (!activeProvider) return; // source not resolved yet — no fallback; re-run on resolve
+
+    // Skip network attempt if offline to avoid timeout delay
+    const netState = await NetInfo.fetch();
+    if (!(netState.isConnected && netState.isInternetReachable !== false)) return;
+
+    try {
+      // FIX: filter by today's date first. If no row for today, try yesterday
+      // (covers Whoop cycles that span midnight — the cycle's metric_date is yesterday
+      // but it's still the active "day" until the user wakes up).
+      const targetDate = todayDateKey();
+      const yesterdayDate = todayKeyWithOffset(1);
+      let { data } = await supabase
+        .from('wearable_daily_metrics')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('metric_date', targetDate)
+        .eq('provider', activeProvider)
+        .maybeSingle();
+
+      // If no row for today, try yesterday (Whoop open cycle case)
+      if (!data) {
+        const res = await supabase
+          .from('wearable_daily_metrics')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('metric_date', yesterdayDate)
+          .eq('provider', activeProvider)
+          .is('cycle_ended_at', null) // Only accept if cycle is still open
+          .limit(1)
+          .maybeSingle();
+        data = res.data;
+      }
+
+      if (data) {
+        const m: WhoopData = {
+          recovery: data.recovery_value != null ? Math.round(data.recovery_value) : null,
+          sleep: data.sleep_value != null ? Math.round(data.sleep_value) : null,
+          strain: data.strain_value != null ? Math.round(data.strain_value * 10) / 10 : null,
+          kcalBurned: data.calories_burned != null ? Math.round(data.calories_burned) : null,
+          hrv: 0,
+          restingHr: 0,
+        };
+        setMetrics(prev => {
+          // Guard: don't let a poorer DB read erase a better live value (kcalBurned data → empty).
+          if ((prev.kcalBurned ?? 0) > 0 && (m.kcalBurned ?? 0) === 0) {
+            addBreadcrumb({ category: 'wearable-debug', message: `kcalBurned worsen (DB revalidate)`, level: 'warning', data: { source, whoopStatus, prevKcal: prev.kcalBurned, newKcal: m.kcalBurned, ts: new Date().toISOString() } });
+            return prev;
+          }
+          return m;
+        });
+        setLastUpdated(new Date(data.updated_at));
+        setLastUpdatedDateKey(data.metric_date);
+        setCycleDateKey(data.metric_date);
+        if (data.calories_burned > 0) hadDataBeforeRef.current = true;
+        initialLoadDoneRef.current = true;
+
+        // Persist to cache
+        writeCachedMetrics(user.id, {
+          kcalBurned: m.kcalBurned,
+          recovery: m.recovery,
+          sleep: m.sleep,
+          strain: m.strain,
+          lastUpdated: data.updated_at,
+          dateKey: data.metric_date,
+        });
+      }
+    } catch {
+      // Offline or network error — cache already loaded elsewhere
+    }
+  }, [user?.id, source, whoopStatus]);
+
+  // Re-run the DB revalidate when `source` resolves to a real provider (item 1). The mount
+  // effect below runs it once with whatever source is at mount (often null); this catches the
+  // later resolution so the DB row is read and lastUpdated/freshness get populated.
+  useEffect(() => {
+    if (!user || !source) return;
+    revalidateFromDB();
+  }, [source, user?.id, revalidateFromDB]);
 
   // 1. Load metrics: AsyncStorage cache first, then Supabase revalidation
   useEffect(() => {
@@ -184,6 +280,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
           };
         });
         setLastUpdated(new Date(cached.lastUpdated));
+        setLastUpdatedDateKey(cached.dateKey);
         setCycleDateKey(cached.dateKey);
         // Restore cycleStart/End from cache (prevents currentDay null between cache load and API sync)
         if (cached.cycleStart) setCycleStart(cached.cycleStart);
@@ -192,77 +289,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
         initialLoadDoneRef.current = true;
       }
 
-      // Step 2: Revalidate from Supabase (background, may fail offline)
-      // Skip network attempt if offline to avoid timeout delay
-      const netState = await NetInfo.fetch();
-      if (!(netState.isConnected && netState.isInternetReachable !== false)) return;
-
-      try {
-        // FIX: filter by today's date first. If no row for today, try yesterday
-        // (covers Whoop cycles that span midnight — the cycle's metric_date is yesterday
-        // but it's still the active "day" until the user wakes up).
-        const targetDate = todayDateKey();
-        const yesterdayDate = todayKeyWithOffset(1);
-        // Filter by active provider (source) — deterministic read even with multiple providers in DB
-        const activeProvider = source;
-        let { data } = activeProvider ? await supabase
-          .from('wearable_daily_metrics')
-          .select('*')
-          .eq('user_id', user!.id)
-          .eq('metric_date', targetDate)
-          .eq('provider', activeProvider)
-          .maybeSingle() : { data: null };
-
-        // If no row for today, try yesterday (Whoop open cycle case)
-        if (!data && activeProvider) {
-          const res = await supabase
-            .from('wearable_daily_metrics')
-            .select('*')
-            .eq('user_id', user!.id)
-            .eq('metric_date', yesterdayDate)
-            .eq('provider', activeProvider)
-            .is('cycle_ended_at', null) // Only accept if cycle is still open
-            .limit(1)
-            .maybeSingle();
-          data = res.data;
-        }
-
-        if (data) {
-          const m: WhoopData = {
-            recovery: data.recovery_value != null ? Math.round(data.recovery_value) : null,
-            sleep: data.sleep_value != null ? Math.round(data.sleep_value) : null,
-            strain: data.strain_value != null ? Math.round(data.strain_value * 10) / 10 : null,
-            kcalBurned: data.calories_burned != null ? Math.round(data.calories_burned) : null,
-            hrv: 0,
-            restingHr: 0,
-          };
-          setMetrics(prev => {
-            // ─── TEMPORAL — INSTRUMENTACIÓN (quitar al confirmar el fix) ───
-            // Breadcrumb 1 (rama DB): kcalBurned empeora (dato → vacío) al revalidar desde DB.
-            // No debería pasar en uso normal (~0/sesión); si aparece, es el bug.
-            if ((prev.kcalBurned ?? 0) > 0 && (m.kcalBurned ?? 0) === 0) {
-              addBreadcrumb({ category: 'wearable-debug', message: `kcalBurned worsen (DB revalidate)`, level: 'warning', data: { source, whoopStatus, cacheValid: !!cacheValid, prevKcal: prev.kcalBurned, newKcal: m.kcalBurned, ts: new Date().toISOString() } });
-            }
-            return m;
-          });
-          setLastUpdated(new Date(data.updated_at));
-          setCycleDateKey(data.metric_date);
-          if (data.calories_burned > 0) hadDataBeforeRef.current = true;
-          initialLoadDoneRef.current = true;
-
-          // Persist to cache
-          writeCachedMetrics(user!.id, {
-            kcalBurned: m.kcalBurned,
-            recovery: m.recovery,
-            sleep: m.sleep,
-            strain: m.strain,
-            lastUpdated: data.updated_at,
-            dateKey: data.metric_date,
-          });
-        }
-      } catch {
-        // Offline or network error — cache already loaded above
-      }
+      // Step 2: Revalidate from Supabase (background, may fail offline). Extracted into
+      // revalidateFromDB so the source-resolved effect can re-run it (item 1).
+      await revalidateFromDB();
     }
 
     loadCacheFirst();
@@ -894,6 +923,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         // before this sync. Rounded to integer to match how kcalBurned is displayed.
         healthResult = Math.round(totalBurned) === Math.round(prevKcal ?? 0) ? 'unchanged' : 'changed';
         setLastUpdated(new Date());
+        setLastUpdatedDateKey(dateKey); // Apple/HC: calendar day (dateKey = todayKey()) — item 3
         setNeedsReconnect(false);
         setIsOffline(false);
         initialLoadDoneRef.current = true;
@@ -1104,12 +1134,44 @@ function useWearableMetricsInternal(): WearableMetricsState {
     //
     // NO CLOCK: state derives from data presence + error signals, never from elapsed time.
     const sourceChosen = source !== null || whoopStatus === 'connected';
-    if (sourceChosen && !lastUpdated) return 'connecting';
-    if (!lastUpdated) return 'loading';
+
+    // ─── lastUpdated is only honored for TODAY — APPLE/HC ONLY (item 3) ────────
+    // A successful read from YESTERDAY leaves `lastUpdated` populated across midnight. For Apple/HC
+    // (calendar-day model), that stale timestamp would keep enabling today's states (connected/
+    // stale/no_data) after midnight. We gate those two providers on "lastUpdated belongs to today"
+    // (lastUpdatedDateKey === todayKey(), both written together on every Apple/HC read).
+    //
+    // WHOOP IS EXCLUDED FROM THIS GATE (unchanged from before): Whoop's "day" is its cycle, which
+    // can legitimately span midnight, and its freshness was always keyed purely on `lastUpdated !=
+    // null`. Associating it to a calendar day would wrongly demote an active cross-midnight cycle.
+    // So for Whoop, lastUpdatedIsToday falls back to the original `lastUpdated != null`.
+    const isAppleOrHC = source === 'apple' || source === 'health_connect';
+    const lastUpdatedIsToday = lastUpdated != null && (
+      isAppleOrHC ? lastUpdatedDateKey === todayKey() : true
+    );
+
+    // ─── 'no_data' — REACHABLE even when today never produced a fresh read (item 2) ───
+    // APPLE/HC ONLY. A first sync that COMPLETED and found 0 kcal must land on 'no_data' (which
+    // shows the "data arrives when your watch syncs" copy), NOT stay stuck on 'connecting'
+    // ("preparing…"). On Apple/HC a 0-kcal read never sets lastUpdated, so without this it could
+    // never reach 'no_data'. Gate on the EXPLICIT flag firstSyncDoneRef (an actual completed read),
+    // not inferred from lastUpdated/kcal.
+    //
+    // WHOOP EXCLUDED (keep unchanged): for Whoop, source can be 'whoop', so without this guard a
+    // Whoop user with no lastUpdated would now hit 'no_data' here instead of the original
+    // 'connecting' below. Whoop's own pending/no-data case is handled by the lower 'no_data' (it
+    // reaches it because Whoop sets lastUpdated on sync). So this early block is Apple/HC only.
+    if (isAppleOrHC && firstSyncDoneRef.current && !metrics.kcalBurned && !lastUpdatedIsToday) {
+      return 'no_data';
+    }
+
+    // connecting = source chosen + no fresh read for TODAY yet + first sync not completed.
+    if (sourceChosen && !lastUpdatedIsToday) return 'connecting';
+    if (!lastUpdatedIsToday) return 'loading';
     // Source configured, sync completed, but no calorie data arrived → 'no_data'
     // Guard: only after first API sync completed this session (prevents flash during startup)
     if (source !== null && !metrics.kcalBurned && firstSyncDoneRef.current) return 'no_data';
-    const elapsed = Date.now() - lastUpdated.getTime();
+    const elapsed = Date.now() - lastUpdated!.getTime();
     if (elapsed > STALE_THRESHOLD_MS) return 'stale';
     return 'connected';
   })();

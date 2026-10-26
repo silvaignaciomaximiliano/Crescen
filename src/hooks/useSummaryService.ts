@@ -17,7 +17,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
 import { DailyEnergySummary, DailyEnergySummaryRow, rowToSummary } from '../domain/energySummary/types';
 import { readCachedSummaries, writeCachedSummaries } from '../lib/offlineCache';
-import { Sentry } from '../lib/sentry';
+import { Sentry, captureError } from '../lib/sentry';
 import type { ActiveDay } from '../domain/energySummary/types';
 
 /** Cache TTL: if older than this, fetch blocking instead of returning stale.
@@ -71,7 +71,7 @@ export interface SummaryServiceAPI {
   /** Corrige el kcal_burned de un día YA CERRADO (cierre temprano + corrección post-cierre).
    *  Solo toca kcal_burned (balance/clasificación se derivan en lectura; completeness Whoop no
    *  depende del gasto). Write-through al cache. */
-  updateClosedDayBurned(derivedDate: string, kcalBurned: number | null): Promise<void>;
+  updateClosedDayBurned(derivedDate: string, kcalBurned: number | null): Promise<boolean>;
 
   /** Close all pending days before a given date (used on config change). Returns count closed. */
   closePendingDays(beforeDate: string): Promise<number>;
@@ -291,15 +291,30 @@ export function useSummaryService(): SummaryServiceAPI {
    * - kcal_ingested / prot / carb: ingesta, no dependen del wearable → NO se tocan.
    * Write-through al cache, igual que closeDay, para que Progreso re-lea el valor nuevo sin fetch.
    */
-  const updateClosedDayBurned = useCallback(async (derivedDate: string, kcalBurned: number | null): Promise<void> => {
-    if (!user) return;
+  const updateClosedDayBurned = useCallback(async (derivedDate: string, kcalBurned: number | null): Promise<boolean> => {
+    if (!user) return false;
 
-    await supabase
+    // NOTE: desde el CLIENTE (rol authenticated) este UPDATE sobre una fila is_closed=true es
+    // RECHAZADO por el trigger trg_prevent_closed_update (migration_daily_energy_summaries.sql) —
+    // solo service_role lo bypassa. Por eso la corrección real de días cerrados se hará vía edge
+    // function con service_role (diseño pendiente). Acá, como mínimo, DEJAMOS DE TRAGAR el error:
+    // capturamos { error } y lo reportamos. Devolvemos boolean para que el llamador no emita un
+    // breadcrumb de "corregido" cuando en realidad falló.
+    const { error } = await supabase
       .from('daily_energy_summaries')
       .update({ kcal_burned: kcalBurned, updated_at: new Date().toISOString() })
       .eq('user_id', user.id)
       .eq('derived_date', derivedDate)
       .eq('is_closed', true); // SOLO días cerrados — el gemelo de closeDay que filtra is_closed=false
+
+    if (error) {
+      captureError(`updateClosedDayBurned failed (${derivedDate}): ${error.message}`, {
+        level: 'warning',
+        tags: { source: 'summary_service', action: 'update_closed_day_burned' },
+        extra: { derivedDate, kcalBurned, code: error.code, message: error.message },
+      });
+      return false;
+    }
 
     // Write-through: reflejar el número nuevo en el cache local (si no, Progreso serviría el viejo).
     try {
@@ -314,6 +329,7 @@ export function useSummaryService(): SummaryServiceAPI {
     } catch {
       // Cache write failed — non-critical, next getSummaries will fetch fresh
     }
+    return true;
   }, [user, writeCacheAndBump]);
 
   /**

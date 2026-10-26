@@ -337,28 +337,36 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               true DESPUÉS del diagnóstico del sync → respeta "no acusar antes del primer sync".
             · resto: primer sync en curso, dato puede llegar (neutro, azul). No nombra la marca
               (aplica a Whoop/Apple/HC). */}
-        {connectionState === 'connecting' && (
-          brandNotWriting ? (() => {
-            const brand = profile?.wearableModel;
-            const companion = brand === 'Samsung' ? 'Samsung Health'
-              : brand === 'Garmin' ? 'Garmin Connect'
-              : brand === 'Fitbit' ? 'Fitbit'
-              : brand === 'Polar' ? 'Polar Flow'
-              : brand === 'Oura' ? 'Oura'
-              : 'la app de tu wearable';
-            const dev = brand && brand !== 'Otro wearable' ? brand : 'tu wearable';
-            return (
-              <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-                <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.warn }}>Conectado, pero no llegan datos de {dev}</Text>
-                <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Abre {companion} y activa la sincronización con Health Connect. Sin esos datos no podemos calcular tu balance.</Text>
-              </View>
-            );
-          })() : (
-            <View style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-              <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>Conectando con tu wearable</Text>
-              <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Preparando tus datos. Puede tardar unos minutos la primera vez.</Text>
+        {/* Banner ámbar brandNotWriting — ahora en 'connecting' Y 'no_data'. Con la rama no_data
+            nueva (item 2), un usuario HC cuya marca no escribe ya NO queda en 'connecting' sino en
+            'no_data' (su primer sync completó con 0 kcal). El banner debe seguir apareciendo, así que
+            se gatea por brandNotWriting en AMBOS estados. El balance-card de no_data ya NO repite el
+            texto brandNotWriting (se removió su rama) para no duplicar el ámbar — este banner es su
+            único hogar. brandNotWriting es HC-only (Whoop/Apple nunca lo setean). */}
+        {brandNotWriting && (connectionState === 'connecting' || connectionState === 'no_data') && (() => {
+          const brand = profile?.wearableModel;
+          const companion = brand === 'Samsung' ? 'Samsung Health'
+            : brand === 'Garmin' ? 'Garmin Connect'
+            : brand === 'Fitbit' ? 'Fitbit'
+            : brand === 'Polar' ? 'Polar Flow'
+            : brand === 'Oura' ? 'Oura'
+            : 'la app de tu wearable';
+          const dev = brand && brand !== 'Otro wearable' ? brand : 'tu wearable';
+          return (
+            <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+              <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.warn }}>Conectado, pero no llegan datos de {dev}</Text>
+              <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Abre {companion} y activa la sincronización con Health Connect. Sin esos datos no podemos calcular tu balance.</Text>
             </View>
-          )
+          );
+        })()}
+
+        {/* Banner azul "Preparando" — SOLO primer sync en curso sin brandNotWriting. No nombra la
+            marca (aplica a Whoop/Apple/HC). */}
+        {connectionState === 'connecting' && !brandNotWriting && (
+          <View style={{ backgroundColor: 'rgba(46,123,232,0.08)', borderWidth: 1, borderColor: 'rgba(46,123,232,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>Conectando con tu wearable</Text>
+            <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Preparando tus datos. Puede tardar unos minutos la primera vez.</Text>
+          </View>
         )}
 
         {/* Banner reconexión — gated by source */}
@@ -436,34 +444,13 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                   Apple Salud todavía no registró tu gasto de hoy. Aparece cuando tu Apple Watch u otro dispositivo sincronice con la app Salud, normalmente durante la mañana.
                 </Text>
               </View>
-            ) : brandNotWriting ? (
-              // Health Connect: the user's brand wrote NOTHING over the 3-day diagnostic window
-              // → config problem, not "didn't move today". Takes PRECEDENCE over the neutral copy
-              // below. Suggestive (could still be "didn't use the watch") but actionable: names
-              // the companion app and what to check. brandNotWriting is HC-only (never Whoop/Apple).
-              (() => {
-                const brand = profile?.wearableModel;
-                const companion = brand === 'Samsung' ? 'Samsung Health'
-                  : brand === 'Garmin' ? 'Garmin Connect'
-                  : brand === 'Fitbit' ? 'Fitbit'
-                  : brand === 'Polar' ? 'Polar Flow'
-                  : brand === 'Oura' ? 'Oura'
-                  : 'la app de tu wearable';
-                const dev = brand && brand !== 'Otro wearable' ? brand : 'tu wearable';
-                return (
-                  <View style={{ marginBottom: 14 }}>
-                    <Text style={{ fontSize: 13, color: colors.warn, fontFamily: 'Inter', lineHeight: 19 }}>
-                      {`No estamos recibiendo datos de ${dev} en Health Connect. Abre ${companion}, entra en Health Connect y confirma que el permiso de calorías y sueño esté activo. Si recién lo conectaste, puede tardar unos minutos.`}
-                    </Text>
-                  </View>
-                );
-              })()
             ) : (
-              // Health Connect: 'no_data'/completeness='none' here is the normal morning state —
-              // HC connected and synced but no expenditure recorded yet today. Neutral tone, like
-              // Apple/Whoop: nothing to fix, the data arrives when the wearable syncs. The genuinely
-              // incomplete case (active but no basal — e.g. Huawei) is covered by the partial banner
-              // below (isPartialCalories), where the troubleshooting belongs.
+              // Health Connect NEUTRAL copy. El caso brandNotWriting (la marca no escribe hace
+              // días) YA lo cubre el BANNER ámbar de arriba (gateado por brandNotWriting en
+              // connecting+no_data) — NO se repite acá para no duplicar el ámbar. Esta rama es el
+              // texto neutro del balance-card para el no_data normal (conectado, sync OK, sin gasto
+              // de hoy todavía). El genuinamente incompleto (active sin basal — Huawei) lo cubre el
+              // banner parcial (isPartialCalories).
               <View style={{ marginBottom: 14 }}>
                 <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
                   {/* "normalmente durante la mañana" era del ciclo de Whoop (procesa al despertar).

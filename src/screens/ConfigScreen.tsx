@@ -15,7 +15,7 @@ import { useAppStorage } from '../hooks/useAppStorage';
 import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { utcToLocalDateKey } from '../utils/dateKeys';
-import { useWearableMetrics, BRAND_BY_PACKAGE } from '../hooks/useWearableMetrics';
+import { useWearableMetrics, BRAND_BY_PACKAGE, PACKAGE_BY_BRAND } from '../hooks/useWearableMetrics';
 import { useSubscription } from '../hooks/useSubscription';
 import { useNutriSubscription } from '../hooks/useNutriSubscription';
 import { useDayClosure } from '../providers/DayClosureProvider';
@@ -468,17 +468,29 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                       {healthBrand || (healthSource === 'apple' ? 'Apple Salud' : healthSource === 'health_connect' ? 'Health Connect' : 'Whoop')}
                     </Text>
                   </View>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : colors.ok, fontFamily: 'Inter' }}>
-                    {wearableState === 'no_data' ? 'Sin datos' : wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : 'Conectado ✓'}
+                  {/* ITEM 6: distinguir "Conectando" (primer sync en curso) y "Esperando datos"
+                      (conectado, sin datos) de "Conectado ✓" (hay datos). "connecting" se colapsa a
+                      wearableState='loading', así que se lee del connectionState crudo. */}
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: connectionState === 'connecting' ? colors.brandBlue : wearableState === 'no_data' ? colors.warn : wearableState === 'stale' ? colors.warn : wearableState === 'offline' ? colors.textMuted : colors.ok, fontFamily: 'Inter' }}>
+                    {connectionState === 'connecting' ? 'Conectando' : wearableState === 'no_data' ? 'Esperando datos' : wearableState === 'stale' ? `Sin datos hace ${staleHours}h` : wearableState === 'offline' ? 'Sin conexión' : wearableState === 'loading' ? '' : 'Conectado ✓'}
                   </Text>
                 </View>
                 <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
-                  {wearableState === 'no_data'
-                    // Whoop 'no_data' = cycle not scored yet (normal morning state), NOT a
-                    // permissions/config problem. Neutral copy. Apple/HC keep the permissions copy.
+                  {connectionState === 'connecting'
+                    // Primer sync en curso: "Conectando con {plataforma}". NUNCA "Sincronizado"
+                    // (ese era el bug: connecting→loading caía al else "Sincronizado").
+                    ? (healthSource === 'apple' ? 'Conectando con Apple Salud' : healthSource === 'health_connect' ? 'Conectando con Health Connect' : 'Conectando con tu wearable')
+                    : wearableState === 'no_data'
+                    // 'no_data' = conectado pero sin datos todavía. "Esperando datos", nunca "Sincronizado".
+                    // Whoop: ciclo no procesado aún (estado normal de la mañana). Apple: Apple Salud.
+                    // HC marca mapeada: nombra la marca. HC sin marca: genérico.
                     ? (healthSource === 'whoop'
                         ? 'Whoop aún no procesó tu ciclo de hoy. Tus calorías aparecen cuando termine de calcularlo, normalmente en la mañana.'
-                        : `${Platform.OS === 'ios' ? 'Salud' : 'Health Connect'} no recibe calorías de tu wearable. Revisa en ${healthBrand || 'la app de tu wearable'} que esté compartiendo.`)
+                        : healthSource === 'apple'
+                          ? 'Esperando datos de Apple Salud. Aparecen cuando tu dispositivo sincronice con la app Salud.'
+                          : (profile?.wearableModel && PACKAGE_BY_BRAND[profile.wearableModel])
+                            ? `Esperando datos de ${profile.wearableModel}. Abre la app de ${profile.wearableModel} y revisa que comparta con Health Connect.`
+                            : 'Esperando datos de tu wearable. Revisa que la app de tu wearable comparta con Health Connect.')
                     : wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : healthSource === 'apple' ? 'Sincronizado vía Apple Salud · solo lectura' : healthSource === 'health_connect' ? 'Sincronizado vía Health Connect · solo lectura' : 'Conexión directa · solo lectura'}
                 </Text>
                 <Touchable onPress={onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
@@ -505,8 +517,13 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           )
         )}
 
-        {/* FUENTE DE CALORÍAS — only for Health Connect, allows user to pick/change origin */}
-        {healthSource === 'health_connect' && (
+        {/* FUENTE DE CALORÍAS — only for Health Connect.
+            ITEM 7: hidden for MAPPED brands (Garmin/Samsung/Fitbit/Oura — those in PACKAGE_BY_BRAND).
+            For a mapped brand the live sync and the day-closure read BOTH filter by that brand's
+            package (PACKAGE_BY_BRAND[wearable_model]); the origin selector is NOT consulted, so it's
+            dead UI that only confuses ("Automático" while the real filter is the brand). Kept for
+            Polar and "Otro wearable" (no known package) where discovery genuinely governs the read. */}
+        {healthSource === 'health_connect' && !(profile?.wearableModel && PACKAGE_BY_BRAND[profile.wearableModel]) && (
           <Touchable
             style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4, marginTop: 10 }}
             onPress={() => setOriginModal(true)}

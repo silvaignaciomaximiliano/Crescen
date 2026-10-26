@@ -12,7 +12,8 @@ import { getActiveCalories, getBasalCalories } from '../services/healthKitServic
 import { getTotalCaloriesBurned as getHCTotalCalories, CalorieCompleteness, CalorieReadDiagnostics } from '../services/healthConnectService';
 import { WhoopData } from '../types';
 import { cycleToDateKey, utcToLocalDateKey, todayKey as todayKeyWithOffset } from '../utils/dateKeys';
-import { pickSyncProvider, shouldMarkFirstSync } from '../domain/wearable/pickSyncProvider';
+import { pickSyncProvider, shouldMarkFirstSync, pickSuggestedBrand } from '../domain/wearable/pickSyncProvider';
+import { HC_BRAND_ENABLED } from '../config/featureFlags';
 import { MIN_RESYNC_MS, HEALTH_ZERO_READS_THRESHOLD, STALE_THRESHOLD_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
 import { captureError, addBreadcrumb, Sentry } from '../lib/sentry';
 import { reportEvent, crumb } from '../lib/sentryReport';
@@ -68,6 +69,9 @@ export interface WearableMetricsState {
    * package (e.g. "Otro wearable"). Takes precedence over the neutral completeness='none' copy.
    */
   brandNotWriting: boolean;
+  /** Punto 6: cuando brandNotWriting es true y OTRA marca habilitada SÍ escribió en los 3 días,
+   *  su clave interna (Garmin/Samsung). HoyScreen ofrece "Cambiar a {marca}". null = sin sugerencia. */
+  suggestedBrand: string | null;
   refresh: () => Promise<SyncResult>;
   refreshing: boolean;
 }
@@ -94,6 +98,10 @@ export const PACKAGE_BY_BRAND: Record<string, string> = {
 // marca en N días" es señal de config, no de sedentarismo. Revisar con datos reales.
 const HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS = 3; // NO MEDIDO
 
+// Punto 6: orden FIJO de preferencia para desempatar la marca sugerida cuando dos marcas
+// habilitadas escribieron en la ventana (decisión: orden fijo, no por volumen). Claves internas.
+const HC_BRAND_PREFERENCE_ORDER = ['Garmin', 'Samsung', 'Fitbit', 'Oura', 'Polar'];
+
 /**
  * Hook que maneja métricas de wearables.
  * - Lee primero de wearable_daily_metrics (instant, DB)
@@ -108,7 +116,7 @@ const HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS = 3; // NO MEDIDO
 function useWearableMetricsInternal(): WearableMetricsState {
   const { user } = useAuth();
   const { getValidToken, status: whoopStatus } = useWhoopAuth();
-  const { source, sourceLoaded } = useHealthKitShared();
+  const { source, sourceLoaded, brand } = useHealthKitShared();
 
   const [metrics, setMetrics] = useState<WhoopData>({ recovery: null, sleep: null, strain: null, kcalBurned: null, hrv: 0, restingHr: 0 });
   const [calorieCompleteness, setCalorieCompleteness] = useState<CalorieCompleteness>('complete');
@@ -116,6 +124,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
   const [originConflict, setOriginConflict] = useState<string[] | null>(null);
   /** HC only: the user's brand hasn't written any records in the diagnostic window. */
   const [brandNotWriting, setBrandNotWriting] = useState(false);
+  /** Punto 6: cuando brandNotWriting es true y OTRA marca habilitada SÍ escribió en los 3 días,
+   *  su clave interna (Garmin/Samsung). HoyScreen ofrece "Cambiar a {marca}". null = sin sugerencia. */
+  const [suggestedBrand, setSuggestedBrand] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -140,7 +151,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // finally del sync en vuelo). Patrón pendingSweepRef de DayClosureProvider. Guarda el isRefresh
   // del pedido omitido. runActiveSyncRef se setea abajo (la función que elige el sync por source).
   const pendingSyncRef = useRef<false | { isRefresh: boolean }>(false);
-  const runActiveSyncRef = useRef<((isRefresh: boolean) => void) | null>(null);
+  const runActiveSyncRef = useRef<((isRefresh: boolean, origin?: string) => void) | null>(null);
 
   // Tracks whether the first API sync (not DB cache read) has completed this session.
   // Used to prevent 'no_data' flash during startup: "leí y no había" vs "todavía no leí".
@@ -162,6 +173,10 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // (a las 3 seguidas) por marca+completeness. Se resetea cuando la lectura es 'complete'.
   const hcIncompleteReadsRef = useRef(0);
   const hcIncompleteReportedRef = useRef<string | null>(null); // fingerprint ya emitido (evita repetir)
+
+  // PUNTO 2: un sync HC omitido por marca no resuelta queda marcado acá; el effect sobre
+  // profile?.wearableModel reintenta apenas la marca resuelve (sin esperar foreground/5 min).
+  const brandUnresolvedRef = useRef(false);
 
   // Latest `source`/`whoopStatus`, always current, for use inside sync callbacks/handlers whose
   // deps are [user?.id] (their closure would otherwise capture stale values). Used by A1's
@@ -324,9 +339,11 @@ function useWearableMetricsInternal(): WearableMetricsState {
     // "sin wearable" ~2min after arriving connected. user?.id only changes on a real login switch.
   }, [user?.id]);
 
-  // 2a. Sincronizar desde Whoop API en background
-  const syncFromWhoop = useCallback(async (isRefresh = false): Promise<SyncResult> => {
+  // 2a. Sincronizar desde Whoop API en background. `origin` (punto 4) = de dónde salió este sync
+  // (trigger de source / foreground / auto-refresh / pull-to-refresh / reintento) → breadcrumb.
+  const syncFromWhoop = useCallback(async (isRefresh = false, origin: string = 'unknown'): Promise<SyncResult> => {
     if (!user) { crumb('sync', 'syncFromWhoop: no user, returning'); return 'failed'; }
+    crumb('sync', `syncFromWhoop ENTRY origin=${origin}`, { isRefresh });
     if (whoopStatus === 'loading') {
       crumb('sync', 'syncFromWhoop SKIPPED: whoopStatus=loading');
       return 'failed';
@@ -576,7 +593,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         const pend = pendingSyncRef.current;
         pendingSyncRef.current = false;
         crumb('sync', 'syncFromWhoop: re-run pending sync after mutex release');
-        setTimeout(() => runActiveSyncRef.current?.(pend.isRefresh), 0);
+        setTimeout(() => runActiveSyncRef.current?.(pend.isRefresh, 'mutex-retry'), 0);
       }
 
       // ═══ CLOSING EVENT — always sent, carries all breadcrumbs ═══
@@ -612,8 +629,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
   }, [user?.id, whoopStatus, getValidToken]);
 
   // 2b. Sincronizar desde HealthKit (iOS) o Health Connect (Android)
-  const syncFromHealthPlatform = useCallback(async (isRefresh = false): Promise<SyncResult> => {
+  const syncFromHealthPlatform = useCallback(async (isRefresh = false, origin: string = 'unknown'): Promise<SyncResult> => {
     if (!user) return 'failed';
+    crumb('sync', `syncFromHealthPlatform ENTRY origin=${origin}`, { isRefresh });
     if (Platform.OS !== 'ios' && Platform.OS !== 'android') { setLoading(false); return 'failed'; }
     if (syncInProgressRef.current) {
       crumb('sync', 'syncFromHealthPlatform SKIPPED: sync already in progress (mutex) — re-encolado');
@@ -714,9 +732,10 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
       let hcDiagnostics: CalorieReadDiagnostics | null = null;
 
-      // Reset the brand-not-writing flag every sync; only the Android/HC branch below can set it
-      // true. Guarantees Whoop/Apple never carry a stale true and keeps the diagnosis HC-only.
+      // Reset the brand-not-writing flag (y la sugerencia, punto 6) cada sync; solo la rama
+      // Android/HC puede volver a setearlos. Garantiza que Whoop/Apple nunca arrastren true stale.
       setBrandNotWriting(false);
+      setSuggestedBrand(null);
 
       if (Platform.OS === 'ios') {
         // iOS: HealthKit
@@ -803,6 +822,11 @@ function useWearableMetricsInternal(): WearableMetricsState {
         // conocido" (hcBrandModel tiene un valor como 'Otro wearable'/'Polar' → discovery abajo).
         // Omitir el sync + reportar. NO leer sin filtro.
         if (!hcBrandModel) {
+          // PUNTO 2: marcar que se omitió por marca no resuelta. Un effect sobre
+          // profile?.wearableModel reintenta el sync APENAS la marca resuelva, sin esperar los 5
+          // min ni un foreground. (Con el punto 1 el cache ya se escribe antes de setSource, así
+          // que este camino casi no debería dispararse; queda como red si cache y DB fallan.)
+          brandUnresolvedRef.current = true;
           reportEvent({
             flow: 'sync', level: 'warning',
             title: '[HC] marca no resuelta — sync omitido (no leer sin filtro)',
@@ -813,6 +837,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
           crumb('sync', `[HC] brand unresolved (cache empty, db ${dbQueryFailed ? 'failed' : 'null'}) → skip sync, keep previous value`);
           return 'unchanged'; // omitimos: no tocamos metrics → se conserva el valor anterior
         }
+        // Resuelta: limpiar el flag de reintento por marca.
+        brandUnresolvedRef.current = false;
 
         const hcOriginFilter: string[] | undefined = brandPkg ? [brandPkg] : undefined;
 
@@ -851,6 +877,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         // it's a config problem (not "didn't move today"). Only for a real conflict-free source;
         // when there's an origin conflict the message is the conflict one, not this.
         let brandNotWritingNow = false;
+        let suggestedBrandNow: string | null = null; // punto 6
         const expectedPkg = hcBrandModel ? PACKAGE_BY_BRAND[hcBrandModel] : undefined;
         const hadUsableData = hcResult.recordCount > 0 && hcResult.completeness !== 'none';
         if (expectedPkg && !hadUsableData && !(originConflict && originConflict.length > 1)) {
@@ -860,9 +887,18 @@ function useWearableMetricsInternal(): WearableMetricsState {
             const brandWroteSomething = (diag.diagnostics.dataOrigins[expectedPkg] ?? 0) > 0;
             brandNotWritingNow = !brandWroteSomething;
             crumb('sync', `[HC] brand-not-writing check: expected=${expectedPkg} wrote=${brandWroteSomething} over ${HC_BRAND_ORIGIN_DIAGNOSTIC_DAYS}d`);
+            // Punto 6: si la marca elegida no escribió, ¿otra marca HABILITADA sí? Sugerirla.
+            if (brandNotWritingNow) {
+              suggestedBrandNow = pickSuggestedBrand(
+                diag.diagnostics.dataOrigins, hcBrandModel,
+                PACKAGE_BY_BRAND, HC_BRAND_ENABLED, HC_BRAND_PREFERENCE_ORDER,
+              );
+              if (suggestedBrandNow) crumb('sync', `[HC] marca sugerida: ${suggestedBrandNow} (elegida=${hcBrandModel} no escribe)`);
+            }
           } catch { brandNotWritingNow = false; } // read failed → don't accuse, stay neutral
         }
         setBrandNotWriting(brandNotWritingNow);
+        setSuggestedBrand(suggestedBrandNow);
 
         // B3: bajado de captureMessage('info') a breadcrumb (antes era un issue/ruido por cada
         // sync). Queda en el trail de cualquier evento posterior, sin crear issues.
@@ -1083,7 +1119,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         const pend = pendingSyncRef.current;
         pendingSyncRef.current = false;
         crumb('sync', 'syncFromHealthPlatform: re-run pending sync after mutex release');
-        setTimeout(() => runActiveSyncRef.current?.(pend.isRefresh), 0);
+        setTimeout(() => runActiveSyncRef.current?.(pend.isRefresh, 'mutex-retry'), 0);
       }
     }
 
@@ -1099,21 +1135,36 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Ahora: apple/HC → su sync; whoop SOLO si source==='whoop' o whoopStatus==='connected'; si no
   // (source null y sin Whoop) → NO-OP, se espera a que source resuelva (el trigger effect dispara
   // el sync correcto al cambiar source). Lee source/whoopStatus vía ref para no quedar stale.
-  const runActiveSync = useCallback((isRefresh: boolean) => {
+  const runActiveSync = useCallback((isRefresh: boolean, origin: string = 'runActiveSync') => {
     const choice = pickSyncProvider(sourceRef.current, whoopStatusRef.current);
-    if (choice === 'health') { syncFromHealthPlatform(isRefresh); return; }
-    if (choice === 'whoop') { syncFromWhoop(isRefresh); return; }
+    if (choice === 'health') { syncFromHealthPlatform(isRefresh, origin); return; }
+    if (choice === 'whoop') { syncFromWhoop(isRefresh, origin); return; }
     // 'none': source null sin Whoop conectado → no-op (no disparar Whoop por defecto).
-    crumb('sync', `runActiveSync NO-OP: source=${sourceRef.current}, whoopStatus=${whoopStatusRef.current}`);
+    crumb('sync', `runActiveSync NO-OP: source=${sourceRef.current}, whoopStatus=${whoopStatusRef.current}, origin=${origin}`);
   }, [syncFromHealthPlatform, syncFromWhoop]);
   runActiveSyncRef.current = runActiveSync;
+
+  // PUNTO 2: reintentar un sync HC omitido por marca no resuelta APENAS la marca resuelve.
+  // La marca (brand de useHealthKit = crescen_wearable_brand_) se setea en onAllow síncronamente;
+  // cuando pasa de null a un valor, si quedó un sync pendiente por "marca no resuelta", re-correr
+  // de inmediato — sin esperar el foreground ni el auto-refresh de 5 min. Solo para HC.
+  const prevBrandRef = useRef(brand);
+  useEffect(() => {
+    const was = prevBrandRef.current;
+    prevBrandRef.current = brand;
+    if (!was && brand && brandUnresolvedRef.current && sourceRef.current === 'health_connect') {
+      crumb('sync', `[HC] marca resuelta (${brand}) → reintento inmediato del sync omitido`);
+      brandUnresolvedRef.current = false;
+      runActiveSync(false, 'brand-resolved');
+    }
+  }, [brand, runActiveSync]);
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {
     if (__DEV__) console.log(`[wearable-sync] Trigger effect ENTRY: user=${!!user}, source=${source}, whoopStatus=${whoopStatus}`);
     if (!user) return;
     if (source === 'apple' || source === 'health_connect') {
-      syncFromHealthPlatform(false);
+      syncFromHealthPlatform(false, 'trigger-source');
     } else if (source === 'whoop') {
       // Whoop: sync unless loading OR already in error (dead token).
       // Retrying on 'error' just re-hits the terminal refresh failure and logs
@@ -1124,7 +1175,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         return;
       }
       if (__DEV__) console.log(`[wearable-sync] Trigger: calling syncFromWhoop, whoopStatus=${whoopStatus}`);
-      syncFromWhoop(false);
+      syncFromWhoop(false, 'trigger-source');
     } else {
       // source is null — no wearable connected, resolve loading immediately
       if (__DEV__) console.log(`[wearable-sync] Trigger: source=null, no wearable — resolving loading`);
@@ -1137,7 +1188,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
   useEffect(() => {
     if (!user) return;
     // A1: usar runActiveSync (no el ternario que caía en Whoop con source null).
-    const interval = setInterval(() => runActiveSync(false), 5 * 60 * 1000);
+    const interval = setInterval(() => runActiveSync(false, 'auto-refresh'), 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, [user?.id, runActiveSync]);
 
@@ -1154,7 +1205,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
       if (state === 'active') {
         const elapsed = Date.now() - lastSyncTimeRef.current;
         if (elapsed >= MIN_RESYNC_MS) {
-          runActiveSync(false); // A1: no disparar Whoop por defecto con source null
+          runActiveSync(false, 'foreground'); // A1: no disparar Whoop por defecto con source null
         }
       }
     };
@@ -1163,8 +1214,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
   }, [user?.id, runActiveSync]);
 
   const refresh = useCallback(async (): Promise<SyncResult> => {
-    if (source === 'apple' || source === 'health_connect') return syncFromHealthPlatform(true);
-    return syncFromWhoop(true);
+    if (source === 'apple' || source === 'health_connect') return syncFromHealthPlatform(true, 'pull-to-refresh');
+    return syncFromWhoop(true, 'pull-to-refresh');
   }, [source, syncFromWhoop, syncFromHealthPlatform]);
 
   // Network connectivity detection via NetInfo — debounce offline to avoid false positives on iOS screen unlock
@@ -1297,13 +1348,14 @@ function useWearableMetricsInternal(): WearableMetricsState {
   useEffect(() => {
     const prev = b4PrevStateRef.current;
     if (prev === connectionState) return; // sin cambio
-    // (1) breadcrumb de la transición
+    // (1) breadcrumb de la transición. brand = wearable_model (Garmin/Samsung/…), NO el source
+    // (health_connect). source va aparte. (Punto 3.)
     addBreadcrumb({
       category: 'conn-state',
       message: `${prev ?? 'init'} → ${connectionState}`,
       level: 'info',
       data: {
-        source, whoopStatus, brand: sourceRef.current,
+        source, whoopStatus, brand: brand ?? null,
         kcalBurned: metrics.kcalBurned ?? null,
         lastUpdatedIsToday: lastUpdated != null && ((source === 'apple' || source === 'health_connect') ? lastUpdatedDateKey === todayKey() : true),
         firstSyncDone: firstSyncDoneRef.current,
@@ -1323,9 +1375,10 @@ function useWearableMetricsInternal(): WearableMetricsState {
           title: `[CONN] atascado en ${stateAtArm} >120s`,
           provider: (source ?? 'unknown') as any,
           outcome: 'skipped',
-          fingerprint: ['conn-stuck', stateAtArm, source ?? 'none'],
+          // Punto 3: brand = wearable_model (Garmin/Samsung), NO el source. El source va en extra.
+          fingerprint: ['conn-stuck', stateAtArm, brand ?? source ?? 'none'],
           extra: {
-            state: stateAtArm, source, whoopStatus, brand: sourceRef.current,
+            state: stateAtArm, source, whoopStatus, brand: brand ?? null,
             kcalBurned: metrics.kcalBurned ?? null,
             firstSyncDone: firstSyncDoneRef.current,
             secondsStuck: Math.round((Date.now() - b4EnteredAtRef.current) / 1000),
@@ -1519,7 +1572,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
     return () => clearInterval(heartbeat);
   }, [user?.id, source, isOffline]);
 
-  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, originConflict, brandNotWriting, refresh, refreshing };
+  return { metrics, loading, lastUpdated, needsReconnect, connectionState, cycleDateKey, cycleDateKeyConfirmed, cycleStart, cycleEnd, calorieCompleteness, originConflict, brandNotWriting, suggestedBrand, refresh, refreshing };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
@@ -1529,7 +1582,7 @@ const defaultState: WearableMetricsState = {
   loading: true, lastUpdated: null, needsReconnect: false,
   connectionState: 'loading', cycleDateKey: undefined,
   cycleDateKeyConfirmed: false, cycleStart: null, cycleEnd: null,
-  calorieCompleteness: 'complete', originConflict: null, brandNotWriting: false,
+  calorieCompleteness: 'complete', originConflict: null, brandNotWriting: false, suggestedBrand: null,
   refresh: async () => 'failed', refreshing: false,
 };
 

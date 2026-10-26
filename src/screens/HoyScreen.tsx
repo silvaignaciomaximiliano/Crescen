@@ -30,12 +30,13 @@ interface Props {
 }
 
 export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpenPaywall }: Props) {
-  const { profile } = useAppStorage();
+  const { profile, saveProfile } = useAppStorage();
   const { status: whoopStatus } = useWhoopAuth();
-  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, calorieCompleteness, originConflict, brandNotWriting, refresh } = useWearableMetrics();
+  const { metrics, loading, refreshing, lastUpdated, needsReconnect, connectionState, cycleDateKey, calorieCompleteness, originConflict, brandNotWriting, suggestedBrand, refresh } = useWearableMetrics();
   const { foods, foodsLoaded, removeFood, addFood, addFoodToHistory, getUserFoods } = useFoodLogProvider();
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const { source } = useHealthKitShared();
+  const { source, setBrand } = useHealthKitShared();
+  const [switchingBrand, setSwitchingBrand] = useState(false); // punto 6: spinner del botón "Cambiar a {marca}"
   const appleSleepData = useAppleSleep(source);
   const hcSleepData = useHealthConnectSleep(source);
 
@@ -345,18 +346,40 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             texto brandNotWriting (se removió su rama) para no duplicar el ámbar — este banner es su
             único hogar. brandNotWriting es HC-only (Whoop/Apple nunca lo setean). */}
         {brandNotWriting && (connectionState === 'connecting' || connectionState === 'no_data') && (() => {
-          const brand = profile?.wearableModel;
-          const companion = brand === 'Samsung' ? 'Samsung Health'
-            : brand === 'Garmin' ? 'Garmin Connect'
-            : brand === 'Fitbit' ? 'Fitbit'
-            : brand === 'Polar' ? 'Polar Flow'
-            : brand === 'Oura' ? 'Oura'
-            : 'la app de tu wearable';
-          const dev = brand && brand !== 'Otro wearable' ? brand : 'tu wearable';
+          const chosenDev = deviceNameFor(profile?.wearableModel);
+          // PUNTO 6: si otra marca HABILITADA sí escribió, ofrecer cambiar a ella. El cambio escribe
+          // wearable_model + brand y relanza el sync con refresh() (spinner), SIN re-pedir permisos
+          // (HC ya está concedido). Si no hay sugerencia, el aviso actual (sin botón).
+          if (suggestedBrand) {
+            const detectedDev = deviceNameFor(suggestedBrand);
+            return (
+              <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.warn }}>{`No llegan datos de ${chosenDev}, pero sí de ${detectedDev}.`}</Text>
+                <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>{`¿Usas ${detectedDev}?`}</Text>
+                <Touchable
+                  disabled={switchingBrand}
+                  onPress={async () => {
+                    if (switchingBrand) return;
+                    setSwitchingBrand(true);
+                    try {
+                      setBrand(suggestedBrand);                 // label activo consistente
+                      if (profile) await saveProfile({ ...profile, wearableModel: suggestedBrand }); // DB + cache; NO toca source ni permisos
+                      await refresh();                          // relanzar sync con la marca nueva (spinner)
+                    } finally { setSwitchingBrand(false); }
+                  }}
+                  style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                >
+                  {switchingBrand && <ActivityIndicator size="small" color={colors.brandBlue} />}
+                  <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.brandBlue }}>{`Cambiar a ${detectedDev}`}</Text>
+                </Touchable>
+              </View>
+            );
+          }
+          // Sin sugerencia: aviso actual, personalizado por marca (companionAppFor/deviceNameFor).
           return (
             <View style={{ backgroundColor: 'rgba(245,165,36,0.08)', borderWidth: 1, borderColor: 'rgba(245,165,36,0.25)', borderRadius: 14, padding: 14, marginBottom: 14 }}>
-              <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.warn }}>Conectado, pero no llegan datos de {dev}</Text>
-              <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Abre {companion} y activa la sincronización con Health Connect. Sin esos datos no podemos calcular tu balance.</Text>
+              <Text style={{ fontFamily: 'Inter', fontWeight: '600', fontSize: 13, color: colors.warn }}>{`Conectado, pero no llegan datos de ${chosenDev}`}</Text>
+              <Text style={{ fontFamily: 'Inter', fontWeight: '400', fontSize: 12, color: colors.textMuted, marginTop: 4 }}>{`Abre ${companionAppFor(profile?.wearableModel)} y activa la sincronización con Health Connect. Sin esos datos no podemos calcular tu balance.`}</Text>
             </View>
           );
         })()}

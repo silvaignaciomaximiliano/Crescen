@@ -146,7 +146,7 @@ export const HEALTH_CONNECT_ENABLED = true;
  */
 export const HC_BRAND_ENABLED: Record<string, boolean> = {
   'Garmin': true,
-  'Samsung': false,   // clave interna 'Samsung'; se muestra como "Samsung Galaxy Watch"
+  'Samsung': true,    // clave interna 'Samsung'; se muestra como "Samsung Galaxy" (reloj + banda)
   'Fitbit': false,
   'Oura': false,
   'Polar': false,

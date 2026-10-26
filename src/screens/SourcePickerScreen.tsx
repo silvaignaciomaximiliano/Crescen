@@ -71,7 +71,7 @@ const hcBrand = (label: string, brandKey: string): Option => ({
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
   hcBrand('Garmin', 'Garmin'),
-  hcBrand('Samsung Galaxy Watch', 'Samsung'),
+  hcBrand('Samsung Galaxy', 'Samsung'),
   hcBrand('Fitbit', 'Fitbit'),
   hcBrand('Oura', 'Oura'),
   hcBrand('Polar', 'Polar'),

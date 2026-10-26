@@ -10,6 +10,7 @@ import { JetBrainsMono_400Regular, JetBrainsMono_500Medium, JetBrainsMono_700Bol
 import { Colors, Fonts } from './constants/colors';
 import { SUPABASE_URL, supabase } from './src/lib/supabaseClient';
 import { authFetch } from './src/lib/authFetch';
+import { writeBrandCache } from './src/lib/brandCache';
 import { AuthProvider, useAuth } from './src/hooks/useAuth';
 import { useAppStorage, AppStorageProvider } from './src/hooks/useAppStorage';
 import { HoyScreen } from './src/screens/HoyScreen';
@@ -1160,6 +1161,12 @@ function AppInner() {
                     // button), so closing the app on 'connected' doesn't lose it. Capture wasWhoop
                     // BEFORE setSource (closures can go stale), same as iOS.
                     const wasWhoop = healthKit.source === 'whoop';
+                    // PUNTO 1: escribir la marca en el cache ANTES de setSource. setSource dispara
+                    // el primer sync de HC; si la marca (crescen_wearable_model_<user>) aún no está
+                    // en cache ni en DB, ese sync la resuelve como "none" y se omite. Escribir el
+                    // cache acá (antes del setSource que sigue) garantiza que el primer sync ya
+                    // tenga la marca. saveProfile igual la persiste en DB después.
+                    if (user && selectedBrand) { await writeBrandCache(user.id, selectedBrand); }
                     healthKit.setSource('health_connect');
                     healthKit.setBrand(selectedBrand || 'Health Connect');
                     if (wasWhoop) whoopDisconnectFn();

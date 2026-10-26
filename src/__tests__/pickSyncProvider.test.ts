@@ -60,3 +60,60 @@ describe('shouldMarkFirstSync — A3: solo el provider activo que leyó marca fi
     expect(shouldMarkFirstSync('whoop', 'health', true)).toBe(false);
   });
 });
+
+import { pickSuggestedBrand } from '../domain/wearable/pickSyncProvider';
+
+describe('pickSuggestedBrand — punto 6: sugerir otra marca habilitada que SÍ escribió', () => {
+  // Mapas reales (subset) para los tests.
+  const PKG: Record<string, string> = {
+    Garmin: 'com.garmin.android.apps.connectmobile',
+    Samsung: 'com.samsung.android.shealth',
+    Fitbit: 'com.fitbit.FitbitMobile',
+    Oura: 'com.oura.android',
+  };
+  const ENABLED = { Garmin: true, Samsung: true, Fitbit: false, Oura: false } as Record<string, boolean>;
+  const ORDER = ['Garmin', 'Samsung', 'Fitbit', 'Oura', 'Polar'];
+
+  test('elegí Garmin, escribió Samsung (habilitada) → sugiere Samsung', () => {
+    const origins = { 'com.samsung.android.shealth': 1 };
+    expect(pickSuggestedBrand(origins, 'Garmin', PKG, ENABLED, ORDER)).toBe('Samsung');
+  });
+
+  test('elegí Samsung, escribió Garmin (habilitada) → sugiere Garmin', () => {
+    const origins = { 'com.garmin.android.apps.connectmobile': 1 };
+    expect(pickSuggestedBrand(origins, 'Samsung', PKG, ENABLED, ORDER)).toBe('Garmin');
+  });
+
+  test('dos marcas habilitadas (Garmin + Samsung) → desempate por orden fijo = Garmin', () => {
+    const origins = { 'com.samsung.android.shealth': 1, 'com.garmin.android.apps.connectmobile': 1 };
+    expect(pickSuggestedBrand(origins, 'Fitbit', PKG, ENABLED, ORDER)).toBe('Garmin');
+  });
+
+  test('la detectada está DESHABILITADA (Fitbit) → null (sin sugerencia)', () => {
+    const origins = { 'com.fitbit.FitbitMobile': 1 };
+    expect(pickSuggestedBrand(origins, 'Garmin', PKG, ENABLED, ORDER)).toBeNull();
+  });
+
+  test('la detectada es DESCONOCIDA (Huawei, no mapeada) → null', () => {
+    const origins = { 'com.huawei.health': 1 };
+    expect(pickSuggestedBrand(origins, 'Garmin', PKG, ENABLED, ORDER)).toBeNull();
+  });
+
+  test('solo escribió la marca ELEGIDA → null (nada que sugerir)', () => {
+    const origins = { 'com.garmin.android.apps.connectmobile': 1 };
+    expect(pickSuggestedBrand(origins, 'Garmin', PKG, ENABLED, ORDER)).toBeNull();
+  });
+
+  test('dataOrigins vacío → null', () => {
+    expect(pickSuggestedBrand({}, 'Garmin', PKG, ENABLED, ORDER)).toBeNull();
+  });
+
+  test('dataOrigins null → null', () => {
+    expect(pickSuggestedBrand(null, 'Garmin', PKG, ENABLED, ORDER)).toBeNull();
+  });
+
+  test('una habilitada (Samsung) + una deshabilitada (Fitbit) → sugiere la habilitada', () => {
+    const origins = { 'com.samsung.android.shealth': 1, 'com.fitbit.FitbitMobile': 1 };
+    expect(pickSuggestedBrand(origins, 'Garmin', PKG, ENABLED, ORDER)).toBe('Samsung');
+  });
+});

@@ -27,8 +27,9 @@ export function companionAppFor(brand: string | null | undefined): string {
  */
 export function deviceNameFor(brand: string | null | undefined): string {
   if (!brand || brand === 'Otro wearable') return 'tu wearable';
-  // Samsung: la CLAVE interna es 'Samsung' pero el dispositivo se nombra "Samsung Galaxy Watch"
-  // de cara al usuario (coincide con el label del selector). Garmin/Fitbit/Oura/Polar = tal cual.
-  if (brand === 'Samsung') return 'Samsung Galaxy Watch';
+  // Samsung: la CLAVE interna es 'Samsung' pero el dispositivo se nombra "Samsung Galaxy" de cara
+  // al usuario (cubre reloj Galaxy Watch y banda Galaxy Fit; coincide con el label del selector).
+  // Garmin/Fitbit/Oura/Polar = tal cual.
+  if (brand === 'Samsung') return 'Samsung Galaxy';
   return brand;
 }

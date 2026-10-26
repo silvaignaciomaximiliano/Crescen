@@ -3,14 +3,14 @@
     "name": "Crescen",
     "slug": "crescen",
     "scheme": "crescen",
-    "version": "1.0.7",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.crescen.ios",
-      "buildNumber": "136",
+      "buildNumber": "137",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "es",
         "CFBundleLocalizations": [
@@ -30,7 +30,7 @@
     },
     "android": {
       "package": "app.crescen.android",
-      "versionCode": 91,
+      "versionCode": 92,
       "adaptiveIcon": {
         "backgroundColor": "#0A0C10",
         "foregroundImage": "./assets/android-icon-foreground.png",

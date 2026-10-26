@@ -12,6 +12,7 @@ import { getActiveCalories, getBasalCalories } from '../services/healthKitServic
 import { getTotalCaloriesBurned as getHCTotalCalories, CalorieCompleteness, CalorieReadDiagnostics } from '../services/healthConnectService';
 import { WhoopData } from '../types';
 import { cycleToDateKey, utcToLocalDateKey, todayKey as todayKeyWithOffset } from '../utils/dateKeys';
+import { pickSyncProvider, shouldMarkFirstSync } from '../domain/wearable/pickSyncProvider';
 import { MIN_RESYNC_MS, HEALTH_ZERO_READS_THRESHOLD, STALE_THRESHOLD_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
 import { captureError, addBreadcrumb, Sentry } from '../lib/sentry';
 import { reportEvent, crumb } from '../lib/sentryReport';
@@ -135,9 +136,18 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
   // ─── Mutex: prevent concurrent sync executions ──────────────────────────────
   const syncInProgressRef = useRef(false);
+  // A2: si un sync se omite por el mutex, se re-encola acá y se corre apenas se libere (en el
+  // finally del sync en vuelo). Patrón pendingSweepRef de DayClosureProvider. Guarda el isRefresh
+  // del pedido omitido. runActiveSyncRef se setea abajo (la función que elige el sync por source).
+  const pendingSyncRef = useRef<false | { isRefresh: boolean }>(false);
+  const runActiveSyncRef = useRef<((isRefresh: boolean) => void) | null>(null);
 
   // Tracks whether the first API sync (not DB cache read) has completed this session.
   // Used to prevent 'no_data' flash during startup: "leí y no había" vs "todavía no leí".
+  // A3: SOLO lo marca un sync DEL PROVIDER ACTIVO que EFECTIVAMENTE LEYÓ (llegó a interpretar
+  // datos del wearable). Un sync del provider equivocado (Whoop corriendo con source=null), uno
+  // abortado por falta de token, o uno omitido por mutex, NO cuentan — si no, un 'no_data' falso
+  // aparece por culpa de un sync que nunca leyó el provider real.
   const firstSyncDoneRef = useRef(false);
 
   // Network connectivity — ref to trigger resync on reconnection (set up later)
@@ -147,6 +157,19 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Track consecutive zero-calorie reads for health platform permission detection
   const healthZeroReadsRef = useRef(0);
   const hadDataBeforeRef = useRef(false);
+
+  // B3: cuenta lecturas HC consecutivas con gasto INCOMPLETO (partial/none) para avisar una vez
+  // (a las 3 seguidas) por marca+completeness. Se resetea cuando la lectura es 'complete'.
+  const hcIncompleteReadsRef = useRef(0);
+  const hcIncompleteReportedRef = useRef<string | null>(null); // fingerprint ya emitido (evita repetir)
+
+  // Latest `source`/`whoopStatus`, always current, for use inside sync callbacks/handlers whose
+  // deps are [user?.id] (their closure would otherwise capture stale values). Used by A1's
+  // runActiveSync and A3's firstSyncDone gate.
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
+  const whoopStatusRef = useRef(whoopStatus);
+  whoopStatusRef.current = whoopStatus;
 
   // ─── DB revalidate (extracted so it can re-run when `source` resolves) — item 1 ──────────
   // The cold-start revalidate reads `source` to filter by the active provider. On a fresh
@@ -309,7 +332,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
       return 'failed';
     }
     if (syncInProgressRef.current) {
-      crumb('sync', 'syncFromWhoop SKIPPED: sync already in progress (mutex)');
+      crumb('sync', 'syncFromWhoop SKIPPED: sync already in progress (mutex) — re-encolado');
+      pendingSyncRef.current = { isRefresh }; // A2: reintentar al liberar el mutex
       return 'failed';
     }
     syncInProgressRef.current = true;
@@ -320,6 +344,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
     let activeWrote = false;
     let finalKcal = 0;
     let persistMs = 0;
+    // A3: true solo cuando el sync llegó a LEER de la API (no abortó por token). Gatea
+    // firstSyncDoneRef junto con "source es whoop" (provider activo) en el finally.
+    let didRead = false;
 
     crumb('sync', `syncFromWhoop STARTING`, { whoopStatus, isRefresh, initialLoadDone: initialLoadDoneRef.current });
 
@@ -361,6 +388,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
 
       crumb('sync', 'syncFromWhoop: got token, fetching cycles...');
       const cycles = await getRecentCycles(token, 10);
+      didRead = true; // llegamos a leer de la API de Whoop
       cyclesProcessed = cycles.length;
       crumb('sync', `syncFromWhoop: got ${cycles.length} cycles`);
 
@@ -540,7 +568,16 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setLoading(false);
       setRefreshing(false);
       syncInProgressRef.current = false;
-      firstSyncDoneRef.current = true;
+      // A3: marcar firstSyncDone SOLO si este fue el provider activo (whoop) Y efectivamente leyó
+      // (decisión pura + testeada: shouldMarkFirstSync).
+      if (shouldMarkFirstSync(sourceRef.current, 'whoop', didRead)) firstSyncDoneRef.current = true;
+      // A2: si se pidió un sync mientras el mutex estaba tomado, correrlo ahora (una vez).
+      if (pendingSyncRef.current) {
+        const pend = pendingSyncRef.current;
+        pendingSyncRef.current = false;
+        crumb('sync', 'syncFromWhoop: re-run pending sync after mutex release');
+        setTimeout(() => runActiveSyncRef.current?.(pend.isRefresh), 0);
+      }
 
       // ═══ CLOSING EVENT — always sent, carries all breadcrumbs ═══
       const title = syncOutcome === 'ok' ? `[SYNC OK] Whoop sync complete — ${finalKcal}kcal`
@@ -579,7 +616,8 @@ function useWearableMetricsInternal(): WearableMetricsState {
     if (!user) return 'failed';
     if (Platform.OS !== 'ios' && Platform.OS !== 'android') { setLoading(false); return 'failed'; }
     if (syncInProgressRef.current) {
-      crumb('sync', 'syncFromHealthPlatform SKIPPED: sync already in progress (mutex)');
+      crumb('sync', 'syncFromHealthPlatform SKIPPED: sync already in progress (mutex) — re-encolado');
+      pendingSyncRef.current = { isRefresh }; // A2: reintentar al liberar el mutex
       return 'failed';
     }
     syncInProgressRef.current = true;
@@ -588,6 +626,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
     // (mirror of syncFromWhoop's prevKcal). Feeds the pull-to-refresh banner.
     const prevKcal = metrics.kcalBurned;
     let healthResult: SyncResult = 'failed';
+    // A3: true solo cuando el read de la plataforma de salud se ejecutó (no abortó por init/
+    // permisos/early return de marca). Gatea firstSyncDoneRef junto con "source es apple/HC".
+    let didRead = false;
 
     // First load: show loading spinner. Revalidation: silent background refresh.
     if (!initialLoadDoneRef.current) setLoading(true);
@@ -823,7 +864,44 @@ function useWearableMetricsInternal(): WearableMetricsState {
         }
         setBrandNotWriting(brandNotWritingNow);
 
-        Sentry.captureMessage(`[HC] syncFromHealthPlatform read: ${hcResult.total} kcal, ${hcResult.recordCount} records, completeness=${hcResult.completeness}`, 'info');
+        // B3: bajado de captureMessage('info') a breadcrumb (antes era un issue/ruido por cada
+        // sync). Queda en el trail de cualquier evento posterior, sin crear issues.
+        addBreadcrumb({ category: 'sync', message: `[HC] read: ${hcResult.total} kcal, ${hcResult.recordCount} records, completeness=${hcResult.completeness}`, level: 'info' });
+
+        // B3: aviso de GASTO INCOMPLETO PERSISTENTE (3 lecturas consecutivas) por marca+completeness.
+        // 'partial_no_basal'/'partial_no_active' → la marca entrega un lado; 'none' → nada — pero
+        // 'none' SOLO se reporta si la marca escribió algo en la ventana de 3 días (brandNotWriting
+        // === false), si no ya lo cubre el aviso de brandNotWriting. Resetea a los 3 → emite UNA vez
+        // por fingerprint (no spamea). 'complete' resetea el contador y permite re-avisar a futuro.
+        const comp = hcResult.completeness;
+        const isIncomplete = comp === 'partial_no_basal' || comp === 'partial_no_active' ||
+          (comp === 'none' && !brandNotWritingNow);
+        if (isIncomplete) {
+          hcIncompleteReadsRef.current += 1;
+          const fp = `${hcBrandModel ?? 'unknown'}|${comp}`;
+          if (hcIncompleteReadsRef.current >= 3 && hcIncompleteReportedRef.current !== fp) {
+            hcIncompleteReportedRef.current = fp;
+            reportEvent({
+              flow: 'sync', level: 'warning',
+              title: `[HC] gasto incompleto persistente — ${hcBrandModel ?? 'marca?'} / ${comp}`,
+              provider: 'health_connect', outcome: 'no_data',
+              fingerprint: ['hc-incomplete', hcBrandModel ?? 'unknown', comp],
+              extra: {
+                brand: hcBrandModel ?? null,
+                completeness: comp,
+                decisionBranch: hcResult.diagnostics?.decisionBranch ?? null,
+                activeKcal: hcResult.diagnostics?.activeKcal ?? null,
+                basalKcal: hcResult.diagnostics?.basalKcal ?? null,
+                totalKcal: hcResult.total,
+                consecutiveReads: hcIncompleteReadsRef.current,
+              },
+            });
+          }
+        } else if (comp === 'complete') {
+          hcIncompleteReadsRef.current = 0;
+          hcIncompleteReportedRef.current = null; // permite re-avisar si vuelve a degradarse
+        }
+
         // Write last-data timestamp if we got actual records (not just 0 from empty)
         if (hcResult.recordCount > 0) {
           try { await SecureStore.setItemAsync(`crescen_hc_last_data_${user.id}`, new Date().toISOString()); } catch {}
@@ -914,6 +992,11 @@ function useWearableMetricsInternal(): WearableMetricsState {
         brand: userBrand,
       } : null;
 
+      // A3: a esta altura la lectura de la plataforma (iOS HealthKit / Android HC) ya se ejecutó —
+      // marcar didRead ANTES de persistir (un read vacío también cuenta como "leí y no había").
+      // Las rutas que NO leen (init falló, permisos revocados, marca no resuelta) retornan antes
+      // de acá, así que didRead queda false y firstSyncDone no se marca por ellas.
+      didRead = true;
       // ALWAYS persist — a read that found nothing is diagnostic information
       await persistMetrics(user.id, provider, dateKey, appleMetrics, { totalBurned }, readDiag);
 
@@ -990,13 +1073,40 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setLoading(false);
       setRefreshing(false);
       syncInProgressRef.current = false;
-      firstSyncDoneRef.current = true;
+      // A3: marcar firstSyncDone SOLO si el provider activo es apple/HC Y la lectura se ejecutó
+      // (didRead). Decisión pura + testeada (shouldMarkFirstSync).
+      if (shouldMarkFirstSync(sourceRef.current, 'health', didRead)) {
+        firstSyncDoneRef.current = true;
+      }
+      // A2: reintentar un sync omitido por mutex apenas se libera.
+      if (pendingSyncRef.current) {
+        const pend = pendingSyncRef.current;
+        pendingSyncRef.current = false;
+        crumb('sync', 'syncFromHealthPlatform: re-run pending sync after mutex release');
+        setTimeout(() => runActiveSyncRef.current?.(pend.isRefresh), 0);
+      }
     }
 
     // 'changed'/'unchanged' set only on a successful non-zero read; every other
     // path (init/permission failure, zero read, exception) leaves 'failed'.
     return healthResult;
   }, [user?.id]);
+
+  // A1: selector de sync por source, ÚNICA fuente de verdad para foreground / auto-refresh /
+  // reintentos. Antes el ternario `source==='apple'||'health_connect' ? HC : Whoop` caía en Whoop
+  // cuando source era null (cuenta nueva en onboarding, antes de que onAllow setee el source) →
+  // corría el provider equivocado, tomaba el mutex y bloqueaba el sync real (bug A1-A4).
+  // Ahora: apple/HC → su sync; whoop SOLO si source==='whoop' o whoopStatus==='connected'; si no
+  // (source null y sin Whoop) → NO-OP, se espera a que source resuelva (el trigger effect dispara
+  // el sync correcto al cambiar source). Lee source/whoopStatus vía ref para no quedar stale.
+  const runActiveSync = useCallback((isRefresh: boolean) => {
+    const choice = pickSyncProvider(sourceRef.current, whoopStatusRef.current);
+    if (choice === 'health') { syncFromHealthPlatform(isRefresh); return; }
+    if (choice === 'whoop') { syncFromWhoop(isRefresh); return; }
+    // 'none': source null sin Whoop conectado → no-op (no disparar Whoop por defecto).
+    crumb('sync', `runActiveSync NO-OP: source=${sourceRef.current}, whoopStatus=${whoopStatusRef.current}`);
+  }, [syncFromHealthPlatform, syncFromWhoop]);
+  runActiveSyncRef.current = runActiveSync;
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {
@@ -1026,10 +1136,10 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Auto-refresh every 5 minutes
   useEffect(() => {
     if (!user) return;
-    const syncFn = (source === 'apple' || source === 'health_connect') ? syncFromHealthPlatform : syncFromWhoop;
-    const interval = setInterval(() => syncFn(false), 5 * 60 * 1000);
+    // A1: usar runActiveSync (no el ternario que caía en Whoop con source null).
+    const interval = setInterval(() => runActiveSync(false), 5 * 60 * 1000);
     return () => clearInterval(interval);
-  }, [user?.id, source, syncFromWhoop, syncFromHealthPlatform]);
+  }, [user?.id, runActiveSync]);
 
   // Sync when app returns to foreground (if >2 min since last sync)
   const lastSyncTimeRef = useRef<number>(Date.now());
@@ -1044,14 +1154,13 @@ function useWearableMetricsInternal(): WearableMetricsState {
       if (state === 'active') {
         const elapsed = Date.now() - lastSyncTimeRef.current;
         if (elapsed >= MIN_RESYNC_MS) {
-          const syncFn = (source === 'apple' || source === 'health_connect') ? syncFromHealthPlatform : syncFromWhoop;
-          syncFn(false);
+          runActiveSync(false); // A1: no disparar Whoop por defecto con source null
         }
       }
     };
     const sub = AppState.addEventListener('change', handler);
     return () => sub.remove();
-  }, [user?.id, source, syncFromWhoop, syncFromHealthPlatform]);
+  }, [user?.id, runActiveSync]);
 
   const refresh = useCallback(async (): Promise<SyncResult> => {
     if (source === 'apple' || source === 'health_connect') return syncFromHealthPlatform(true);
@@ -1175,6 +1284,57 @@ function useWearableMetricsInternal(): WearableMetricsState {
     if (elapsed > STALE_THRESHOLD_MS) return 'stale';
     return 'connected';
   })();
+
+  // ═══ B4 — INSTRUMENTACIÓN de transiciones de connectionState ═══════════════════════
+  // Antes no quedaba rastro del connectionState ni del banner: los breadcrumbs solo viajan con un
+  // evento. Acá: (1) breadcrumb en CADA cambio de estado (cero ruido, viaja con cualquier evento
+  // posterior → sirve para reconstruir qué vio el usuario); (2) evento conn-stuck SOLO si el estado
+  // se quedó en 'no_data' o 'connecting' más de 120s (lo accionable y hoy invisible), medido por
+  // reloj de entrada al estado, sin spamear por cada parpadeo.
+  const b4PrevStateRef = useRef<WearableConnectionState | null>(null);
+  const b4EnteredAtRef = useRef<number>(Date.now());
+  const b4StuckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const prev = b4PrevStateRef.current;
+    if (prev === connectionState) return; // sin cambio
+    // (1) breadcrumb de la transición
+    addBreadcrumb({
+      category: 'conn-state',
+      message: `${prev ?? 'init'} → ${connectionState}`,
+      level: 'info',
+      data: {
+        source, whoopStatus, brand: sourceRef.current,
+        kcalBurned: metrics.kcalBurned ?? null,
+        lastUpdatedIsToday: lastUpdated != null && ((source === 'apple' || source === 'health_connect') ? lastUpdatedDateKey === todayKey() : true),
+        firstSyncDone: firstSyncDoneRef.current,
+        ts: new Date().toISOString(),
+      },
+    });
+    b4PrevStateRef.current = connectionState;
+    b4EnteredAtRef.current = Date.now();
+    // (2) conn-stuck: armar un timer de 120s SOLO para no_data/connecting. Si el estado sigue
+    // siendo el mismo cuando dispara, emitir el evento. Se limpia al cambiar de estado.
+    if (b4StuckTimerRef.current) { clearTimeout(b4StuckTimerRef.current); b4StuckTimerRef.current = null; }
+    if (connectionState === 'no_data' || connectionState === 'connecting') {
+      const stateAtArm = connectionState;
+      b4StuckTimerRef.current = setTimeout(() => {
+        reportEvent({
+          flow: 'sync', level: 'warning',
+          title: `[CONN] atascado en ${stateAtArm} >120s`,
+          provider: (source ?? 'unknown') as any,
+          outcome: 'skipped',
+          fingerprint: ['conn-stuck', stateAtArm, source ?? 'none'],
+          extra: {
+            state: stateAtArm, source, whoopStatus, brand: sourceRef.current,
+            kcalBurned: metrics.kcalBurned ?? null,
+            firstSyncDone: firstSyncDoneRef.current,
+            secondsStuck: Math.round((Date.now() - b4EnteredAtRef.current) / 1000),
+          },
+        });
+      }, 120 * 1000);
+    }
+    return () => { if (b4StuckTimerRef.current) { clearTimeout(b4StuckTimerRef.current); b4StuckTimerRef.current = null; } };
+  }, [connectionState]);
 
   // ═══ TRANSITION DETECTOR — captura la desconexión "sin wearable" con dato previo ═══
   // Camino B: emite un reportEvent (evento real, arrastra breadcrumbs) EXACTAMENTE cuando

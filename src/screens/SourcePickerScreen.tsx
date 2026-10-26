@@ -10,7 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { getHealthConnectAvailability, HCAvailability } from '../services/healthConnectService';
-import { APPLE_HEALTH_ENABLED, HEALTH_CONNECT_ENABLED } from '../config/featureFlags';
+import { APPLE_HEALTH_ENABLED, HEALTH_CONNECT_ENABLED, HC_BRAND_ENABLED } from '../config/featureFlags';
 
 interface Props {
   onSelect: (source: HealthSource, label?: string) => void;
@@ -24,7 +24,10 @@ interface Props {
   activeBrand?: string | null;
 }
 
-type Option = { id: HealthSource; label: string; sub: string; available: boolean };
+// `label` = lo que VE el usuario. `brandKey` = clave interna (PACKAGE_BY_BRAND / wearable_model);
+// solo difiere en Samsung (se muestra "Samsung Galaxy Watch", clave interna 'Samsung'). Para Whoop/
+// Apple no aplica (brandKey undefined). `sub` ya NO se usa para filas HC habilitadas (sin "Disponible").
+type Option = { id: HealthSource; label: string; brandKey?: string; sub: string; available: boolean };
 
 // Non-Whoop sources are gated per platform: Apple on iOS (APPLE_HEALTH_ENABLED),
 // Health Connect on Android (HEALTH_CONNECT_ENABLED). Shown but disabled with "Pronto"
@@ -54,16 +57,24 @@ const OPTIONS_IOS: Option[] = [
 // monoline icon from the design system. Huawei is NOT listed on purpose: its HC calorie write is
 // incomplete (partial_no_basal), so promoting it would promise something that doesn't work well;
 // it's covered by "Otro wearable". "Otro wearable" catches any other app that writes to HC.
+// Cada fila HC se habilita por marca (HC_BRAND_ENABLED), además del flag de plataforma. Las
+// deshabilitadas se muestran con "Pronto" (no tocables). "Otro wearable" se quitó: sin paquete
+// conocido no podemos filtrar por marca ni diagnosticar; solo ofrecemos marcas verificadas.
+// Samsung: label de display "Samsung Galaxy Watch", clave interna 'Samsung' (PACKAGE_BY_BRAND).
+const hcBrand = (label: string, brandKey: string): Option => ({
+  id: 'health_connect',
+  label,
+  brandKey,
+  sub: HC_SUB,
+  available: HEALTH_CONNECT_ENABLED && HC_BRAND_ENABLED[brandKey] === true,
+});
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  { id: 'health_connect', label: 'Samsung', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
-  { id: 'health_connect', label: 'Garmin', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
-  { id: 'health_connect', label: 'Fitbit', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
-  { id: 'health_connect', label: 'Polar', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
-  { id: 'health_connect', label: 'Oura', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
-  // Xiaomi/Amazfit removed: Zepp / Mi Fitness only write explicit-workout calories to Health
-  // Connect, not total or basal → balance breaks. Covered by "Otro wearable".
-  { id: 'health_connect', label: 'Otro wearable', sub: HC_SUB, available: HEALTH_CONNECT_ENABLED },
+  hcBrand('Garmin', 'Garmin'),
+  hcBrand('Samsung Galaxy Watch', 'Samsung'),
+  hcBrand('Fitbit', 'Fitbit'),
+  hcBrand('Oura', 'Oura'),
+  hcBrand('Polar', 'Polar'),
 ];
 
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
@@ -147,12 +158,15 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
           <Text style={{ fontSize: 22, color: colors.textMuted, fontFamily: 'Inter' }}>‹</Text>
         </Pressable>
       )}
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: (Platform.OS === 'web' ? 0 : insets.bottom) + 80 }} showsVerticalScrollIndicator={false}>
+      {/* paddingBottom: la nota de privacidad es el último contenido y en Android quedaba bajo la
+          barra de navegación. insets.bottom en algunos dispositivos con barra de gestos reporta
+          menos del alto real → usamos un piso de 24 además del inset, más el espacio del contenido. */}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.xl, paddingTop: onBack ? 64 : 56, paddingBottom: (Platform.OS === 'web' ? 0 : Math.max(insets.bottom, 24)) + 80 }} showsVerticalScrollIndicator={false}>
         <Text style={st.title}>{platformSourceEnabled ? '¿Qué wearable usas?' : 'Conecta tu Whoop'}</Text>
         <Text style={st.subtitle}>
           {platformSourceEnabled
-            ? 'Leemos tu gasto calórico y tu sueño para calcular el balance.'
-            : 'Hoy leemos el gasto calórico y el sueño desde Whoop. Más wearables, muy pronto.'}
+            ? 'Leemos tu gasto calórico para calcular tu balance diario.'
+            : 'Hoy leemos el gasto calórico desde Whoop. Más wearables, muy pronto.'}
         </Text>
 
       {/* Health Connect not available banner (Android only) — suppressed while HC is
@@ -183,17 +197,18 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
       <View style={st.list}>
         {(Platform.OS === 'android' ? OPTIONS_ANDROID : OPTIONS_IOS).map((opt, idx) => {
           // Three-state: active > saved > available
+          // Comparar contra la CLAVE INTERNA (brandKey), no el label de display: el wearable_model
+          // guardado es la clave ('Samsung'), mientras el label puede ser 'Samsung Galaxy Watch'.
+          const optKey = (opt.brandKey ?? opt.label).toLowerCase();
           const isActive = (() => {
             if (opt.id === 'whoop') return activeSource === 'whoop';
-            // Non-Whoop: active if source matches AND brand matches label
-            return activeSource === opt.id && activeBrand?.toLowerCase() === opt.label.toLowerCase();
+            // Non-Whoop: active if source matches AND brand matches the internal key
+            return activeSource === opt.id && activeBrand?.toLowerCase() === optKey;
           })();
           const hasSavedCreds = (() => {
             if (isActive) return false; // Active takes priority
             if (opt.id === 'whoop') return whoopStatus === 'connected';
-            // For health sources: if active source is this type but brand differs, it means
-            // the platform has perms but another brand is active — show as "Guardado"
-            if (activeSource === opt.id && activeBrand?.toLowerCase() !== opt.label.toLowerCase()) return false;
+            if (activeSource === opt.id && activeBrand?.toLowerCase() !== optKey) return false;
             return false;
           })();
           const isHcOption = opt.id === 'health_connect';
@@ -250,7 +265,9 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
             statusColor = colors.textMuted;
             borderHighlight = 'rgba(255,255,255,0.12)';
           } else {
-            statusText = opt.sub;
+            // Fila habilitada no-activa: SIN subtítulo (se quitó "Disponible" — no contrastaba con
+            // nada). Fila deshabilitada: "Pronto". (opt.sub es 'Pronto' cuando !available.)
+            statusText = opt.available ? '' : 'Pronto';
             statusColor = undefined;
             borderHighlight = undefined;
           }
@@ -263,7 +280,9 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
                 if (disabled || !opt.id) return;
                 // Whoop opens an external browser (slow) — show instant row feedback.
                 if (opt.id === 'whoop') setPendingId(opt.id);
-                onSelect(opt.id, opt.label);
+                // Pasar la CLAVE INTERNA como selectedBrand (lo que se guarda en wearable_model y
+                // alimenta PACKAGE_BY_BRAND). Para Samsung eso es 'Samsung', no el label de display.
+                onSelect(opt.id, opt.brandKey ?? opt.label);
               }}
               disabled={disabled || isPending}
             >

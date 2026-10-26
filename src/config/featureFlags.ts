@@ -123,6 +123,36 @@ export const APPLE_HEALTH_ENABLED = true;
 export const HEALTH_CONNECT_ENABLED = true;
 
 /**
+ * HC_BRAND_ENABLED — gating POR MARCA de Health Connect (Android).
+ *
+ * Mismo patrón que HEALTH_CONNECT_ENABLED pero por marca: cada clave habilita una fila del
+ * selector. Las deshabilitadas se MUESTRAN igual (no tocables, subtítulo "Pronto"), para que el
+ * usuario vea que su marca viene. Se habilitan de a una cambiando el boolean y rebuild — sin otro
+ * cambio de código.
+ *
+ * IMPORTANTE — la CLAVE es la clave INTERNA (la de PACKAGE_BY_BRAND / wearable_model), NO el label
+ * de display. Samsung se MUESTRA como "Samsung Galaxy Watch" en el selector, pero su clave interna
+ * sigue siendo 'Samsung' (así PACKAGE_BY_BRAND['Samsung'] y el wearable_model guardado no cambian).
+ *
+ * Solo verificadas en dispositivo hoy: Whoop (no está acá, siempre on) y Garmin. El resto false.
+ *
+ * NOTA (usuario con marca deshabilitada YA guardada): este flag SOLO gatea la SELECCIÓN en el
+ * selector del onboarding/config. NO afecta el sync ni el cierre: un usuario que ya eligió, por
+ * ejemplo, Samsung antes de este flag conserva wearable_model='Samsung' en la DB, el sync sigue
+ * leyendo por PACKAGE_BY_BRAND['Samsung'] y su balance funciona igual. Lo único que vería es que,
+ * si entra al selector a CAMBIAR de marca, su fila aparece con "Pronto" (no re-seleccionable) — su
+ * conexión actual no se rompe. (El flag se consulta en SourcePickerScreen para `available`, no en
+ * useWearableMetrics.)
+ */
+export const HC_BRAND_ENABLED: Record<string, boolean> = {
+  'Garmin': true,
+  'Samsung': false,   // clave interna 'Samsung'; se muestra como "Samsung Galaxy Watch"
+  'Fitbit': false,
+  'Oura': false,
+  'Polar': false,
+};
+
+/**
  * NUTRI_LINK_ENABLED
  *
  * When `false`, the onboarding "¿Tienes un código de nutricionista?" step still

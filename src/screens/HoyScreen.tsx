@@ -5,6 +5,7 @@ import { Card } from '../ui/Card';
 import { Touchable } from '../ui/Touchable';
 import { fmtNum } from '../utils/format';
 import { unitSuffix } from '../utils/unitSuffix';
+import { companionAppFor, deviceNameFor } from '../utils/companionApp';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { useFoodLogProvider } from '../providers/FoodLogProvider';
 import { useAppStorage } from '../hooks/useAppStorage';
@@ -453,12 +454,10 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               // banner parcial (isPartialCalories).
               <View style={{ marginBottom: 14 }}>
                 <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
-                  {/* "normalmente durante la mañana" era del ciclo de Whoop (procesa al despertar).
-                      En HC los datos llegan cuando el reloj sincroniza con la app de la marca, a
-                      cualquier hora. Sirve para los dos casos indistinguibles: el que ya sincroniza
-                      y aún no tiene datos de hoy (1a frase, neutra), y el que nunca activó la sync
-                      (2a frase, condicional → no acusa al primero, orienta al segundo). */}
-                  Tu gasto de hoy aparece cuando tu reloj sincronice con Health Connect. Si no aparece, revisa que la app de tu wearable tenga la sincronización activada.
+                  {/* B2: personalizado por marca. {dispositivo} (deviceNameFor) + {companionApp}
+                      (companionAppFor). Cubre los dos casos indistinguibles: ya sincroniza y aún no
+                      hay dato de hoy (1a frase, neutra), y nunca activó la sync (2a, orienta). */}
+                  {`Tu gasto de hoy aparece cuando ${deviceNameFor(profile?.wearableModel)} sincronice con Health Connect. Si no aparece, abre ${companionAppFor(profile?.wearableModel)} y revisa que la sincronización esté activada.`}
                 </Text>
               </View>
             )
@@ -481,15 +480,15 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
                     · partial_no_active → has REAL basal (aggregated, not estimated), no activity yet.
                     "Otro wearable" is a generic picker label → fall back to "wearable". */}
                 {(() => {
-                  const m = profile?.wearableModel;
-                  const dev = (!m || m === 'Otro wearable') ? 'wearable' : m;
+                  // B2: {dispositivo} = deviceNameFor(marca). companionApp solo se usa en HC.
+                  const dev = deviceNameFor(profile?.wearableModel);
                   if (calorieCompleteness === 'partial_no_active') {
                     // Basal is a measured aggregate now — do NOT say "estimated".
-                    return 'Por ahora solo tenemos tu gasto en reposo; tu ' + dev + ' todavía no registró actividad hoy. El balance se calcula cuando lleguen ambos.';
+                    return `Por ahora solo tenemos tu gasto en reposo; ${dev} todavía no registró actividad hoy. El balance se calcula cuando lleguen ambos.`;
                   }
                   return source === 'apple'
-                    ? `Tu ${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu dispositivo que la sincronización con Apple Salud esté completa.`
-                    : `Tu ${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu wearable que la sincronización con Health Connect esté completa.`;
+                    ? `${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Revisa en la app de tu dispositivo que la sincronización con Apple Salud esté completa.`
+                    : `${dev} solo envía las calorías de actividad, no el gasto en reposo. El balance no se puede calcular sin ambos. Abre ${companionAppFor(profile?.wearableModel)} y revisa que la sincronización con Health Connect esté completa.`;
                 })()}
               </Text>
             </View>

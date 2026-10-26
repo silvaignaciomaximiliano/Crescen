@@ -179,6 +179,7 @@ función queda OFF sin barrera propia.
 | `ai-estimate` | OFF | `auth.getUser` propio |
 | `cancel-subscription` | OFF | `auth.getUser` propio |
 | `checkout` | OFF | `auth.getUser` propio |
+| `correct-closed-day` | OFF | `auth.getUser` propio (user_id SIEMPRE del JWT, nunca del body) |
 | `create-web-session` | OFF | `auth.getUser` propio |
 | `delete-account` | OFF | `auth.getUser` propio |
 | `iap-validate-receipt` | OFF | `auth.getUser` propio |
@@ -191,9 +192,18 @@ función queda OFF sin barrera propia.
 | `iap-apple-notifications` | OFF | llamada externa sin JWT de Supabase → valida firma / consulta autenticada a Apple |
 | `webhook-mp` | OFF | llamada externa sin JWT de Supabase → verifica firma HMAC (`MP_WEBHOOK_SECRET`) |
 
-Total: 17 funciones desplegadas (2 ON, 15 OFF). El directorio `supabase/functions/debug-whoop-cycles/`
+Total: 17 funciones desplegadas (2 ON, 15 OFF) + `correct-closed-day` (OFF, nueva — pendiente de
+desplegar con `--no-verify-jwt`). El directorio `supabase/functions/debug-whoop-cycles/`
 existe VACÍO en el repo (el `index.ts` se borró; la carpeta quedó) — no está desplegada, por eso
 el Dashboard muestra 17 y no 18. Se puede borrar la carpeta.
+
+**`correct-closed-day` (nueva):** `verify_jwt=false` (deploy `--no-verify-jwt`) con `auth.getUser`
+propio. NO es admin-gated: cualquier usuario corrige SUS días cerrados (gate = el día pertenece al
+user del JWT). Corre con `SUPABASE_SERVICE_ROLE_KEY` para bypassar el trigger de inmutabilidad
+`trg_prevent_closed_update` (el trigger mira `current_setting('role')`, que con la service_role key
+ES `service_role` → deja pasar; por eso la función SQL `correct_closed_day_burned` es `SECURITY
+INVOKER`, no DEFINER — DEFINER cambiaría privilegios, no el rol de sesión que el trigger evalúa).
+Requiere la migración `scripts/migration_correct_closed_day.sql` aplicada antes del deploy.
 
 **Comando de deploy:** todas con `--no-verify-jwt` EXCEPTO `iap-reconstruct` e `iap-revalidate-mine`
 (esas van sin el flag para que queden ON). Ver la sección de config.toml abajo para el plan de

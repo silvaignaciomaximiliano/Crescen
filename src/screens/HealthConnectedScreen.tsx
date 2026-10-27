@@ -5,6 +5,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 import { colors, radius, space } from '../theme';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { HealthPerms } from '../hooks/useHealthKit';
+import { companionAppFor, deviceNameFor } from '../utils/companionApp';
 
 interface Props {
   onContinue: () => void;
@@ -36,16 +37,13 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
   const displayBrand = brand || sourceName;
 
   // Companion app the user actually opens + the sync destination per platform. Used by the
-  // "keep it syncing" note below. Maps the selector brand to its app (same as the pre-permission
-  // screen). Unknown / "Otro wearable" → generic "la app de tu wearable".
-  const wearableApp = brand === 'Samsung' ? 'Samsung Health'
-    : brand === 'Garmin' ? 'Garmin Connect'
-    : brand === 'Fitbit' ? 'Fitbit'
-    : brand === 'Polar' ? 'Polar Flow'
-    : brand === 'Oura' ? 'Oura'
-    : brand === 'Apple Watch' || brand === 'Apple Salud' ? 'Apple Salud'
-    : 'la app de tu wearable';
+  // "keep it syncing" note below. Punto 2: usa companionAppFor (fuente única, igual que HOY y
+  // Configuración) en vez de un mapeo local duplicado. iOS = Apple Salud (no hay app de marca).
+  const wearableApp = Platform.OS === 'ios' ? 'Apple Salud' : companionAppFor(brand);
   const syncDest = Platform.OS === 'ios' ? 'Apple Salud' : 'Health Connect';
+  // Nombre del DISPOSITIVO para la copia (Samsung→"Samsung Galaxy", Garmin→"Garmin"); en iOS el
+  // displayBrand ya es "Apple Watch"/"Apple Salud". Punto 1/2.
+  const deviceName = Platform.OS === 'ios' ? displayBrand : deviceNameFor(brand);
 
   // Revalidate on foreground: if the user left to Settings and revoked access, re-probe so we
   // don't keep showing "conectado". Guarded by a ref to avoid overlapping probes. Listener is
@@ -74,7 +72,15 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
       </View>
 
       <Text style={st.title}>{sourceName} conectado</Text>
-      <Text style={st.subtitle}>{displayBrand} ya alimenta a Crescen. El balance del día se calcula con tu gasto real.</Text>
+      {/* Punto 1 (SOLO Android/HC): NO afirmar que "ya alimenta a Crescen / se calcula con tu
+          gasto real" — en la prueba la marca podía no estar enviando nada aún. Copy honesto: el
+          dato aparece cuando el dispositivo sincronice. iOS/Apple NO cambia (se conserva el copy
+          anterior para no tocar el camino de Apple). */}
+      <Text style={st.subtitle}>
+        {Platform.OS === 'ios'
+          ? `${displayBrand} ya alimenta a Crescen. El balance del día se calcula con tu gasto real.`
+          : `Listo. Tu gasto aparecerá cuando ${deviceName} sincronice con ${syncDest}.`}
+      </Text>
 
       {/* Card */}
       <View style={st.card}>

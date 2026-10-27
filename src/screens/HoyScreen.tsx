@@ -475,14 +475,20 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
               // texto neutro del balance-card para el no_data normal (conectado, sync OK, sin gasto
               // de hoy todavía). El genuinamente incompleto (active sin basal — Huawei) lo cubre el
               // banner parcial (isPartialCalories).
-              <View style={{ marginBottom: 14 }}>
-                <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
-                  {/* B2: personalizado por marca. {dispositivo} (deviceNameFor) + {companionApp}
-                      (companionAppFor). Cubre los dos casos indistinguibles: ya sincroniza y aún no
-                      hay dato de hoy (1a frase, neutra), y nunca activó la sync (2a, orienta). */}
-                  {`Tu gasto de hoy aparece cuando ${deviceNameFor(profile?.wearableModel)} sincronice con Health Connect. Si no aparece, abre ${companionAppFor(profile?.wearableModel)} y revisa que la sincronización esté activada.`}
-                </Text>
-              </View>
+              // PUNTO 3: si hay SUGERENCIA de marca (banner "¿Usas {X}?" arriba), NO mostrar el
+              // texto "abre {companionApp} y revisa la sincronización" — contradice la sugerencia
+              // (le pide revisar la marca que justamente NO está escribiendo). Solo guiones: el
+              // número de balance ya muestra "—" y el banner de sugerencia lleva la acción.
+              suggestedBrand ? null : (
+                <View style={{ marginBottom: 14 }}>
+                  <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>
+                    {/* B2: personalizado por marca. {dispositivo} (deviceNameFor) + {companionApp}
+                        (companionAppFor). Cubre los dos casos indistinguibles: ya sincroniza y aún no
+                        hay dato de hoy (1a frase, neutra), y nunca activó la sync (2a, orienta). */}
+                    {`Tu gasto de hoy aparece cuando ${deviceNameFor(profile?.wearableModel)} sincronice con Health Connect. Si no aparece, abre ${companionAppFor(profile?.wearableModel)} y revisa que la sincronización esté activada.`}
+                  </Text>
+                </View>
+              )
             )
           )}
           {connectionState === 'origin_conflict' && originConflict && (

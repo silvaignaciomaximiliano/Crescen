@@ -16,6 +16,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { utcToLocalDateKey } from '../utils/dateKeys';
 import { useWearableMetrics, BRAND_BY_PACKAGE, PACKAGE_BY_BRAND } from '../hooks/useWearableMetrics';
+import { companionAppFor, deviceNameFor } from '../utils/companionApp';
 import { useSubscription } from '../hooks/useSubscription';
 import { useNutriSubscription } from '../hooks/useNutriSubscription';
 import { useDayClosure } from '../providers/DayClosureProvider';
@@ -489,7 +490,9 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                         : healthSource === 'apple'
                           ? 'Esperando datos de Apple Salud. Aparecen cuando tu dispositivo sincronice con la app Salud.'
                           : (profile?.wearableModel && PACKAGE_BY_BRAND[profile.wearableModel])
-                            ? `Esperando datos de ${profile.wearableModel}. Abre la app de ${profile.wearableModel} y revisa que comparta con Health Connect.`
+                            // Punto 2: nombres consistentes con HOY — deviceNameFor ("Samsung Galaxy")
+                            // y companionAppFor ("Samsung Health"), no el wearable_model crudo.
+                            ? `Esperando datos de ${deviceNameFor(profile.wearableModel)}. Abre ${companionAppFor(profile.wearableModel)} y revisa que comparta con Health Connect.`
                             : 'Esperando datos de tu wearable. Revisa que la app de tu wearable comparta con Health Connect.')
                     : wearableState === 'offline' ? 'Sin conexión a internet. Los datos se actualizarán al reconectar.' : healthSource === 'apple' ? 'Sincronizado vía Apple Salud · solo lectura' : healthSource === 'health_connect' ? 'Sincronizado vía Health Connect · solo lectura' : 'Conexión directa · solo lectura'}
                 </Text>

@@ -30,7 +30,7 @@
     },
     "android": {
       "package": "app.crescen.android",
-      "versionCode": 94,
+      "versionCode": 95,
       "adaptiveIcon": {
         "backgroundColor": "#0A0C10",
         "foregroundImage": "./assets/android-icon-foreground.png",

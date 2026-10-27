@@ -129,9 +129,28 @@ export function confirmsCalendarDayOnSourceResolve(
 }
 
 /**
+ * shouldCheckClosedDay — (f)-3. Decisión PURA de si addFood debe verificar is_closed y aplicar la
+ * redirección al día actual. SOLO apple/health_connect (modelo CALENDARIO, donde el día vigente es
+ * todayKey() por construcción y un día anterior cerrado sí es una anomalía a corregir).
+ *
+ * WHOOP QUEDA FUERA: su día es el cycleDateKey del ciclo (modelo fisiológico que cruza medianoche),
+ * NO el día calendario. Redirigir a todayKey() podría sacar la comida del día de su ciclo vigente.
+ * Para Whoop (y source null) addFood se comporta como antes del commit 2e2a1d4: sin consulta de
+ * is_closed y sin redirección.
+ */
+export function shouldCheckClosedDay(
+  source: 'whoop' | 'apple' | 'health_connect' | null | undefined,
+): boolean {
+  return source === 'apple' || source === 'health_connect';
+}
+
+/**
  * resolveAddFoodDate — (f)-3. Decisión PURA de a qué fecha escribir una comida: si el día vigente
  * está CERRADO (is_closed=true), la comida va al DÍA ACTUAL (todayKey calendario) para no caer en
  * un summary congelado (quedaría huérfana). Si el día está abierto (o no se sabe), usa el vigente.
+ *
+ * Solo se invoca cuando shouldCheckClosedDay(source) es true (apple/HC). Para Whoop ni siquiera se
+ * llama (el provider salta el bloque entero).
  *
  * @param currentDateKey  el dateKey vigente del FoodLogProvider
  * @param todayDateKey    el día calendario actual (todayKey())

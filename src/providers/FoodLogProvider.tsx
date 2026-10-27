@@ -16,12 +16,13 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../hooks/useAuth';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
+import { useHealthKitShared } from '../hooks/useHealthKit';
 import { FoodItem } from '../types';
 import { readCachedFoods, writeCachedFoods } from '../lib/offlineCache';
 import { captureError, Sentry } from '../lib/sentry';
 import { isNetworkError } from '../lib/isNetworkError';
 import { todayKey } from '../utils/dateKeys';
-import { resolveAddFoodDate } from '../domain/wearable/pickSyncProvider';
+import { resolveAddFoodDate, shouldCheckClosedDay } from '../domain/wearable/pickSyncProvider';
 import NetInfo from '@react-native-community/netinfo';
 
 export interface DayLog {
@@ -74,6 +75,7 @@ export function useFoodLogProvider(): FoodLogContextValue {
 export function FoodLogProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { cycleDateKey, loading: metricsLoading } = useWearableMetrics();
+  const { source } = useHealthKitShared();
 
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [foodsLoaded, setFoodsLoaded] = useState(false);
@@ -227,33 +229,40 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
   ): Promise<false | void> => {
     if (!user || !dateKey) return;
 
-    // (f)-3: NUNCA escribir en un día CERRADO. Si el dateKey vigente apunta a un día con
-    // is_closed=true (p. ej. HC clavado en el día anterior ya cerrado durante la ventana en que
-    // cycleDateKey no estaba confirmado — bug Android 95), la comida iría a un summary congelado
-    // y quedaría huérfana (no se refleja en el balance de ningún día). En ese caso la comida va al
-    // DÍA ACTUAL (todayKey calendario) y se reporta un breadcrumb con ambas fechas. Solo redirige
-    // si el día está CERRADO; un día abierto (lo normal) usa el dateKey vigente sin tocar nada.
+    // (f)-3: NUNCA escribir en un día CERRADO — SOLO para apple/health_connect (modelo CALENDARIO).
+    // Si el dateKey vigente apunta a un día con is_closed=true (p. ej. HC clavado en el día anterior
+    // ya cerrado durante la ventana en que cycleDateKey no estaba confirmado — bug Android 95), la
+    // comida iría a un summary congelado y quedaría huérfana. En ese caso va al DÍA ACTUAL (todayKey
+    // calendario) con breadcrumb de ambas fechas.
+    //
+    // WHOOP QUEDA FUERA A PROPÓSITO: su día es el cycleDateKey del ciclo (modelo fisiológico que
+    // cruza medianoche), NO el día calendario. Redirigir a todayKey() podría sacar la comida del día
+    // de su ciclo vigente (un ciclo abierto cuyo cycleDateKey es ayer calendario). Para Whoop (y
+    // source null) addFood se comporta EXACTAMENTE como antes del commit 2e2a1d4: sin consulta de
+    // is_closed y sin redirección. El riesgo que (f)-3 cubre es específico del modelo calendario.
     let effectiveDateKey = dateKey;
-    try {
-      const { data: summaryRow } = await supabase
-        .from('daily_energy_summaries')
-        .select('is_closed')
-        .eq('user_id', user.id)
-        .eq('derived_date', dateKey)
-        .maybeSingle();
-      const { date, redirected } = resolveAddFoodDate(dateKey, todayKey(), summaryRow?.is_closed === true);
-      if (redirected) {
-        Sentry.addBreadcrumb({
-          category: 'food-log',
-          message: `addFood redirect: dateKey ${dateKey} is CLOSED → writing to current day ${date}`,
-          level: 'warning',
-          data: { closedDateKey: dateKey, currentDateKey: date },
-        });
+    if (shouldCheckClosedDay(source)) {
+      try {
+        const { data: summaryRow } = await supabase
+          .from('daily_energy_summaries')
+          .select('is_closed')
+          .eq('user_id', user.id)
+          .eq('derived_date', dateKey)
+          .maybeSingle();
+        const { date, redirected } = resolveAddFoodDate(dateKey, todayKey(), summaryRow?.is_closed === true);
+        if (redirected) {
+          Sentry.addBreadcrumb({
+            category: 'food-log',
+            message: `addFood redirect: dateKey ${dateKey} is CLOSED → writing to current day ${date}`,
+            level: 'warning',
+            data: { closedDateKey: dateKey, currentDateKey: date },
+          });
+        }
+        effectiveDateKey = date;
+      } catch {
+        // Lookup falló (red/offline): conservar el dateKey vigente. No bloquear el registro por no
+        // poder verificar el cierre — el caso cerrado es excepcional; fallar abierto es lo seguro.
       }
-      effectiveDateKey = date;
-    } catch {
-      // Lookup falló (red/offline): conservar el dateKey vigente. No bloquear el registro por no
-      // poder verificar el cierre — el caso cerrado es excepcional; fallar abierto es lo seguro.
     }
 
     // Accumulate mode: update existing food with same name
@@ -347,7 +356,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
         return updated;
       });
     }
-  }, [user, dateKey]);
+  }, [user, dateKey, source]);
 
   // ─── removeFood ──────────────────────────────────────────────────────────────
 

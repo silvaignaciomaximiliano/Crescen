@@ -11,6 +11,7 @@ import {
   shouldFallbackToYesterday,
   confirmsCalendarDayOnSourceResolve,
   resolveAddFoodDate,
+  shouldCheckClosedDay,
 } from '../domain/wearable/pickSyncProvider';
 
 describe('shouldFallbackToYesterday — revalidate sin reanclaje para HC/Apple (f-1)', () => {
@@ -69,5 +70,26 @@ describe('resolveAddFoodDate — addFood con día cerrado (f-3)', () => {
 
   test('día vigente anterior pero ABIERTO → usa el vigente (solo el cierre redirige)', () => {
     expect(resolveAddFoodDate(YESTERDAY_CLOSED, TODAY, false)).toEqual({ date: YESTERDAY_CLOSED, redirected: false });
+  });
+});
+
+describe('shouldCheckClosedDay — la redirección de día cerrado solo aplica a apple/HC (f-3, ajuste)', () => {
+  test('apple → verifica cierre (modelo calendario)', () => {
+    expect(shouldCheckClosedDay('apple')).toBe(true);
+  });
+
+  test('health_connect → verifica cierre (modelo calendario)', () => {
+    expect(shouldCheckClosedDay('health_connect')).toBe(true);
+  });
+
+  test('whoop → NUNCA verifica cierre → NUNCA redirige (su día es el ciclo, no el calendario)', () => {
+    // Contrato clave: con source whoop el provider salta el bloque entero de is_closed/redirect.
+    // addFood se comporta como antes del commit 2e2a1d4 (sin consulta, sin redirección).
+    expect(shouldCheckClosedDay('whoop')).toBe(false);
+  });
+
+  test('source null/undefined (sin wearable) → NO verifica cierre', () => {
+    expect(shouldCheckClosedDay(null)).toBe(false);
+    expect(shouldCheckClosedDay(undefined)).toBe(false);
   });
 });

@@ -261,7 +261,11 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     const windowStart = new Date(effectiveCycleStart);
     const windowEnd = provider === 'whoop'
       ? (cycleEnd ? new Date(cycleEnd) : null)  // null = active Whoop cycle
-      : (cycleEnd ? new Date(cycleEnd) : endOfDay(new Date()));
+      : provider === 'manual'
+        // MODO OBJETIVO: el día cierra a las 04:00 del día SIGUIENTE al inicio del bloque
+        // (windowStart = 04:00 del día del bloque). No usa endOfDay (medianoche): el corte es 04:00.
+        ? (() => { const e = new Date(windowStart); e.setDate(e.getDate() + 1); return e; })()
+        : (cycleEnd ? new Date(cycleEnd) : endOfDay(new Date()));
 
     return {
       id: 'current',
@@ -359,7 +363,12 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
         return;
       }
 
-      const today = todayKey();
+      // Día VIGENTE = cycleDateKey (no todayKey crudo). En modo objetivo el día vigente usa el
+      // corte de 04:00, así que entre 00:00 y 04:00 el día vigente es el de AYER-calendario; usar
+      // todayKey() acá lo trataría como pasado y lo cerraría antes de tiempo. cycleDateKey ya es el
+      // día vigente correcto para todos los providers (Whoop cruza medianoche, target corta a 04:00,
+      // Apple/HC = calendario). Fallback a todayKey() solo si cycleDateKey aún no resolvió.
+      const today = cycleDateKey ?? todayKey();
 
       // 2. Process each open row chronologically
       for (const row of openRows as DailyEnergySummaryRow[]) {
@@ -391,6 +400,12 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
             const dayAgeMs = Date.now() - new Date(row.window_start).getTime();
             eligible = dayAgeMs > 36 * 60 * 60 * 1000;
           }
+        } else if (row.provider === 'manual' && source != null) {
+          // CAMBIO DE MODO (requisito 4): había un día manual (modo objetivo) abierto y el usuario
+          // conectó un wearable (source dejó de ser null). Regla simple: cerrar ese día manual
+          // vigente ANTES de seguir con el wearable, sin esperar su corte de 04:00 → elegible YA.
+          // Evita un día manual huérfano a medio camino entre los dos modos.
+          eligible = true;
         } else {
           eligible = isEligibleForClosure(row, Date.now());
         }
@@ -653,7 +668,11 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
         return nowMs > new Date(row.window_end).getTime() + CLOSURE_GRACE_MS;
 
       case 'manual':
-        return true;
+        // MODO OBJETIVO: elegible SOLO cuando ya pasó el fin del bloque (04:00 del día siguiente).
+        // Sin gracia de 48h (no hay wearable que sincronice tarde: el dato es la comida registrada,
+        // que ya está). Si falta window_end (fila vieja), elegible (no bloquear el cierre).
+        if (!row.window_end) return true;
+        return nowMs >= new Date(row.window_end).getTime();
 
       default:
         addBreadcrumb({ category: 'day-closure', message: `isEligibleForClosure: UNKNOWN provider '${row.provider}' for user=${row.user_id}, date=${row.derived_date}. Day will NOT be closed.`, level: 'warning' });
@@ -975,6 +994,24 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     }
     prevConfirmedRef.current = cycleDateKeyConfirmed;
   }, [cycleDateKeyConfirmed]);
+
+  // On cycleDateKey CHANGING while already confirmed — turnover del día (sin pasar por false→true).
+  // Caso del modo objetivo: el rollover de las 04:00 cambia cycleDateKey pero cycleDateKeyConfirmed
+  // ya es true (no hay flank), así que el effect de arriba no dispara. Acá cerramos el día anterior
+  // (runClosureSweep ve el día viejo elegible: now >= su windowEnd de 04:00) y materializamos el
+  // nuevo (ensureCurrentDayRow). Benigno para Whoop/Apple/HC: su cycleDateKey solo cambia en un
+  // turnover real, donde correr el sweep es correcto; el lock + pendingSweepRef evitan dobles.
+  const prevCycleDateKeyRef = useRef(cycleDateKey);
+  useEffect(() => {
+    const prev = prevCycleDateKeyRef.current;
+    prevCycleDateKeyRef.current = cycleDateKey;
+    if (!user || !profile) return;
+    if (prev !== undefined && cycleDateKey !== undefined && prev !== cycleDateKey && cycleDateKeyConfirmed) {
+      lastEnsureRef.current = 0; // bypass cooldown
+      ensureCurrentDayRow();
+      runClosureSweep();
+    }
+  }, [cycleDateKey, cycleDateKeyConfirmed]);
 
   // On wearable sync completion (metrics updated)
   const lastBurnedRef = useRef(metrics.kcalBurned);

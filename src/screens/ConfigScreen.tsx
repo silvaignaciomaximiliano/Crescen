@@ -172,7 +172,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const { profile, saveProfile } = useAppStorage();
   const { signOut, user } = useAuth();
   const { status: whoopStatus } = useWhoopAuth();
-  const { lastUpdated, needsReconnect, connectionState, originConflict } = useWearableMetrics();
+  const { lastUpdated, needsReconnect, connectionState, originConflict, cycleDateKey } = useWearableMetrics();
   const { sub, checkout, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, refresh: refreshSub } = useSubscription();
   const nutri = useNutriSubscription();
   const { runClosureSweep } = useDayClosure();
@@ -373,7 +373,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     if (tMin > tMax) { setRangeError('Objetivo: el mínimo no puede superar al máximo'); return; }
     setRangeError(null);
     const ct = parseInt(caloricTarget) || 0;
-    const today = new Date().toISOString().split('T')[0];
+    // El día abierto a actualizar es el VIGENTE (cycleDateKey con corte 04:00 en target), NO la
+    // fecha UTC cruda: entre 00:00 y 04:00 el día vigente es el de ayer-calendario y su fila tiene
+    // ese derived_date. Usar la fecha UTC erraría la fila abierta.
+    const today = cycleDateKey ?? new Date().toISOString().split('T')[0];
     await runClosureSweep();
     if (ct > 0) {
       await summaryService.updateOpenDayConfig(today, { goal, balanceMin: tMin, balanceMax: tMax, caloricTarget: ct });

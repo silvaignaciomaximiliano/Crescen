@@ -12,7 +12,10 @@ import { getLatestCycle, getLatestRecovery, getLatestSleep, getRecentCycles, bui
 import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
 import { getTotalCaloriesBurned as getHCTotalCalories, CalorieCompleteness, CalorieReadDiagnostics } from '../services/healthConnectService';
 import { WhoopData } from '../types';
-import { cycleToDateKey, utcToLocalDateKey, todayKey as todayKeyWithOffset } from '../utils/dateKeys';
+import { cycleToDateKey, utcToLocalDateKey, todayKey as todayKeyWithOffset, dayKeyWithCutoff, blockStartWithCutoff } from '../utils/dateKeys';
+
+/** Corte fijo del día en modo objetivo (04:00 locales). Single source of truth. */
+export const TARGET_DAY_CUTOFF_HOUR = 4;
 import { pickSyncProvider, shouldMarkFirstSync, pickSuggestedBrand, shouldFallbackToYesterday, confirmsCalendarDayOnSourceResolve } from '../domain/wearable/pickSyncProvider';
 import { HC_BRAND_ENABLED } from '../config/featureFlags';
 import { MIN_RESYNC_MS, HEALTH_ZERO_READS_THRESHOLD, STALE_THRESHOLD_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
@@ -1205,14 +1208,67 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // MODO OBJETIVO: también confirma el día calendario (provider 'manual', sin wearable que
   // confirme por API). Sin esto quedaría trabado en Guard1 de ensureCurrentDayRow igual que el bug
   // de HC. Whoop no entra (confirma por ciclo). source null en modo wearable tampoco (no eligió).
-  useEffect(() => {
-    if (!user) return;
-    if (!confirmsCalendarDayOnSourceResolve(source, trackingMode)) return;
+  const isTargetMode = source == null && trackingMode === 'target';
+  // Deriva y fija el día vigente del modelo calendario. Apple/HC: corte MEDIANOCHE (todayKey,
+  // cycleStart = 00:00 local). MODO OBJETIVO: corte 04:00 (dayKeyWithCutoff) — entre 00:00 y 04:00
+  // el día sigue siendo el de ayer; cycleStart = las 04:00 del bloque vigente. Whoop NO entra
+  // (confirma por ciclo, no por esto). Idempotente: no re-setea si el key no cambió.
+  const confirmCalendarDay = useCallback(() => {
+    if (isTargetMode) {
+      const key = dayKeyWithCutoff(TARGET_DAY_CUTOFF_HOUR);
+      const start = blockStartWithCutoff(TARGET_DAY_CUTOFF_HOUR);
+      setCycleDateKey(prev => (prev === key ? prev : key));
+      // cycleStart SIEMPRE se alinea al bloque vigente (a diferencia del ?? de apple/HC): al rolar
+      // a las 04:00 la ventana debe moverse al bloque nuevo, no quedar pegada al anterior.
+      setCycleStart(prev => (prev === start ? prev : start));
+      setCycleDateKeyConfirmed(true);
+      return;
+    }
+    // Apple/HC: medianoche (sin cambios respecto del comportamiento previo).
     const calendarKey = todayKey();
     setCycleDateKey(prev => (prev === calendarKey ? prev : calendarKey));
     setCycleStart(prev => prev ?? new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 0, 0, 0).toISOString());
     setCycleDateKeyConfirmed(true);
-  }, [user?.id, source, trackingMode]);
+  }, [isTargetMode]);
+
+  useEffect(() => {
+    if (!user) return;
+    if (!confirmsCalendarDayOnSourceResolve(source, trackingMode)) return;
+    confirmCalendarDay();
+  }, [user?.id, source, trackingMode, confirmCalendarDay]);
+
+  // ROLLOVER 04:00 (modo objetivo): timer que re-deriva el día vigente al cruzar el corte, con la
+  // app abierta. Gateado por isTargetMode. Si el timer no corre en segundo plano (iOS suspende),
+  // el re-derivar al volver a foreground (effect siguiente) lo cubre. Dispara UNA vez por cruce:
+  // reprograma al siguiente borde de 04:00 tras cada disparo; confirmCalendarDay es idempotente.
+  useEffect(() => {
+    if (!user || !isTargetMode) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleNext = () => {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate(), TARGET_DAY_CUTOFF_HOUR, 0, 0, 0);
+      if (now.getHours() >= TARGET_DAY_CUTOFF_HOUR) next.setDate(next.getDate() + 1); // próximo 04:00
+      const ms = Math.max(1000, next.getTime() - now.getTime());
+      timer = setTimeout(() => {
+        // Re-deriva al bloque nuevo. El cambio de cycleDateKey dispara el sweep/ensureCurrentDayRow
+        // en DayClosureProvider (sus effects dependen de cycleDateKey). No hay sync de salud en
+        // target (runActiveSync sería no-op: pickSyncProvider(null,...) = 'none'), así que no se llama.
+        confirmCalendarDay();
+        scheduleNext();                 // reprograma el siguiente borde
+      }, ms);
+    };
+    scheduleNext();
+    return () => clearTimeout(timer);
+  }, [user?.id, isTargetMode, confirmCalendarDay]);
+
+  // Re-derivar al volver a foreground (modo objetivo): cubre el caso de que el timer no haya
+  // corrido en segundo plano (la app estuvo suspendida mientras cruzaba las 04:00).
+  useEffect(() => {
+    if (!user || !isTargetMode) return;
+    const handler = (state: string) => { if (state === 'active') confirmCalendarDay(); };
+    const sub = AppState.addEventListener('change', handler);
+    return () => sub.remove();
+  }, [user?.id, isTargetMode, confirmCalendarDay]);
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {

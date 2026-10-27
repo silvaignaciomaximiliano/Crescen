@@ -212,6 +212,19 @@ export async function getHealthConnectAvailability(): Promise<HCAvailability> {
 
 export type CalorieCompleteness = 'complete' | 'partial_no_basal' | 'partial_no_active' | 'none';
 
+/** Tipo de dispositivo de Health Connect (metadata.device.type). Numérico en la lib; lo mapeamos
+ *  a nombre legible para el diagnóstico. */
+export type HCDeviceInfo = {
+  /** 'watch' | 'phone' | 'ring' | 'scale' | 'chest_strap' | 'fitness_band' | 'head_mounted' | 'unknown' */
+  type: string;
+  /** Fabricante (metadata.device.manufacturer), si viene. */
+  manufacturer?: string;
+  /** Modelo (metadata.device.model), si viene. */
+  model?: string;
+  /** Cuántos registros de calorías de ese origen aportaron esta info (muestreo del diagnóstico). */
+  recordCount: number;
+};
+
 /** Diagnostic data from a calorie read — enough to reconstruct why the result was what it was. */
 export interface CalorieReadDiagnostics {
   totalKcal: number;
@@ -222,6 +235,11 @@ export interface CalorieReadDiagnostics {
   dataOrigins: Record<string, number>;
   /** The filter applied (null = discovery mode, no filter) */
   appliedFilter: string | null;
+  /** SOLO DIAGNÓSTICO (prueba Samsung: ¿banda vs. teléfono?). Por cada origen (packageName), el
+   *  tipo de dispositivo + fabricante/modelo de sus registros de calorías (metadata.device de HC).
+   *  NO alimenta la lógica de balance/completeness — es info para Sentry. undefined si el read
+   *  diagnóstico falló o no corrió. */
+  deviceByOrigin?: Record<string, HCDeviceInfo>;
 }
 
 export interface CalorieReadResult {
@@ -252,6 +270,75 @@ export interface CalorieReadResult {
  * driven by platform capability differences. DO NOT unify them.
  * ─────────────────────────────────────────────────────────────────────────
  */
+// Health Connect Device.type → nombre legible. Valores de la plataforma (androidx.health.connect
+// Device.TYPE_*): 1=WATCH, 2=PHONE, 3=SCALE, 4=RING, 5=HEAD_MOUNTED, 6=FITNESS_BAND,
+// 7=CHEST_STRAP, 8=SMART_DISPLAY. 0/ausente = UNKNOWN. La lib puede devolver el número o ya el
+// string; cubrimos ambos. SOLO para el diagnóstico — no se usa en ninguna decisión.
+const HC_DEVICE_TYPE_NAMES: Record<string, string> = {
+  '0': 'unknown', '1': 'watch', '2': 'phone', '3': 'scale', '4': 'ring',
+  '5': 'head_mounted', '6': 'fitness_band', '7': 'chest_strap', '8': 'smart_display',
+};
+function hcDeviceTypeName(raw: any): string {
+  if (raw == null) return 'unknown';
+  const key = String(raw).toLowerCase();
+  // Si ya viene como string legible (p.ej. 'WATCH'), normalizar; si es número, mapear.
+  if (HC_DEVICE_TYPE_NAMES[key]) return HC_DEVICE_TYPE_NAMES[key];
+  return key || 'unknown';
+}
+
+/**
+ * SOLO DIAGNÓSTICO — lee registros de calorías (Total/Active/Basal) para extraer, por origen
+ * (packageName), el tipo de dispositivo + fabricante/modelo de metadata.device. Sirve para saber
+ * si podemos distinguir datos de la banda vs. del teléfono (prueba Samsung Health). Envuelto en
+ * try/catch que NUNCA lanza: si falla, devuelve {} y la lógica principal no se entera. NO toca
+ * total/completeness. Respeta el mismo dataOriginFilter que la agregación.
+ */
+async function readDeviceByOrigin(
+  HC: any, start: Date, end: Date, dataOriginFilter?: string[],
+): Promise<Record<string, HCDeviceInfo>> {
+  const out: Record<string, HCDeviceInfo> = {};
+  const timeFilter = { operator: 'between' as const, startTime: start.toISOString(), endTime: end.toISOString() };
+  const readReq = (recordType: string): any => {
+    const r: any = { recordType, timeRangeFilter: timeFilter };
+    if (dataOriginFilter && dataOriginFilter.length > 0) r.dataOriginFilter = dataOriginFilter;
+    return r;
+  };
+  try {
+    const results = await Promise.all([
+      HC.readRecords('TotalCaloriesBurned', readReq('TotalCaloriesBurned')).catch(() => null),
+      HC.readRecords('ActiveCaloriesBurned', readReq('ActiveCaloriesBurned')).catch(() => null),
+      // BasalMetabolicRate SÍ existe como readRecords aunque el balance lo use agregado.
+      HC.readRecords('BasalMetabolicRate', readReq('BasalMetabolicRate')).catch(() => null),
+    ]);
+    for (const res of results) {
+      for (const rec of (res?.records ?? [])) {
+        const pkg = rec?.metadata?.dataOrigin ?? rec?.metadata?.dataOrigin?.packageName ?? 'unknown';
+        const dev = rec?.metadata?.device ?? {};
+        const type = hcDeviceTypeName(dev?.type);
+        const manufacturer = dev?.manufacturer || undefined;
+        const model = dev?.model || undefined;
+        const existing = out[pkg];
+        if (!existing) {
+          out[pkg] = { type, manufacturer, model, recordCount: 1 };
+        } else {
+          existing.recordCount += 1;
+          // Si un origen tiene registros de distintos dispositivos, conservar el primero no-unknown
+          // (más informativo) pero no perder la cuenta. El caso "banda + teléfono bajo el mismo
+          // packageName" se detecta si type varía: lo marcamos concatenando.
+          if (existing.type !== type && type !== 'unknown') {
+            existing.type = existing.type === 'unknown' ? type : `${existing.type}+${type}`;
+          }
+          if (!existing.manufacturer && manufacturer) existing.manufacturer = manufacturer;
+          if (!existing.model && model) existing.model = model;
+        }
+      }
+    }
+  } catch {
+    // Diagnóstico best-effort: cualquier fallo → mapa vacío, sin afectar el read principal.
+  }
+  return out;
+}
+
 export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginFilter?: string[]): Promise<CalorieReadResult> {
   const emptyDiag: CalorieReadDiagnostics = { totalKcal: 0, activeKcal: 0, basalKcal: 0, decisionBranch: 'none', dataOrigins: {}, appliedFilter: dataOriginFilter?.[0] ?? null };
   if (Platform.OS !== 'android') return { total: 0, recordCount: 0, completeness: 'none', diagnostics: emptyDiag };
@@ -270,10 +357,13 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
 
     // Aggregate all 3 types in parallel (Health Connect is on-device, negligible cost).
     // A failing aggregate for one type resolves to null → treated as "no data" for that type.
-    const [totalAgg, activeAgg, basalAgg] = await Promise.all([
+    // SOLO DIAGNÓSTICO: readDeviceByOrigin corre en paralelo (no bloquea ni afecta el resultado;
+    // nunca lanza). Da el tipo de dispositivo por origen para la prueba Samsung (banda vs teléfono).
+    const [totalAgg, activeAgg, basalAgg, deviceByOrigin] = await Promise.all([
       HC.aggregateRecord(req('TotalCaloriesBurned')).catch(() => null),
       HC.aggregateRecord(req('ActiveCaloriesBurned')).catch(() => null),
       HC.aggregateRecord(req('BasalMetabolicRate')).catch(() => null),
+      readDeviceByOrigin(HC, start, end, dataOriginFilter),
     ]);
 
     // kcal from each aggregate (0 if the aggregate is missing).
@@ -319,7 +409,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
       });
 
       const diagnostics: CalorieReadDiagnostics = {
-        totalKcal, activeKcal: 0, basalKcal: 0, decisionBranch: 'total', dataOrigins, appliedFilter,
+        totalKcal, activeKcal: 0, basalKcal: 0, decisionBranch: 'total', dataOrigins, appliedFilter, deviceByOrigin,
       };
       return { total: totalKcal, recordCount: 1, completeness: 'complete', diagnostics };
     }
@@ -342,7 +432,7 @@ export async function getTotalCaloriesBurned(start: Date, end: Date, dataOriginF
 
     const diagnostics: CalorieReadDiagnostics = {
       totalKcal: 0, activeKcal: hasActive ? activeKcal : 0, basalKcal: hasBasal ? basalKcal : 0,
-      decisionBranch, dataOrigins, appliedFilter,
+      decisionBranch, dataOrigins, appliedFilter, deviceByOrigin,
     };
     return { total: combined, recordCount, completeness, diagnostics };
   } catch (e) {

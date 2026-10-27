@@ -214,6 +214,15 @@ export type CalorieCompleteness = 'complete' | 'partial_no_basal' | 'partial_no_
 
 /** Tipo de dispositivo de Health Connect (metadata.device.type). Numérico en la lib; lo mapeamos
  *  a nombre legible para el diagnóstico. */
+/** Desglose por record type de calorías (SOLO diagnóstico): cuántos registros y cuánta kcal aportó
+ *  cada tipo para un origen dado. Responde "¿Garmin escribe solo Total, o también Active/Basal?". */
+export type HCRecordTypeBreakdown = {
+  /** Cantidad de registros de ese record type. */
+  recordCount: number;
+  /** Suma de kcal de esos registros (cada tipo por separado; NO se mezclan). */
+  kcal: number;
+};
+
 export type HCDeviceInfo = {
   /** 'watch' | 'phone' | 'ring' | 'scale' | 'chest_strap' | 'fitness_band' | 'head_mounted' | 'unknown' */
   type: string;
@@ -223,6 +232,16 @@ export type HCDeviceInfo = {
   model?: string;
   /** Cuántos registros de calorías de ese origen aportaron esta info (muestreo del diagnóstico). */
   recordCount: number;
+  /** Record types de calorías encontrados para este origen, cada uno con su cantidad y suma de kcal.
+   *  Claves: 'TotalCaloriesBurned' | 'ActiveCaloriesBurned' | 'BasalMetabolicRate'. */
+  recordTypes?: Partial<Record<'TotalCaloriesBurned' | 'ActiveCaloriesBurned' | 'BasalMetabolicRate', HCRecordTypeBreakdown>>;
+  /** metadata.lastModifiedTime MÁS RECIENTE entre sus registros de calorías (ISO). Cuándo escribió
+   *  Garmin por última vez — distinto del endTime 23:59 del registro diario. */
+  lastModifiedTime?: string;
+  /** startTime del registro cuyo lastModifiedTime es el más reciente (ISO). */
+  lastModifiedRecordStart?: string;
+  /** endTime del registro cuyo lastModifiedTime es el más reciente (ISO) — típicamente 23:59. */
+  lastModifiedRecordEnd?: string;
 };
 
 /** Diagnostic data from a calorie read — enough to reconstruct why the result was what it was. */
@@ -286,12 +305,27 @@ function hcDeviceTypeName(raw: any): string {
   return key || 'unknown';
 }
 
+type HCCalRecordType = 'TotalCaloriesBurned' | 'ActiveCaloriesBurned' | 'BasalMetabolicRate';
+
+/** kcal de un registro según su record type (cada tipo expone la energía distinto):
+ *   - Total/Active: energy.inKilocalories (acumulado del intervalo).
+ *   - Basal: es una TASA (inKilocaloriesPerDay); se toma tal cual como referencia diaria. */
+function recordKcal(recordType: HCCalRecordType, rec: any): number {
+  if (recordType === 'BasalMetabolicRate') {
+    return Math.round(rec?.basalMetabolicRate?.inKilocaloriesPerDay || 0);
+  }
+  return Math.round(rec?.energy?.inKilocalories || 0);
+}
+
 /**
  * SOLO DIAGNÓSTICO — lee registros de calorías (Total/Active/Basal) para extraer, por origen
- * (packageName), el tipo de dispositivo + fabricante/modelo de metadata.device. Sirve para saber
- * si podemos distinguir datos de la banda vs. del teléfono (prueba Samsung Health). Envuelto en
- * try/catch que NUNCA lanza: si falla, devuelve {} y la lógica principal no se entera. NO toca
- * total/completeness. Respeta el mismo dataOriginFilter que la agregación.
+ * (packageName): (a) tipo de dispositivo + fabricante/modelo (metadata.device); (b) qué record
+ * types aparecen, cada uno con su cantidad de registros y suma de kcal por separado (¿Garmin
+ * escribe solo Total o también Active/Basal?); (c) el metadata.lastModifiedTime MÁS RECIENTE de
+ * sus registros + el startTime/endTime de ESE registro (a qué hora escribió Garmin por última
+ * vez, distinto del endTime 23:59 del registro diario). Envuelto en try/catch que NUNCA lanza:
+ * si falla, devuelve {} y la lógica principal no se entera. NO toca total/completeness/
+ * decisionBranch/dataOrigins. Respeta el mismo dataOriginFilter que la agregación.
  */
 async function readDeviceByOrigin(
   HC: any, start: Date, end: Date, dataOriginFilter?: string[],
@@ -304,35 +338,51 @@ async function readDeviceByOrigin(
     return r;
   };
   try {
-    const results = await Promise.all([
-      HC.readRecords('TotalCaloriesBurned', readReq('TotalCaloriesBurned')).catch(() => null),
-      HC.readRecords('ActiveCaloriesBurned', readReq('ActiveCaloriesBurned')).catch(() => null),
-      // BasalMetabolicRate SÍ existe como readRecords aunque el balance lo use agregado.
-      HC.readRecords('BasalMetabolicRate', readReq('BasalMetabolicRate')).catch(() => null),
-    ]);
-    for (const res of results) {
-      for (const rec of (res?.records ?? [])) {
+    const types: HCCalRecordType[] = ['TotalCaloriesBurned', 'ActiveCaloriesBurned', 'BasalMetabolicRate'];
+    const results = await Promise.all(
+      types.map(t => HC.readRecords(t, readReq(t)).catch(() => null)),
+    );
+    // Recorrer por TIPO (así sabemos a qué record type pertenece cada registro para el desglose).
+    types.forEach((recordType, i) => {
+      for (const rec of (results[i]?.records ?? [])) {
         const pkg = rec?.metadata?.dataOrigin ?? rec?.metadata?.dataOrigin?.packageName ?? 'unknown';
         const dev = rec?.metadata?.device ?? {};
         const type = hcDeviceTypeName(dev?.type);
         const manufacturer = dev?.manufacturer || undefined;
         const model = dev?.model || undefined;
-        const existing = out[pkg];
-        if (!existing) {
-          out[pkg] = { type, manufacturer, model, recordCount: 1 };
-        } else {
-          existing.recordCount += 1;
-          // Si un origen tiene registros de distintos dispositivos, conservar el primero no-unknown
-          // (más informativo) pero no perder la cuenta. El caso "banda + teléfono bajo el mismo
-          // packageName" se detecta si type varía: lo marcamos concatenando.
-          if (existing.type !== type && type !== 'unknown') {
-            existing.type = existing.type === 'unknown' ? type : `${existing.type}+${type}`;
-          }
-          if (!existing.manufacturer && manufacturer) existing.manufacturer = manufacturer;
-          if (!existing.model && model) existing.model = model;
+        const kcal = recordKcal(recordType, rec);
+        const lastMod: string | undefined = rec?.metadata?.lastModifiedTime || undefined;
+        const recStart: string | undefined = rec?.startTime || rec?.time || undefined;
+        const recEnd: string | undefined = rec?.endTime || rec?.time || undefined;
+
+        let e = out[pkg];
+        if (!e) {
+          e = { type, manufacturer, model, recordCount: 0, recordTypes: {} };
+          out[pkg] = e;
+        }
+        e.recordCount += 1;
+        // Device type: si un origen mezcla dispositivos (banda + teléfono bajo el mismo package),
+        // concatenar para que se vea (ej. "watch+phone"). Conservar el primer no-unknown.
+        if (e.type !== type && type !== 'unknown') {
+          e.type = e.type === 'unknown' ? type : (e.type.includes(type) ? e.type : `${e.type}+${type}`);
+        }
+        if (!e.manufacturer && manufacturer) e.manufacturer = manufacturer;
+        if (!e.model && model) e.model = model;
+
+        // (1) Desglose por record type: cantidad + suma de kcal, cada tipo por separado.
+        const rt = (e.recordTypes ??= {});
+        const bucket = (rt[recordType] ??= { recordCount: 0, kcal: 0 });
+        bucket.recordCount += 1;
+        bucket.kcal += kcal;
+
+        // (2) lastModifiedTime más reciente + start/end de ESE registro.
+        if (lastMod && (!e.lastModifiedTime || lastMod > e.lastModifiedTime)) {
+          e.lastModifiedTime = lastMod;
+          e.lastModifiedRecordStart = recStart;
+          e.lastModifiedRecordEnd = recEnd;
         }
       }
-    }
+    });
   } catch {
     // Diagnóstico best-effort: cualquier fallo → mapa vacío, sin afectar el read principal.
   }

@@ -363,12 +363,12 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
         return;
       }
 
-      // Día VIGENTE = cycleDateKey (no todayKey crudo). En modo objetivo el día vigente usa el
-      // corte de 04:00, así que entre 00:00 y 04:00 el día vigente es el de AYER-calendario; usar
-      // todayKey() acá lo trataría como pasado y lo cerraría antes de tiempo. cycleDateKey ya es el
-      // día vigente correcto para todos los providers (Whoop cruza medianoche, target corta a 04:00,
-      // Apple/HC = calendario). Fallback a todayKey() solo si cycleDateKey aún no resolvió.
-      const today = cycleDateKey ?? todayKey();
+      // Día VIGENTE. SOLO modo objetivo usa cycleDateKey (corte 04:00): entre 00:00 y 04:00 el día
+      // vigente es el de AYER-calendario, y todayKey() lo trataría como pasado cerrándolo antes de
+      // tiempo. Whoop, Apple y Health Connect vuelven EXACTAMENTE a todayKey() como antes de
+      // d6d615c (su día vigente a medianoche; no se toca su comportamiento).
+      const isTargetMode = source == null && profile?.trackingMode === 'target';
+      const today = isTargetMode ? (cycleDateKey ?? todayKey()) : todayKey();
 
       // 2. Process each open row chronologically
       for (const row of openRows as DailyEnergySummaryRow[]) {
@@ -996,22 +996,25 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   }, [cycleDateKeyConfirmed]);
 
   // On cycleDateKey CHANGING while already confirmed — turnover del día (sin pasar por false→true).
-  // Caso del modo objetivo: el rollover de las 04:00 cambia cycleDateKey pero cycleDateKeyConfirmed
-  // ya es true (no hay flank), así que el effect de arriba no dispara. Acá cerramos el día anterior
+  // SOLO MODO OBJETIVO: el rollover de las 04:00 cambia cycleDateKey pero cycleDateKeyConfirmed ya
+  // es true (no hay flank), así que el effect de arriba no dispara → acá cerramos el día anterior
   // (runClosureSweep ve el día viejo elegible: now >= su windowEnd de 04:00) y materializamos el
-  // nuevo (ensureCurrentDayRow). Benigno para Whoop/Apple/HC: su cycleDateKey solo cambia en un
-  // turnover real, donde correr el sweep es correcto; el lock + pendingSweepRef evitan dobles.
+  // nuevo (ensureCurrentDayRow). Whoop/Apple/HC NO montan este effect (gate isTargetMode): su
+  // turnover sigue gobernado por los triggers de siempre (flank de confirmación, mount, foreground)
+  // → comportamiento idéntico a antes de d6d615c.
   const prevCycleDateKeyRef = useRef(cycleDateKey);
   useEffect(() => {
+    const isTargetMode = source == null && profile?.trackingMode === 'target';
     const prev = prevCycleDateKeyRef.current;
     prevCycleDateKeyRef.current = cycleDateKey;
+    if (!isTargetMode) return;
     if (!user || !profile) return;
     if (prev !== undefined && cycleDateKey !== undefined && prev !== cycleDateKey && cycleDateKeyConfirmed) {
       lastEnsureRef.current = 0; // bypass cooldown
       ensureCurrentDayRow();
       runClosureSweep();
     }
-  }, [cycleDateKey, cycleDateKeyConfirmed]);
+  }, [cycleDateKey, cycleDateKeyConfirmed, source, profile?.trackingMode]);
 
   // On wearable sync completion (metrics updated)
   const lastBurnedRef = useRef(metrics.kcalBurned);

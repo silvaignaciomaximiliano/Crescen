@@ -14,6 +14,7 @@ import { useDayClosure } from '../providers/DayClosureProvider';
 import { fmtNum } from '../utils/format';
 import Svg, { Path } from 'react-native-svg';
 import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
+import { classifyTargetDay } from '../domain/targetMode/classifyTargetDay';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
 import {
   computeCalBreakdown, computeMacroBreakdown, classifyProtDay, classifyCarbDay,
@@ -58,6 +59,10 @@ interface DayMetric {
   _carbRangeMax?: number | null;
   /** Calorie completeness flag: 'partial_no_basal' means kcalBurned is unreliable (underestimates ~60%) */
   _caloriesCompleteness?: string | null;
+  /** Provider del día: 'manual' = modo objetivo (sin wearable) → clasificar contra caloric_target. */
+  _provider?: string;
+  /** Objetivo de calorías del día (modo manual). Denominador en vez de kcalBurned. */
+  _caloricTarget?: number | null;
 }
 
 interface WeekSlice {
@@ -170,6 +175,16 @@ type DayStatus = 'goal' | 'out' | 'nodata';
 
 function classifyDayCal(d: DayMetric, profileGoal: string, profileRanges: ReturnType<typeof parseUserRanges>): DayStatus {
   if (d.kcalIng == null) return 'nodata';
+  // MODO OBJETIVO (provider 'manual'): clasificar contra caloric_target + rango (snapshot en
+  // _balanceMin/_balanceMax), NO contra el gasto (no hay). Días sin objetivo → nodata.
+  if (d._provider === 'manual') {
+    if (!d._caloricTarget || d._caloricTarget <= 0) return 'nodata';
+    const rMin = d._balanceMin ?? 90;
+    const rMax = d._balanceMax ?? 110;
+    const res = classifyTargetDay(d.kcalIng, d._caloricTarget, rMin, rMax);
+    if (!res.isValid) return 'nodata';
+    return res.zone === 'in_goal' ? 'goal' : 'out';
+  }
   if (!d.kcalBurned || d.kcalBurned <= 0) return 'nodata';
   // Partial calories (e.g. only active, no basal) → balance unreliable → treat as no data
   if (d._caloriesCompleteness === 'partial_no_basal' || d._caloriesCompleteness === 'partial_no_active') return 'nodata';
@@ -358,6 +373,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
               _carbRangeMin: cd.carbRangeMin,
               _carbRangeMax: cd.carbRangeMax,
               _caloriesCompleteness: cd.caloriesCompleteness,
+              _provider: cd.provider,
+              _caloricTarget: cd.caloricTarget,
             };
           }
           // DESACOPLE: día pasado NO cerrado sin ingerido en el summary → rellenar desde food_logs.
@@ -382,6 +399,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
             _carbRangeMin: s.carbRangeMin,
             _carbRangeMax: s.carbRangeMax,
             _caloriesCompleteness: s.caloriesCompleteness,
+            _provider: s.provider,
+            _caloricTarget: s.caloricTarget,
           };
         });
 
@@ -446,6 +465,8 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
           _carbRangeMin: cdMerge.carbRangeMin,
           _carbRangeMax: cdMerge.carbRangeMax,
           _caloriesCompleteness: cdMerge.caloriesCompleteness,
+          _provider: cdMerge.provider,
+          _caloricTarget: cdMerge.caloricTarget,
         });
         if (idx >= 0) {
           // Only overwrite a closed row would be wrong; the current day is never closed.

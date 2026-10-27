@@ -76,11 +76,13 @@ export interface SummaryServiceAPI {
   /** Close all pending days before a given date (used on config change). Returns count closed. */
   closePendingDays(beforeDate: string): Promise<number>;
 
-  /** Update open day's config (goal/ranges) — only affects the non-closed row */
+  /** Update open day's config (goal/ranges) — only affects the non-closed row.
+   * caloricTarget opcional: modo objetivo (sin wearable) — snapshot del objetivo del día. */
   updateOpenDayConfig(derivedDate: string, config: {
     goal: string;
     balanceMin: number;
     balanceMax: number;
+    caloricTarget?: number | null;
   }): Promise<void>;
 
   /** Incremented on every cache write. Consumers can depend on this to re-render. */
@@ -360,16 +362,22 @@ export function useSummaryService(): SummaryServiceAPI {
     goal: string;
     balanceMin: number;
     balanceMax: number;
+    caloricTarget?: number | null;
   }): Promise<void> => {
     if (!user) return;
 
+    const patch: Record<string, any> = {
+      goal: config.goal,
+      balance_min: config.balanceMin,
+      balance_max: config.balanceMax,
+    };
+    // Modo objetivo: snapshot del objetivo de calorías del día en la fila abierta. Solo cuando
+    // viene (undefined → no tocar; el modo wearable no lo manda).
+    if (config.caloricTarget !== undefined) patch.caloric_target = config.caloricTarget;
+
     await supabase
       .from('daily_energy_summaries')
-      .update({
-        goal: config.goal,
-        balance_min: config.balanceMin,
-        balance_max: config.balanceMax,
-      })
+      .update(patch)
       .eq('user_id', user.id)
       .eq('derived_date', derivedDate)
       .eq('is_closed', false);

@@ -236,8 +236,14 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   const currentDay: DailyEnergySummary | null = useMemo(() => {
     if (!user || !profile || !cycleDateKey) return null;
 
-    const provider = resolveProvider(source);
+    const provider = resolveProvider(source, profile.trackingMode);
     if (!provider) return null; // Source not resolved yet — don't expose incomplete data
+
+    // MODO OBJETIVO (provider 'manual'): sin wearable, sigue un objetivo de calorías. Requiere
+    // caloricTarget definido; si no, no hay denominador → no exponer día (el usuario aún no definió
+    // el objetivo). goal/balanceMin/max NO aplican al modo target pero igual existen (defaults).
+    const isTargetMode = provider === 'manual';
+    if (isTargetMode && !profile.caloricTarget) return null;
 
     // Require real window and complete profile — no defaults
     // cycleStart preferred; fallbackWindowStart from DB if cycleStart not yet available
@@ -276,9 +282,13 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       carbRangeMin: parseInt(profile.carbRangeMin || '90'),
       carbRangeMax: parseInt(profile.carbRangeMax || '100'),
       goal: profile.goal as DailyEnergySummary['goal'],
-      balanceMin: parseFloat(profile.balanceMin),
-      balanceMax: parseFloat(profile.balanceMax),
-      caloricTarget: profile.nutriCaloricRef ?? null,
+      // Snapshot del rango por día. En modo target reusa balance_min/max de la fila para guardar el
+      // RANGO DEL OBJETIVO (target_range_*), que es el que Progreso usará con classifyTargetDay.
+      // En modo wearable es el rango sobre el gasto, como siempre.
+      balanceMin: isTargetMode ? parseFloat(profile.targetRangeMin || '90') : parseFloat(profile.balanceMin),
+      balanceMax: isTargetMode ? parseFloat(profile.targetRangeMax || '110') : parseFloat(profile.balanceMax),
+      // caloric_target: en modo target es el objetivo del USUARIO; si no, la referencia del nutri.
+      caloricTarget: isTargetMode ? parseInt(profile.caloricTarget!) : (profile.nutriCaloricRef ?? null),
       caloriesCompleteness: calorieCompleteness ?? null,
       closedAt: null,
       origin: 'live' as const,
@@ -288,6 +298,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   }, [
     user?.id, profile?.goal, profile?.balanceMin, profile?.balanceMax,
     profile?.protGoal, profile?.carbGoal,
+    profile?.trackingMode, profile?.caloricTarget, profile?.targetRangeMin, profile?.targetRangeMax,
     cycleDateKey, cycleStart, cycleEnd, source, fallbackWindowStart,
     metrics.kcalBurned, foodsLoaded, foodsLoadFailed, foods.length,
     calorieCompleteness,
@@ -297,7 +308,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (user && profile && cycleDateKey && !currentDay) {
       const effectiveCycleStart = cycleStart || fallbackWindowStart;
-      const failedGuard = !resolveProvider(source) ? `source=${source}`
+      const failedGuard = !resolveProvider(source, profile.trackingMode) ? `source=${source}`
         : !effectiveCycleStart ? 'cycleStart=null+noFallback'
         : !profile.goal ? 'goal=null'
         : profile.balanceMin == null ? 'balanceMin=null'
@@ -512,7 +523,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       // ventana de 48h (now < window_end + CLOSURE_GRACE_MS), releemos el día completo ON-DEVICE
       // (HealthKit/HC no se pueden leer en el servidor) y mandamos el `reread` crudo; el SERVIDOR
       // hace el merge (Apple max / HC relectura manda) contra el valor guardado autoritativo.
-      const activeProv = resolveProvider(source);
+      const activeProv = resolveProvider(source, profile?.trackingMode);
       if (activeProv === 'apple' || activeProv === 'health_connect') {
         const nowMs = Date.now();
         const { data: recentClosedHealth } = await supabase
@@ -692,7 +703,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     }
 
     // Guard 2: provider resolved
-    const provider = resolveProvider(source);
+    const provider = resolveProvider(source, profile.trackingMode);
     if (!provider) {
       addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow BLOCKED by Guard2: source=${source} does not resolve to a valid provider`, level: 'warning' });
       return;
@@ -784,7 +795,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
         // foreground/confirmed-flank) once source is known — the day stays open, nothing is frozen
         // against the wrong provider. Guard2 above already returns earlier when provider is null,
         // so this is defense-in-depth for any path that reaches here with source null.
-        const forceCloseProvider = resolveProvider(source);
+        const forceCloseProvider = resolveProvider(source, profile.trackingMode);
         if (canForceClose && !forceCloseProvider) {
           addBreadcrumb({ category: 'day-closure', message: `ensureCurrentDayRow: SKIP force-close of ${stale.derived_date} — source unresolved (source=${source}); will retry when resolved`, level: 'warning' });
         } else if (canForceClose) {

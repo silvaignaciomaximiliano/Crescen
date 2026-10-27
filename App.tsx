@@ -795,8 +795,9 @@ function AppInner() {
       whoopConnectInitiatedRef.current = false;
       healthKit.setSource('whoop');
       healthKit.setBrand('Whoop');
-      // Write activeProvider to DB — explicit user choice
-      if (profile) saveProfile({ ...profile, activeProvider: 'whoop', wearableModel: 'Whoop' });
+      // Write activeProvider to DB — explicit user choice. trackingMode vuelve a 'wearable':
+      // conectar un wearable deja de seguir un objetivo (si estaba en modo target).
+      if (profile) saveProfile({ ...profile, activeProvider: 'whoop', wearableModel: 'Whoop', trackingMode: 'wearable' });
     }
   }, [appWhoopStatus]);
 
@@ -1119,7 +1120,7 @@ function AppInner() {
                 if (appWhoopStatus === 'connected') {
                   healthKit.setSource('whoop');
                   healthKit.setBrand('Whoop');
-                  if (profile) saveProfile({ ...profile, activeProvider: 'whoop', wearableModel: 'Whoop' });
+                  if (profile) saveProfile({ ...profile, activeProvider: 'whoop', wearableModel: 'Whoop', trackingMode: 'wearable' });
                   setHealthStep('none');
                 } else {
                   // No tokens: start OAuth flow
@@ -1170,7 +1171,7 @@ function AppInner() {
                     healthKit.setSource('health_connect');
                     healthKit.setBrand(selectedBrand || 'Health Connect');
                     if (wasWhoop) whoopDisconnectFn();
-                    if (profile) saveProfile({ ...profile, activeProvider: 'health_connect', wearableModel: selectedBrand || 'Health Connect' });
+                    if (profile) saveProfile({ ...profile, activeProvider: 'health_connect', wearableModel: selectedBrand || 'Health Connect', trackingMode: 'wearable' });
                     trackEvent('wearable_connect_completed', undefined, { provider: 'health_connect' });
                     setHealthStep('connected');
                   } else if (result === 'partial') {
@@ -1212,7 +1213,7 @@ function AppInner() {
                   healthKit.setSource('apple');
                   healthKit.setBrand(selectedBrand || 'Apple Salud');
                   if (wasWhoop) whoopDisconnectFn();
-                  if (profile) saveProfile({ ...profile, activeProvider: 'apple', wearableModel: selectedBrand || 'Apple Salud' });
+                  if (profile) saveProfile({ ...profile, activeProvider: 'apple', wearableModel: selectedBrand || 'Apple Salud', trackingMode: 'wearable' });
                 };
                 try {
                   const result = await healthKit.requestPerms();
@@ -1319,7 +1320,7 @@ function AppInner() {
             healthKit.setSource(provider as any);
             healthKit.setBrand(brandName);
             if (wasWhoop) whoopDisconnectFn();
-            if (profile) saveProfile({ ...profile, activeProvider: provider as any, wearableModel: brandName });
+            if (profile) saveProfile({ ...profile, activeProvider: provider as any, wearableModel: brandName, trackingMode: 'wearable' });
           };
           const revalidate = async () => {
             const result = await healthKit.requestPerms();
@@ -1461,7 +1462,11 @@ function AppInner() {
                       ? (Platform.OS === 'android' ? 'health_connect' : 'apple')
                       : null;
                 const resolvedModel = resolvedProvider === 'whoop' ? 'Whoop' : resolvedBrand;
-                completeOnboarding({ name, weight, height, age, goal, protGoal, wearableModel: resolvedModel, activeProvider: resolvedProvider }, cid, cs, tokens, isNutri, specialties);
+                // Deportista que saltó el wearable (sin provider y no nutri) → modo objetivo: seguirá
+                // un objetivo de calorías. Define el número en HOY/Config (prompt "Define tu objetivo").
+                // Con provider, completeOnboarding ya fuerza 'wearable'. El nutri no usa este modo.
+                const trackingMode: 'wearable' | 'target' = (!resolvedProvider && !isNutri) ? 'target' : 'wearable';
+                completeOnboarding({ name, weight, height, age, goal, protGoal, wearableModel: resolvedModel, activeProvider: resolvedProvider, trackingMode }, cid, cs, tokens, isNutri, specialties);
                 setPendingOnboarding(null);
                 setHealthFlowDone(false);
                 setConfigOpen(false);

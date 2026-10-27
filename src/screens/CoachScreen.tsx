@@ -125,7 +125,14 @@ export function CoachScreen({ onOpenConfig, onOpenPaywall }: Props) {
   // Without either condition, "Gasto 0 kcal" would present absence-as-zero — omit it.
   const hasWearableData = lastUpdated !== null || (metrics.kcalBurned ?? 0) > 0;
 
-  if (source && hasWearableData) {
+  const isTargetMode = profile?.trackingMode === 'target';
+  const caloricTarget = profile?.caloricTarget ? parseInt(profile.caloricTarget) : null;
+  if (isTargetMode && caloricTarget) {
+    // Modo objetivo (sin wearable): no hay gasto. El eje es el OBJETIVO de calorías.
+    const restantes = Math.max(0, caloricTarget - totalIng);
+    contextParts.push(`Modo objetivo (sin wearable)`);
+    contextParts.push(`Objetivo ${caloricTarget} kcal · ingeridas ${totalIng} kcal · te quedan ${restantes} kcal`);
+  } else if (source && hasWearableData) {
     contextParts.push(`Gasto ${metrics.kcalBurned} kcal`);
     contextParts.push(`Ingeridas ${totalIng} kcal (balance ${balance >= 0 ? '+' : ''}${balance} kcal)`);
   } else if (source && !hasWearableData) {

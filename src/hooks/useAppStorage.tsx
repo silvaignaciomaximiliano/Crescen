@@ -25,6 +25,16 @@ export interface AppProfile {
   goalsCustomized?: boolean;   // True once user edits prot/carb goals. Explicit flag, never inferred.
   balanceMin?: string;
   balanceMax?: string;
+  /** Modo de seguimiento. 'wearable' = balance contra el gasto del wearable (default, el de siempre).
+   * 'target' = sin wearable, sigue un OBJETIVO de calorías (cuánto quiere comer). Flag EXPLÍCITO,
+   * nunca inferido de source null (que es ambiguo entre "cargando"/"sin wearable"/"modo objetivo"). */
+  trackingMode?: 'wearable' | 'target';
+  /** Objetivo de calorías del usuario (kcal/día) en modo 'target'. Null en modo wearable. */
+  caloricTarget?: string;
+  /** Rango % del objetivo de calorías (modo target). PROPIO — NO reusa balanceMin/Max del perfil
+   * (esos son el rango sobre el GASTO). Default 90/110 (simétrico: comer el objetivo). */
+  targetRangeMin?: string;
+  targetRangeMax?: string;
   wearableModel?: string;
   /** Health Connect dataOrigin packageName to filter reads. Prevents calorie duplication. */
   wearableDataOrigin?: string;
@@ -100,7 +110,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     async function load() {
       const { data, error } = await supabase
         .from('profiles')
-        .select('name, weight, height, age, goal, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, goals_customized, balance_min, balance_max, wearable_model, wearable_data_origin, active_provider, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed, coach_consent_at')
+        .select('name, weight, height, age, goal, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, goals_customized, balance_min, balance_max, tracking_mode, caloric_target, target_range_min, target_range_max, wearable_model, wearable_data_origin, active_provider, is_nutri, nutri_caloric_ref, nutri_caloric_ref_date, whoop_client_id, whoop_tokens_enc, whoop_secret_enc, onboarding_completed, coach_consent_at')
         .eq('id', user!.id)
         .single();
 
@@ -159,6 +169,10 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
         goalsCustomized: data.goals_customized || false,
         balanceMin: data.balance_min ? String(data.balance_min) : undefined,
         balanceMax: data.balance_max ? String(data.balance_max) : undefined,
+        trackingMode: (data.tracking_mode as AppProfile['trackingMode']) || 'wearable',
+        caloricTarget: data.caloric_target ? String(data.caloric_target) : undefined,
+        targetRangeMin: data.target_range_min != null ? String(data.target_range_min) : undefined,
+        targetRangeMax: data.target_range_max != null ? String(data.target_range_max) : undefined,
         wearableModel: data.wearable_model || undefined,
         wearableDataOrigin: data.wearable_data_origin || undefined,
         activeProvider: data.active_provider || null,
@@ -239,7 +253,7 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
       try {
         const { data } = await supabase
           .from('profiles')
-          .select('goal, balance_min, balance_max, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, weight, nutri_caloric_ref, nutri_caloric_ref_date, active_provider, wearable_model')
+          .select('goal, balance_min, balance_max, tracking_mode, caloric_target, target_range_min, target_range_max, prot_goal, carb_goal, prot_range_min, prot_range_max, carb_range_min, carb_range_max, prot_month_threshold, carb_month_threshold, weight, nutri_caloric_ref, nutri_caloric_ref_date, active_provider, wearable_model')
           .eq('id', user.id)
           .single();
         if (!data) return;
@@ -259,6 +273,10 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
             goal: data.goal as AppProfile['goal'] || prev.goal,
             balanceMin: data.balance_min ? String(data.balance_min) : prev.balanceMin,
             balanceMax: data.balance_max ? String(data.balance_max) : prev.balanceMax,
+            trackingMode: (data.tracking_mode as AppProfile['trackingMode']) || prev.trackingMode || 'wearable',
+            caloricTarget: data.caloric_target ? String(data.caloric_target) : prev.caloricTarget,
+            targetRangeMin: data.target_range_min != null ? String(data.target_range_min) : prev.targetRangeMin,
+            targetRangeMax: data.target_range_max != null ? String(data.target_range_max) : prev.targetRangeMax,
             protGoal: protGoalValue,
             carbGoal: data.carb_goal ? String(data.carb_goal) : prev.carbGoal,
             protRangeMin: data.prot_range_min ? String(data.prot_range_min) : prev.protRangeMin,
@@ -346,6 +364,11 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     // (Whoop via tokens, Apple/HC via the picked brand). When Apple/HC get re-enabled
     // behind APPLE_HEALTH_ENABLED / HEALTH_CONNECT_ENABLED, this covers them too — no special case.
     if (prof.activeProvider) payload.active_provider = prof.activeProvider;
+    // Conectar un wearable devuelve el modo a 'wearable' (deja de seguir un objetivo). Explícito:
+    // un provider real = hay gasto → balance contra gasto. Si no hay provider, respeta el modo que
+    // venga (prof.trackingMode) o conserva el actual por default de la columna.
+    if (prof.activeProvider) payload.tracking_mode = 'wearable';
+    else if (prof.trackingMode) payload.tracking_mode = prof.trackingMode;
     if (specialties && specialties.length) payload.specialties = specialties;
     if (cid) payload.whoop_client_id = cid;
     if (tokensEnc) payload.whoop_tokens_enc = tokensEnc;
@@ -406,6 +429,13 @@ export function AppStorageProvider({ children }: { children: React.ReactNode }) 
     if (prof.coachConsentAt !== undefined) payload.coach_consent_at = prof.coachConsentAt || null;
     if (prof.balanceMin) payload.balance_min = parseInt(prof.balanceMin);
     if (prof.balanceMax) payload.balance_max = parseInt(prof.balanceMax);
+    // Modo objetivo (sin wearable). tracking_mode SIEMPRE se escribe cuando viene (es el flag que
+    // gobierna el modo; incluye volver a 'wearable' al conectar un wearable). caloric_target y los
+    // rangos solo se escriben cuando traen valor (no pisar con null un objetivo ya definido).
+    if (prof.trackingMode !== undefined) payload.tracking_mode = prof.trackingMode;
+    if (prof.caloricTarget !== undefined) payload.caloric_target = prof.caloricTarget ? parseInt(prof.caloricTarget) : null;
+    if (prof.targetRangeMin) payload.target_range_min = parseInt(prof.targetRangeMin);
+    if (prof.targetRangeMax) payload.target_range_max = parseInt(prof.targetRangeMax);
 
     const { error: upsertError } = await supabase.from('profiles').upsert(payload);
     if (upsertError) {

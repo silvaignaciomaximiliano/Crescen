@@ -118,14 +118,21 @@ export function shouldFallbackToYesterday(
  * (cycleDateKey) queda CONFIRMADO por construcción como el día calendario de hoy, SIN esperar una
  * lectura de la API.
  *
- * Apple/HC usan modelo calendario: el día es todayKey() por definición, no hay ciclo que la API
- * deba confirmar (a diferencia de Whoop, que confirma por el ciclo activo que entrega la API).
- * Whoop → false (sigue confirmando por ciclo). apple/health_connect → true.
+ * Modelo CALENDARIO (día = todayKey() por definición, no hay ciclo que la API deba confirmar):
+ *   - apple / health_connect → true.
+ *   - MODO OBJETIVO (source null + trackingMode='target') → true: provider 'manual', también
+ *     calendario, sin wearable que confirme por API. Sin esto quedaría trabado en Guard1 igual que
+ *     el bug de HC (confirmación nunca llega porque no hay sync de salud).
+ * Whoop → false (sigue confirmando por el ciclo activo que entrega la API). source null en modo
+ * wearable → false (aún no eligió wearable; no confirmar un día que no corresponde a nada).
  */
 export function confirmsCalendarDayOnSourceResolve(
   source: 'whoop' | 'apple' | 'health_connect' | null | undefined,
+  trackingMode?: 'wearable' | 'target',
 ): boolean {
-  return source === 'apple' || source === 'health_connect';
+  if (source === 'apple' || source === 'health_connect') return true;
+  if (source == null && trackingMode === 'target') return true;
+  return false;
 }
 
 /**

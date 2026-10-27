@@ -298,6 +298,12 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
   const [balanceMin, setBalanceMin] = useState(profile?.balanceMin ?? String(_goalPreset.deficitMin));
   const [balanceMax, setBalanceMax] = useState(profile?.balanceMax ?? String(_goalPreset.deficitMax));
 
+  // Modo objetivo (sin wearable). isTargetMode gobierna qué sección de calorías se muestra.
+  const isTargetMode = profile?.trackingMode === 'target';
+  const [caloricTarget, setCaloricTarget] = useState(profile?.caloricTarget ?? '');
+  const [targetRangeMin, setTargetRangeMin] = useState(profile?.targetRangeMin ?? '90');
+  const [targetRangeMax, setTargetRangeMax] = useState(profile?.targetRangeMax ?? '110');
+
   const [confirmAction, setConfirmAction] = useState<'cerrar' | 'reconectar' | 'cancelar' | null>(null);
   const [passModal, setPassModal] = useState(false);
   const [emailModal, setEmailModal] = useState(false);
@@ -356,6 +362,23 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
     await runClosureSweep();
     await summaryService.updateOpenDayConfig(today, { goal, balanceMin: parseFloat(balanceMin), balanceMax: parseFloat(balanceMax) });
     saveProfile({ weight, height, age, goal, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, protMonthThreshold, carbMonthThreshold, balanceMin, balanceMax, goalsCustomized: true });
+    setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
+  };
+
+  // Modo objetivo: guardar el objetivo de calorías + su rango. Cierra días pendientes con la
+  // config vieja y actualiza el día abierto con el nuevo caloric_target + rango (snapshot).
+  const saveTarget = async () => {
+    const tMin = parseInt(targetRangeMin) || 0;
+    const tMax = parseInt(targetRangeMax) || 0;
+    if (tMin > tMax) { setRangeError('Objetivo: el mínimo no puede superar al máximo'); return; }
+    setRangeError(null);
+    const ct = parseInt(caloricTarget) || 0;
+    const today = new Date().toISOString().split('T')[0];
+    await runClosureSweep();
+    if (ct > 0) {
+      await summaryService.updateOpenDayConfig(today, { goal, balanceMin: tMin, balanceMax: tMax, caloricTarget: ct });
+    }
+    saveProfile({ weight, height, age, goal, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, protMonthThreshold, carbMonthThreshold, balanceMin, balanceMax, trackingMode: 'target', caloricTarget: caloricTarget || undefined, targetRangeMin, targetRangeMax });
     setSavedOk(true); setTimeout(() => setSavedOk(false), 2000);
   };
 
@@ -525,6 +548,20 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
           )
         )}
 
+        {/* ACCESO MODO OBJETIVO — "Usar sin wearable (seguir un objetivo)".
+            Visible solo cuando NO hay wearable conectado y NO está ya en modo objetivo. Activa
+            trackingMode='target' (el usuario define el objetivo arriba en OBJETIVO DE CALORÍAS).
+            Conectar un wearable vuelve a 'wearable' (completeOnboarding/saveProfile de los commits). */}
+        {!isTargetMode && !healthSource && !isNutriPatient && (
+          <Touchable
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 4, marginTop: 10 }}
+            onPress={() => saveProfile({ ...profile!, trackingMode: 'target' })}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '500', color: colors.textPrimary, fontFamily: 'Inter' }}>Usar sin wearable (seguir un objetivo)</Text>
+            <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+          </Touchable>
+        )}
+
         {/* FUENTE DE CALORÍAS — only for Health Connect.
             ITEM 7: hidden for MAPPED brands (Garmin/Samsung/Fitbit/Oura — those in PACKAGE_BY_BRAND).
             For a mapped brand the live sync and the day-closure read BOTH filter by that brand's
@@ -592,7 +629,10 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             {/* OBJETIVO NUTRICIONAL — oculto si está vinculado a un nutri (el nutri define los objetivos) */}
             {!isNutriPatient ? (
               <>
-                <Text style={s.secLabel}>OBJETIVO NUTRICIONAL</Text>
+                <Text style={s.secLabel}>{isTargetMode ? 'OBJETIVO DE CALORÍAS' : 'OBJETIVO NUTRICIONAL'}</Text>
+                {/* Modo wearable: selector déficit/mantención/superávit + rango sobre el GASTO.
+                    Modo objetivo: NO aplica (no hay gasto) → se oculta; se muestra el objetivo kcal/día. */}
+                {!isTargetMode && (
                 <SegmentedControl
                   segments={['Déficit', 'Mantener', 'Superávit']}
                   active={goalIdx}
@@ -609,7 +649,39 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                     saveProfile({ weight, height, age, goal: g, protGoal, carbGoal: carbGoal || undefined, protRangeMin, protRangeMax, carbRangeMin, carbRangeMax, balanceMin: defs[0], balanceMax: defs[1] });
                   }}
                 />
+                )}
                 <Card style={{ padding: 0, paddingHorizontal: 16, paddingVertical: 12, marginTop: 14 }}>
+                  {isTargetMode ? (
+                    <>
+                      {/* Objetivo de calorías (kcal/día) + su rango % PROPIO (no el del gasto). */}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={s.rowLabel} maxFontSizeMultiplier={1.2}>Objetivo diario</Text>
+                        <PillEdit value={caloricTarget || '—'} unit="kcal" onSave={saveTarget} renderEdit={(done, onBlur, onFocus) => (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <TextInput style={[s.pillInput, { width: 56 }]} value={caloricTarget} onChangeText={setCaloricTarget} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={5} autoFocus />
+                            <Text style={s.unit}>kcal</Text>
+                          </View>
+                        )} />
+                      </View>
+                      <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'Inter', marginTop: 4 }} maxFontSizeMultiplier={1.2}>Cuánto quieres comer al día</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+                        <Text style={s.rowLabel} maxFontSizeMultiplier={1.2}>Rango</Text>
+                        <PillEdit value={`${targetRangeMin}–${targetRangeMax}`} unit="%" onSave={saveTarget} renderEdit={(done, onBlur, onFocus) => (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <TextInput style={[s.pillInput, { width: 44 }]} value={targetRangeMin} onChangeText={setTargetRangeMin} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} autoFocus />
+                            <Text style={s.unit}>–</Text>
+                            <TextInput style={[s.pillInput, { width: 44 }]} value={targetRangeMax} onChangeText={setTargetRangeMax} onBlur={onBlur} onFocus={onFocus} selectTextOnFocus keyboardType="numeric" maxLength={3} />
+                            <Text style={s.unit}>%</Text>
+                          </View>
+                        )} />
+                      </View>
+                      <Text style={{ fontSize: 11, color: colors.textFaint, fontFamily: 'Inter', marginTop: 4 }} maxFontSizeMultiplier={1.2}>% del objetivo para considerar un día "en objetivo"</Text>
+
+                      {/* Separator */}
+                      <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 12 }} />
+                    </>
+                  ) : (
+                  <>
                   {/* Calorías */}
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Text style={s.rowLabel} maxFontSizeMultiplier={1.2}>Calorías</Text>
@@ -626,6 +698,8 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
 
                   {/* Separator */}
                   <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 12 }} />
+                  </>
+                  )}
 
                   {/* Proteína */}
                   <View style={{ gap: 6 }}>

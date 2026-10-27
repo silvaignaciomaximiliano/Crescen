@@ -19,6 +19,7 @@ import { useHealthConnectSleep } from '../hooks/useHealthConnectSleep';
 import { supabase } from '../lib/supabaseClient';
 import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
+import { classifyTargetDay } from '../domain/targetMode/classifyTargetDay';
 import { SyncBanner } from '../ui/SyncBanner';
 import { UpdateRecommendedBanner } from '../components/UpdateRecommendedBanner';
 
@@ -294,6 +295,23 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
   const protColor = protClass ? (protClass.status === 'in_goal' || protClass.status === 'above' ? colors.ok : protClass.status === 'low' ? colors.warn : colors.alert) : colors.textFaint;
   const carbColor = carbClass ? (carbClass.status === 'in_goal' ? colors.ok : carbClass.status === 'above' ? colors.warn : carbClass.status === 'low' ? colors.warn : colors.alert) : colors.textFaint;
 
+  // ─── MODO OBJETIVO (sin wearable) ──────────────────────────────────────────
+  // trackingMode='target': no hay gasto; se sigue un OBJETIVO de calorías. Reemplaza el bloque de
+  // balance por "Te quedan X / En objetivo / Sobre tu objetivo". Whoop/Apple/HC NO entran acá
+  // (trackingMode queda 'wearable' con wearable conectado).
+  const isTargetMode = profile?.trackingMode === 'target';
+  const caloricTarget = profile?.caloricTarget ? parseInt(profile.caloricTarget) : null;
+  const targetRangeMin = profile?.targetRangeMin ? parseInt(profile.targetRangeMin) : 90;
+  const targetRangeMax = profile?.targetRangeMax ? parseInt(profile.targetRangeMax) : 110;
+  const targetResult = (isTargetMode && caloricTarget && foodsLoaded)
+    ? classifyTargetDay(totalIng, caloricTarget, targetRangeMin, targetRangeMax)
+    : null;
+  // Textos HOY (día en curso): por debajo del rango = neutro "Te quedan X" (aún no cerró el día;
+  // "Bajo tu objetivo" se reserva para Progreso en días cerrados). En rango = "En objetivo".
+  // Sobre = "Sobre tu objetivo · Te pasaste por X".
+  const targetRemaining = caloricTarget != null ? Math.max(0, caloricTarget - totalIng) : 0;
+  const targetOverBy = caloricTarget != null ? Math.max(0, totalIng - caloricTarget) : 0;
+
   const dateStr = (() => {
     const d = new Date();
     const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -438,7 +456,79 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           </Touchable>
         )}
 
-        {/* BALANCE hero */}
+        {/* ─── MODO OBJETIVO: card de objetivo de calorías (reemplaza el balance) ─── */}
+        {isTargetMode && (() => {
+          // Color/label por zona. HOY: por debajo = NEUTRO ("Te quedan X"), nunca "Bajo tu objetivo"
+          // (eso es de Progreso, día cerrado). En objetivo = verde. Sobre = ámbar.
+          const zone = targetResult?.zone ?? null;
+          const inGoal = zone === 'in_goal';
+          const over = zone === 'over';
+          const cardColor = inGoal ? colors.ok : over ? colors.warn : colors.textMuted;
+          const cardBorder = inGoal ? 'rgba(47,191,113,0.28)' : over ? 'rgba(245,165,36,0.28)' : colors.border;
+          return (
+            <Touchable onPress={() => onOpenProgreso?.('calorias')} style={[s.balanceCard, { borderColor: cardBorder }]}>
+              {!caloricTarget ? (
+                // Sin objetivo definido todavía (modo target recién activado): guiar a definirlo.
+                <>
+                  <Text style={[s.balanceLabel, s.cMuted]}>OBJETIVO DE CALORÍAS</Text>
+                  <Text style={{ fontSize: 13, color: colors.textMuted, marginTop: 8, marginBottom: 4, fontFamily: 'Inter' }}>Define tu objetivo de calorías para empezar a seguirlo.</Text>
+                  <Touchable onPress={onOpenConfig}><Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Definir objetivo →</Text></Touchable>
+                </>
+              ) : !showFoodNumbers ? (
+                <Text style={[s.balanceLabel, s.cMuted]}>—</Text>
+              ) : totalIng === 0 ? (
+                // Sin comidas registradas aún.
+                <>
+                  <Text style={[s.balanceLabel, s.cMuted]}>TU OBJETIVO · {fmtNum(caloricTarget)} kcal</Text>
+                  <Text style={{ fontSize: 13, color: colors.textMuted, marginTop: 8, fontFamily: 'Inter' }}>Registra tus comidas para seguir tu objetivo</Text>
+                </>
+              ) : over ? (
+                <>
+                  <Text style={[s.balanceLabel, s.cWarn]}>SOBRE TU OBJETIVO</Text>
+                  <View style={s.balanceRow}>
+                    <Text style={[s.balanceNum, s.cWarn]}>+{fmtNum(targetOverBy)}</Text>
+                    <Text style={s.balanceUnit}>kcal</Text>
+                  </View>
+                  <Text style={[s.balanceSub, { color: cardColor }]}>Te pasaste por {fmtNum(targetOverBy)} kcal de tu objetivo.</Text>
+                </>
+              ) : inGoal && caloricTarget != null && totalIng > caloricTarget ? (
+                // AJUSTE 1: en objetivo PERO ya pasó el 100% (tramo 100%→máx del rango). No mostrar
+                // "kcal restantes" (sería negativo). Sigue EN OBJETIVO (dentro del rango) pero el
+                // dato honesto es cuánto se pasó del objetivo. Verde (está en rango).
+                <>
+                  <Text style={[s.balanceLabel, s.cOk]}>EN OBJETIVO</Text>
+                  <View style={s.balanceRow}>
+                    <Text style={[s.balanceNum, s.cOk]}>+{fmtNum(targetOverBy)}</Text>
+                    <Text style={s.balanceUnit}>kcal</Text>
+                  </View>
+                  <Text style={[s.balanceSub, { color: cardColor }]}>Te pasaste por {fmtNum(targetOverBy)} kcal · sigues dentro de tu rango.</Text>
+                </>
+              ) : inGoal ? (
+                <>
+                  <Text style={[s.balanceLabel, s.cOk]}>EN OBJETIVO</Text>
+                  <View style={s.balanceRow}>
+                    <Text style={[s.balanceNum, s.cOk]}>{fmtNum(targetRemaining)}</Text>
+                    <Text style={s.balanceUnit}>kcal restantes</Text>
+                  </View>
+                  <Text style={[s.balanceSub, { color: cardColor }]}>Vas en objetivo · {fmtNum(totalIng)} de {fmtNum(caloricTarget)} kcal.</Text>
+                </>
+              ) : (
+                // Por debajo del rango DURANTE el día → NEUTRO (aún puede comer). "Te quedan X".
+                <>
+                  <Text style={[s.balanceLabel, s.cMuted]}>TE QUEDAN</Text>
+                  <View style={s.balanceRow}>
+                    <Text style={[s.balanceNum, s.cMuted]}>{fmtNum(targetRemaining)}</Text>
+                    <Text style={s.balanceUnit}>kcal de tu objetivo</Text>
+                  </View>
+                  <Text style={[s.balanceSub, s.cMuted]}>{fmtNum(totalIng)} de {fmtNum(caloricTarget)} kcal hoy.</Text>
+                </>
+              )}
+            </Touchable>
+          );
+        })()}
+
+        {/* BALANCE hero — solo modo wearable (con gasto). Oculto en modo objetivo. */}
+        {!isTargetMode && (
         <Touchable onPress={() => onOpenProgreso?.('calorias')} style={[s.balanceCard, { borderColor: balanceInGoal === null ? colors.border : balanceInGoal ? 'rgba(47,191,113,0.28)' : 'rgba(245,165,36,0.28)' }]}>
           <Text style={[s.balanceLabel, balanceInGoal === null ? s.cMuted : balanceInGoal ? s.cOk : s.cWarn]}>{balanceLabel}</Text>
           <View style={s.balanceRow}>
@@ -455,7 +545,25 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
           {/* 'none' = usuario sin wearable por elección: mostrar SIEMPRE el copy que explica el "—"
               y qué hacer (antes lo tragaba el 'loading' permanente). El resto de la condición cubre
               los otros casos sin dato (sin afirmar "sin wearable" durante loading/connecting/no_data). */}
-          {(connectionState === 'none' || (!hasWearableData && !((metrics.kcalBurned ?? 0) > 0) && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting')) && <Text style={{ fontSize: 13, color: colors.textMuted, marginBottom: 14, fontFamily: 'Inter' }}>Conecta tu wearable para ver el balance</Text>}
+          {/* PUNTO 5: usuario sin wearable (source null, modo wearable). En vez de solo "Conecta tu
+              wearable…", ofrecer ALTERNATIVA: definir un objetivo de calorías (activa el modo). El
+              botón setea trackingMode='target' y abre Config para definir el número. Conectar un
+              wearable sigue disponible desde Config/selector. Whoop/Apple/HC no entran (tienen dato
+              o source resuelto). */}
+          {(connectionState === 'none' || (!hasWearableData && !((metrics.kcalBurned ?? 0) > 0) && connectionState !== 'no_data' && connectionState !== 'loading' && connectionState !== 'connecting')) && (
+            <View style={{ marginBottom: 14 }}>
+              <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter', lineHeight: 19 }}>Conecta tu wearable para ver el balance, o define un objetivo de calorías para seguirlo sin wearable.</Text>
+              <Touchable
+                onPress={async () => {
+                  if (profile) await saveProfile({ ...profile, trackingMode: 'target' });
+                  onOpenConfig?.();
+                }}
+                style={{ marginTop: 8 }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>Define tu objetivo de calorías →</Text>
+              </Touchable>
+            </View>
+          )}
           {connectionState === 'no_data' && (
             source === 'whoop' ? (
               // Whoop: 'no_data' here means the cycle isn't scored yet (PENDING_SCORE),
@@ -573,6 +681,7 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
             </Touchable>
           )}
         </Touchable>
+        )}
 
         {/* Macros — single card containing all macros with separators */}
         <Touchable onPress={() => onOpenProgreso?.('proteina')}>

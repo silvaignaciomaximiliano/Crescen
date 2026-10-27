@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useAuth } from './useAuth';
 import { useWhoopAuth } from './useWhoopAuth';
 import { useHealthKitShared } from './useHealthKit';
+import { useAppStorage } from './useAppStorage';
 import { getLatestCycle, getLatestRecovery, getLatestSleep, getRecentCycles, buildWhoopMetrics, WhoopAuthError, WhoopServerError, WhoopCycle } from '../data/whoopApi';
 import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
 import { getTotalCaloriesBurned as getHCTotalCalories, CalorieCompleteness, CalorieReadDiagnostics } from '../services/healthConnectService';
@@ -122,6 +123,11 @@ function useWearableMetricsInternal(): WearableMetricsState {
   const { user } = useAuth();
   const { getValidToken, status: whoopStatus } = useWhoopAuth();
   const { source, sourceLoaded, brand } = useHealthKitShared();
+  // trackingMode (modo objetivo): WearableMetricsProvider está DENTRO de AppStorageProvider
+  // (App.tsx: AppStorage → WhoopAuth → HealthKit → WearableMetrics), así que este context es seguro.
+  // Solo se usa para confirmar el día calendario en modo 'target' (provider 'manual', sin wearable).
+  const { profile } = useAppStorage();
+  const trackingMode = profile?.trackingMode;
 
   const [metrics, setMetrics] = useState<WhoopData>({ recovery: null, sleep: null, strain: null, kcalBurned: null, hrv: 0, restingHr: 0 });
   const [calorieCompleteness, setCalorieCompleteness] = useState<CalorieCompleteness>('complete');
@@ -1196,14 +1202,17 @@ function useWearableMetricsInternal(): WearableMetricsState {
   // Apple no se trababa porque HealthKit entrega el basal temprano y el read confirmaba enseguida.
   // Esto replica ese efecto por construcción: para apple/HC, el día de hoy queda confirmado al
   // resolver el source. Whoop NO entra acá (sigue confirmando por ciclo de la API).
+  // MODO OBJETIVO: también confirma el día calendario (provider 'manual', sin wearable que
+  // confirme por API). Sin esto quedaría trabado en Guard1 de ensureCurrentDayRow igual que el bug
+  // de HC. Whoop no entra (confirma por ciclo). source null en modo wearable tampoco (no eligió).
   useEffect(() => {
     if (!user) return;
-    if (!confirmsCalendarDayOnSourceResolve(source)) return;
+    if (!confirmsCalendarDayOnSourceResolve(source, trackingMode)) return;
     const calendarKey = todayKey();
     setCycleDateKey(prev => (prev === calendarKey ? prev : calendarKey));
     setCycleStart(prev => prev ?? new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 0, 0, 0).toISOString());
     setCycleDateKeyConfirmed(true);
-  }, [user?.id, source]);
+  }, [user?.id, source, trackingMode]);
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {

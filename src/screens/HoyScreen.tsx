@@ -118,6 +118,14 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
       setSyncBanner({ type: 'error', message: 'Sin conexión a internet.' });
       return;
     }
+    // Lectura OK pero sin gasto todavía (normal a la mañana: el reloj aún no volcó el día a
+    // la plataforma de salud). NO es un fallo → banner neutro, nunca el rojo "No se pudo
+    // actualizar". Compartido con Apple (iOS puede devolver 'no_data' por el mismo camino).
+    if (result === 'no_data') {
+      const dev = source === 'apple' ? 'Apple Salud' : deviceNameFor(profile?.wearableModel);
+      setSyncBanner({ type: 'info', message: `Aún no llegan datos de hoy. Aparecerán cuando ${dev} sincronice.` });
+      return;
+    }
     // Decide by the actual value-change result, not by a timestamp.
     const now = new Date();
     if (result === 'changed') {

@@ -12,7 +12,7 @@ import { getActiveCalories, getBasalCalories } from '../services/healthKitServic
 import { getTotalCaloriesBurned as getHCTotalCalories, CalorieCompleteness, CalorieReadDiagnostics } from '../services/healthConnectService';
 import { WhoopData } from '../types';
 import { cycleToDateKey, utcToLocalDateKey, todayKey as todayKeyWithOffset } from '../utils/dateKeys';
-import { pickSyncProvider, shouldMarkFirstSync, pickSuggestedBrand } from '../domain/wearable/pickSyncProvider';
+import { pickSyncProvider, shouldMarkFirstSync, pickSuggestedBrand, shouldFallbackToYesterday, confirmsCalendarDayOnSourceResolve } from '../domain/wearable/pickSyncProvider';
 import { HC_BRAND_ENABLED } from '../config/featureFlags';
 import { MIN_RESYNC_MS, HEALTH_ZERO_READS_THRESHOLD, STALE_THRESHOLD_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
 import { captureError, addBreadcrumb, Sentry } from '../lib/sentry';
@@ -41,8 +41,13 @@ function todayKey(): string {
 export type WearableConnectionState = 'loading' | 'connected' | 'stale' | 'offline' | 'disconnected' | 'no_data' | 'origin_conflict' | 'connecting' | 'none';
 
 /** Result of a refresh(): did the wearable value change, stay the same, or fail?
- * Feeds the pull-to-refresh banner directly (no timestamp guessing). */
-export type SyncResult = 'changed' | 'unchanged' | 'failed'; 
+ * Feeds the pull-to-refresh banner directly (no timestamp guessing).
+ * 'no_data' = el read corrió OK, permisos presentes, pero la plataforma de salud
+ * no devolvió gasto todavía (normal a la mañana antes de que el reloj sincronice).
+ * NO es un fallo: el banner lo trata como neutro/informativo, no como error rojo.
+ * Whoop nunca lo devuelve (colapsa en changed/unchanged/failed); solo lo emite
+ * syncFromHealthPlatform (Apple/HC) en el branch de lectura vacía. */
+export type SyncResult = 'changed' | 'unchanged' | 'failed' | 'no_data'; 
 
 export interface WearableMetricsState {
   metrics: WhoopData;
@@ -217,8 +222,14 @@ function useWearableMetricsInternal(): WearableMetricsState {
         .eq('provider', activeProvider)
         .maybeSingle();
 
-      // If no row for today, try yesterday (Whoop open cycle case)
-      if (!data) {
+      // If no row for today, try yesterday — SOLO WHOOP (ciclo abierto que cruza medianoche:
+      // su metric_date es ayer pero sigue siendo el "día activo" hasta despertar).
+      // (f)-1: Apple/HC usan día CALENDARIO — no existe "ciclo abierto de ayer". Las filas
+      // Apple/HC nunca setean cycle_ended_at, así que este fallback aceptaba una fila de ayer
+      // y reanclaba cycleDateKey al día anterior (bug Android 95: la sesión quedó clavada en el
+      // 26 porque el 27 aún no estaba en DB y la fila del 26 matcheaba `cycle_ended_at IS NULL`).
+      // Para Apple/HC: si no hay fila de hoy, NO caer a ayer — el sync del día calendario la crea.
+      if (!data && shouldFallbackToYesterday(activeProvider)) {
         const res = await supabase
           .from('wearable_daily_metrics')
           .select('*')
@@ -905,13 +916,14 @@ function useWearableMetricsInternal(): WearableMetricsState {
         addBreadcrumb({ category: 'sync', message: `[HC] read: ${hcResult.total} kcal, ${hcResult.recordCount} records, completeness=${hcResult.completeness}`, level: 'info' });
 
         // B3: aviso de GASTO INCOMPLETO PERSISTENTE (3 lecturas consecutivas) por marca+completeness.
-        // 'partial_no_basal'/'partial_no_active' → la marca entrega un lado; 'none' → nada — pero
-        // 'none' SOLO se reporta si la marca escribió algo en la ventana de 3 días (brandNotWriting
-        // === false), si no ya lo cubre el aviso de brandNotWriting. Resetea a los 3 → emite UNA vez
-        // por fingerprint (no spamea). 'complete' resetea el contador y permite re-avisar a futuro.
+        // (e) SOLO 'partial_no_basal'/'partial_no_active' (la marca entrega un lado de forma
+        // persistente — eso sí es un problema de configuración real). 'none' se SACÓ: a la mañana,
+        // "none" con la marca escribiendo en los últimos 3 días es NORMAL (el reloj aún no volcó el
+        // día de hoy) — reportarlo generaba falsos "Garmin / none" como el de las 12:04 UTC. El caso
+        // "none porque la marca nunca escribe" ya lo cubre el aviso de brandNotWriting, no este.
+        // Resetea a los 3 → emite UNA vez por fingerprint (no spamea). 'complete' resetea el contador.
         const comp = hcResult.completeness;
-        const isIncomplete = comp === 'partial_no_basal' || comp === 'partial_no_active' ||
-          (comp === 'none' && !brandNotWritingNow);
+        const isIncomplete = comp === 'partial_no_basal' || comp === 'partial_no_active';
         if (isIncomplete) {
           hcIncompleteReadsRef.current += 1;
           const fp = `${hcBrandModel ?? 'unknown'}|${comp}`;
@@ -1059,26 +1071,38 @@ function useWearableMetricsInternal(): WearableMetricsState {
             connected_at: new Date().toISOString(),
           }, { onConflict: 'user_id,provider' });
       } else {
-        // Zero calories — could be start-of-day or revoked permissions
-        // Only count towards disconnection if user previously had data
-        // NEVER count zeros when offline — that's a network issue, not permissions
-        if (hadDataBeforeRef.current && !isOffline) {
-          healthZeroReadsRef.current += 1;
-          if (healthZeroReadsRef.current >= HEALTH_ZERO_READS_THRESHOLD) {
-            // Sustained zero reads with prior history → likely permissions revoked
-            captureError('Health platform likely permissions lost (consecutive zero reads)', {
-              level: 'warning',
-              tags: { source: 'wearable_sync', provider, reason: 'consecutive_zeros' },
-              extra: { consecutiveZeros: healthZeroReadsRef.current },
-            });
-            setNeedsReconnect(true);
-            await supabase
-              .from('user_wearable_connections')
-              .upsert({
-                user_id: user.id,
-                provider,
-                status: 'expired',
-              }, { onConflict: 'user_id,provider' });
+        // Zero calories — read corrió OK pero la plataforma no entregó gasto todavía.
+        // (b) NO es un fallo: devolver 'no_data' para que el banner sea neutro, no rojo.
+        healthResult = 'no_data';
+        // (d) INFERENCIA POR ZERO-READS: SOLO iOS.
+        // En Android los permisos son VERIFICABLES (getGrantedPermissions, arriba en esta
+        // función) → no hace falta inferir "permisos perdidos" por lecturas en 0. Hacerlo era
+        // dañino: una mañana normal (el reloj aún no volcó el día a Health Connect) acumulaba
+        // 6 ceros y marcaba la conexión 'expired' → "Conexión expirada" falsa para CUALQUIER
+        // usuario HC (Android 95, Garmin, active=0/basal=1565 sintético/total=0, hadDataBefore
+        // true por haber leído el día anterior). En iOS NO se pueden consultar permisos de
+        // lectura de HealthKit, así que ahí el contador de ceros sigue siendo la única señal.
+        if (Platform.OS === 'ios') {
+          // Only count towards disconnection if user previously had data
+          // NEVER count zeros when offline — that's a network issue, not permissions
+          if (hadDataBeforeRef.current && !isOffline) {
+            healthZeroReadsRef.current += 1;
+            if (healthZeroReadsRef.current >= HEALTH_ZERO_READS_THRESHOLD) {
+              // Sustained zero reads with prior history → likely permissions revoked
+              captureError('Health platform likely permissions lost (consecutive zero reads)', {
+                level: 'warning',
+                tags: { source: 'wearable_sync', provider, reason: 'consecutive_zeros' },
+                extra: { consecutiveZeros: healthZeroReadsRef.current },
+              });
+              setNeedsReconnect(true);
+              await supabase
+                .from('user_wearable_connections')
+                .upsert({
+                  user_id: user.id,
+                  provider,
+                  status: 'expired',
+                }, { onConflict: 'user_id,provider' });
+            }
           }
         }
         initialLoadDoneRef.current = true;
@@ -1123,8 +1147,9 @@ function useWearableMetricsInternal(): WearableMetricsState {
       }
     }
 
-    // 'changed'/'unchanged' set only on a successful non-zero read; every other
-    // path (init/permission failure, zero read, exception) leaves 'failed'.
+    // 'changed'/'unchanged' set on a successful non-zero read; 'no_data' on a read that
+    // ran OK but returned no expenditure (neutral, not an error); every failure path
+    // (init/permission failure, exception) leaves the initial 'failed'.
     return healthResult;
   }, [user?.id]);
 
@@ -1158,6 +1183,27 @@ function useWearableMetricsInternal(): WearableMetricsState {
       runActiveSync(false, 'brand-resolved');
     }
   }, [brand, runActiveSync]);
+
+  // (f)-2: Confirmar el día CALENDARIO para Apple/HC apenas se conoce el source, SIN esperar a
+  // que una lectura llegue a setCycleDateKeyConfirmed(true) en syncFromHealthPlatform.
+  //
+  // Apple/HC usan modelo calendario (documentado en el WEARABLE DAY MODEL): el día es todayKey()
+  // por construcción, no hay nada que "confirmar por API" como en Whoop (que sí depende del ciclo
+  // activo que entrega la API). Antes, cycleDateKey se hidrataba sin confirmar desde cache/DB
+  // (:254, :313) y la confirmación solo llegaba si un read alcanzaba :954 — cuando el gasto HC
+  // llega tarde (Garmin de mañana, lecturas en 0), la sesión quedaba con cycleDateKeyConfirmed=
+  // false clavada en el día anterior (bug Android 95) → ensureCurrentDayRow trabado en Guard1.
+  // Apple no se trababa porque HealthKit entrega el basal temprano y el read confirmaba enseguida.
+  // Esto replica ese efecto por construcción: para apple/HC, el día de hoy queda confirmado al
+  // resolver el source. Whoop NO entra acá (sigue confirmando por ciclo de la API).
+  useEffect(() => {
+    if (!user) return;
+    if (!confirmsCalendarDayOnSourceResolve(source)) return;
+    const calendarKey = todayKey();
+    setCycleDateKey(prev => (prev === calendarKey ? prev : calendarKey));
+    setCycleStart(prev => prev ?? new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 0, 0, 0).toISOString());
+    setCycleDateKeyConfirmed(true);
+  }, [user?.id, source]);
 
   // 3. Trigger sync al montar — según source
   useEffect(() => {

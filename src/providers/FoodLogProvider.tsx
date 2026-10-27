@@ -21,6 +21,7 @@ import { readCachedFoods, writeCachedFoods } from '../lib/offlineCache';
 import { captureError, Sentry } from '../lib/sentry';
 import { isNetworkError } from '../lib/isNetworkError';
 import { todayKey } from '../utils/dateKeys';
+import { resolveAddFoodDate } from '../domain/wearable/pickSyncProvider';
 import NetInfo from '@react-native-community/netinfo';
 
 export interface DayLog {
@@ -226,6 +227,35 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
   ): Promise<false | void> => {
     if (!user || !dateKey) return;
 
+    // (f)-3: NUNCA escribir en un día CERRADO. Si el dateKey vigente apunta a un día con
+    // is_closed=true (p. ej. HC clavado en el día anterior ya cerrado durante la ventana en que
+    // cycleDateKey no estaba confirmado — bug Android 95), la comida iría a un summary congelado
+    // y quedaría huérfana (no se refleja en el balance de ningún día). En ese caso la comida va al
+    // DÍA ACTUAL (todayKey calendario) y se reporta un breadcrumb con ambas fechas. Solo redirige
+    // si el día está CERRADO; un día abierto (lo normal) usa el dateKey vigente sin tocar nada.
+    let effectiveDateKey = dateKey;
+    try {
+      const { data: summaryRow } = await supabase
+        .from('daily_energy_summaries')
+        .select('is_closed')
+        .eq('user_id', user.id)
+        .eq('derived_date', dateKey)
+        .maybeSingle();
+      const { date, redirected } = resolveAddFoodDate(dateKey, todayKey(), summaryRow?.is_closed === true);
+      if (redirected) {
+        Sentry.addBreadcrumb({
+          category: 'food-log',
+          message: `addFood redirect: dateKey ${dateKey} is CLOSED → writing to current day ${date}`,
+          level: 'warning',
+          data: { closedDateKey: dateKey, currentDateKey: date },
+        });
+      }
+      effectiveDateKey = date;
+    } catch {
+      // Lookup falló (red/offline): conservar el dateKey vigente. No bloquear el registro por no
+      // poder verificar el cierre — el caso cerrado es excepcional; fallar abierto es lo seguro.
+    }
+
     // Accumulate mode: update existing food with same name
     if (accumulate) {
       const existing = foodsRef.current.find(f => f.name === name);
@@ -254,7 +284,7 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
 
     const payload: any = {
       user_id: user.id,
-      date: dateKey,
+      date: effectiveDateKey,
       name, kcal, prot, carb, fat, gr,
       servings: 1,
     };
@@ -303,14 +333,20 @@ export function FoodLogProvider({ children }: { children: React.ReactNode }) {
       portionSizeG: (portionSizeG != null && portionSizeG > 0) ? portionSizeG : null,
       subItems,
     };
-    setFoods(prev => {
-      const updated = [...prev, item];
-      writeCachedFoods(user.id, {
-        dateKey,
-        foods: updated.map(f => ({ id: f.id, name: f.name, kcal: f.kcal, prot: f.prot, carb: f.carb, fat: f.fat, gr: f.grPerServing, unit: f.unit })),
+    // Optimista + cache SOLO si la comida fue al día vigente (el normal). Si se redirigió a hoy
+    // por día cerrado (f)-3, NO tocar la lista en memoria ni la cache de `dateKey` (representan el
+    // día cerrado): la fila se persistió en la fila de hoy en DB y el load de hoy la recoge cuando
+    // cycleDateKey se mueva al día actual (ya forzado por la confirmación del día calendario).
+    if (effectiveDateKey === dateKey) {
+      setFoods(prev => {
+        const updated = [...prev, item];
+        writeCachedFoods(user.id, {
+          dateKey,
+          foods: updated.map(f => ({ id: f.id, name: f.name, kcal: f.kcal, prot: f.prot, carb: f.carb, fat: f.fat, gr: f.grPerServing, unit: f.unit })),
+        });
+        return updated;
       });
-      return updated;
-    });
+    }
   }, [user, dateKey]);
 
   // ─── removeFood ──────────────────────────────────────────────────────────────

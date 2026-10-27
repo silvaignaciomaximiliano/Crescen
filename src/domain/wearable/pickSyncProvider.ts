@@ -96,3 +96,55 @@ export function pickSuggestedBrand(
   // Ninguna en el orden declarado → devolver cualquiera determinística (la primera alfabética).
   return Array.from(candidates).sort()[0] ?? null;
 }
+
+/**
+ * shouldFallbackToYesterday — (f)-1. Decisión PURA de si el revalidate de DB, al no encontrar
+ * fila de HOY, debe caer a la fila de AYER con cycle_ended_at IS NULL.
+ *
+ * SOLO Whoop: su ciclo cruza medianoche (metric_date de ayer sigue siendo el día activo hasta
+ * despertar). Apple/HC usan día CALENDARIO — no existe "ciclo abierto de ayer", y sus filas nunca
+ * setean cycle_ended_at, así que el fallback aceptaba una fila de ayer y reanclaba cycleDateKey al
+ * día anterior (bug Android 95). Para apple/HC → false (no caer a ayer; el sync del día calendario
+ * crea la fila de hoy).
+ */
+export function shouldFallbackToYesterday(
+  provider: 'whoop' | 'apple' | 'health_connect' | null | undefined,
+): boolean {
+  return provider === 'whoop';
+}
+
+/**
+ * confirmsCalendarDayOnSourceResolve — (f)-2. Decisión PURA de si, al resolver el source, el día
+ * (cycleDateKey) queda CONFIRMADO por construcción como el día calendario de hoy, SIN esperar una
+ * lectura de la API.
+ *
+ * Apple/HC usan modelo calendario: el día es todayKey() por definición, no hay ciclo que la API
+ * deba confirmar (a diferencia de Whoop, que confirma por el ciclo activo que entrega la API).
+ * Whoop → false (sigue confirmando por ciclo). apple/health_connect → true.
+ */
+export function confirmsCalendarDayOnSourceResolve(
+  source: 'whoop' | 'apple' | 'health_connect' | null | undefined,
+): boolean {
+  return source === 'apple' || source === 'health_connect';
+}
+
+/**
+ * resolveAddFoodDate — (f)-3. Decisión PURA de a qué fecha escribir una comida: si el día vigente
+ * está CERRADO (is_closed=true), la comida va al DÍA ACTUAL (todayKey calendario) para no caer en
+ * un summary congelado (quedaría huérfana). Si el día está abierto (o no se sabe), usa el vigente.
+ *
+ * @param currentDateKey  el dateKey vigente del FoodLogProvider
+ * @param todayDateKey    el día calendario actual (todayKey())
+ * @param isClosed        si el summary de currentDateKey tiene is_closed=true
+ * @returns { date: fecha a escribir, redirected: si hubo redirección }
+ */
+export function resolveAddFoodDate(
+  currentDateKey: string,
+  todayDateKey: string,
+  isClosed: boolean,
+): { date: string; redirected: boolean } {
+  if (isClosed && currentDateKey !== todayDateKey) {
+    return { date: todayDateKey, redirected: true };
+  }
+  return { date: currentDateKey, redirected: false };
+}

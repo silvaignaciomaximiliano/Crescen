@@ -446,13 +446,18 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
                   <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>{healthSource === 'whoop' ? 'Desconectado' : 'Sin datos'}</Text>
                 </View>
                 <Text style={{ fontSize: 12, color: colors.textFaint, lineHeight: 17, fontFamily: 'Inter', marginBottom: 12 }}>
+                  {/* (c) Texto por plataforma. "Ajustes > Salud > Crescen" es terminología iOS —
+                      no aplica a Android/Health Connect. HC: guiar a la app del wearable + Health
+                      Connect. Apple: sin cambios. Whoop: sin cambios. */}
                   {healthSource === 'whoop'
                     ? 'La conexión se perdió. Reconecta para seguir sincronizando.'
-                    : 'No llegan datos de tu wearable. Puede ser un problema de permisos o que tu reloj no ha sincronizado. Verifica en Ajustes > Salud > Crescen.'}
+                    : healthSource === 'health_connect'
+                      ? `No llegan datos de tu wearable. Revisa que ${profile?.wearableModel && PACKAGE_BY_BRAND[profile.wearableModel] ? companionAppFor(profile.wearableModel) : 'la app de tu wearable'} comparta con Health Connect.`
+                      : 'No llegan datos de tu wearable. Puede ser un problema de permisos o que tu reloj no ha sincronizado. Verifica en Ajustes > Salud > Crescen.'}
                 </Text>
                 <Touchable onPress={(healthSource === 'apple' || healthSource === 'health_connect') ? openHealthSettings : onReconectarWhoop} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' }}>
                   <Text style={{ fontSize: 14, fontWeight: '600', color: colors.brand, fontFamily: 'Inter' }}>
-                    {healthSource === 'whoop' ? 'Reconectar' : 'Verificar en Ajustes de Salud'}
+                    {healthSource === 'whoop' ? 'Reconectar' : healthSource === 'health_connect' ? 'Abrir Health Connect' : 'Verificar en Ajustes de Salud'}
                   </Text>
                   <Text style={{ fontSize: 16, color: colors.brand }}>›</Text>
                 </Touchable>

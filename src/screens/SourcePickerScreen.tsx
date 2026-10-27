@@ -10,7 +10,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useWhoopAuth } from '../hooks/useWhoopAuth';
 import { useWearableMetrics } from '../hooks/useWearableMetrics';
 import { getHealthConnectAvailability, HCAvailability } from '../services/healthConnectService';
-import { APPLE_HEALTH_ENABLED, HEALTH_CONNECT_ENABLED, HC_BRAND_ENABLED } from '../config/featureFlags';
+import { APPLE_HEALTH_ENABLED, HEALTH_CONNECT_ENABLED, HC_BRAND_ENABLED, IOS_BRAND_ENABLED } from '../config/featureFlags';
 
 interface Props {
   onSelect: (source: HealthSource, label?: string) => void;
@@ -35,14 +35,29 @@ type Option = { id: HealthSource; label: string; brandKey?: string; sub: string;
 const APPLE_SUB = APPLE_HEALTH_ENABLED ? 'Disponible' : 'Pronto';
 const HC_SUB = HEALTH_CONNECT_ENABLED ? 'Disponible' : 'Pronto';
 
+// Fila de MARCA de terceros vía Apple Salud (iOS). Misma idea que hcBrand pero con id 'apple':
+// enruta al flujo de Apple Salud (source 'apple') pasando brandKey como selectedBrand → se guarda
+// en wearable_model. Apple Watch NO usa esto (es la fila nativa, sin brandKey). Gated por
+// IOS_BRAND_ENABLED[brandKey] además del flag de plataforma.
+const iosBrand = (label: string, brandKey: string): Option => ({
+  id: 'apple',
+  label,
+  brandKey,
+  sub: APPLE_SUB,
+  available: APPLE_HEALTH_ENABLED && IOS_BRAND_ENABLED[brandKey] === true,
+});
 const OPTIONS_IOS: Option[] = [
   // ABANDONMENT NOTE: Two organic users (Aug 2026) chose Whoop, then cancelled at 13s.
   // Whoop is the only option that requires leaving the app to authorize on an external site.
   // The selector doesn't communicate this — consider adding a subtitle like "Requiere cuenta
   // Whoop y autorización externa" or reordering so the simpler options appear first.
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
-  // Label names the DEVICE the user recognizes ("Apple Watch"), not the Health app.
+  // Label names the DEVICE the user recognizes ("Apple Watch"), not the Health app. SIN brandKey:
+  // selectedBrand queda "Apple Watch" (comportamiento actual, sin cambios).
   { id: 'apple', label: 'Apple Watch', sub: APPLE_SUB, available: APPLE_HEALTH_ENABLED },
+  // Garmin vía Apple Salud (Garmin Connect escribe energía a Salud). Mismo flujo 'apple',
+  // wearable_model 'Garmin'. Detrás de IOS_BRAND_ENABLED.Garmin (si false → "Pronto", no tocable).
+  iosBrand('Garmin', 'Garmin'),
 ];
 
 // ─── BRAND DETECTION IS NOW AUTOMATIC ─────────────────────────────────────────

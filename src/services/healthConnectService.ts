@@ -257,9 +257,34 @@ export interface CalorieReadDiagnostics {
   /** SOLO DIAGNÓSTICO (prueba Samsung: ¿banda vs. teléfono?). Por cada origen (packageName), el
    *  tipo de dispositivo + fabricante/modelo de sus registros de calorías (metadata.device de HC).
    *  NO alimenta la lógica de balance/completeness — es info para Sentry. undefined si el read
-   *  diagnóstico falló o no corrió. */
+   *  diagnóstico falló o no corrió. (Android/HC-only.) */
   deviceByOrigin?: Record<string, HCDeviceInfo>;
+  /** SOLO DIAGNÓSTICO iOS (prueba Garmin vía Apple Salud). Por cada FUENTE de Salud (source.name),
+   *  y por tipo de energía (active/basal): cantidad de muestras, suma de kcal, y start/end de la
+   *  última muestra. Objetivo: ver si Garmin escribe muestras intradía (varias por día, con su hora
+   *  real) o un bloque diario, y si al sincronizar tarde caen en el día correcto. Lo llena
+   *  useWearableMetrics en la rama iOS (el tipo vive acá por reuso de CalorieReadDiagnostics).
+   *  undefined fuera de iOS o si el read diagnóstico falló. */
+  appleEnergySources?: Record<string, AppleEnergySourceInfo>;
 }
+
+/** SOLO DIAGNÓSTICO iOS — por fuente de Apple Salud, el desglose de active/basal. */
+export type AppleEnergySourceInfo = {
+  /** bundleIdentifier de la fuente (ej. 'com.garmin.connect.mobile'), si viene. */
+  bundleId?: string;
+  active?: AppleEnergyTypeBreakdown;
+  basal?: AppleEnergyTypeBreakdown;
+};
+export type AppleEnergyTypeBreakdown = {
+  /** Cantidad de muestras de ese tipo de energía para esta fuente. */
+  sampleCount: number;
+  /** Suma de kcal de esas muestras. */
+  kcal: number;
+  /** startDate de la ÚLTIMA muestra (mayor endDate) — ISO. */
+  lastSampleStart?: string;
+  /** endDate de la ÚLTIMA muestra — ISO. Hora real de la muestra (≠ hora de escritura). */
+  lastSampleEnd?: string;
+};
 
 export interface CalorieReadResult {
   total: number;

@@ -153,6 +153,26 @@ export const HC_BRAND_ENABLED: Record<string, boolean> = {
 };
 
 /**
+ * IOS_BRAND_ENABLED — gating POR MARCA de fuentes que entran por Apple Salud (iOS).
+ *
+ * Mismo patrón que HC_BRAND_ENABLED pero para iOS. Apple Watch NO está acá (es la fuente nativa,
+ * siempre on, sin fila de marca aparte). Esto gatea filas de marcas de TERCEROS que escriben a
+ * Apple Salud (Garmin Connect, etc.): cada clave habilita una fila del selector iOS que usa el
+ * MISMO flujo de Apple Salud (source 'apple', wearable_model = la marca). Deshabilitadas: visibles,
+ * no tocables, "Pronto".
+ *
+ * La CLAVE es la clave interna (wearable_model), p. ej. 'Garmin'. Verificada en dispositivo hoy:
+ * Garmin (Garmin Connect escribe "Energía de actividad" + "Energía al reposar" a Salud, y los
+ * totales coinciden con Garmin Connect). Se habilita en true para este build de TestFlight.
+ *
+ * NOTA: este flag SOLO gatea la SELECCIÓN en el selector. El read de iOS (cumulativeSum) no filtra
+ * por fuente — respeta la prioridad de Apple Salud (ver healthKitService.ts). No toca Apple Watch.
+ */
+export const IOS_BRAND_ENABLED: Record<string, boolean> = {
+  'Garmin': true,
+};
+
+/**
  * NUTRI_LINK_ENABLED
  *
  * When `false`, the onboarding "¿Tienes un código de nutricionista?" step still

@@ -9,7 +9,7 @@ import { useWhoopAuth } from './useWhoopAuth';
 import { useHealthKitShared } from './useHealthKit';
 import { useAppStorage } from './useAppStorage';
 import { getLatestCycle, getLatestRecovery, getLatestSleep, getRecentCycles, buildWhoopMetrics, WhoopAuthError, WhoopServerError, WhoopCycle } from '../data/whoopApi';
-import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
+import { getActiveCalories, getBasalCalories, readEnergySourcesDiagnostic } from '../services/healthKitService';
 import { getTotalCaloriesBurned as getHCTotalCalories, CalorieCompleteness, CalorieReadDiagnostics } from '../services/healthConnectService';
 import { WhoopData } from '../types';
 import { cycleToDateKey, utcToLocalDateKey, todayKey as todayKeyWithOffset, dayKeyWithCutoff, blockStartWithCutoff } from '../utils/dateKeys';
@@ -758,10 +758,13 @@ function useWearableMetricsInternal(): WearableMetricsState {
       setSuggestedBrand(null);
 
       if (Platform.OS === 'ios') {
-        // iOS: HealthKit
-        const [active, basal] = await Promise.all([
+        // iOS: HealthKit. El balance usa cumulativeSum (deduplicado por la prioridad de Salud).
+        // appleEnergySources es SOLO DIAGNÓSTICO (prueba Garmin), lectura de muestras crudas aparte
+        // que NO afecta totalBurned; corre en paralelo y nunca lanza.
+        const [active, basal, appleEnergySources] = await Promise.all([
           getActiveCalories(todayStart, now),
           getBasalCalories(todayStart, now),
+          readEnergySourcesDiagnostic(todayStart, now),
         ]);
         totalBurned = active + basal;
         // Build diagnostics for Apple (no decision table, but same structure for consistency).
@@ -770,7 +773,7 @@ function useWearableMetricsInternal(): WearableMetricsState {
         hcDiagnostics = {
           totalKcal: 0, activeKcal: active, basalKcal: basal,
           decisionBranch: (active > 0 && basal > 0) ? 'active_basal' : active > 0 ? 'active_only' : basal > 0 ? 'basal_only' : 'none',
-          dataOrigins: {}, appliedFilter: null,
+          dataOrigins: {}, appliedFilter: null, appleEnergySources,
         };
         // Surface completeness on iOS too (Android does this from getHCTotalCalories).
         // Mapped from the same active/basal values already read — without this, HoyScreen's

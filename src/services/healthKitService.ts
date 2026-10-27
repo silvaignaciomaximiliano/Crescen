@@ -9,6 +9,7 @@
  */
 import { Platform } from 'react-native';
 import { reportEvent, crumb } from '../lib/sentryReport';
+import type { AppleEnergySourceInfo } from './healthConnectService';
 
 export type Sample = { value: number; startDate: string; endDate: string };
 export type SleepSample = { value: string; startDate: string; endDate: string };
@@ -280,4 +281,70 @@ export async function getBasalCalories(start: Date, end: Date): Promise<number> 
     });
     return 0;
   }
+}
+
+/**
+ * SOLO DIAGNÓSTICO (prueba Garmin vía Apple Salud) — lee las MUESTRAS crudas de energía activa y
+ * en reposo del día y las agrupa por FUENTE (sourceRevision.source.name) y por tipo (active/basal):
+ * cantidad de muestras, suma de kcal, y start/end de la última muestra de cada fuente+tipo.
+ *
+ * NO alimenta el balance: el balance usa queryStatisticsForQuantity (cumulativeSum, deduplicado por
+ * la prioridad de Salud) en getActive/BasalCalories — esto es una lectura APARTE, best-effort, que
+ * NUNCA lanza (si falla → {}). Equivalente iOS de readDeviceByOrigin de Android.
+ *
+ * Confirmado en @kingstinct/react-native-healthkit v14: cada QuantitySample expone
+ * sourceRevision.source.name y .bundleIdentifier (BaseSample → BaseObject.sourceRevision; SourceProxy
+ * tiene name/bundleIdentifier, con toJSON()). HealthKit NO expone un "lastModifiedTime" como HC; el
+ * proxy de "cuándo" es el endDate de la muestra + la fuente. Objetivo: ver si Garmin escribe muchas
+ * muestras intradía (hora real) o un bloque diario, y si al sincronizar tarde caen en el día correcto.
+ */
+export async function readEnergySourcesDiagnostic(start: Date, end: Date): Promise<Record<string, AppleEnergySourceInfo>> {
+  const out: Record<string, AppleEnergySourceInfo> = {};
+  if (Platform.OS !== 'ios') return out;
+  const hk = getHK();
+  if (!hk) return out;
+
+  const resolveSource = (s: any): { name: string; bundleId?: string } => {
+    const src = s?.sourceRevision?.source;
+    if (!src) return { name: 'unknown' };
+    // SourceProxy es un HybridObject; name/bundleIdentifier son accesibles directo, y hay toJSON().
+    const name = src.name ?? src.toJSON?.()?.name ?? 'unknown';
+    const bundleId = src.bundleIdentifier ?? src.toJSON?.()?.bundleIdentifier ?? undefined;
+    return { name: name || 'unknown', bundleId };
+  };
+
+  const ingest = (kind: 'active' | 'basal', samples: any[]) => {
+    for (const s of samples) {
+      const { name, bundleId } = resolveSource(s);
+      const kcal = Math.round(s?.quantity || 0);
+      const startIso = s?.startDate ? new Date(s.startDate).toISOString() : undefined;
+      const endIso = s?.endDate ? new Date(s.endDate).toISOString() : undefined;
+      const entry = (out[name] ??= { bundleId });
+      if (!entry.bundleId && bundleId) entry.bundleId = bundleId;
+      const bucket = (entry[kind] ??= { sampleCount: 0, kcal: 0 });
+      bucket.sampleCount += 1;
+      bucket.kcal += kcal;
+      // "Última muestra" = la de mayor endDate (la más reciente del día).
+      if (endIso && (!bucket.lastSampleEnd || endIso > bucket.lastSampleEnd)) {
+        bucket.lastSampleEnd = endIso;
+        bucket.lastSampleStart = startIso;
+      }
+    }
+  };
+
+  try {
+    const [active, basal] = await Promise.all([
+      hk.queryQuantitySamples('HKQuantityTypeIdentifierActiveEnergyBurned', {
+        filter: { date: { startDate: start, endDate: end } }, limit: -1, unit: 'kcal',
+      }).catch(() => []),
+      hk.queryQuantitySamples('HKQuantityTypeIdentifierBasalEnergyBurned', {
+        filter: { date: { startDate: start, endDate: end } }, limit: -1, unit: 'kcal',
+      }).catch(() => []),
+    ]);
+    ingest('active', (active as any[]) || []);
+    ingest('basal', (basal as any[]) || []);
+  } catch {
+    // Diagnóstico best-effort: cualquier fallo → mapa vacío, sin afectar el read principal.
+  }
+  return out;
 }

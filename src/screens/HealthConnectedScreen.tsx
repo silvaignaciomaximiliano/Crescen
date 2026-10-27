@@ -41,9 +41,10 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
   // Configuración) en vez de un mapeo local duplicado. iOS = Apple Salud (no hay app de marca).
   const wearableApp = Platform.OS === 'ios' ? 'Apple Salud' : companionAppFor(brand);
   const syncDest = Platform.OS === 'ios' ? 'Apple Salud' : 'Health Connect';
-  // Nombre del DISPOSITIVO para la copia (Samsung→"Samsung Galaxy", Garmin→"Garmin"); en iOS el
-  // displayBrand ya es "Apple Watch"/"Apple Salud". Punto 1/2.
-  const deviceName = Platform.OS === 'ios' ? displayBrand : deviceNameFor(brand);
+  // Nombre del DISPOSITIVO para la copia (Samsung→"Samsung Galaxy", Garmin→"Garmin"). En iOS se pasa
+  // displayBrand (ya resuelto a "Apple Watch"/"Garmin") a deviceNameFor: "Apple Watch" cae en el
+  // pass-through del switch y "Garmin" devuelve "Garmin". Alinea iOS con Android (punto 1).
+  const deviceName = Platform.OS === 'ios' ? deviceNameFor(displayBrand) : deviceNameFor(brand);
 
   // Revalidate on foreground: if the user left to Settings and revoked access, re-probe so we
   // don't keep showing "conectado". Guarded by a ref to avoid overlapping probes. Listener is
@@ -72,14 +73,13 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
       </View>
 
       <Text style={st.title}>{sourceName} conectado</Text>
-      {/* Punto 1 (SOLO Android/HC): NO afirmar que "ya alimenta a Crescen / se calcula con tu
-          gasto real" — en la prueba la marca podía no estar enviando nada aún. Copy honesto: el
-          dato aparece cuando el dispositivo sincronice. iOS/Apple NO cambia (se conserva el copy
-          anterior para no tocar el camino de Apple). */}
+      {/* Punto 1: copy HONESTO en AMBAS plataformas. NO afirmar "ya alimenta / se calcula con tu
+          gasto real" (el dispositivo puede no haber sincronizado aún). iOS ahora alineado con
+          Android: "Listo. Tu gasto aparecerá cuando {dispositivo} sincronice con {destino}". El
+          destino en iOS es "Apple Salud"; en Android "Health Connect". Apple Watch (deviceName
+          "Apple Watch") y Garmin ("Garmin") salen del mismo molde. */}
       <Text style={st.subtitle}>
-        {Platform.OS === 'ios'
-          ? `${displayBrand} ya alimenta a Crescen. El balance del día se calcula con tu gasto real.`
-          : `Listo. Tu gasto aparecerá cuando ${deviceName} sincronice con ${syncDest}.`}
+        {`Listo. Tu gasto aparecerá cuando ${deviceName} sincronice con ${syncDest}.`}
       </Text>
 
       {/* Card */}
@@ -112,9 +112,14 @@ export function HealthConnectedScreen({ onContinue, brand, perms, onRevalidate }
           va acá (va en brandNotWriting, cuando hay síntoma). Whoop no ve esta pantalla. */}
       <Text style={st.syncNote}>
         {Platform.OS === 'ios'
-          // iOS: el reloj sincroniza directo con Apple Salud (no hay app de marca intermedia),
-          // así que no se nombra "{app} sincronizando con {destino}" — sería redundante.
-          ? `Lleva puesto el reloj cuando te muevas: ahí registra tu actividad. Confirma que la sincronización con Apple Salud esté activada; Crescen lee tus datos desde ahí para mantener tu balance al día.`
+          // iOS Apple Watch: sincroniza directo con Apple Salud (sin app intermedia) → no se nombra
+          // una app de marca. iOS con marca de terceros (Garmin): nombrar su app (Garmin Connect),
+          // que ES la que sincroniza con Apple Salud. companionAppFor('Garmin')='Garmin Connect';
+          // para Apple Watch (brand sin app conocida) devuelve genérico, así que se bifurca por si
+          // hay app de marca conocida.
+          ? (companionAppFor(brand) !== 'la app de tu wearable'
+              ? `Lleva puesto el reloj cuando te muevas: ahí registra tu actividad. Abre ${companionAppFor(brand)} y confirma que esté sincronizando con Apple Salud; Crescen lee tus datos desde ahí para mantener tu balance al día.`
+              : `Lleva puesto el reloj cuando te muevas: ahí registra tu actividad. Confirma que la sincronización con Apple Salud esté activada; Crescen lee tus datos desde ahí para mantener tu balance al día.`)
           : `Lleva puesto el reloj o la banda cuando te muevas: ahí registra tu actividad. Abre ${wearableApp} y confirma que la sincronización con ${syncDest} esté activada; Crescen lee tus datos desde ahí para mantener tu balance al día.`}
       </Text>
 

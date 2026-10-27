@@ -205,6 +205,24 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack, context, onO
           )
         )}
 
+        {/* iOS — requisitos específicos de Garmin (marca de terceros vía Apple Salud). Apple Watch
+            NO muestra esto (es la fuente nativa, no hay nada que activar ni ordenar). Dos pasos en
+            lenguaje simple: (1) activar las dos energías para Garmin Connect en Salud; (2) poner
+            Garmin Connect primero en el orden de fuentes de "Energía de actividad" (anti-duplicados:
+            cumulativeSum respeta la prioridad de Salud, si el iPhone/Zwift quedan arriba el total no
+            es el de Garmin). */}
+        {!isAndroid && brand === 'Garmin' && (
+          <View style={st.reqBox}>
+            <Text style={st.reqLabel}>ACTIVA GARMIN EN SALUD</Text>
+            <Text style={st.reqPrimary}>
+              En <Text style={{ fontWeight: '700' }}>Salud</Text> abre tu perfil (arriba a la derecha) → <Text style={{ fontWeight: '700' }}>Apps</Text> → <Text style={{ fontWeight: '700' }}>Garmin Connect</Text> y activa <Text style={{ fontWeight: '700' }}>Energía de actividad</Text> y <Text style={{ fontWeight: '700' }}>Energía en reposo</Text>.
+            </Text>
+            <Text style={[st.reqSecondary, { marginTop: 8 }]}>
+              Luego, en Salud → <Text style={{ fontWeight: '600' }}>Energía de actividad</Text> → <Text style={{ fontWeight: '600' }}>Fuentes de datos y acceso</Text>, deja Garmin Connect primero, por encima del iPhone y de apps como Zwift. Así evitamos contar las calorías dos veces.
+            </Text>
+          </View>
+        )}
+
         {/* Metrics list — the three we read, shown directly (hiding one metric behind a
             "ver todas" toggle added nothing). */}
         <Text style={st.sectionLabel}>{Platform.OS === 'ios' ? 'QUÉ LEEMOS DE APPLE SALUD' : 'QUÉ LEEMOS'}</Text>

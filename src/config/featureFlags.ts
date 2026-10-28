@@ -171,7 +171,7 @@ export const HC_BRAND_ENABLED: Record<string, boolean> = {
  * por fuente — respeta la prioridad de Apple Salud (ver healthKitService.ts). No toca Apple Watch.
  */
 export const IOS_BRAND_ENABLED: Record<string, boolean> = {
-  'Garmin': true,
+  'Garmin': false,   // iOS Garmin vía Apple Salud a "Pronto" (build 98). Apple Watch no se toca.
 };
 
 /**

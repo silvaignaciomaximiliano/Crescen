@@ -369,15 +369,15 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         </View>
       )}
 
-      {/* Aviso Huawei/Xiaomi → modo objetivo. "Continuar" pasa por requestTarget (confirma si hay
-          wearable conectado, raro en este camino pero posible al cambiar desde Config). */}
+      {/* Aviso Huawei/Xiaomi → modo objetivo. "Usar sin reloj" pasa por requestTarget (confirma si
+          hay wearable conectado, raro en este camino pero posible al cambiar desde Config). */}
       {showIncompatible && (
         <View style={st.modalOverlay}>
           <View style={st.modalCard}>
-            <Text style={st.modalTitle}>Tu reloj no comparte el gasto</Text>
-            <Text style={st.modalBody}>Tu reloj no comparte el gasto diario con Crescen. Puedes usar Crescen definiendo tu objetivo de calorías.</Text>
+            <Text style={st.modalTitle}>Tu reloj no es compatible con Crescen</Text>
+            <Text style={st.modalBody}>Igual puedes usar Crescen: define cuántas calorías quieres comer al día y te ayudamos a cumplirlo.</Text>
             <Touchable style={st.modalBtn} onPress={() => { setShowIncompatible(false); requestTarget(); }}>
-              <Text style={st.modalBtnText}>Continuar</Text>
+              <Text style={st.modalBtnText}>Usar sin reloj</Text>
             </Touchable>
             <Touchable style={{ alignItems: 'center', paddingVertical: 10 }} onPress={() => setShowIncompatible(false)}>
               <Text style={{ fontSize: 14, color: colors.textMuted, fontFamily: 'Inter' }}>Volver</Text>

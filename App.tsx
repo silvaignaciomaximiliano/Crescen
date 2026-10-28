@@ -1089,18 +1089,38 @@ function AppInner() {
                   setHealthStep('none'); setConfigOpen(true);
                 }
               }}
-              extraFooter={pendingOnboarding ? (
-                <Pressable style={{ alignItems: 'center', paddingVertical: 14 }} onPress={() => {
-                  // Skip wearable — continue to profile step
-                  if (pendingOnboarding) {
-                    setPendingOnboarding({ ...pendingOnboarding, wearableModel: '' });
-                  }
+              onUseTarget={() => {
+                // Sin wearable → modo objetivo. Dos contextos:
+                //  · onboarding (pendingOnboarding): continuar al paso de perfil sin wearable;
+                //    onComplete setea trackingMode='target' (sin provider). Reemplaza el footer
+                //    "Continuar sin wearable" (2d: estaba duplicado con la fila "Sin wearable").
+                //  · Config (onboarded): activar el modo objetivo YA en el perfil y volver.
+                //    B1: si hay un wearable conectado, DESCONECTARLO primero (replica onDisconnect:
+                //    limpia source/brand, revoca Whoop si corresponde, pone active_provider null) y
+                //    recién setea trackingMode='target'. Así source cae a null y el modo objetivo se
+                //    activa de verdad (isTargetMode exige source null en el cierre/sync). El selector
+                //    ya pidió confirmación ("se desconectará {dispositivo}") antes de llamar acá. NO
+                //    se toca la lógica de sync ni de cierre de Whoop: solo se reusa la desconexión.
+                if (pendingOnboarding) {
+                  setPendingOnboarding({ ...pendingOnboarding, wearableModel: '' });
                   setHealthFlowDone(true);
                   setHealthStep('none');
-                }}>
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2' }}>Continuar sin wearable</Text>
-                </Pressable>
-              ) : undefined}
+                } else {
+                  const hadWearable = !!healthKit.source || appWhoopStatus === 'connected';
+                  if (hadWearable) {
+                    if (healthKit.source === 'whoop' || appWhoopStatus === 'connected') whoopDisconnectFn();
+                    healthKit.setSource(null);
+                    healthKit.setBrand(null);
+                  }
+                  if (profile) saveProfile({
+                    ...profile,
+                    ...(hadWearable ? { activeProvider: null, wearableModel: undefined } : {}),
+                    trackingMode: 'target',
+                  });
+                  setHealthStep('none');
+                  setConfigOpen(true);
+                }
+              }}
               onDisconnect={(onboarded && (healthKit.source || appWhoopStatus === 'connected')) ? () => {
                 // Disconnect current wearable — clear everything
                 healthKit.setSource(null);

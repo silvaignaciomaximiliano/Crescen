@@ -400,23 +400,23 @@ export default function ScreenOnboarding({ onComplete, reconectarMode, onCancel,
   // ===== STEP WEARABLE =====
   // ===== STEP WEARABLE — uses SourcePickerScreen for consistency =====
   if (step === 'wearable') {
-    // Allow skip for all roles — user can connect wearable later from Config
-    const extraFooter = (
-      <Pressable style={{ alignItems: 'center', paddingVertical: 14 }} onPress={() => {
-        trackEvent('onboarding_step', 'onboarding', { step: 'wearable_skipped', step_number: 3 });
-        if (isNutri) { setStep('nutri-name'); }
-        else { setStep('profile'); }
-      }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: '#8A93A2' }}>Continuar sin wearable</Text>
-      </Pressable>
-    );
+    // Sin wearable → modo objetivo. 2d: el antiguo footer "Continuar sin wearable" quedaba
+    // DUPLICADO con la nueva fila "Sin wearable" del selector (misma acción). Recomendación
+    // aplicada: se QUITA el footer; el selector ofrece ahora "Sin wearable" (directo) y
+    // "Huawei, Xiaomi u otro" (con aviso), ambas vía onUseTarget. Avanzar al perfil deja source
+    // null → onComplete setea trackingMode='target' (lógica existente del modo objetivo).
+    const goTargetMode = () => {
+      trackEvent('onboarding_step', 'onboarding', { step: 'wearable_skipped', step_number: 3 });
+      if (isNutri) { setStep('nutri-name'); }
+      else { setStep('profile'); }
+    };
 
     return (
       <SourcePickerScreen
         activeSource={null}
         activeBrand={null}
         onBack={reconectarMode ? onCancel : () => setStep('concept')}
-        extraFooter={extraFooter}
+        onUseTarget={goTargetMode}
         onSelect={(source, label) => {
           trackEvent('wearable_connect_started', 'onboarding', { provider: source });
           if (source === 'whoop') {

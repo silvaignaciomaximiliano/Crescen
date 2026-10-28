@@ -268,6 +268,12 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const { user } = useAuth();
   const { getHistory } = useFoodLogProvider();
   const { profile } = useAppStorage();
+  // Modo objetivo: en Calorías NO mostramos la barra expandible (fine breakdown). Esa barra usa
+  // computeCalBreakdown, que clasifica por gasto; en modo objetivo los días manual caen a "sin
+  // registro" (no hay gasto) → es visualmente erróneo. El % y "N en objetivo · N fuera" de la
+  // tarjeta (que SÍ salen de calMonthStats, correctos para target) se mantienen. No se toca
+  // computeCalBreakdown. (A) del build 98.
+  const isTargetMode = profile?.trackingMode === 'target';
   const { metrics: _wMetrics, loading: wearableLoading } = useWearableMetrics();
   const { getSummaries } = useSummaryService();
   const { currentDay, isClosing, sweepFailed, lastSweepAt, sweepStartedAt, sweepEndedAt, lastClosedBurned } = useDayClosure();
@@ -689,6 +695,32 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   const calClassify = (d: DayMetric) => classifyDayCal(d, goal, userRanges);
   const calMonthStats = computeMonthStats(monthDays, calClassify);
 
+  // Celda de un día en la sección Calorías (semana y mensual comparten esto). MODO OBJETIVO
+  // (provider 'manual'): NO hay gasto ni déficit/superávit — clasificar contra el OBJETIVO con
+  // classifyTargetDay y mostrar estados del modo objetivo ("En objetivo"/"Bajo tu objetivo"/
+  // "Sobre tu objetivo"), nunca "Déficit"/"Déficit agresivo" (que son de classifyEnergyBalance).
+  // Devuelve null para que el caller use su lógica wearable existente (Whoop/Apple/HC con gasto).
+  const renderCalTargetDay = (d: DayMetric): { value: string; status: string; statusColor: string; badge?: string; badgeColor?: string } | null => {
+    if (d._provider !== 'manual') return null;
+    if (d.kcalIng == null) return { value: '—', status: 'sin registro', statusColor: colors.textFaint };
+    const target = d._caloricTarget ?? null;
+    if (!target || target <= 0) return { value: `${fmtNum(d.kcalIng)} ingeridas`, status: 'sin objetivo', statusColor: colors.textFaint };
+    const rMin = d._balanceMin ?? 90;
+    const rMax = d._balanceMax ?? 110;
+    const res = classifyTargetDay(d.kcalIng, target, rMin, rMax);
+    const inGoal = res.zone === 'in_goal';
+    const statusColor = inGoal ? colors.ok : colors.warn;
+    // Estados del modo objetivo (día cerrado en Progreso): "Bajo tu objetivo" SÍ aplica acá.
+    const status = inGoal ? 'En objetivo' : res.zone === 'over' ? 'Sobre tu objetivo' : 'Bajo tu objetivo';
+    return {
+      value: `${fmtNum(d.kcalIng)} / ${fmtNum(target)}`,
+      status,
+      statusColor,
+      badge: `${res.deltaKcal < 0 ? '−' : '+'}${fmtNum(Math.abs(res.deltaKcal))}`,
+      badgeColor: statusColor,
+    };
+  };
+
   // Proteína stats
   const protClassify = (d: DayMetric) => classifyDayProt(d, protGoal, protRangeMin, protRangeMax);
   const protMonthStats = computeMonthStats(monthDays, protClassify);
@@ -832,6 +864,9 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   todayDate={todayDate}
                   closingDate={closingDate}
                   renderDay={(d) => {
+                    // MODO OBJETIVO primero: estados del objetivo, sin gasto ni déficit.
+                    const t = renderCalTargetDay(d);
+                    if (t) return t;
                     if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                     const burned = d.kcalBurned;
                     // null = gasto todavía no llegó (pendiente de Whoop) → "gasto en camino".
@@ -919,13 +954,19 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   title="Calorías"
                   monthName={monthName}
                   stats={calMonthStats}
-                  fineBreakdown={{ kind: 'cal', data: calBreakdownFor(monthDays) }}
+                  // (A) modo objetivo: sin barra de zonas (déficit/mantención/superávit) — no aplica
+                  // sin gasto. Sin fineBreakdown, MonthCard cae al desglose 3-way (en objetivo/fuera/
+                  // sin registro) que sale de calMonthStats (correcto para target).
+                  fineBreakdown={isTargetMode ? undefined : { kind: 'cal', data: calBreakdownFor(monthDays) }}
                   pctColor={calPctColor(calMonthStats.pct)}
                   showBar={true}
                   expandedWeek={expandedWeekCal}
                   onToggleWeek={(label) => setExpandedWeekCal(expandedWeekCal === label ? null : label)}
                   weekRatioFn={(week) => weekRatio(week, calClassify)}
                   renderDayDetail={(d) => {
+                    // MODO OBJETIVO primero: estados del objetivo, sin gasto ni déficit.
+                    const t = renderCalTargetDay(d);
+                    if (t) return t;
                     if (d.kcalIng == null) return { value: d.kcalBurned != null && d.kcalBurned > 0 ? `gasto ${fmtNum(d.kcalBurned)}` : '—', status: 'sin registro', statusColor: colors.textFaint };
                         const burned = d.kcalBurned;
                         // null = gasto pendiente de Whoop → "gasto en camino"; <= 0 = cero conocido → "sin gasto".
@@ -1024,7 +1065,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
                   // Fine breakdowns — SAME functions Mensual uses. Only feed the bar +
                   // legend; the % still comes from stats (invariant).
                   const rows: HistMetricRow[] = [
-                    { title: 'Calorías', stats: calStats, pctColor: calPctColor(calStats.pct), fineBreakdown: { kind: 'cal', data: calBreakdownFor(hmDays) } },
+                    { title: 'Calorías', stats: calStats, pctColor: calPctColor(calStats.pct), fineBreakdown: isTargetMode ? undefined : { kind: 'cal', data: calBreakdownFor(hmDays) } },
                   ];
                   if (protGoal > 0) {
                     const r = classifyMonthPct(protStats.pct, protMonthThreshold, protStats.denom);
@@ -1423,7 +1464,9 @@ interface HistMetricRow {
   title: string;
   stats: MonthStats;          // inGoal / denom / pct — SAME source as Mensual (computeMonthStats)
   pctColor: string;
-  fineBreakdown: FineBreakdown; // fine bar + legend, same component Mensual uses
+  // fineBreakdown opcional: en modo objetivo la fila Calorías NO lo lleva (barra de zonas por gasto
+  // no aplica); sin él se muestra solo el % + "N de M días" (de stats, correcto). (A) build 98.
+  fineBreakdown?: FineBreakdown; // fine bar + legend, same component Mensual uses
 }
 
 interface HistoryMonthCardProps {
@@ -1468,8 +1511,9 @@ function HistoryMonthCard({ label, isPartial, rows }: HistoryMonthCardProps) {
                 <Text style={[st.monthPct, { color: r.pctColor }]} maxFontSizeMultiplier={1.2}>{r.stats.pct} %</Text>
                 <Text style={st.monthCount} maxFontSizeMultiplier={1.2}>  {r.stats.inGoal} de {r.stats.denom} días</Text>
               </View>
-              {/* Fine bar + color-dotted legend — SAME component as Mensual. */}
-              <FineBreakdownView fb={r.fineBreakdown} />
+              {/* Fine bar + color-dotted legend — SAME component as Mensual. Ausente en modo
+                  objetivo para Calorías (fineBreakdown undefined). */}
+              {r.fineBreakdown && <FineBreakdownView fb={r.fineBreakdown} />}
             </View>
           ))}
         </View>

@@ -22,6 +22,10 @@ interface Props {
   activeSource?: HealthSource;
   /** Brand label of the active source (e.g. "Garmin", "Whoop") */
   activeBrand?: string | null;
+  /** Entrar al MODO OBJETIVO (sin wearable). Lo disparan las dos filas secundarias del final:
+   *  "Huawei, Xiaomi u otro" (tras el aviso) y "Sin wearable". Si no se pasa, esas filas no se
+   *  muestran (ej. reconexión desde Config donde no aplica). */
+  onUseTarget?: () => void;
 }
 
 // `label` = lo que VE el usuario. `brandKey` = clave interna (PACKAGE_BY_BRAND / wearable_model);
@@ -94,7 +98,12 @@ const OPTIONS_ANDROID: Option[] = [
 
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
 
-export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand }: Props) {
+export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand, onUseTarget }: Props) {
+  // Aviso "Huawei, Xiaomi u otro": su reloj no comparte el gasto con Crescen → ofrecer modo objetivo.
+  const [showIncompatible, setShowIncompatible] = React.useState(false);
+  // B1: confirmación antes de pasar a modo objetivo cuando YA hay un wearable conectado
+  // ("se desconectará {dispositivo}"). El padre (onUseTarget) hace la desconexión real.
+  const [confirmDisconnect, setConfirmDisconnect] = React.useState(false);
   // Per-platform gate: the user is on a concrete device, so the title/subtitle and HC
   // banner reflect what THIS platform can do — iOS reads APPLE_HEALTH_ENABLED, Android
   // reads HEALTH_CONNECT_ENABLED.
@@ -165,6 +174,23 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
 
   // Determine if HC options should be blocked
   const hcBlocked = Platform.OS === 'android' && hcAvailability !== null && hcAvailability !== 'available';
+
+  // B1: ¿hay un wearable conectado AHORA? (source resuelto, o Whoop con tokens vivos). Si lo hay,
+  // pasar a modo objetivo debe confirmarse ("se desconectará {dispositivo}").
+  const hasConnectedWearable = activeSource != null || whoopStatus === 'connected';
+  // Nombre del dispositivo conectado para el texto de confirmación. activeBrand es el label de
+  // display ("Garmin"/"Samsung Galaxy"/"Whoop"); si falta, nombre genérico por source.
+  const connectedDeviceName = activeBrand
+    || (activeSource === 'whoop' || whoopStatus === 'connected' ? 'Whoop'
+      : activeSource === 'apple' ? 'Apple Salud'
+      : activeSource === 'health_connect' ? 'tu wearable'
+      : 'tu wearable');
+  // Pedir modo objetivo: con wearable conectado → confirmar; sin wearable → directo.
+  const requestTarget = () => {
+    if (!onUseTarget) return;
+    if (hasConnectedWearable) setConfirmDisconnect(true);
+    else onUseTarget();
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgScreen }}>
@@ -317,6 +343,65 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
         })}
       </View>
 
+      {/* ─── Filas secundarias al final: sin wearable compatible (modo objetivo) ───
+          Las marcas COMPATIBLES van arriba (la lista de OPTIONS). Estas dos filas van al final,
+          con estilo secundario (fondo más tenue, sin ícono de marca). Solo se muestran si el
+          padre pasó onUseTarget (onboarding; en reconexión desde Config no aplica). */}
+      {onUseTarget && (
+        <View style={st.secondaryList}>
+          {/* (b) Huawei/Xiaomi u otro: su reloj NO comparte el gasto con Crescen → aviso + modo
+              objetivo. Va ANTES de "Sin wearable". */}
+          <Touchable style={st.secondaryRow} onPress={() => setShowIncompatible(true)}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.secondaryLabel}>Huawei, Xiaomi u otro</Text>
+              <Text style={st.secondarySub}>Marcas que no comparten el gasto con Crescen</Text>
+            </View>
+            <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+          </Touchable>
+          {/* (a) Sin wearable: directo al modo objetivo (con confirmación si hay wearable conectado). */}
+          <Touchable style={st.secondaryRow} onPress={requestTarget}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.secondaryLabel}>Sin wearable</Text>
+              <Text style={st.secondarySub}>Define cuántas calorías quieres comer y sigue tu objetivo.</Text>
+            </View>
+            <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
+          </Touchable>
+        </View>
+      )}
+
+      {/* Aviso Huawei/Xiaomi → modo objetivo. "Continuar" pasa por requestTarget (confirma si hay
+          wearable conectado, raro en este camino pero posible al cambiar desde Config). */}
+      {showIncompatible && (
+        <View style={st.modalOverlay}>
+          <View style={st.modalCard}>
+            <Text style={st.modalTitle}>Tu reloj no comparte el gasto</Text>
+            <Text style={st.modalBody}>Tu reloj no comparte el gasto diario con Crescen. Puedes usar Crescen definiendo tu objetivo de calorías.</Text>
+            <Touchable style={st.modalBtn} onPress={() => { setShowIncompatible(false); requestTarget(); }}>
+              <Text style={st.modalBtnText}>Continuar</Text>
+            </Touchable>
+            <Touchable style={{ alignItems: 'center', paddingVertical: 10 }} onPress={() => setShowIncompatible(false)}>
+              <Text style={{ fontSize: 14, color: colors.textMuted, fontFamily: 'Inter' }}>Volver</Text>
+            </Touchable>
+          </View>
+        </View>
+      )}
+
+      {/* B1: confirmación de desconexión al pasar a modo objetivo con un wearable ya conectado. */}
+      {confirmDisconnect && (
+        <View style={st.modalOverlay}>
+          <View style={st.modalCard}>
+            <Text style={st.modalTitle}>¿Usar sin wearable?</Text>
+            <Text style={st.modalBody}>{`Si eliges Sin wearable, se desconectará ${connectedDeviceName}. ¿Continuar?`}</Text>
+            <Touchable style={st.modalBtn} onPress={() => { setConfirmDisconnect(false); onUseTarget?.(); }}>
+              <Text style={st.modalBtnText}>Continuar</Text>
+            </Touchable>
+            <Touchable style={{ alignItems: 'center', paddingVertical: 10 }} onPress={() => setConfirmDisconnect(false)}>
+              <Text style={{ fontSize: 14, color: colors.textMuted, fontFamily: 'Inter' }}>Cancelar</Text>
+            </Touchable>
+          </View>
+        </View>
+      )}
+
       {/* Privacy note */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(47,191,113,0.08)', borderWidth: 1, borderColor: 'rgba(47,191,113,0.25)', borderRadius: 14, padding: 14, marginBottom: 16 }}>
         <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M19 11H5V21H19V11Z" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinejoin="round" /><Path d="M17 11V7A5 5 0 007 7v4" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
@@ -344,4 +429,17 @@ const st = StyleSheet.create({
   iconWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.04)', alignItems: 'center', justifyContent: 'center' },
   optLabel: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, fontFamily: 'Inter' },
   optSub: { fontSize: 12, color: colors.textMuted, marginTop: 2, fontFamily: 'Inter' },
+  // Filas secundarias (sin wearable compatible). Estilo más tenue que las marcas: sin ícono,
+  // fondo transparente, borde sutil — van al final y no compiten con las opciones principales.
+  secondaryList: { gap: 10, marginTop: -16, marginBottom: 24 },
+  secondaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border, borderRadius: radius.card },
+  secondaryLabel: { fontSize: 14, fontWeight: '600', color: colors.textSecondary, fontFamily: 'Inter' },
+  secondarySub: { fontSize: 12, color: colors.textMuted, marginTop: 2, fontFamily: 'Inter' },
+  // Aviso Huawei/Xiaomi (overlay simple, sin depender de Modal nativo para consistencia web).
+  modalOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  modalCard: { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.card, padding: 22, width: '100%', maxWidth: 360 },
+  modalTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary, marginBottom: 10, fontFamily: 'Inter' },
+  modalBody: { fontSize: 14, color: colors.textSecondary, lineHeight: 21, marginBottom: 20, fontFamily: 'Inter' },
+  modalBtn: { height: 52, backgroundColor: colors.brand, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  modalBtnText: { fontSize: 16, fontWeight: '700', color: '#fff', fontFamily: 'Inter' },
 });

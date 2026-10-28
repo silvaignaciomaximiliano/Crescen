@@ -836,10 +836,18 @@ export function HoyScreen({ onOpenRegistrar, onOpenConfig, onOpenProgreso, onOpe
         {foods.length === 0 && (
           <View style={{ alignItems: 'center', paddingVertical: 24, gap: 8 }}>
             <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter' }}>Toca + para registrar tu primera comida del día</Text>
-            {/* Caloric context — explains the balance concept with a fixed example */}
-            <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
-              Tu rango define cuánto comer respecto a tu gasto. Ejemplo: si gastas 2.000 kcal y tu rango es 70–90%, tu objetivo queda entre 1.400 y 1.800 kcal.
-            </Text>
+            {/* Caloric context. MODO OBJETIVO: explica el rango % SOBRE EL OBJETIVO con los valores
+                reales del usuario (no sobre el gasto — no hay gasto). MODO WEARABLE: el texto de
+                siempre (rango sobre el gasto). */}
+            {isTargetMode && caloricTarget ? (
+              <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
+                {`Un día queda en objetivo si comes entre el ${targetRangeMin}% y el ${targetRangeMax}% de tu objetivo (${fmtNum(Math.round(caloricTarget * targetRangeMin / 100))}–${fmtNum(Math.round(caloricTarget * targetRangeMax / 100))} kcal).`}
+              </Text>
+            ) : !isTargetMode ? (
+              <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
+                Tu rango define cuánto comer respecto a tu gasto. Ejemplo: si gastas 2.000 kcal y tu rango es 70–90%, tu objetivo queda entre 1.400 y 1.800 kcal.
+              </Text>
+            ) : null}
             {!isNutriPatient && !profile?.goalsCustomized && protGoal && (
               <Text style={{ fontSize: 12, color: colors.textFaint, fontFamily: 'Inter', textAlign: 'center', lineHeight: 18, paddingHorizontal: 12 }}>
                 Objetivo de proteína: {protGoal} g — {profile?.weight ? (parseInt(String(protGoal)) / parseFloat(profile.weight)).toFixed(1) : '2.0'} g/kg según tu peso.{'\n'}Define tu objetivo de carbohidratos en Configuración.

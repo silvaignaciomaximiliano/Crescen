@@ -147,8 +147,8 @@ export const HEALTH_CONNECT_ENABLED = true;
 export const HC_BRAND_ENABLED: Record<string, boolean> = {
   'Garmin': false,    // Android: a "Pronto" para producción (build 98). (iOS Garmin vía Apple Salud
                       // es OTRO flag, IOS_BRAND_ENABLED.Garmin, y queda en true — no se toca acá.)
-  'Samsung': true,    // clave interna 'Samsung'; se muestra como "Samsung Galaxy" (reloj + banda).
-                      // El usuario confirma hoy tras la prueba si queda true o pasa a false.
+  'Samsung': false,   // clave interna 'Samsung'; se muestra como "Samsung Galaxy" (reloj + banda).
+                      // A "Pronto" tras la prueba (confirmado por el usuario, build 98).
   'Fitbit': false,
   'Oura': false,
   'Polar': false,

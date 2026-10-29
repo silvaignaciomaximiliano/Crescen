@@ -15,6 +15,7 @@ import { fmtNum } from '../utils/format';
 import Svg, { Path } from 'react-native-svg';
 import { classifyEnergyBalance, parseUserRanges } from '../domain/energyBalance/classifyEnergyBalance';
 import { classifyTargetDay } from '../domain/targetMode/classifyTargetDay';
+import { isOpenManualDayForStats, classifyManualDayStatus } from '../domain/targetMode/monthStatsTarget';
 import { classifyProtein, classifyCarbs } from '../domain/nutrition/macroThresholds';
 import {
   computeCalBreakdown, computeMacroBreakdown, classifyProtDay, classifyCarbDay,
@@ -178,12 +179,9 @@ function classifyDayCal(d: DayMetric, profileGoal: string, profileRanges: Return
   // MODO OBJETIVO (provider 'manual'): clasificar contra caloric_target + rango (snapshot en
   // _balanceMin/_balanceMax), NO contra el gasto (no hay). Días sin objetivo → nodata.
   if (d._provider === 'manual') {
-    if (!d._caloricTarget || d._caloricTarget <= 0) return 'nodata';
     const rMin = d._balanceMin ?? 90;
     const rMax = d._balanceMax ?? 110;
-    const res = classifyTargetDay(d.kcalIng, d._caloricTarget, rMin, rMax);
-    if (!res.isValid) return 'nodata';
-    return res.zone === 'in_goal' ? 'goal' : 'out';
+    return classifyManualDayStatus(d.kcalIng, d._caloricTarget, rMin, rMax);
   }
   if (!d.kcalBurned || d.kcalBurned <= 0) return 'nodata';
   // Partial calories (e.g. only active, no basal) → balance unreliable → treat as no data
@@ -667,6 +665,13 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
   // Only evaluate closed days for monthly stats (today is open)
   const closedMonthDays = monthDays.filter(d => d._isClosed !== false);
 
+  // Resumen mensual: excluir el DÍA EN CURSO SOLO en modo objetivo (provider 'manual'). Un día
+  // manual abierto con ingesta parcial (o 0) cae a 'below' en classifyTargetDay → classifyDayCal lo
+  // marcaría 'out' ("fuera"), contando un día que todavía no terminó. Acotado a 'manual' A PROPÓSITO:
+  // en modo wearable (Whoop/Apple/HC) el día en curso SÍ cuenta como hasta ahora (no cambiamos su
+  // comportamiento). El resto del mes (días cerrados) se evalúa igual en ambos modos.
+  const monthDaysForStats = monthDays.filter(d => !isOpenManualDayForStats(d._isClosed ?? true, d._provider));
+
   // Build month weeks
   const monthWeeks = buildMonthWeeks(monthDays, currentYear, currentMonthIdx, todayDate);
 
@@ -693,7 +698,7 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
 
   // Calorías stats
   const calClassify = (d: DayMetric) => classifyDayCal(d, goal, userRanges);
-  const calMonthStats = computeMonthStats(monthDays, calClassify);
+  const calMonthStats = computeMonthStats(monthDaysForStats, calClassify);
 
   // Celda de un día en la sección Calorías (semana y mensual comparten esto). MODO OBJETIVO
   // (provider 'manual'): NO hay gasto ni déficit/superávit — clasificar contra el OBJETIVO con
@@ -723,11 +728,11 @@ export function ProgresoScreen({ onOpenConfig, initialSection, onSectionViewed }
 
   // Proteína stats
   const protClassify = (d: DayMetric) => classifyDayProt(d, protGoal, protRangeMin, protRangeMax);
-  const protMonthStats = computeMonthStats(monthDays, protClassify);
+  const protMonthStats = computeMonthStats(monthDaysForStats, protClassify);
 
   // Carbohidratos stats
   const carbClassify = (d: DayMetric) => classifyDayCarb(d, carbGoal, carbRangeMin, carbRangeMax);
-  const carbMonthStats = computeMonthStats(monthDays, carbClassify);
+  const carbMonthStats = computeMonthStats(monthDaysForStats, carbClassify);
 
   // ─── Fine-grained breakdowns (uses per-day snapshot goal/ranges) ──────────────
   const calBreakdownFor = (days: DayMetric[]) => computeCalBreakdown(days.map(d => ({

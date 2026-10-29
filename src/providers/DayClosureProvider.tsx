@@ -36,6 +36,8 @@ import { useSummaryService } from '../hooks/useSummaryService';
 import { useHealthKitShared } from '../hooks/useHealthKit';
 import { calculateDerivedDate } from '../domain/energySummary/derivedDate';
 import { resolveProvider } from '../domain/energySummary/resolveProvider';
+import { computeCurrentDayFields } from '../domain/energySummary/currentDayFields';
+import { isManualDayClosable, manualWindowEndNeedsFix } from '../domain/energySummary/manualClosure';
 import { CLOSURE_GRACE_MS, WHOOP_CONSOLIDATION_GRACE_MS } from '../constants/sync';
 import { getActiveCalories, getBasalCalories } from '../services/healthKitService';
 import { getTotalCaloriesBurned as getHCTotalCalories } from '../services/healthConnectService';
@@ -259,20 +261,21 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     const carbGoal = profile.carbGoal ? parseInt(profile.carbGoal) : null;
 
     const windowStart = new Date(effectiveCycleStart);
-    const windowEnd = provider === 'whoop'
-      ? (cycleEnd ? new Date(cycleEnd) : null)  // null = active Whoop cycle
-      : provider === 'manual'
-        // MODO OBJETIVO: el día cierra a las 04:00 del día SIGUIENTE al inicio del bloque
-        // (windowStart = 04:00 del día del bloque). No usa endOfDay (medianoche): el corte es 04:00.
-        ? (() => { const e = new Date(windowStart); e.setDate(e.getDate() + 1); return e; })()
-        : (cycleEnd ? new Date(cycleEnd) : endOfDay(new Date()));
+    // Fuente ÚNICA del windowEnd + snapshots de rango/objetivo (compartida con ensureCurrentDayRow
+    // para que el DÍA EN CURSO que se MUESTRA y el que se ESCRIBE no vuelvan a divergir).
+    const fields = computeCurrentDayFields(
+      provider,
+      windowStart,
+      cycleEnd ? new Date(cycleEnd) : null,
+      profile,
+    );
 
     return {
       id: 'current',
       userId: user.id,
       provider,
       windowStart,
-      windowEnd,
+      windowEnd: fields.windowEnd,
       isClosed: false,
       derivedDate: cycleDateKey,
       kcalBurned: (metrics.kcalBurned ?? 0) > 0 ? metrics.kcalBurned : null,
@@ -286,13 +289,11 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       carbRangeMin: parseInt(profile.carbRangeMin || '90'),
       carbRangeMax: parseInt(profile.carbRangeMax || '100'),
       goal: profile.goal as DailyEnergySummary['goal'],
-      // Snapshot del rango por día. En modo target reusa balance_min/max de la fila para guardar el
-      // RANGO DEL OBJETIVO (target_range_*), que es el que Progreso usará con classifyTargetDay.
-      // En modo wearable es el rango sobre el gasto, como siempre.
-      balanceMin: isTargetMode ? parseFloat(profile.targetRangeMin || '90') : parseFloat(profile.balanceMin),
-      balanceMax: isTargetMode ? parseFloat(profile.targetRangeMax || '110') : parseFloat(profile.balanceMax),
+      // Snapshot del rango por día (manual → rango del objetivo; wearable → rango sobre el gasto).
+      balanceMin: fields.balanceMin,
+      balanceMax: fields.balanceMax,
       // caloric_target: en modo target es el objetivo del USUARIO; si no, la referencia del nutri.
-      caloricTarget: isTargetMode ? parseInt(profile.caloricTarget!) : (profile.nutriCaloricRef ?? null),
+      caloricTarget: fields.caloricTarget,
       caloriesCompleteness: calorieCompleteness ?? null,
       closedAt: null,
       origin: 'live' as const,
@@ -372,6 +373,25 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
 
       // 2. Process each open row chronologically
       for (const row of openRows as DailyEnergySummaryRow[]) {
+        // MIGRACIÓN EN EL LUGAR (fix window_end manual): filas manual abiertas escritas ANTES del
+        // fix tienen window_end a medianoche (23:59:59) en vez de 04:00 del día siguiente. Corregir
+        // ANTES de evaluar elegibilidad — si no, la fila vieja cerraría temprano igual (la
+        // elegibilidad lee row.window_end). Aplica tanto al día en curso (que NO debe cerrarse) como
+        // a días pasados. Solo 'manual'; Whoop/Apple/HC no se tocan.
+        if (row.provider === 'manual') {
+          const fixedEnd = manualWindowEndNeedsFix(row.window_start, row.window_end);
+          if (fixedEnd) {
+            await supabase
+              .from('daily_energy_summaries')
+              .update({ window_end: fixedEnd })
+              .eq('user_id', user.id)
+              .eq('derived_date', row.derived_date)
+              .eq('is_closed', false);
+            row.window_end = fixedEnd; // in-memory: la elegibilidad de abajo usa el valor corregido
+            addBreadcrumb({ category: 'day-closure', message: `manual window_end migrado ${row.derived_date}: -> ${fixedEnd}`, level: 'info' });
+          }
+        }
+
         if (row.derived_date >= today) continue; // Current day — don't close
 
         let eligible = false;
@@ -669,10 +689,9 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
 
       case 'manual':
         // MODO OBJETIVO: elegible SOLO cuando ya pasó el fin del bloque (04:00 del día siguiente).
-        // Sin gracia de 48h (no hay wearable que sincronice tarde: el dato es la comida registrada,
-        // que ya está). Si falta window_end (fila vieja), elegible (no bloquear el cierre).
-        if (!row.window_end) return true;
-        return nowMs >= new Date(row.window_end).getTime();
+        // Regla PURA compartida con el force-close (isManualDayClosable) para respetar el corte 04:00
+        // por igual en ambos caminos.
+        return isManualDayClosable(row.window_end, nowMs);
 
       default:
         addBreadcrumb({ category: 'day-closure', message: `isEligibleForClosure: UNKNOWN provider '${row.provider}' for user=${row.user_id}, date=${row.derived_date}. Day will NOT be closed.`, level: 'warning' });
@@ -748,7 +767,7 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     // Validate: check for conflicting open row with different derived_date
     const { data: existingOpen } = await supabase
       .from('daily_energy_summaries')
-      .select('id, derived_date, kcal_burned, kcal_ingested, window_start, window_end, calories_completeness')
+      .select('id, derived_date, provider, kcal_burned, kcal_ingested, window_start, window_end, calories_completeness')
       .eq('user_id', user.id)
       .eq('is_closed', false)
       .neq('derived_date', cycleDateKey)
@@ -802,9 +821,15 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
               blockReason = 'overridden_by_36h_fallback';
             }
           }
+        } else if (stale.provider === 'manual') {
+          // MODO OBJETIVO: respetar el corte de las 04:00 también en el force-close (misma regla pura
+          // que el sweep, isManualDayClosable). Sin esto, el force-close cerraba un día manual apenas
+          // aparecía un conflicto de derived_date (p. ej. a las 00:06), ignorando el corte.
+          canForceClose = isManualDayClosable(stale.window_end, Date.now());
+          if (!canForceClose) blockReason = 'manual_before_0400_cutoff';
         } else {
-          // Non-Whoop providers: use the existing eligibility check
-          canForceClose = true; // Apple/HC/manual don't have the same consolidation issue
+          // Apple/HC: use the existing eligibility check (no consolidation issue como Whoop).
+          canForceClose = true;
         }
 
         // Item 4: never force-close with an unresolved source. The fresh-metric read below must
@@ -896,14 +921,21 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
     const carbGoal = profile.carbGoal ? parseInt(profile.carbGoal) : null;
 
     const windowStart = new Date(effectiveStart);
-    const windowEnd = provider === 'whoop'
-      ? (cycleEnd ? new Date(cycleEnd) : null)
-      : endOfDay(new Date());
+    // Fuente ÚNICA (misma que el memo currentDay): windowEnd 04:00 en modo objetivo, caloricTarget
+    // del usuario y balanceMin/Max = rango del objetivo. Antes acá se escribía window_end a
+    // medianoche (cerraba antes del corte 04:00) y caloric_target = nutriCaloricRef (null) → la fila
+    // persistida divergía de lo que mostraba HOY. Whoop/Apple/HC no cambian (ver computeCurrentDayFields).
+    const fields = computeCurrentDayFields(
+      provider,
+      windowStart,
+      cycleEnd ? new Date(cycleEnd) : null,
+      profile,
+    );
 
     await summaryService.upsertCurrentDay({
       provider,
       windowStart,
-      windowEnd,
+      windowEnd: fields.windowEnd,
       derivedDate: cycleDateKey,
       kcalBurned: (metrics.kcalBurned ?? 0) > 0 ? metrics.kcalBurned : null,
       kcalIngested: totalIngested,
@@ -916,9 +948,9 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
       carbRangeMin: parseInt(profile.carbRangeMin || '90'),
       carbRangeMax: parseInt(profile.carbRangeMax || '100'),
       goal: profile.goal,
-      balanceMin: parseFloat(profile.balanceMin),
-      balanceMax: parseFloat(profile.balanceMax),
-      caloricTarget: profile.nutriCaloricRef ?? null,
+      balanceMin: fields.balanceMin,
+      balanceMax: fields.balanceMax,
+      caloricTarget: fields.caloricTarget,
       caloriesCompleteness: calorieCompleteness ?? null,
     });
   }
@@ -1055,12 +1087,4 @@ export function DayClosureProvider({ children }: { children: React.ReactNode }) 
   };
 
   return React.createElement(DayClosureContext.Provider, { value }, children);
-}
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-function endOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
 }

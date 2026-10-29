@@ -382,7 +382,7 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
       {/* Privacy note */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(47,191,113,0.08)', borderWidth: 1, borderColor: 'rgba(47,191,113,0.25)', borderRadius: 14, padding: 14, marginBottom: 16 }}>
         <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M19 11H5V21H19V11Z" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinejoin="round" /><Path d="M17 11V7A5 5 0 007 7v4" fill="none" stroke="#2FBF71" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-        <Text style={{ flex: 1, fontSize: 13, color: '#2FBF71', lineHeight: 19, fontFamily: 'Inter' }}>Solo lectura · tus datos no salen de tu dispositivo.</Text>
+        <Text style={{ flex: 1, fontSize: 13, color: '#2FBF71', lineHeight: 19, fontFamily: 'Inter' }}>Solo lectura · Crescen no modifica los datos de tu reloj.</Text>
       </View>
 
       {extraFooter}

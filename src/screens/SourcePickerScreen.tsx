@@ -90,7 +90,10 @@ const hcBrand = (label: string, brandKey: string): Option => ({
 const OPTIONS_ANDROID: Option[] = [
   { id: 'whoop', label: 'Whoop', sub: 'Disponible', available: true },
   hcBrand('Garmin', 'Garmin'),
-  hcBrand('Samsung Galaxy', 'Samsung'),
+  // Samsung se QUITÓ del selector (build 98): su fila pasó al aviso "Huawei, Xiaomi, Samsung u
+  // otro" → modo objetivo. El SOPORTE de Samsung en el código (PACKAGE_BY_BRAND['Samsung'], sync,
+  // deviceNameFor, HC_BRAND_ENABLED) NO se tocó: un usuario con wearable_model='Samsung' guardado
+  // sigue sincronizando igual; solo no se puede re-SELECCIONAR desde acá.
   hcBrand('Fitbit', 'Fitbit'),
   hcBrand('Oura', 'Oura'),
   hcBrand('Polar', 'Polar'),
@@ -353,7 +356,10 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
               objetivo. Va ANTES de "Sin wearable". */}
           <Touchable style={st.secondaryRow} onPress={() => setShowIncompatible(true)}>
             <View style={{ flex: 1 }}>
-              <Text style={st.secondaryLabel}>Huawei, Xiaomi u otro</Text>
+              {/* Android incluye Samsung en el listado (su fila se quitó del selector, build 98);
+                  iOS no (Samsung no entra por Apple Salud de forma verificada). El aviso y la acción
+                  (requestTarget → modo objetivo) son iguales. */}
+              <Text style={st.secondaryLabel}>{Platform.OS === 'android' ? 'Huawei, Xiaomi, Samsung u otro' : 'Huawei, Xiaomi u otro'}</Text>
               <Text style={st.secondarySub}>Marcas que no comparten el gasto con Crescen</Text>
             </View>
             <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>

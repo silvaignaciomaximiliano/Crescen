@@ -102,8 +102,6 @@ const OPTIONS_ANDROID: Option[] = [
 const HC_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
 
 export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConnected, onDisconnect, activeSource, activeBrand, onUseTarget }: Props) {
-  // Aviso "Huawei, Xiaomi u otro": su reloj no comparte el gasto con Crescen → ofrecer modo objetivo.
-  const [showIncompatible, setShowIncompatible] = React.useState(false);
   // B1: confirmación antes de pasar a modo objetivo cuando YA hay un wearable conectado
   // ("se desconectará {dispositivo}"). El padre (onUseTarget) hace la desconexión real.
   const [confirmDisconnect, setConfirmDisconnect] = React.useState(false);
@@ -352,43 +350,16 @@ export function SourcePickerScreen({ onSelect, onBack, extraFooter, onWhoopConne
           padre pasó onUseTarget (onboarding; en reconexión desde Config no aplica). */}
       {onUseTarget && (
         <View style={st.secondaryList}>
-          {/* (b) Huawei/Xiaomi u otro: su reloj NO comparte el gasto con Crescen → aviso + modo
-              objetivo. Va ANTES de "Sin wearable". */}
-          <Touchable style={st.secondaryRow} onPress={() => setShowIncompatible(true)}>
-            <View style={{ flex: 1 }}>
-              {/* Android incluye Samsung en el listado (su fila se quitó del selector, build 98);
-                  iOS no (Samsung no entra por Apple Salud de forma verificada). El aviso y la acción
-                  (requestTarget → modo objetivo) son iguales. */}
-              <Text style={st.secondaryLabel}>{Platform.OS === 'android' ? 'Huawei, Xiaomi, Samsung u otro' : 'Huawei, Xiaomi u otro'}</Text>
-              <Text style={st.secondarySub}>Marcas que no comparten el gasto con Crescen</Text>
-            </View>
-            <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
-          </Touchable>
-          {/* (a) Sin wearable: directo al modo objetivo (con confirmación si hay wearable conectado). */}
+          {/* Una sola fila "Sin wearable" (fusionó la antigua "Huawei/Xiaomi…" + "Sin wearable").
+              El subtítulo cubre el caso "mi marca no aparece". Acción: requestTarget directo (con la
+              confirmación de desconexión si hay wearable conectado). Sin aviso intermedio. */}
           <Touchable style={st.secondaryRow} onPress={requestTarget}>
             <View style={{ flex: 1 }}>
               <Text style={st.secondaryLabel}>Sin wearable</Text>
-              <Text style={st.secondarySub}>Define cuántas calorías quieres comer y sigue tu objetivo.</Text>
+              <Text style={st.secondarySub}>¿Tu reloj o pulsera no aparece? Define cuántas calorías quieres comer y sigue tu objetivo.</Text>
             </View>
             <Text style={{ fontSize: 16, color: colors.textFaint }}>›</Text>
           </Touchable>
-        </View>
-      )}
-
-      {/* Aviso Huawei/Xiaomi → modo objetivo. "Usar sin reloj" pasa por requestTarget (confirma si
-          hay wearable conectado, raro en este camino pero posible al cambiar desde Config). */}
-      {showIncompatible && (
-        <View style={st.modalOverlay}>
-          <View style={st.modalCard}>
-            <Text style={st.modalTitle}>Tu reloj no es compatible con Crescen</Text>
-            <Text style={st.modalBody}>Igual puedes usar Crescen: define cuántas calorías quieres comer al día y te ayudamos a cumplirlo.</Text>
-            <Touchable style={st.modalBtn} onPress={() => { setShowIncompatible(false); requestTarget(); }}>
-              <Text style={st.modalBtnText}>Usar sin reloj</Text>
-            </Touchable>
-            <Touchable style={{ alignItems: 'center', paddingVertical: 10 }} onPress={() => setShowIncompatible(false)}>
-              <Text style={{ fontSize: 14, color: colors.textMuted, fontFamily: 'Inter' }}>Volver</Text>
-            </Touchable>
-          </View>
         </View>
       )}
 

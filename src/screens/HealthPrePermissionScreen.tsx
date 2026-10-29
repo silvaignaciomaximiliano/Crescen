@@ -245,7 +245,7 @@ export function HealthPrePermissionScreen({ onAllow, brand, onBack, context, onO
         {/* Privacy banner */}
         <View style={st.privacyBanner}>
           <Svg width={16} height={16} viewBox="0 0 24 24"><Rect x={3} y={11} width={18} height={11} rx={2} fill="none" stroke={colors.ok} strokeWidth={2} /><Path d="M7 11V7a5 5 0 0110 0v4" fill="none" stroke={colors.ok} strokeWidth={2} /></Svg>
-          <Text style={st.privacyText}>{Platform.OS === 'ios' ? 'Solo lectura · vía Apple Salud · tus datos no salen de tu dispositivo.' : 'Solo lectura · tus datos no salen de tu dispositivo.'}</Text>
+          <Text style={st.privacyText}>{Platform.OS === 'ios' ? 'Solo lectura · vía Apple Salud · Crescen no modifica los datos de tu reloj.' : 'Solo lectura · Crescen no modifica los datos de tu reloj.'}</Text>
         </View>
       </ScrollView>
 

@@ -149,6 +149,12 @@ nav {
 }
 .hero-badge .dot { width: 6px; height: 6px; background: var(--blue); border-radius: 50%; animation: pulse 2s infinite; }
 .hero-badge-sub { font-size: 11px; color: var(--t4); font-family: 'JetBrains Mono', ui-monospace, monospace; }
+/* Línea gris bajo el badge: en escritorio sin max-width (una sola línea), en móvil acota el ancho. */
+.hero-badge-note { font-size: 13px; color: var(--t3); margin-top: 10px; line-height: 1.55; font-family: 'Inter', sans-serif; }
+/* Separador "·" + "Sumando más marcas": en escritorio inline, en móvil el separador se oculta y
+   "Sumando más marcas" pasa a su propia línea dentro del badge. */
+.badge-sep { display: inline; }
+.badge-more { display: inline; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
 
 .hero h1 {
@@ -252,6 +258,11 @@ nav {
   .hero-copy { text-align: center; width: 100%; }
   .hero-copy .hero-badges, .hero-copy .hero-btns, .hero-copy .social-proof { align-items: center; justify-content: center; }
   .hero-copy .store-btns { margin-left: auto; margin-right: auto; }
+  /* Badge: ocultar "·" y mostrar "Sumando más marcas" en su propia línea. */
+  .badge-sep { display: none; }
+  .badge-more { display: block; margin-top: 2px; }
+  /* Línea gris: acotar ancho en móvil para que no se estire todo el ancho. */
+  .hero-badge-note { max-width: 340px; }
   .hero-pills { justify-content: center; }
   .hero-copy .hero-sub { margin-left: auto; margin-right: auto; }
 }
@@ -485,8 +496,8 @@ footer { border-top: 1px solid var(--bd); padding: 48px 24px; max-width: 1100px;
   <div class="hero-split-inner">
     <div class="hero-copy">
       <div class="hero-badges">
-        <div class="hero-badge"><span class="dot"></span> Disponible hoy con Whoop y Apple Watch · Sumando más marcas</div>
-        <div style="font-size:13px;color:var(--t3);margin-top:10px;line-height:1.55;max-width:340px">¿Sin reloj compatible? Define cuántas calorías quieres comer al día y Crescen te ayuda a cumplirlo.</div>
+        <div class="hero-badge"><span class="dot"></span> Disponible hoy con Whoop y Apple Watch<span class="badge-sep"> · </span><span class="badge-more">Sumando más marcas</span></div>
+        <div class="hero-badge-note">¿Sin reloj compatible? También puedes usar Crescen: define cuántas calorías quieres comer al día y te ayudamos a cumplirlo.</div>
       </div>
       <h1>No necesitas más datos.<br>Necesitas una <em>respuesta.</em></h1>
       <p class="hero-sub">Tu wearable te dice cuántas calorías gastaste; nosotros te mostramos el resultado. Registra tus comidas en segundos y obtén tu balance calórico en tiempo real.<br>Un día de descanso y uno de entrenamiento no gastan lo mismo. Tu objetivo tampoco debería ser el mismo.</p>

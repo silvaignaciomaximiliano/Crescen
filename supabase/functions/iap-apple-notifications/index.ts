@@ -21,7 +21,7 @@ function mapAppleStatus(appleStatus: number | null): string | null {
   switch (appleStatus) {
     case 1: return 'active';
     case 4: return 'active';   // grace period — still has access
-    case 3: return 'active';   // billing retry — keep access during retry window
+    case 3: return 'billing_retry';  // billing retry — grace expired, no access
     case 2: return 'expired';
     case 5: return 'expired';  // revoked
     default: return null;

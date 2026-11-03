@@ -17,7 +17,7 @@ import { captureError } from '../lib/sentry';
 const MP_CHECKOUT_MAX_POLL_CYCLES = 8;
 
 export type PlanType = 'pro' | 'coach' | 'byo' | null;
-export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating';
+export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating' | 'billing_retry';
 
 export interface Subscription {
   plan: PlanType;
@@ -348,6 +348,7 @@ function useSubscriptionInternal() {
   const hasTrial = sub.status === 'trial';
   const canUseCoach = hasCoach || hasTrial;
   const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating;
+  const isBillingRetry = sub.status === 'billing_retry';
   const isNutriPatient = sub.source === 'nutri' && sub.status === 'active';
 
   // ─── MP checkout: fin de la espera + estado "demorado" ───────────────────────
@@ -396,7 +397,7 @@ function useSubscriptionInternal() {
     await supabase.from('profiles').update({ nutri_unlinked_at: null, updated_at: new Date().toISOString() }).eq('id', user.id);
   }, [user]);
 
-  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isRevalidating, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, clearRevalidationMemory, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted };
+  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isRevalidating, isBillingRetry, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, clearRevalidationMemory, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
@@ -406,7 +407,7 @@ type SubscriptionCtx = ReturnType<typeof useSubscriptionInternal>;
 const defaultCtx: SubscriptionCtx = {
   sub: { plan: null, status: 'trial', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: 7, source: null },
   payments: [], loading: true, checkout: async () => {}, refresh: async () => {},
-  hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false, isRevalidating: false,
+  hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false, isRevalidating: false, isBillingRetry: false,
   isNutriPatient: false, wasNutriUnlinked: false, dismissNutriUnlinked: async () => {},
   clearRevalidationMemory: () => {},
   mpCheckoutPending: false, mpCheckoutDelayed: false, markMpCheckoutStarted: () => {},

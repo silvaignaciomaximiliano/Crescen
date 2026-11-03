@@ -15,7 +15,7 @@ export interface SubRow {
 }
 
 export type RevalidateResult =
-  | { revalidated: true; status: 'active' | 'expired' }
+  | { revalidated: true; status: 'active' | 'expired' | 'billing_retry' }
   | { revalidated: false; reason: string };
 
 /**
@@ -38,12 +38,13 @@ export function shouldRevalidate(
   return wouldBlock && isIAP && !confirmedExpiredMemory;
 }
 
-export type ResolvedStatus = 'active' | 'expired';
+export type ResolvedStatus = 'active' | 'expired' | 'billing_retry';
 
 /**
  * Given a revalidation result, decide the resulting status and whether to
  * remember "confirmed expired". Core rule: only an explicit Apple 'expired'
  * blocks; anything unverifiable keeps access ("no pude verificar" ≠ "venció").
+ * 'billing_retry' also blocks — Apple confirmed the payment is failing.
  */
 export function resolveRevalidation(result: RevalidateResult): {
   status: ResolvedStatus;
@@ -54,6 +55,9 @@ export function resolveRevalidation(result: RevalidateResult): {
   }
   if (result.revalidated && result.status === 'expired') {
     return { status: 'expired', rememberExpired: true };
+  }
+  if (result.revalidated && result.status === 'billing_retry') {
+    return { status: 'billing_retry', rememberExpired: false };
   }
   // Not revalidated (unverifiable / not_iap / timeout) → keep access, don't block.
   return { status: 'active', rememberExpired: false };

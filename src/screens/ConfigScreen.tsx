@@ -872,7 +872,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             </View>
             <View style={[s.dataRow, { borderBottomWidth: 0 }]}>
               <Text style={s.rowLabel}>Estado</Text>
-              <Text style={{ fontSize: 15, color: colors.textPrimary }}>{sub.status === 'trial' ? `Trial · ${sub.daysLeft}d` : sub.status === 'active' ? 'Activo' : 'Expirado'}</Text>
+              <Text style={{ fontSize: 15, color: colors.textPrimary }}>{sub.status === 'trial' ? `Trial · ${sub.daysLeft}d` : sub.status === 'active' ? 'Activo' : sub.status === 'billing_retry' ? 'Problema de pago' : 'Expirado'}</Text>
             </View>
           </Card>
         )}

@@ -428,11 +428,16 @@ serve(async (req) => {
   if (subsRows) {
     suscripcionesDetalle = {};
     for (const s of subsRows) {
-      if (s.status !== 'active' || junkIds.has(s.user_id)) continue;
-      const plan = s.plan || 'desconocido';
-      const canal = s.payment_channel || 'mercadopago';
-      const key = `${plan} · ${canal}`;
-      suscripcionesDetalle[key] = (suscripcionesDetalle[key] ?? 0) + 1;
+      if (junkIds.has(s.user_id)) continue;
+      if (s.status === 'active') {
+        const plan = s.plan || 'desconocido';
+        const canal = s.payment_channel || 'mercadopago';
+        const key = `${plan} · ${canal}`;
+        suscripcionesDetalle[key] = (suscripcionesDetalle[key] ?? 0) + 1;
+      } else if (s.status === 'billing_retry') {
+        // Contar billing_retry como estado propio (no se incluye en active ni expired).
+        suscripcionesDetalle['billing_retry'] = (suscripcionesDetalle['billing_retry'] ?? 0) + 1;
+      }
     }
   }
 

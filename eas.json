@@ -55,6 +55,17 @@
         "ascAppId": "6786128545",
         "appleId": "silva.ignaciomaximiliano@gmail.com"
       }
+    },
+    "internal": {
+      "android": {
+        "serviceAccountKeyPath": "./google-service-account.json",
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {
+        "ascAppId": "6786128545",
+        "appleId": "silva.ignaciomaximiliano@gmail.com"
+      }
     }
   }
 }

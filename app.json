@@ -4,13 +4,19 @@
     "slug": "crescen",
     "scheme": "crescen",
     "version": "1.0.8",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/05f1049a-6459-4b66-a030-45203fda2673"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.crescen.ios",
-      "buildNumber": "140",
+      "buildNumber": "141",
       "infoPlist": {
         "CFBundleDevelopmentRegion": "es",
         "CFBundleLocalizations": [
@@ -30,7 +36,7 @@
     },
     "android": {
       "package": "app.crescen.android",
-      "versionCode": 100,
+      "versionCode": 101,
       "adaptiveIcon": {
         "backgroundColor": "#0A0C10",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -102,18 +102,18 @@ serve(async (req) => {
           const appleStatus = await getSubscriptionStatus(originalTxnId, {
             issuerId: APPLE_ISSUER_ID, keyId: APPLE_KEY_ID, privateKeyPem: APPLE_PRIVATE_KEY, bundleId: APPLE_BUNDLE_ID,
           });
-          // Vigente = encontrada + status con acceso (1 active, 3 retry, 4 grace) + expira en el futuro.
-          const hasAccess = appleStatus.found && (appleStatus.status === 1 || appleStatus.status === 3 || appleStatus.status === 4);
+          const hasAccess = appleStatus.found && (appleStatus.status === 1 || appleStatus.status === 4);
           const notExpired = appleStatus.expiresDate != null && appleStatus.expiresDate > Date.now();
+          // Billing retry (status 3) bloquea SIEMPRE, sin importar expiresDate — Apple devuelve
+          // un expiresDate vencido durante el reintento, pero la suscripción sigue activa del
+          // lado de Apple. El usuario debe arreglar el pago en App Store, no cambiarse a MP.
+          if (appleStatus.found && appleStatus.status === 3) {
+            return new Response(JSON.stringify({
+              error: 'Tu suscripción de App Store tiene un problema de pago. Actualízalo en App Store.',
+              code: 'apple_billing_retry',
+            }), { status: 409, headers: { ...CORS, 'Content-Type': 'application/json' } });
+          }
           if (hasAccess && notExpired) {
-            if (appleStatus.status === 3) {
-              // Billing retry: the user's Apple subscription has a payment problem. Block MP —
-              // they should fix the Apple payment, not switch providers.
-              return new Response(JSON.stringify({
-                error: 'Tu suscripción de App Store tiene un problema de pago. Actualízalo en App Store.',
-                code: 'apple_billing_retry',
-              }), { status: 409, headers: { ...CORS, 'Content-Type': 'application/json' } });
-            }
             const fecha = formatFechaLarga(appleStatus.expiresDate!);
             return new Response(JSON.stringify({
               error: `Tu plan de Apple sigue activo hasta el ${fecha}. Vas a poder suscribirte acá desde ese día.`,

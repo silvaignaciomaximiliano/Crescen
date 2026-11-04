@@ -11,12 +11,13 @@
 function checkoutAppleGuard(
   appleStatus: { found: boolean; status: number | null; expiresDate: number | null },
 ): { block: boolean; code?: string; message?: string } {
-  const hasAccess = appleStatus.found && (appleStatus.status === 1 || appleStatus.status === 3 || appleStatus.status === 4);
+  // Billing retry (status 3) bloquea SIEMPRE, sin importar expiresDate.
+  if (appleStatus.found && appleStatus.status === 3) {
+    return { block: true, code: 'apple_billing_retry', message: 'Tu suscripción de App Store tiene un problema de pago. Actualízalo en App Store.' };
+  }
+  const hasAccess = appleStatus.found && (appleStatus.status === 1 || appleStatus.status === 4);
   const notExpired = appleStatus.expiresDate != null && appleStatus.expiresDate > Date.now();
   if (hasAccess && notExpired) {
-    if (appleStatus.status === 3) {
-      return { block: true, code: 'apple_billing_retry', message: 'Tu suscripción de App Store tiene un problema de pago. Actualízalo en App Store.' };
-    }
     return { block: true, code: 'apple_active', message: 'Tu plan de Apple sigue activo.' };
   }
   return { block: false };
@@ -50,10 +51,11 @@ describe('checkout billing_retry guard (status 3)', () => {
     expect(result.block).toBe(false);
   });
 
-  test('status 3 con expiresDate vencido → NO bloquea (ya expiró, el usuario puede pagar MP)', () => {
+  test('status 3 con expiresDate vencido → bloquea con apple_billing_retry (caso real: Apple siempre devuelve expiry vencido en retry)', () => {
     const past = Date.now() - 86400000; // hace 1 día
     const result = checkoutAppleGuard({ found: true, status: 3, expiresDate: past });
-    expect(result.block).toBe(false);
+    expect(result.block).toBe(true);
+    expect(result.code).toBe('apple_billing_retry');
   });
 
   test('Apple no encontrado → NO bloquea (deja pagar MP)', () => {

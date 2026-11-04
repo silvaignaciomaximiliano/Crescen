@@ -138,7 +138,8 @@ function useSubscriptionInternal() {
 
       const baseSub: Subscription = {
         plan: data.plan as PlanType,
-        status: isActive ? 'active' : 'expired',
+        // billing_retry se preserva como estado propio (no se colapsa a 'expired')
+        status: isActive ? 'active' : data.status === 'billing_retry' ? 'billing_retry' : 'expired',
         expiresAt: data.expires_at,
         startedAt: data.started_at || null,
         nextBillingAt: data.next_billing_at || null,
@@ -152,7 +153,10 @@ function useSubscriptionInternal() {
 
       // ─── SAFETY NET: revalidate against Apple before blocking an IAP user ───
       // Gate (Req 1): channel check happens inside shouldRevalidate, BEFORE any fetch.
-      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current)) {
+      // billing_retry también fuerza revalidación (el usuario puede haber arreglado el pago
+      // fuera de la app — shouldRevalidate no lo cubre porque solo mira status='active').
+      const needsBillingRevalidate = data.status === 'billing_retry' && data.payment_channel === 'apple_iap';
+      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current) || needsBillingRevalidate) {
         // Show a distinct loading state — never the paywall while revalidating (Req 4).
         setSub({ ...baseSub, status: 'revalidating' });
         const result = await revalidateMine();
@@ -283,7 +287,7 @@ function useSubscriptionInternal() {
       const isActive = data.status === 'active' && msOverdue < GRACE_MS;
       const baseSub: Subscription = {
         plan: data.plan as PlanType,
-        status: isActive ? 'active' : 'expired',
+        status: isActive ? 'active' : data.status === 'billing_retry' ? 'billing_retry' : 'expired',
         expiresAt: data.expires_at,
         startedAt: data.started_at || null,
         nextBillingAt: data.next_billing_at || null,
@@ -296,7 +300,10 @@ function useSubscriptionInternal() {
       };
 
       // Same safety net as load(): revalidate IAP before blocking.
-      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current)) {
+      // billing_retry también fuerza revalidación (botón "Ya lo actualicé" en la pantalla
+      // de problema de pago llama a refresh — debe revalidar contra Apple).
+      const needsBillingRevalidate = data.status === 'billing_retry' && data.payment_channel === 'apple_iap';
+      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current) || needsBillingRevalidate) {
         setSub({ ...baseSub, status: 'revalidating' });
         const result = await revalidateMine();
         const resolved = resolveRevalidation(result);

@@ -1610,7 +1610,7 @@ function AppInner() {
 
   // ─── Billing retry: Apple no pudo cobrar y el grace period terminó. Pantalla propia,
   // no el paywall de expirado. El usuario debe arreglar el pago en App Store, no resuscribirse.
-  if (subIsBillingRetry && onboarded) {
+  if (subIsBillingRetry && sub.paymentChannel === 'apple_iap' && onboarded) {
     const [billingRevalidating, setBillingRevalidating] = React.useState(false);
     const handleRevalidate = async () => {
       setBillingRevalidating(true);

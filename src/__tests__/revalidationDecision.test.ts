@@ -90,3 +90,24 @@ describe('resolveRevalidation — result handling (Req 3, 5)', () => {
     expect(resolveRevalidation(r)).toEqual({ status: 'active', rememberExpired: false });
   });
 });
+
+describe('billing_retry — status 3 bloquea acceso (grace period expired)', () => {
+  test('Apple confirms billing_retry → billing_retry, do NOT keep access', () => {
+    const r: RevalidateResult = { revalidated: true, status: 'billing_retry' };
+    const result = resolveRevalidation(r);
+    expect(result.status).toBe('billing_retry');
+    expect(result.rememberExpired).toBe(false);
+  });
+
+  test('billing_retry does NOT resolve to active (must block)', () => {
+    const r: RevalidateResult = { revalidated: true, status: 'billing_retry' };
+    const result = resolveRevalidation(r);
+    expect(result.status).not.toBe('active');
+  });
+
+  test('billing_retry does NOT set rememberExpired (not a terminal state — user can fix payment)', () => {
+    const r: RevalidateResult = { revalidated: true, status: 'billing_retry' };
+    const result = resolveRevalidation(r);
+    expect(result.rememberExpired).toBe(false);
+  });
+});

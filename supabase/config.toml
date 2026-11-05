@@ -441,6 +441,10 @@ verify_jwt = true
 enabled = true
 verify_jwt = true
 
+[functions.mp-revalidate-mine]
+enabled = true
+verify_jwt = true
+
 # ── OFF: auth.getUser propio ──
 [functions.ai-classify]
 enabled = true

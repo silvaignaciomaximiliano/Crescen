@@ -15,7 +15,7 @@ export interface SubRow {
 }
 
 export type RevalidateResult =
-  | { revalidated: true; status: 'active' | 'expired' }
+  | { revalidated: true; status: 'active' | 'expired' | 'billing_retry' }
   | { revalidated: false; reason: string };
 
 /**
@@ -34,16 +34,17 @@ export function shouldRevalidate(
   if (!row.expires_at) return false;
   const msOverdue = now - new Date(row.expires_at).getTime();
   const wouldBlock = row.status === 'active' && msOverdue >= GRACE_MS;
-  const isIAP = row.payment_channel === 'apple_iap';
-  return wouldBlock && isIAP && !confirmedExpiredMemory;
+  const isIAPorMP = row.payment_channel === 'apple_iap' || row.payment_channel === 'mercadopago';
+  return wouldBlock && isIAPorMP && !confirmedExpiredMemory;
 }
 
-export type ResolvedStatus = 'active' | 'expired';
+export type ResolvedStatus = 'active' | 'expired' | 'billing_retry';
 
 /**
  * Given a revalidation result, decide the resulting status and whether to
  * remember "confirmed expired". Core rule: only an explicit Apple 'expired'
  * blocks; anything unverifiable keeps access ("no pude verificar" ≠ "venció").
+ * 'billing_retry' also blocks — Apple confirmed the payment is failing.
  */
 export function resolveRevalidation(result: RevalidateResult): {
   status: ResolvedStatus;
@@ -55,6 +56,31 @@ export function resolveRevalidation(result: RevalidateResult): {
   if (result.revalidated && result.status === 'expired') {
     return { status: 'expired', rememberExpired: true };
   }
+  if (result.revalidated && result.status === 'billing_retry') {
+    return { status: 'billing_retry', rememberExpired: false };
+  }
   // Not revalidated (unverifiable / not_iap / timeout) → keep access, don't block.
   return { status: 'active', rememberExpired: false };
+}
+
+/**
+ * ¿Debe un usuario con status 'cancelled' (auto-renew desactivado) seguir teniendo acceso?
+ *
+ * Solo para apple_iap: Apple da acceso hasta expires_at (el período pagado). Para MP y otros
+ * canales, 'cancelled' se comporta como hoy (sin acceso). La gracia de 24h (GRACE_MS) se aplica
+ * igual que con 'active'.
+ *
+ * PURA y testeable.
+ */
+export function isCancelledActive(
+  status: string,
+  paymentChannel: string | null,
+  expiresAt: string | null,
+  now: number = Date.now(),
+): boolean {
+  if (status !== 'cancelled') return false;
+  if (!['apple_iap', 'mercadopago'].includes(paymentChannel ?? '')) return false;
+  if (!expiresAt) return false;
+  const msOverdue = now - new Date(expiresAt).getTime();
+  return msOverdue < GRACE_MS;
 }

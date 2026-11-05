@@ -1220,6 +1220,9 @@ export function RegistrarSheet({ visible, onClose, onAddFood, onAddToHistory, us
                     <View style={st.rowContent}>
                       <Text style={st.rowName}>{prep.preparacion}</Text>
                       <Text style={st.rowMeta}>{prep.porcion_default_g}{prep.unidad === 'ml' ? ' ml' : 'g'} · {fmtNum(m.kcal)} kcal · {fmtNum(m.prot)}g prot</Text>
+                      {prep.tipo_valor === 'estimado' && (
+                        <Text style={{ fontSize: 11, color: colors.textFaint, marginTop: 3, fontFamily: 'Inter' }}>Valor estimado según receta estándar</Text>
+                      )}
                     </View>
                     <Text style={{ fontSize: 16, color: '#565E6E' }}>›</Text>
                   </Touchable>

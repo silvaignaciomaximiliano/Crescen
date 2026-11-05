@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '../lib/supabaseClient';
 import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
-import { shouldRevalidate, resolveRevalidation } from '../domain/subscription/revalidationDecision';
+import { shouldRevalidate, resolveRevalidation, isCancelledActive } from '../domain/subscription/revalidationDecision';
 import { TRIAL_DAYS, trialDaysLeft } from '../domain/subscription/trialAnchor';
 import { captureError } from '../lib/sentry';
 
@@ -17,7 +17,7 @@ import { captureError } from '../lib/sentry';
 const MP_CHECKOUT_MAX_POLL_CYCLES = 8;
 
 export type PlanType = 'pro' | 'coach' | 'byo' | null;
-export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating';
+export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating' | 'billing_retry' | 'cancelled';
 
 export interface Subscription {
   plan: PlanType;
@@ -43,8 +43,8 @@ export interface Payment {
 }
 
 type RevalidateResponse =
-  | { revalidated: true; status: 'active' | 'expired'; expiresAt: string | null }
-  | { revalidated: false; reason: 'not_iap' | 'unverifiable' | string; detail?: string };
+  | { revalidated: true; status: 'active' | 'expired' | 'billing_retry'; expiresAt: string | null }
+  | { revalidated: false; reason: 'not_iap' | 'not_mp' | 'unverifiable' | string; detail?: string };
 
 /**
  * Ask the server to revalidate the CURRENT user's own IAP subscription against
@@ -61,6 +61,25 @@ async function revalidateMine(): Promise<RevalidateResponse> {
     return await res.json();
   } catch {
     // Abort (timeout) or network error → unverifiable.
+    return { revalidated: false, reason: 'unverifiable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Ask the server to revalidate the CURRENT user's own MP subscription against
+ * MercadoPago's preapproval API. Same pattern as revalidateMine (Apple).
+ */
+async function revalidateMP(): Promise<RevalidateResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await authFetch('/functions/v1/mp-revalidate-mine', { body: {}, signal: controller.signal });
+    if (!res) return { revalidated: false, reason: 'unverifiable', detail: 'no session' };
+    if (!res.ok) return { revalidated: false, reason: 'unverifiable', detail: `http ${res.status}` };
+    return await res.json();
+  } catch {
     return { revalidated: false, reason: 'unverifiable' };
   } finally {
     clearTimeout(timer);
@@ -134,11 +153,19 @@ function useSubscriptionInternal() {
       const daysLeft = Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / 86400000));
       const msOverdue = now.getTime() - expires.getTime();
       const GRACE_MS = 24 * 60 * 60 * 1000; // 24 hours grace
-      const isActive = data.status === 'active' && msOverdue < GRACE_MS;
+      // 'cancelled' = auto-renew desactivado en App Store. Apple da acceso hasta expires_at
+      // (el período pagado). Solo para apple_iap; MP 'cancelled' se comporta como hoy (expired).
+      const appleCancelledActive = isCancelledActive(data.status, data.payment_channel, data.expires_at, Date.now());
+      const isActive = (data.status === 'active' && msOverdue < GRACE_MS) || appleCancelledActive;
 
       const baseSub: Subscription = {
         plan: data.plan as PlanType,
-        status: isActive ? 'active' : 'expired',
+        // billing_retry se preserva como estado propio; 'cancelled' de Apple se preserva
+        // también (para que ConfigScreen muestre "Activa hasta {fecha} · no se renovará")
+        // — isActive más abajo lo trata como activo si payment_channel es apple_iap.
+        status: data.status === 'billing_retry' ? 'billing_retry'
+          : data.status === 'cancelled' && appleCancelledActive ? 'cancelled'
+          : isActive ? 'active' : 'expired',
         expiresAt: data.expires_at,
         startedAt: data.started_at || null,
         nextBillingAt: data.next_billing_at || null,
@@ -150,12 +177,19 @@ function useSubscriptionInternal() {
         source: data.source || null,
       };
 
-      // ─── SAFETY NET: revalidate against Apple before blocking an IAP user ───
+      // ─── SAFETY NET: revalidate before blocking an IAP or MP user ──────────
       // Gate (Req 1): channel check happens inside shouldRevalidate, BEFORE any fetch.
-      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current)) {
+      // billing_retry también fuerza revalidación (el usuario puede haber arreglado el pago
+      // fuera de la app — shouldRevalidate no lo cubre porque solo mira status='active').
+      const needsBillingRevalidate = data.status === 'billing_retry'
+        && (data.payment_channel === 'apple_iap' || data.payment_channel === 'mercadopago');
+      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current) || needsBillingRevalidate) {
         // Show a distinct loading state — never the paywall while revalidating (Req 4).
         setSub({ ...baseSub, status: 'revalidating' });
-        const result = await revalidateMine();
+        // Route by channel: Apple → iap-revalidate-mine, MP → mp-revalidate-mine
+        const result = data.payment_channel === 'mercadopago'
+          ? await revalidateMP()
+          : await revalidateMine();
         const resolved = resolveRevalidation(result);
         if (resolved.rememberExpired) confirmedExpiredRef.current = true;
         const resolvedExpiresAt = result.revalidated ? (result.expiresAt ?? baseSub.expiresAt) : baseSub.expiresAt;
@@ -280,10 +314,13 @@ function useSubscriptionInternal() {
       const daysLeft = Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / 86400000));
       const msOverdue = now.getTime() - expires.getTime();
       const GRACE_MS = 24 * 60 * 60 * 1000;
-      const isActive = data.status === 'active' && msOverdue < GRACE_MS;
+      const appleCancelledActive = isCancelledActive(data.status, data.payment_channel, data.expires_at, Date.now());
+      const isActive = (data.status === 'active' && msOverdue < GRACE_MS) || appleCancelledActive;
       const baseSub: Subscription = {
         plan: data.plan as PlanType,
-        status: isActive ? 'active' : 'expired',
+        status: data.status === 'billing_retry' ? 'billing_retry'
+          : data.status === 'cancelled' && appleCancelledActive ? 'cancelled'
+          : isActive ? 'active' : 'expired',
         expiresAt: data.expires_at,
         startedAt: data.started_at || null,
         nextBillingAt: data.next_billing_at || null,
@@ -295,10 +332,16 @@ function useSubscriptionInternal() {
         source: data.source || null,
       };
 
-      // Same safety net as load(): revalidate IAP before blocking.
-      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current)) {
+      // Same safety net as load(): revalidate before blocking.
+      // billing_retry también fuerza revalidación (botón "Ya lo actualicé" en la pantalla
+      // de problema de pago llama a refresh — debe revalidar contra Apple o MP).
+      const needsBillingRevalidate = data.status === 'billing_retry'
+        && (data.payment_channel === 'apple_iap' || data.payment_channel === 'mercadopago');
+      if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current) || needsBillingRevalidate) {
         setSub({ ...baseSub, status: 'revalidating' });
-        const result = await revalidateMine();
+        const result = data.payment_channel === 'mercadopago'
+          ? await revalidateMP()
+          : await revalidateMine();
         const resolved = resolveRevalidation(result);
         if (resolved.rememberExpired) confirmedExpiredRef.current = true;
         const resolvedExpiresAt = result.revalidated ? (result.expiresAt ?? baseSub.expiresAt) : baseSub.expiresAt;
@@ -347,7 +390,9 @@ function useSubscriptionInternal() {
   const hasCoach = (sub.status === 'active' || isRevalidating) && (sub.plan === 'coach' || sub.plan === 'byo');
   const hasTrial = sub.status === 'trial';
   const canUseCoach = hasCoach || hasTrial;
-  const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating;
+  const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating
+    || (sub.status === 'cancelled' && (sub.paymentChannel === 'apple_iap' || sub.paymentChannel === 'mercadopago'));
+  const isBillingRetry = sub.status === 'billing_retry';
   const isNutriPatient = sub.source === 'nutri' && sub.status === 'active';
 
   // ─── MP checkout: fin de la espera + estado "demorado" ───────────────────────
@@ -396,7 +441,7 @@ function useSubscriptionInternal() {
     await supabase.from('profiles').update({ nutri_unlinked_at: null, updated_at: new Date().toISOString() }).eq('id', user.id);
   }, [user]);
 
-  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isRevalidating, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, clearRevalidationMemory, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted };
+  return { sub, payments, loading, checkout, refresh, hasCoach, hasTrial, canUseCoach, isActive, isRevalidating, isBillingRetry, isNutriPatient, wasNutriUnlinked, dismissNutriUnlinked, clearRevalidationMemory, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted };
 }
 
 // ─── Context + Provider + Public hook ────────────────────────────────────────
@@ -406,7 +451,7 @@ type SubscriptionCtx = ReturnType<typeof useSubscriptionInternal>;
 const defaultCtx: SubscriptionCtx = {
   sub: { plan: null, status: 'trial', expiresAt: null, startedAt: null, nextBillingAt: null, lastPaymentAt: null, paymentMethod: null, paymentChannel: null, amount: null, daysLeft: 7, source: null },
   payments: [], loading: true, checkout: async () => {}, refresh: async () => {},
-  hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false, isRevalidating: false,
+  hasCoach: false, hasTrial: true, canUseCoach: false, isActive: false, isRevalidating: false, isBillingRetry: false,
   isNutriPatient: false, wasNutriUnlinked: false, dismissNutriUnlinked: async () => {},
   clearRevalidationMemory: () => {},
   mpCheckoutPending: false, mpCheckoutDelayed: false, markMpCheckoutStarted: () => {},

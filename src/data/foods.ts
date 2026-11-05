@@ -130,6 +130,8 @@ export function getPreparaciones(tipo: string, subtipo: string): FoodPreparacion
     carb100: f.carb100,
     fat100: f.fat100,
     ingredientes: f.ingredientes,
+    fibra_100g: f.fibra_100g,
+    tipo_valor: f.tipo_valor,
   }));
 }
 

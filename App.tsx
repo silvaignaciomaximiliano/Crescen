@@ -21,6 +21,8 @@ import { ConfigScreen } from './src/screens/ConfigScreen';
 import { BottomNav } from './src/ui/BottomNav';
 import { Touchable } from './src/ui/Touchable';
 import { colors } from './src/theme';
+import { PrimaryButton } from './src/ui/PrimaryButton';
+import Svg, { Path } from 'react-native-svg';
 import ScreenOnboarding from './src/components/ScreenOnboarding';
 import { CrescenLogo } from './src/ui/CrescenLogo';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -779,7 +781,7 @@ function AppInner() {
   const [hcUnavailableReason, setHcUnavailableReason] = useState<'not_installed' | 'update_required' | 'unavailable'>('not_installed');
   const healthKit = useHealthKitShared();
   const { status: appWhoopStatus, connect: whoopConnectFn, disconnect: whoopDisconnectFn } = useWhoopAuth();
-  const { isActive: subIsActive, sub, checkout, refresh: subRefresh, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted } = useSubscription();
+  const { isActive: subIsActive, isBillingRetry: subIsBillingRetry, sub, checkout, refresh: subRefresh, mpCheckoutPending, mpCheckoutDelayed, markMpCheckoutStarted } = useSubscription();
 
   // Flag: user initiated Whoop connection in this session (distinguishes fresh OAuth from mount-time token detection)
   const whoopConnectInitiatedRef = React.useRef(false);
@@ -1599,6 +1601,54 @@ function AppInner() {
               <Pressable style={{ marginTop: 4 }} onPress={signOut}>
                 <Text style={{ fontSize: 13, color: colors.textMuted, fontFamily: 'Inter' }}>Cerrar sesión</Text>
               </Pressable>
+            </View>
+          </SafeAreaView>
+        </View>
+      </View>
+    );
+  }
+
+  // ─── Billing retry: Apple no pudo cobrar y el grace period terminó. Pantalla propia,
+  // no el paywall de expirado. El usuario debe arreglar el pago en App Store, no resuscribirse.
+  if (subIsBillingRetry && (sub.paymentChannel === 'apple_iap' || sub.paymentChannel === 'mercadopago') && onboarded) {
+    const [billingRevalidating, setBillingRevalidating] = React.useState(false);
+    const handleRevalidate = async () => {
+      setBillingRevalidating(true);
+      await subRefresh();
+      setBillingRevalidating(false);
+    };
+    const isMP = sub.paymentChannel === 'mercadopago';
+    return (
+      <View style={s.outer}>
+        <View style={s.phone}>
+          <SafeAreaView style={s.safe} edges={['top']}>
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 }}>
+              <View style={{ width: 56, height: 56, borderRadius: 16, backgroundColor: 'rgba(245,165,36,0.10)', alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
+                <Svg width={26} height={26} viewBox="0 0 24 24"><Path d="M12 2L2 21h20L12 2z" fill="none" stroke={colors.warn} strokeWidth={2} strokeLinejoin="round" /><Path d="M12 9v5M12 17.5v.5" stroke={colors.warn} strokeWidth={2} strokeLinecap="round" /></Svg>
+              </View>
+              <Text style={{ fontSize: 22, fontWeight: '800', color: colors.textPrimary, textAlign: 'center', marginBottom: 12, fontFamily: 'Inter' }}>
+                No pudimos cobrar tu suscripción
+              </Text>
+              <Text style={{ fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 32, fontFamily: 'Inter' }}>
+                {isMP ? 'Actualiza tu medio de pago en MercadoPago.' : 'Actualiza tu método de pago en App Store.'}
+              </Text>
+              <View style={{ width: '100%', maxWidth: 300, gap: 12 }}>
+                <PrimaryButton
+                  label="Gestionar suscripción"
+                  onPress={() => Linking.openURL(isMP
+                    ? 'https://www.mercadopago.cl/hub/panel/subscriptions'
+                    : 'itms-apps://apps.apple.com/account/subscriptions')}
+                />
+                <Pressable
+                  onPress={handleRevalidate}
+                  disabled={billingRevalidating}
+                  style={{ height: 52, borderRadius: 15, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', opacity: billingRevalidating ? 0.5 : 1 }}
+                >
+                  <Text style={{ fontSize: 16, fontWeight: '600', color: colors.textPrimary, fontFamily: 'Inter' }}>
+                    {billingRevalidating ? 'Verificando…' : 'Ya lo actualicé'}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           </SafeAreaView>
         </View>

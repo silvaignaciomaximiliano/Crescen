@@ -22,6 +22,17 @@ export interface FoodV2 {
   fat100: number;
   ingredientes: string;
   aliases: string[];
+  // ─── Campos nuevos (opcionales, catálogo 805 items) ──────────────────────────
+  /** Fibra por 100g. Null cuando no se conoce (no rompe cálculos: no se usa hoy). */
+  fibra_100g?: number | null;
+  /** 'verificado' | 'estimado' | 'referencial'. Controla si se muestra "Valor estimado..." */
+  tipo_valor?: string;
+  /** Fuente del dato (ej: "INTA 2018 (p.23)", "USDA FDC 171477"). Informativa. */
+  fuente?: string;
+  /** Estado de verificación (ej: "Verificado INTA", "Verificado USDA"). Informativa. */
+  estado?: string;
+  /** Criterio de carbohidratos (ej: "Disponibles (INTA)"). Informativa. */
+  criterio_carbohidratos?: string;
 }
 
 /** Search result: unique Tipo-Subtipo pair */
@@ -43,6 +54,9 @@ export interface FoodPreparacion {
   carb100: number;
   fat100: number;
   ingredientes: string;
+  // Campos nuevos (opcionales)
+  fibra_100g?: number | null;
+  tipo_valor?: string;
 }
 
 // ─── Legacy types (kept for compatibility with food_logs table) ──────────────

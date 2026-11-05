@@ -4,6 +4,7 @@
   },
   "build": {
     "production": {
+      "channel": "production",
       "env": {
         "SENTRY_ORG": "crescen",
         "SENTRY_PROJECT": "crescen-app",
@@ -49,6 +50,17 @@
       "android": {
         "serviceAccountKeyPath": "./google-service-account.json",
         "track": "internal"
+      },
+      "ios": {
+        "ascAppId": "6786128545",
+        "appleId": "silva.ignaciomaximiliano@gmail.com"
+      }
+    },
+    "internal": {
+      "android": {
+        "serviceAccountKeyPath": "./google-service-account.json",
+        "track": "internal",
+        "releaseStatus": "draft"
       },
       "ios": {
         "ascAppId": "6786128545",

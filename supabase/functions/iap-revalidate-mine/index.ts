@@ -40,7 +40,7 @@ function mapAppleStatus(appleStatus: number | null): string | null {
   switch (appleStatus) {
     case 1: return 'active';
     case 4: return 'active';   // grace period
-    case 3: return 'active';   // billing retry
+    case 3: return 'billing_retry';  // billing retry — grace expired, no access
     case 2: return 'expired';
     case 5: return 'expired';  // revoked
     default: return null;
@@ -190,6 +190,24 @@ serve(async (req) => {
     }
     await logRevalidate(supabase, { original_transaction_id: originalTransactionId, product_id: appleState.productId, outcome: 'revalidate_active', new_status: 'active', expires_at: expiresAt });
     return new Response(JSON.stringify({ revalidated: true, status: 'active', expiresAt }), {
+      status: 200, headers: { ...CORS, 'Content-Type': 'application/json' },
+    });
+  }
+
+  if (newStatus === 'billing_retry') {
+    // Apple says billing retry (grace period expired, payment failing). Persist to DB so the
+    // client sees it on next load (without needing revalidation). The client blocks access
+    // and shows the "problema de pago" screen with a button to manage the Apple subscription.
+    const { error } = await supabase.from('subscriptions').update({
+      status: 'billing_retry', expires_at: expiresAt, updated_at: new Date().toISOString(),
+    }).eq('user_id', user.id);
+    if (error) {
+      await logRevalidate(supabase, { original_transaction_id: originalTransactionId, product_id: appleState.productId, outcome: 'revalidate_error', detail: `billing_retry update failed: ${error.message}` });
+      // DB write failed but Apple confirmed billing_retry — still return it so the client blocks.
+    } else {
+      await logRevalidate(supabase, { original_transaction_id: originalTransactionId, product_id: appleState.productId, outcome: 'revalidate_billing_retry', new_status: 'billing_retry', expires_at: expiresAt });
+    }
+    return new Response(JSON.stringify({ revalidated: true, status: 'billing_retry', expiresAt }), {
       status: 200, headers: { ...CORS, 'Content-Type': 'application/json' },
     });
   }

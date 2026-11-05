@@ -298,8 +298,10 @@ function useWhoopAuthInternal() {
       }, 5 * 60 * 1000);
     } else {
       // Native: open browser, capture redirect with code
+      const browserStartedAt = Date.now();
       try {
         const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+        const secondsInBrowser = Math.round((Date.now() - browserStartedAt) / 1000);
 
         if (result.type === 'success' && result.url) {
           const url = new URL(result.url);
@@ -315,16 +317,26 @@ function useWhoopAuthInternal() {
           // Exchange code for tokens via proxy
           await exchangeCode(code, redirectUri);
           setStatus('connected');
-          trackEvent('wearable_connect_completed', undefined, { provider: 'whoop' });
+          trackEvent('wearable_connect_completed', undefined, { provider: 'whoop', seconds_in_browser: secondsInBrowser });
         } else {
-          // User cancelled
+          // User cancelled (or browser dismissed). result.type es 'cancel' o 'dismiss'.
           setStatus('idle');
-          trackEvent('wearable_connect_failed', undefined, { provider: 'whoop', reason: 'user_cancelled' });
+          trackEvent('wearable_connect_failed', undefined, {
+            provider: 'whoop',
+            reason: 'user_cancelled',
+            result_type: result.type,
+            seconds_in_browser: secondsInBrowser,
+          });
         }
       } catch (e: any) {
+        const secondsInBrowser = Math.round((Date.now() - browserStartedAt) / 1000);
         setStatus('error');
         setError(e.message || 'Error al conectar con Whoop.');
-        trackEvent('wearable_connect_failed', undefined, { provider: 'whoop', reason: e.message || 'oauth_error' });
+        trackEvent('wearable_connect_failed', undefined, {
+          provider: 'whoop',
+          reason: e.message || 'oauth_error',
+          seconds_in_browser: secondsInBrowser,
+        });
       }
     }
   }, [status]);

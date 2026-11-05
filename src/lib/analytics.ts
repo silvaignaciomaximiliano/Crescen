@@ -1,4 +1,19 @@
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+import * as Application from 'expo-application';
+import * as Updates from 'expo-updates';
 import { supabase } from './supabaseClient';
+
+// Contexto de plataforma inyectado en TODOS los eventos. Se calcula una sola vez.
+const PLATFORM = Platform.OS as string;
+// Application.nativeBuildVersion lee el binario instalado (no el app.json del EAS Update).
+// Fallback a Constants para web (expo-application no tiene nativeBuildVersion en web).
+const BUILD = Application.nativeBuildVersion
+  ?? (Platform.OS === 'ios'
+    ? Constants.expoConfig?.ios?.buildNumber ?? '0'
+    : String(Constants.expoConfig?.android?.versionCode ?? 0));
+// update_id: el ID del EAS Update aplicado, o 'embedded' si corre el bundle original del build.
+const UPDATE_ID = Updates.updateId ?? 'embedded';
 
 let currentUserId: string | null = null;
 let currentScreen: string | null = null;
@@ -77,9 +92,13 @@ export function trackScreen(screen: string) {
 
 /**
  * Track a custom event. Fire-and-forget (never blocks UI).
+ * TODOS los eventos incluyen platform y build en metadata (sin pisar la metadata del caller).
  */
 export function trackEvent(event: string, screen?: string, metadata?: Record<string, any>) {
   if (!currentUserId) return;
+
+  // Merge: la metadata del caller se preserva; platform, build y update_id se agregan (no pisar).
+  const enrichedMetadata = { ...metadata, platform: PLATFORM, build: BUILD, update_id: UPDATE_ID };
 
   // Fire-and-forget — no await, no blocking
   Promise.resolve(
@@ -87,7 +106,7 @@ export function trackEvent(event: string, screen?: string, metadata?: Record<str
       user_id: currentUserId,
       event,
       screen: screen || currentScreen,
-      metadata: metadata || null,
+      metadata: enrichedMetadata,
     })
   ).catch(() => {});
 }

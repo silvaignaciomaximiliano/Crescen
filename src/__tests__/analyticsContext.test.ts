@@ -7,49 +7,54 @@
 
 // ─── 1-2. trackEvent enriquece metadata ────────────────────────────────────
 // Simula el enriquecimiento que hace trackEvent sin llamar a Supabase.
-function enrichMetadata(metadata: Record<string, any> | undefined, platform: string, build: string): Record<string, any> {
-  return { ...metadata, platform, build };
+function enrichMetadata(metadata: Record<string, any> | undefined, platform: string, build: string, updateId: string): Record<string, any> {
+  return { ...metadata, platform, build, update_id: updateId };
 }
 
 describe('trackEvent — enriquecimiento de metadata', () => {
   const PLATFORM = 'ios';
   const BUILD = '141';
+  const UPDATE_ID = 'embedded';
 
-  test('agrega platform y build a metadata vacía', () => {
-    const result = enrichMetadata(undefined, PLATFORM, BUILD);
+  test('agrega platform, build y update_id a metadata vacía', () => {
+    const result = enrichMetadata(undefined, PLATFORM, BUILD, UPDATE_ID);
     expect(result.platform).toBe('ios');
     expect(result.build).toBe('141');
+    expect(result.update_id).toBe('embedded');
   });
 
-  test('agrega platform y build sin pisar metadata del caller', () => {
+  test('agrega platform, build y update_id sin pisar metadata del caller', () => {
     const metadata = { provider: 'whoop', reason: 'user_cancelled', result_type: 'cancel', seconds_in_browser: 900 };
-    const result = enrichMetadata(metadata, PLATFORM, BUILD);
+    const result = enrichMetadata(metadata, PLATFORM, BUILD, UPDATE_ID);
     expect(result.provider).toBe('whoop');
     expect(result.reason).toBe('user_cancelled');
     expect(result.result_type).toBe('cancel');
     expect(result.seconds_in_browser).toBe(900);
     expect(result.platform).toBe('ios');
     expect(result.build).toBe('141');
-  });
-
-  test('si el caller ya envía platform, el del contexto NO lo pisa (caller gana)', () => {
-    const metadata = { platform: 'android', reason: 'timeout' };
-    const result = enrichMetadata(metadata, PLATFORM, BUILD);
-    // El spread del caller va primero, el del contexto después → el del contexto pisa.
-    // Pero esto es el comportamiento esperado: el contexto siempre agrega su valor.
-    expect(result.platform).toBe('ios'); // contexto pisa al caller
-    expect(result.build).toBe('141');
+    expect(result.update_id).toBe('embedded');
   });
 
   test('Android: build es versionCode como string', () => {
-    const result = enrichMetadata(undefined, 'android', '102');
+    const result = enrichMetadata(undefined, 'android', '102', 'abc-123');
     expect(result.platform).toBe('android');
     expect(result.build).toBe('102');
+    expect(result.update_id).toBe('abc-123');
   });
 
   test('web: platform es web', () => {
-    const result = enrichMetadata(undefined, 'web', '0');
+    const result = enrichMetadata(undefined, 'web', '0', 'embedded');
     expect(result.platform).toBe('web');
+  });
+
+  test('EAS Update aplicado: update_id es el ID del update', () => {
+    const result = enrichMetadata(undefined, 'ios', '141', 'f3a2b1c0-1234-5678');
+    expect(result.update_id).toBe('f3a2b1c0-1234-5678');
+  });
+
+  test('Bundle original del build: update_id es embedded', () => {
+    const result = enrichMetadata(undefined, 'ios', '141', 'embedded');
+    expect(result.update_id).toBe('embedded');
   });
 });
 

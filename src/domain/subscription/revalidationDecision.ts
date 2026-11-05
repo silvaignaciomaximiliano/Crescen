@@ -62,3 +62,25 @@ export function resolveRevalidation(result: RevalidateResult): {
   // Not revalidated (unverifiable / not_iap / timeout) → keep access, don't block.
   return { status: 'active', rememberExpired: false };
 }
+
+/**
+ * ¿Debe un usuario con status 'cancelled' (auto-renew desactivado) seguir teniendo acceso?
+ *
+ * Solo para apple_iap: Apple da acceso hasta expires_at (el período pagado). Para MP y otros
+ * canales, 'cancelled' se comporta como hoy (sin acceso). La gracia de 24h (GRACE_MS) se aplica
+ * igual que con 'active'.
+ *
+ * PURA y testeable.
+ */
+export function isCancelledActive(
+  status: string,
+  paymentChannel: string | null,
+  expiresAt: string | null,
+  now: number = Date.now(),
+): boolean {
+  if (status !== 'cancelled') return false;
+  if (paymentChannel !== 'apple_iap') return false;
+  if (!expiresAt) return false;
+  const msOverdue = now - new Date(expiresAt).getTime();
+  return msOverdue < GRACE_MS;
+}

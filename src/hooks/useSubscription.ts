@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '../lib/supabaseClient';
 import { authFetch } from '../lib/authFetch';
 import { useAuth } from './useAuth';
-import { shouldRevalidate, resolveRevalidation } from '../domain/subscription/revalidationDecision';
+import { shouldRevalidate, resolveRevalidation, isCancelledActive } from '../domain/subscription/revalidationDecision';
 import { TRIAL_DAYS, trialDaysLeft } from '../domain/subscription/trialAnchor';
 import { captureError } from '../lib/sentry';
 
@@ -17,7 +17,7 @@ import { captureError } from '../lib/sentry';
 const MP_CHECKOUT_MAX_POLL_CYCLES = 8;
 
 export type PlanType = 'pro' | 'coach' | 'byo' | null;
-export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating' | 'billing_retry';
+export type SubStatus = 'active' | 'expired' | 'trial' | 'none' | 'revalidating' | 'billing_retry' | 'cancelled';
 
 export interface Subscription {
   plan: PlanType;
@@ -134,12 +134,19 @@ function useSubscriptionInternal() {
       const daysLeft = Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / 86400000));
       const msOverdue = now.getTime() - expires.getTime();
       const GRACE_MS = 24 * 60 * 60 * 1000; // 24 hours grace
-      const isActive = data.status === 'active' && msOverdue < GRACE_MS;
+      // 'cancelled' = auto-renew desactivado en App Store. Apple da acceso hasta expires_at
+      // (el período pagado). Solo para apple_iap; MP 'cancelled' se comporta como hoy (expired).
+      const appleCancelledActive = isCancelledActive(data.status, data.payment_channel, data.expires_at, Date.now());
+      const isActive = (data.status === 'active' && msOverdue < GRACE_MS) || appleCancelledActive;
 
       const baseSub: Subscription = {
         plan: data.plan as PlanType,
-        // billing_retry se preserva como estado propio (no se colapsa a 'expired')
-        status: isActive ? 'active' : data.status === 'billing_retry' ? 'billing_retry' : 'expired',
+        // billing_retry se preserva como estado propio; 'cancelled' de Apple se preserva
+        // también (para que ConfigScreen muestre "Activa hasta {fecha} · no se renovará")
+        // — isActive más abajo lo trata como activo si payment_channel es apple_iap.
+        status: data.status === 'billing_retry' ? 'billing_retry'
+          : data.status === 'cancelled' && appleCancelledActive ? 'cancelled'
+          : isActive ? 'active' : 'expired',
         expiresAt: data.expires_at,
         startedAt: data.started_at || null,
         nextBillingAt: data.next_billing_at || null,
@@ -284,10 +291,13 @@ function useSubscriptionInternal() {
       const daysLeft = Math.max(0, Math.ceil((expires.getTime() - now.getTime()) / 86400000));
       const msOverdue = now.getTime() - expires.getTime();
       const GRACE_MS = 24 * 60 * 60 * 1000;
-      const isActive = data.status === 'active' && msOverdue < GRACE_MS;
+      const appleCancelledActive = isCancelledActive(data.status, data.payment_channel, data.expires_at, Date.now());
+      const isActive = (data.status === 'active' && msOverdue < GRACE_MS) || appleCancelledActive;
       const baseSub: Subscription = {
         plan: data.plan as PlanType,
-        status: isActive ? 'active' : data.status === 'billing_retry' ? 'billing_retry' : 'expired',
+        status: data.status === 'billing_retry' ? 'billing_retry'
+          : data.status === 'cancelled' && appleCancelledActive ? 'cancelled'
+          : isActive ? 'active' : 'expired',
         expiresAt: data.expires_at,
         startedAt: data.started_at || null,
         nextBillingAt: data.next_billing_at || null,
@@ -354,7 +364,8 @@ function useSubscriptionInternal() {
   const hasCoach = (sub.status === 'active' || isRevalidating) && (sub.plan === 'coach' || sub.plan === 'byo');
   const hasTrial = sub.status === 'trial';
   const canUseCoach = hasCoach || hasTrial;
-  const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating;
+  const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating
+    || (sub.status === 'cancelled' && sub.paymentChannel === 'apple_iap');
   const isBillingRetry = sub.status === 'billing_retry';
   const isNutriPatient = sub.source === 'nutri' && sub.status === 'active';
 

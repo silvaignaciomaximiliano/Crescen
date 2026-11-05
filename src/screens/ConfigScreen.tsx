@@ -872,7 +872,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             </View>
             <View style={[s.dataRow, { borderBottomWidth: 0 }]}>
               <Text style={s.rowLabel}>Estado</Text>
-              <Text style={{ fontSize: 15, color: colors.textPrimary }}>{sub.status === 'trial' ? `Trial · ${sub.daysLeft}d` : sub.status === 'active' ? 'Activo' : sub.status === 'billing_retry' ? 'Problema de pago' : 'Expirado'}</Text>
+              <Text style={{ fontSize: 15, color: colors.textPrimary }}>{sub.status === 'trial' ? `Trial · ${sub.daysLeft}d` : sub.status === 'active' ? 'Activo' : sub.status === 'billing_retry' ? 'Problema de pago' : sub.status === 'cancelled' && sub.paymentChannel === 'apple_iap' && sub.expiresAt ? `Activa hasta el ${sub.expiresAt.split('T')[0]} · no se renovará` : 'Expirado'}</Text>
             </View>
           </Card>
         )}

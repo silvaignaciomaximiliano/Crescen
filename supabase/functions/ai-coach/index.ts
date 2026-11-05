@@ -182,7 +182,10 @@ serve(async (req) => {
 
     let hasAccess = false;
     if (subData) {
-      const isActive = subData.status === 'active' && new Date(subData.expires_at) > new Date();
+      // 'cancelled' = auto-renew desactivado en App Store. Apple da acceso hasta expires_at.
+      // Solo apple_iap; MP 'cancelled' se comporta como hoy (no acceso).
+      const appleCancelledActive = subData.status === 'cancelled' && subData.payment_channel === 'apple_iap' && subData.expires_at && new Date(subData.expires_at) > new Date();
+      const isActive = (subData.status === 'active' && new Date(subData.expires_at) > new Date()) || appleCancelledActive;
       const hasCoachPlan = subData.plan === 'coach' || subData.plan === 'byo';
       hasAccess = isActive && hasCoachPlan;
     } else {

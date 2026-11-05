@@ -1,6 +1,7 @@
 import {
   shouldRevalidate,
   resolveRevalidation,
+  isCancelledActive,
   GRACE_MS,
   SubRow,
   RevalidateResult,
@@ -109,5 +110,35 @@ describe('billing_retry — status 3 bloquea acceso (grace period expired)', () 
     const r: RevalidateResult = { revalidated: true, status: 'billing_retry' };
     const result = resolveRevalidation(r);
     expect(result.rememberExpired).toBe(false);
+  });
+});
+
+describe('isCancelledActive — Apple cancelled con acceso hasta expires_at', () => {
+  const NOW = new Date('2026-09-30T12:00:00Z').getTime();
+  const FUTURE = new Date(NOW + 7 * 86400000).toISOString(); // 7 días futuro
+  const PAST_GRACE = new Date(NOW - (GRACE_MS + 60000)).toISOString(); // vencido + 1 min después de la gracia
+
+  test('Apple cancelled con vencimiento futuro → acceso (true)', () => {
+    expect(isCancelledActive('cancelled', 'apple_iap', FUTURE, NOW)).toBe(true);
+  });
+
+  test('Apple cancelled vencido más de 24h → sin acceso (false)', () => {
+    expect(isCancelledActive('cancelled', 'apple_iap', PAST_GRACE, NOW)).toBe(false);
+  });
+
+  test('MercadoPago cancelled → sin acceso (false, mismo comportamiento que hoy)', () => {
+    expect(isCancelledActive('cancelled', 'mercadopago', FUTURE, NOW)).toBe(false);
+  });
+
+  test('MercadoPago cancelled sin channel → sin acceso (false)', () => {
+    expect(isCancelledActive('cancelled', null, FUTURE, NOW)).toBe(false);
+  });
+
+  test('status "active" no es cancelled → false', () => {
+    expect(isCancelledActive('active', 'apple_iap', FUTURE, NOW)).toBe(false);
+  });
+
+  test('cancelled sin expires_at → false', () => {
+    expect(isCancelledActive('cancelled', 'apple_iap', null, NOW)).toBe(false);
   });
 });

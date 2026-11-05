@@ -261,8 +261,11 @@ serve(async (req) => {
           const externalRef = payment.external_reference ?? '';
           const [userId] = externalRef.split('|');
           if (userId) {
+            // Reembolso o contracargo: cortar acceso de inmediato (no es cancelación voluntaria).
+            // 'expired' → el cliente no da gracia ni pantalla de cancelado. Antes era 'cancelled',
+            // lo que tras el fix de isCancelledActive habría dado acceso hasta expires_at.
             await supabase.from('subscriptions').update({
-              status: 'cancelled',
+              status: 'expired',
               updated_at: new Date().toISOString(),
             }).eq('user_id', userId);
           }

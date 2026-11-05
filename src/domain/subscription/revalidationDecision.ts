@@ -34,8 +34,8 @@ export function shouldRevalidate(
   if (!row.expires_at) return false;
   const msOverdue = now - new Date(row.expires_at).getTime();
   const wouldBlock = row.status === 'active' && msOverdue >= GRACE_MS;
-  const isIAP = row.payment_channel === 'apple_iap';
-  return wouldBlock && isIAP && !confirmedExpiredMemory;
+  const isIAPorMP = row.payment_channel === 'apple_iap' || row.payment_channel === 'mercadopago';
+  return wouldBlock && isIAPorMP && !confirmedExpiredMemory;
 }
 
 export type ResolvedStatus = 'active' | 'expired' | 'billing_retry';
@@ -79,7 +79,7 @@ export function isCancelledActive(
   now: number = Date.now(),
 ): boolean {
   if (status !== 'cancelled') return false;
-  if (paymentChannel !== 'apple_iap') return false;
+  if (!['apple_iap', 'mercadopago'].includes(paymentChannel ?? '')) return false;
   if (!expiresAt) return false;
   const msOverdue = now - new Date(expiresAt).getTime();
   return msOverdue < GRACE_MS;

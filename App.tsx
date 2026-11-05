@@ -1610,13 +1610,14 @@ function AppInner() {
 
   // ─── Billing retry: Apple no pudo cobrar y el grace period terminó. Pantalla propia,
   // no el paywall de expirado. El usuario debe arreglar el pago en App Store, no resuscribirse.
-  if (subIsBillingRetry && sub.paymentChannel === 'apple_iap' && onboarded) {
+  if (subIsBillingRetry && (sub.paymentChannel === 'apple_iap' || sub.paymentChannel === 'mercadopago') && onboarded) {
     const [billingRevalidating, setBillingRevalidating] = React.useState(false);
     const handleRevalidate = async () => {
       setBillingRevalidating(true);
       await subRefresh();
       setBillingRevalidating(false);
     };
+    const isMP = sub.paymentChannel === 'mercadopago';
     return (
       <View style={s.outer}>
         <View style={s.phone}>
@@ -1629,12 +1630,14 @@ function AppInner() {
                 No pudimos cobrar tu suscripción
               </Text>
               <Text style={{ fontSize: 15, color: colors.textSecondary, textAlign: 'center', lineHeight: 22, marginBottom: 32, fontFamily: 'Inter' }}>
-                Actualiza tu método de pago en App Store.
+                {isMP ? 'Actualiza tu medio de pago en MercadoPago.' : 'Actualiza tu método de pago en App Store.'}
               </Text>
               <View style={{ width: '100%', maxWidth: 300, gap: 12 }}>
                 <PrimaryButton
                   label="Gestionar suscripción"
-                  onPress={() => Linking.openURL('itms-apps://apps.apple.com/account/subscriptions')}
+                  onPress={() => Linking.openURL(isMP
+                    ? 'https://www.mercadopago.cl/hub/panel/subscriptions'
+                    : 'itms-apps://apps.apple.com/account/subscriptions')}
                 />
                 <Pressable
                   onPress={handleRevalidate}

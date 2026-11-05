@@ -35,6 +35,13 @@ interface Props { onBack: () => void; onReconectarWhoop: () => void; onDisconnec
 type Goal = 'deficit' | 'manten' | 'super';
 const GOAL_LABELS: Record<Goal, string> = { deficit: '↓ Déficit', manten: '→ Mantener', super: '↑ Superávit' };
 
+function formatFechaCorta(iso: string): string {
+  const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const d = new Date(iso);
+  // getUTCDate/getUTCMonth para evitar el offset de zona horaria que puede cambiar el día.
+  return `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`;
+}
+
 function NutriLinkSection({ onLinked }: { onLinked?: () => void }) {
   const [code, setCode] = useState('');
   const [linking, setLinking] = useState(false);
@@ -872,7 +879,7 @@ export function ConfigScreen({ onBack, onReconectarWhoop, onDisconnectWearable, 
             </View>
             <View style={[s.dataRow, { borderBottomWidth: 0 }]}>
               <Text style={s.rowLabel}>Estado</Text>
-              <Text style={{ fontSize: 15, color: colors.textPrimary }}>{sub.status === 'trial' ? `Trial · ${sub.daysLeft}d` : sub.status === 'active' ? 'Activo' : sub.status === 'billing_retry' ? 'Problema de pago' : sub.status === 'cancelled' && sub.paymentChannel === 'apple_iap' && sub.expiresAt ? `Activa hasta el ${sub.expiresAt.split('T')[0]} · no se renovará` : 'Expirado'}</Text>
+              <Text style={{ fontSize: 15, color: colors.textPrimary }}>{sub.status === 'trial' ? `Trial · ${sub.daysLeft}d` : sub.status === 'active' ? 'Activo' : sub.status === 'billing_retry' ? 'Problema de pago' : sub.status === 'cancelled' && sub.expiresAt ? `Activa hasta el ${formatFechaCorta(sub.expiresAt)} · no se renovará` : 'Expirado'}</Text>
             </View>
           </Card>
         )}

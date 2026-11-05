@@ -134,6 +134,44 @@ serve(async (req) => {
       }
     }
 
+    // ─── GUARDA: no crear una segunda suscripción MP si ya hay un preapproval authorized ───
+    // Si el cobro falló y MP está reintentando, el usuario ve el paywall (expires_at vencido)
+    // y podría tocar "Suscribirse" → crearía un segundo preapproval → doble cobro. Esta guarda
+    // consulta el estado real del preapproval existente antes de crear uno nuevo.
+    {
+      const { data: existingSub } = await supabase
+        .from('subscriptions')
+        .select('mp_preapproval_id, status, payment_channel')
+        .eq('user_id', user.id)
+        .eq('payment_channel', 'mercadopago')
+        .maybeSingle();
+
+      if (existingSub?.mp_preapproval_id) {
+        try {
+          const mpCheckRes = await fetch(
+            `https://api.mercadopago.com/preapproval/${existingSub.mp_preapproval_id}`,
+            { headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}` } }
+          );
+          if (mpCheckRes.ok) {
+            const mpCheck = await mpCheckRes.json();
+            if (mpCheck.status === 'authorized') {
+              // El preapproval original sigue activo — MP está reintentando el cobro.
+              // No crear un segundo preapproval.
+              return new Response(JSON.stringify({
+                error: 'Tu suscripción de MercadoPago sigue activa y estamos intentando cobrarla. Revisa tu medio de pago en MercadoPago.',
+                code: 'mp_already_authorized',
+              }), { status: 409, headers: { ...CORS, 'Content-Type': 'application/json' } });
+            }
+          }
+        } catch (e) {
+          // MP no respondió — no bloquear el checkout por un error de red. El usuario puede
+          // reintentar. Si el preapproval original sigue authorized, el webhook eventualmente
+          // renovará la fila y el usuario recuperará el acceso sin el segundo preapproval.
+          console.error('[checkout] MP preapproval check failed:', e instanceof Error ? e.message : e);
+        }
+      }
+    }
+
     // back_url condicional al CANAL. El DEFAULT (sin returnTo) es el comportamiento
     // VIEJO y es intencional: los canales nativos (iOS + web nativo vía
     // useSubscription.checkout) NO pasan returnTo y usan openAuthSessionAsync(url,

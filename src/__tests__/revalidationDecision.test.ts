@@ -26,9 +26,9 @@ const iapRow = (over: Partial<SubRow> = {}): SubRow => ({
 });
 
 describe('shouldRevalidate — gate (Req 1, 2)', () => {
-  test('MercadoPago past grace → does NOT revalidate (Req 1)', () => {
+  test('MercadoPago past grace → REVALIDA (shouldRevalidate extendido a MP)', () => {
     const row = iapRow({ payment_channel: 'mercadopago' });
-    expect(shouldRevalidate(row, NOW, false)).toBe(false);
+    expect(shouldRevalidate(row, NOW, false)).toBe(true);
   });
 
   test('null channel past grace → does NOT revalidate (Req 1)', () => {
@@ -126,8 +126,8 @@ describe('isCancelledActive — Apple cancelled con acceso hasta expires_at', ()
     expect(isCancelledActive('cancelled', 'apple_iap', PAST_GRACE, NOW)).toBe(false);
   });
 
-  test('MercadoPago cancelled → sin acceso (false, mismo comportamiento que hoy)', () => {
-    expect(isCancelledActive('cancelled', 'mercadopago', FUTURE, NOW)).toBe(false);
+  test('MercadoPago cancelled con vencimiento futuro → acceso (true, mismo que Apple tras extensión)', () => {
+    expect(isCancelledActive('cancelled', 'mercadopago', FUTURE, NOW)).toBe(true);
   });
 
   test('MercadoPago cancelled sin channel → sin acceso (false)', () => {

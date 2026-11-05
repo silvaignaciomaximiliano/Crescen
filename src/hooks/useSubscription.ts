@@ -43,8 +43,8 @@ export interface Payment {
 }
 
 type RevalidateResponse =
-  | { revalidated: true; status: 'active' | 'expired'; expiresAt: string | null }
-  | { revalidated: false; reason: 'not_iap' | 'unverifiable' | string; detail?: string };
+  | { revalidated: true; status: 'active' | 'expired' | 'billing_retry'; expiresAt: string | null }
+  | { revalidated: false; reason: 'not_iap' | 'not_mp' | 'unverifiable' | string; detail?: string };
 
 /**
  * Ask the server to revalidate the CURRENT user's own IAP subscription against
@@ -61,6 +61,25 @@ async function revalidateMine(): Promise<RevalidateResponse> {
     return await res.json();
   } catch {
     // Abort (timeout) or network error → unverifiable.
+    return { revalidated: false, reason: 'unverifiable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Ask the server to revalidate the CURRENT user's own MP subscription against
+ * MercadoPago's preapproval API. Same pattern as revalidateMine (Apple).
+ */
+async function revalidateMP(): Promise<RevalidateResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await authFetch('/functions/v1/mp-revalidate-mine', { body: {}, signal: controller.signal });
+    if (!res) return { revalidated: false, reason: 'unverifiable', detail: 'no session' };
+    if (!res.ok) return { revalidated: false, reason: 'unverifiable', detail: `http ${res.status}` };
+    return await res.json();
+  } catch {
     return { revalidated: false, reason: 'unverifiable' };
   } finally {
     clearTimeout(timer);
@@ -158,15 +177,19 @@ function useSubscriptionInternal() {
         source: data.source || null,
       };
 
-      // ─── SAFETY NET: revalidate against Apple before blocking an IAP user ───
+      // ─── SAFETY NET: revalidate before blocking an IAP or MP user ──────────
       // Gate (Req 1): channel check happens inside shouldRevalidate, BEFORE any fetch.
       // billing_retry también fuerza revalidación (el usuario puede haber arreglado el pago
       // fuera de la app — shouldRevalidate no lo cubre porque solo mira status='active').
-      const needsBillingRevalidate = data.status === 'billing_retry' && data.payment_channel === 'apple_iap';
+      const needsBillingRevalidate = data.status === 'billing_retry'
+        && (data.payment_channel === 'apple_iap' || data.payment_channel === 'mercadopago');
       if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current) || needsBillingRevalidate) {
         // Show a distinct loading state — never the paywall while revalidating (Req 4).
         setSub({ ...baseSub, status: 'revalidating' });
-        const result = await revalidateMine();
+        // Route by channel: Apple → iap-revalidate-mine, MP → mp-revalidate-mine
+        const result = data.payment_channel === 'mercadopago'
+          ? await revalidateMP()
+          : await revalidateMine();
         const resolved = resolveRevalidation(result);
         if (resolved.rememberExpired) confirmedExpiredRef.current = true;
         const resolvedExpiresAt = result.revalidated ? (result.expiresAt ?? baseSub.expiresAt) : baseSub.expiresAt;
@@ -309,13 +332,16 @@ function useSubscriptionInternal() {
         source: data.source || null,
       };
 
-      // Same safety net as load(): revalidate IAP before blocking.
+      // Same safety net as load(): revalidate before blocking.
       // billing_retry también fuerza revalidación (botón "Ya lo actualicé" en la pantalla
-      // de problema de pago llama a refresh — debe revalidar contra Apple).
-      const needsBillingRevalidate = data.status === 'billing_retry' && data.payment_channel === 'apple_iap';
+      // de problema de pago llama a refresh — debe revalidar contra Apple o MP).
+      const needsBillingRevalidate = data.status === 'billing_retry'
+        && (data.payment_channel === 'apple_iap' || data.payment_channel === 'mercadopago');
       if (shouldRevalidate(data, Date.now(), confirmedExpiredRef.current) || needsBillingRevalidate) {
         setSub({ ...baseSub, status: 'revalidating' });
-        const result = await revalidateMine();
+        const result = data.payment_channel === 'mercadopago'
+          ? await revalidateMP()
+          : await revalidateMine();
         const resolved = resolveRevalidation(result);
         if (resolved.rememberExpired) confirmedExpiredRef.current = true;
         const resolvedExpiresAt = result.revalidated ? (result.expiresAt ?? baseSub.expiresAt) : baseSub.expiresAt;
@@ -365,7 +391,7 @@ function useSubscriptionInternal() {
   const hasTrial = sub.status === 'trial';
   const canUseCoach = hasCoach || hasTrial;
   const isActive = sub.status === 'active' || sub.status === 'trial' || isRevalidating
-    || (sub.status === 'cancelled' && sub.paymentChannel === 'apple_iap');
+    || (sub.status === 'cancelled' && (sub.paymentChannel === 'apple_iap' || sub.paymentChannel === 'mercadopago'));
   const isBillingRetry = sub.status === 'billing_retry';
   const isNutriPatient = sub.source === 'nutri' && sub.status === 'active';
 
